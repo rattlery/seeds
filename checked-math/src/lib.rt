@@ -351,3 +351,10 @@ pub fn max_u64(a: u64, b: u64) -> u64
 {
     if a > b { a } else { b }
 }
+
+pub fn abs_diff_u64(a: u64, b: u64) -> u64
+    ensures diff_when_below { a ≤ b → result ≡ b - a }
+    ensures diff_when_above { b ≤ a → result ≡ a - b }
+{
+    if a < b { b - a } else { a - b }
+}

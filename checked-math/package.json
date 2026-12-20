@@ -1,1 +1,1 @@
-{"name":"rattlery/checked-math","version":"0.1.1","description":"Checked integer helpers: pow, isqrt, gcd, lcm, mul-div, ceil-div and power-of-two alignment.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/checked-math","version":"0.2.0","description":"Checked integer helpers: pow, isqrt, gcd, lcm, mul-div, ceil-div and power-of-two alignment.","license":"Apache-2.0","deps":[]}

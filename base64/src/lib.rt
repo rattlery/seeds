@@ -335,3 +335,10 @@ pub fn quads(n: u64) -> u64
 {
     (n + 2) / 3
 }
+
+pub fn decoded_max(n: u64) -> u64
+    requires { n ≤ 4611686018427387903 }
+    ensures { result ≤ n }
+{
+    n / 4 * 3
+}

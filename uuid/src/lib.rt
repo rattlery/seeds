@@ -378,3 +378,9 @@ pub fn version_nibble(b6: u8) -> u8
 {
     b6 / 16
 }
+
+pub fn variant_bits(b8: u8) -> u8
+    ensures { result ≤ 3 }
+{
+    b8 / 64
+}

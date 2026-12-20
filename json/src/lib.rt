@@ -723,3 +723,10 @@ pub fn is_space_byte(b: u8) -> bool
 {
     b == 32 || b == 9 || b == 10 || b == 13
 }
+
+pub fn is_digit_byte(b: u8) -> bool
+    ensures digit_lo { result ≡ true → 48 ≤ b }
+    ensures digit_hi { result ≡ true → b ≤ 57 }
+{
+    b >= 48 && b <= 57
+}
