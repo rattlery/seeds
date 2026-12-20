@@ -181,3 +181,18 @@ mod tests {
         assert!(matches!(decode_string("%FF"), Err(DecodeError::InvalidUtf8)));
     }
 }
+
+pub fn hex_upper_digit(v: u8) -> u8
+    requires { v ≤ 15 }
+    ensures hex_upper_digit_1 { 48 ≤ result }
+    ensures hex_upper_digit_2 { result ≤ 70 }
+{
+    if v < 10 { 48 + v } else { 55 + v }
+}
+
+pub fn triplet_len(n: u64) -> u64
+    requires { n ≤ 1152921504606846975 }
+    ensures { n ≤ result }
+{
+    n * 3
+}

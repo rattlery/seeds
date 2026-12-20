@@ -236,3 +236,15 @@ mod tests {
         assert!(matches("*a*a*a*a", long.as_str()));
     }
 }
+
+pub fn is_star(b: u8) -> bool
+    ensures { result ≡ true → b ≡ 42 }
+{
+    b == 42
+}
+
+pub fn is_question(b: u8) -> bool
+    ensures { result ≡ true → b ≡ 63 }
+{
+    b == 63
+}

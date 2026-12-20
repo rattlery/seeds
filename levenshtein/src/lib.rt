@@ -140,3 +140,18 @@ mod tests {
         assert!(!within("kitten", "sitting", 2));
     }
 }
+
+pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
+    ensures min_of_three_1 { result ≤ a }
+    ensures min_of_three_2 { result ≤ b }
+    ensures min_of_three_3 { result ≤ c }
+{
+    let m = if a < b { a } else { b };
+    if m < c { m } else { c }
+}
+
+pub fn cost_of(same: bool) -> usize
+    ensures { result ≤ 1 }
+{
+    if same { 0 } else { 1 }
+}

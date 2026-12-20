@@ -185,3 +185,16 @@ mod tests {
         assert!(uf.connected(0, n - 1) == Some(true));
     }
 }
+
+pub fn in_range(i: usize, n: usize) -> bool
+    ensures { result ≡ true → i < n }
+{
+    i < n
+}
+
+pub fn smaller(a: usize, b: usize) -> usize
+    ensures smaller_1 { result ≤ a }
+    ensures smaller_2 { result ≤ b }
+{
+    if a < b { a } else { b }
+}

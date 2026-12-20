@@ -171,3 +171,11 @@ mod tests {
         assert!(append("-1").is_none());
     }
 }
+
+pub fn double_digit(d: u8) -> u8
+    requires { d ≤ 9 }
+    ensures { result ≤ 9 }
+{
+    let x = d * 2;
+    if x > 9 { x - 9 } else { x }
+}

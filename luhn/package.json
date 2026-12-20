@@ -1,1 +1,1 @@
-{"name":"rattlery/luhn","version":"0.1.0","description":"Luhn check digits: validate a number and compute or append its check digit.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/luhn","version":"0.1.1","description":"Luhn check digits: validate a number and compute or append its check digit.","license":"Apache-2.0","deps":[]}
