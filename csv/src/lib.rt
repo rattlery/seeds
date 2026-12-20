@@ -216,3 +216,15 @@ mod tests {
         assert!(matches!(parse("a\r"), Err(CsvError::BareCr)));
     }
 }
+
+pub fn is_line_break(b: u8) -> bool
+    ensures { result ≡ true → b ≤ 13 }
+{
+    b == 10 || b == 13
+}
+
+pub fn is_quote(b: u8) -> bool
+    ensures { result ≡ true → b ≡ 34 }
+{
+    b == 34
+}

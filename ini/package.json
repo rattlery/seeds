@@ -1,1 +1,1 @@
-{"name":"rattlery/ini","version":"0.1.0","description":"INI parser with sections, comments and lookups. Strict about malformed lines.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/ini","version":"0.1.1","description":"INI parser with sections, comments and lookups. Strict about malformed lines.","license":"Apache-2.0","deps":[]}

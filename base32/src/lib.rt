@@ -185,3 +185,16 @@ mod tests {
         assert!(matches!(decode_nopad("MZXW6YR"), Err(DecodeError::TrailingBits)));
     }
 }
+
+pub fn groups_of_five(n: u64) -> u64
+    requires { n ≤ 4611686018427387903 }
+    ensures { n ≤ result * 5 }
+{
+    (n + 4) / 5
+}
+
+pub fn index_ok(v: u8) -> bool
+    ensures { result ≡ true → v ≤ 31 }
+{
+    v < 32
+}

@@ -295,3 +295,16 @@ mod tests {
         assert!(query_pairs("").len() == 0);
     }
 }
+
+pub fn is_port_digit(b: u8) -> bool
+    ensures is_port_digit_1 { result ≡ true → 48 ≤ b }
+    ensures is_port_digit_2 { result ≡ true → b ≤ 57 }
+{
+    b >= 48 && b <= 57
+}
+
+pub fn port_ok(p: u64) -> bool
+    ensures { result ≡ true → p ≤ 65535 }
+{
+    p <= 65535
+}

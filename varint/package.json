@@ -1,1 +1,1 @@
-{"name":"rattlery/varint","version":"0.1.0","description":"LEB128 varints for u64 and zigzag i64, with strict decoding.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/varint","version":"0.1.1","description":"LEB128 varints for u64 and zigzag i64, with strict decoding.","license":"Apache-2.0","deps":[]}
