@@ -61,9 +61,15 @@ jobs:
       - name: Put x86-model beside the bundle
         run: mv rattle-src/upstream/x86-model rattle-src/x86-model
 
-      - name: Build and prove
-        working-directory: seeds
+      - name: Install rtly
+        env:
+          RTLY_COMMIT: 885c71e69163035cd1f9c074b25a7dd10ee1abdb
+          GOBIN: ${{ runner.temp }}/rtly-bin
         run: |
           set -euo pipefail
-          bazel build --define checked=take //semver:semver
-          bazel test --define checked=take //semver:semver_test
+          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+
+      - name: Build, prove and print the claims
+        working-directory: seeds
+        run: rtly claims semver
