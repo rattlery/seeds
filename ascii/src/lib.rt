@@ -63,12 +63,18 @@ pub fn is_ascii(bytes: &[u8]) -> bool {
     true
 }
 
-pub fn to_lower_byte(b: u8) -> u8 {
-    if is_upper(b) { b | 0x20 } else { b }
+pub fn to_lower_byte(b: u8) -> u8
+    ensures lower_maps_upper { 65 ≤ b → b ≤ 90 → result ≡ b + 32 }
+    ensures lower_keeps_rest { b < 65 → result ≡ b }
+{
+    if b >= 65 && b <= 90 { b + 32 } else { b }
 }
 
-pub fn to_upper_byte(b: u8) -> u8 {
-    if is_lower(b) { b & 0xDF } else { b }
+pub fn to_upper_byte(b: u8) -> u8
+    ensures upper_maps_lower { 97 ≤ b → b ≤ 122 → result ≡ b - 32 }
+    ensures upper_keeps_rest { b < 97 → result ≡ b }
+{
+    if b >= 97 && b <= 122 { b - 32 } else { b }
 }
 
 pub fn to_lower_char(c: char) -> char {
