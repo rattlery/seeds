@@ -730,3 +730,9 @@ pub fn is_digit_byte(b: u8) -> bool
 {
     b >= 48 && b <= 57
 }
+
+pub fn depth_ok(depth: u64, max: u64) -> bool
+    ensures { result ≡ true → depth ≤ max }
+{
+    depth <= max
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `remaining`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `prev_index`, each with contracts the build proves.

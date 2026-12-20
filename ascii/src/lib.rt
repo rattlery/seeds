@@ -436,3 +436,10 @@ pub fn digit_value(b: u8) -> u8
 {
     b - 48
 }
+
+pub fn is_printable(b: u8) -> bool
+    ensures printable_lo { result ≡ true → 32 ≤ b }
+    ensures printable_hi { result ≡ true → b ≤ 126 }
+{
+    b >= 32 && b <= 126
+}

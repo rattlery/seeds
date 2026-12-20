@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `upper_mid`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `clamp_index`, each with contracts the build proves.

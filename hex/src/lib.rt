@@ -253,3 +253,11 @@ pub fn nibble_char(v: u8) -> u8
 {
     if v < 10 { 48 + v } else { 87 + v }
 }
+
+pub fn join_nibbles(hi: u8, lo: u8) -> u8
+    requires { hi ≤ 15 }
+    requires { lo ≤ 15 }
+    ensures { result ≡ hi * 16 + lo }
+{
+    hi * 16 + lo
+}

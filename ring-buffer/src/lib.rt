@@ -349,3 +349,11 @@ pub fn prev_index(i: usize, cap: usize) -> usize
 {
     if i == 0 { cap - 1 } else { i - 1 }
 }
+
+pub fn remaining(len: usize, cap: usize) -> usize
+    requires { len ≤ cap }
+    ensures remaining_le_cap { result ≤ cap }
+    ensures remaining_sum { len + result ≡ cap }
+{
+    cap - len
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `with_version`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `variant_bits`, each with contracts the build proves.

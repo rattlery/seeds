@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `table_slot`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `shift_byte`, each with contracts the build proves.

@@ -259,3 +259,9 @@ pub fn shift_byte(x: u32) -> u32
 {
     x / 256
 }
+
+pub fn table_slot(x: u32) -> usize
+    ensures { result ≤ 255 }
+{
+    (x % 256) as usize
+}

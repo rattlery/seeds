@@ -1,1 +1,1 @@
-{"name":"rattlery/ascii","version":"0.2.0","description":"ASCII case conversion, classification, trimming and case-insensitive comparison over bytes and strings.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/ascii","version":"0.3.0","description":"ASCII case conversion, classification, trimming and case-insensitive comparison over bytes and strings.","license":"Apache-2.0","deps":[]}
