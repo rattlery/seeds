@@ -1,0 +1,185 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+fn mask(width: u32) -> u64 {
+    if width >= 64 { u64::MAX } else { (1u64 << width) - 1 }
+}
+
+pub fn extract(value: u64, lo: u32, width: u32) -> Option<u64> {
+    if width == 0 || lo >= 64 || width > 64 - lo {
+        return None;
+    }
+    Some((value >> lo) & mask(width))
+}
+
+pub fn insert(value: u64, lo: u32, width: u32, field: u64) -> Option<u64> {
+    if width == 0 || lo >= 64 || width > 64 - lo {
+        return None;
+    }
+    let m = mask(width);
+    if field > m {
+        return None;
+    }
+    Some((value & !(m << lo)) | (field << lo))
+}
+
+pub fn sign_extend(value: u64, bits: u32) -> Option<i64> {
+    if bits == 0 || bits > 64 {
+        return None;
+    }
+    if value > mask(bits) {
+        return None;
+    }
+    let shift = 64 - bits;
+    Some(((value << shift) as i64) >> shift)
+}
+
+pub fn next_pow2(n: u64) -> Option<u64> {
+    if n <= 1 {
+        return Some(1);
+    }
+    if n > (1u64 << 63) {
+        return None;
+    }
+    let mut p: u64 = 1;
+    while p < n {
+        p <<= 1;
+    }
+    Some(p)
+}
+
+pub fn ilog2(n: u64) -> Option<u32> {
+    if n == 0 {
+        return None;
+    }
+    let mut v = n;
+    let mut r: u32 = 0;
+    while v > 1 {
+        v >>= 1;
+        r += 1;
+    }
+    Some(r)
+}
+
+pub fn ceil_log2(n: u64) -> Option<u32> {
+    let f = ilog2(n)?;
+    if n & (n - 1) == 0 {
+        Some(f)
+    } else {
+        Some(f + 1)
+    }
+}
+
+pub fn is_pow2(n: u64) -> bool {
+    n != 0 && n & (n - 1) == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn insert_then_extract() {
+        let bases: Vec<u64> = vec![0, u64::MAX, 0xDEADBEEFCAFEF00D, 0x5555555555555555];
+        let mut b = 0;
+        while b < bases.len() {
+            let mut lo: u32 = 0;
+            while lo < 64 {
+                let mut width: u32 = 1;
+                while width <= 64 - lo {
+                    let field = 0xA5A5A5A5A5A5A5A5u64 & mask(width);
+                    match insert(bases[b], lo, width, field) {
+                        Some(v) => {
+                            assert!(extract(v, lo, width) == Some(field));
+                            let outside = !(mask(width) << lo);
+                            assert!(v & outside == bases[b] & outside);
+                        }
+                        None => assert!(false),
+                    }
+                    width += 7;
+                }
+                lo += 5;
+            }
+            b += 1;
+        }
+    }
+
+    #[test]
+    fn bad_positions_return_none() {
+        assert!(extract(1, 0, 0).is_none());
+        assert!(extract(1, 64, 1).is_none());
+        assert!(extract(1, 60, 5).is_none());
+        assert!(extract(u64::MAX, 0, 64) == Some(u64::MAX));
+        assert!(insert(0, 0, 4, 16).is_none());
+        assert!(insert(0, 62, 3, 0).is_none());
+        assert!(insert(0, 0, 0, 0).is_none());
+        assert!(insert(0, 0, 64, u64::MAX) == Some(u64::MAX));
+    }
+
+    #[test]
+    fn sign_extension_round_trips() {
+        let mut bits: u32 = 1;
+        while bits <= 64 {
+            let top: i64 = if bits == 64 { i64::MAX } else { (1i64 << (bits - 1)) - 1 };
+            let bottom: i64 = if bits == 64 { i64::MIN } else { -(1i64 << (bits - 1)) };
+            let probes: Vec<i64> = vec![0, 1, -1, top, bottom, top - 1, bottom + 1];
+            let mut i = 0;
+            while i < probes.len() {
+                let v = probes[i];
+                if v >= bottom && v <= top {
+                    let enc = (v as u64) & mask(bits);
+                    assert!(sign_extend(enc, bits) == Some(v));
+                }
+                i += 1;
+            }
+            bits += 1;
+        }
+        assert!(sign_extend(0xFF, 8) == Some(-1));
+        assert!(sign_extend(0x7F, 8) == Some(127));
+        assert!(sign_extend(0x80, 8) == Some(-128));
+        assert!(sign_extend(0x100, 8).is_none());
+        assert!(sign_extend(0, 0).is_none());
+        assert!(sign_extend(0, 65).is_none());
+    }
+
+    #[test]
+    fn pow2_is_least_cover() {
+        let mut n: u64 = 0;
+        while n < 5000 {
+            match next_pow2(n) {
+                Some(p) => {
+                    assert!(is_pow2(p) && p >= n);
+                    assert!(p == 1 || p / 2 < n);
+                }
+                None => assert!(false),
+            }
+            n += 1;
+        }
+        assert!(next_pow2(1u64 << 63) == Some(1u64 << 63));
+        assert!(next_pow2((1u64 << 63) + 1).is_none());
+        assert!(next_pow2(u64::MAX).is_none());
+    }
+
+    #[test]
+    fn logs_match_loop_reference() {
+        assert!(ilog2(0).is_none() && ceil_log2(0).is_none());
+        let mut n: u64 = 1;
+        while n < 3000 {
+            let mut f: u32 = 0;
+            while (1u64 << (f + 1)) <= n {
+                f += 1;
+            }
+            assert!(ilog2(n) == Some(f));
+            let mut c: u32 = 0;
+            while (1u64 << c) < n {
+                c += 1;
+            }
+            assert!(ceil_log2(n) == Some(c));
+            n += 1;
+        }
+        assert!(ilog2(u64::MAX) == Some(63));
+        assert!(ceil_log2(u64::MAX) == Some(64));
+    }
+}

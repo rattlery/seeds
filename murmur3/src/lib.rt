@@ -1,0 +1,117 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+const C1: u32 = 0xcc9e2d51;
+const C2: u32 = 0x1b873593;
+
+pub fn murmur3_32(data: &[u8], seed: u32) -> u32 {
+    let mut h = seed;
+    let blocks = data.len() / 4;
+    let mut i: usize = 0;
+    while i < blocks {
+        let j = i * 4;
+        let mut k = (data[j] as u32)
+            | ((data[j + 1] as u32) << 8)
+            | ((data[j + 2] as u32) << 16)
+            | ((data[j + 3] as u32) << 24);
+        k = k.wrapping_mul(C1);
+        k = k.rotate_left(15);
+        k = k.wrapping_mul(C2);
+        h ^= k;
+        h = h.rotate_left(13);
+        h = h.wrapping_mul(5).wrapping_add(0xe6546b64);
+        i += 1;
+    }
+    let t = blocks * 4;
+    let rem = data.len() - t;
+    let mut k: u32 = 0;
+    if rem >= 3 {
+        k ^= (data[t + 2] as u32) << 16;
+    }
+    if rem >= 2 {
+        k ^= (data[t + 1] as u32) << 8;
+    }
+    if rem >= 1 {
+        k ^= data[t] as u32;
+        k = k.wrapping_mul(C1);
+        k = k.rotate_left(15);
+        k = k.wrapping_mul(C2);
+        h ^= k;
+    }
+    h ^= data.len() as u32;
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x85ebca6b);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0xc2b2ae35);
+    h ^= h >> 16;
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(n: usize) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < n {
+            v.push((i as u8).wrapping_mul(31).wrapping_add(17));
+            i += 1;
+        }
+        v
+    }
+
+    #[test]
+    fn known_vectors() {
+        assert!(murmur3_32(b"", 0) == 0);
+        assert!(murmur3_32(b"", 1) == 0x514e28b7);
+        assert!(murmur3_32(b"", 0xffffffff) == 0x81f16f39);
+        assert!(murmur3_32(b"test", 0) == 0xba6bd213);
+        assert!(murmur3_32(b"test", 0x9747b28c) == 0x704b81dc);
+        assert!(murmur3_32(b"Hello, world!", 0) == 0xc0363e43);
+        assert!(murmur3_32(b"Hello, world!", 0x9747b28c) == 0x24884cba);
+        assert!(murmur3_32(b"aaaa", 0x9747b28c) == 0x5a97808a);
+        assert!(murmur3_32(b"abc", 0) == 0xb3dd93fa);
+        assert!(murmur3_32(b"The quick brown fox jumps over the lazy dog", 0x9747b28c) == 0x2fa826cd);
+    }
+
+    #[test]
+    fn seed_matters() {
+        let d = sample(37);
+        assert!(murmur3_32(&d, 0) != murmur3_32(&d, 1));
+        assert!(murmur3_32(&d, 5) == murmur3_32(&d, 5));
+    }
+
+    #[test]
+    fn every_byte_matters_for_every_tail() {
+        let mut len = 1;
+        while len < 20 {
+            let d = sample(len);
+            let w = murmur3_32(&d, 42);
+            let mut i = 0;
+            while i < len {
+                let mut e = d.clone();
+                e[i] = e[i].wrapping_add(1);
+                assert!(murmur3_32(&e, 42) != w);
+                i += 1;
+            }
+            len += 1;
+        }
+    }
+
+    #[test]
+    fn lengths_differ() {
+        let d = sample(16);
+        let mut a = 0;
+        while a < 16 {
+            let mut b = a + 1;
+            while b <= 16 {
+                assert!(murmur3_32(&d[..a], 0) != murmur3_32(&d[..b], 0));
+                b += 1;
+            }
+            a += 1;
+        }
+    }
+}

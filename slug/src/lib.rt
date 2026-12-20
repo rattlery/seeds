@@ -1,0 +1,164 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+fn fold(code: u32) -> &'static str {
+    match code {
+        0xC0..=0xC5 | 0xE0..=0xE5 => "a",
+        0xC6 | 0xE6 => "ae",
+        0xC7 | 0xE7 => "c",
+        0xC8..=0xCB | 0xE8..=0xEB => "e",
+        0xCC..=0xCF | 0xEC..=0xEF => "i",
+        0xD0 | 0xF0 => "d",
+        0xD1 | 0xF1 => "n",
+        0xD2..=0xD6 | 0xD8 | 0xF2..=0xF6 | 0xF8 => "o",
+        0xD9..=0xDC | 0xF9..=0xFC => "u",
+        0xDD | 0xFD | 0xFF => "y",
+        0xDE | 0xFE => "th",
+        0xDF => "ss",
+        _ => "",
+    }
+}
+
+pub fn slugify(input: &str) -> String {
+    let mut out: Vec<u8> = Vec::new();
+    let mut pending = false;
+    for ch in input.chars() {
+        let code = ch as u32;
+        let mut piece: Vec<u8> = Vec::new();
+        if code >= 0x61 && code <= 0x7A {
+            piece.push(code as u8);
+        } else if code >= 0x41 && code <= 0x5A {
+            piece.push((code as u8) + 32);
+        } else if code >= 0x30 && code <= 0x39 {
+            piece.push(code as u8);
+        } else {
+            let f = fold(code).as_bytes();
+            let mut k: usize = 0;
+            while k < f.len() {
+                piece.push(f[k]);
+                k += 1;
+            }
+        }
+        if piece.is_empty() {
+            pending = true;
+        } else {
+            if pending && !out.is_empty() {
+                out.push(b'-');
+            }
+            pending = false;
+            let mut k: usize = 0;
+            while k < piece.len() {
+                out.push(piece[k]);
+                k += 1;
+            }
+        }
+    }
+    match String::from_utf8(out) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+pub fn slugify_max(input: &str, max: usize) -> String {
+    let full = slugify(input);
+    if full.len() <= max {
+        return full;
+    }
+    let b = full.as_bytes();
+    let mut cut = max;
+    if b[max] != b'-' {
+        let mut k = max;
+        while k > 0 && b[k - 1] != b'-' {
+            k -= 1;
+        }
+        if k > 1 {
+            cut = k - 1;
+        }
+    }
+    while cut > 0 && b[cut - 1] == b'-' {
+        cut -= 1;
+    }
+    match String::from_utf8(b[..cut].to_vec()) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn titles() -> Vec<&'static str> {
+        vec![
+            "Hello, World!", "  leading and trailing  ", "Caf\u{e9} au Lait: 100% Good!", "Stra\u{df}e", "\u{c6}sop's Fables",
+            "a--b__c  d", "---", "", "UPPER lower 123", "emoji \u{1F600} gone", "\u{20AC}9.99", "\u{d1}and\u{fa} \u{d8}re",
+            "tab\tand\nnewline", "\u{de}orn", "x", "-x-", "already-a-slug",
+        ]
+    }
+
+    fn well_formed(s: &str) -> bool {
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            let c = b[i];
+            let ok = (c >= b'a' && c <= b'z') || (c >= b'0' && c <= b'9') || c == b'-';
+            if !ok {
+                return false;
+            }
+            if c == b'-' && (i == 0 || i == b.len() - 1 || b[i - 1] == b'-') {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
+    #[test]
+    fn known_slugs() {
+        assert!(slugify("Hello, World!") == "hello-world");
+        assert!(slugify("Caf\u{e9} au Lait: 100% Good!") == "cafe-au-lait-100-good");
+        assert!(slugify("Stra\u{df}e") == "strasse");
+        assert!(slugify("\u{c6}sop's Fables") == "aesop-s-fables");
+        assert!(slugify("\u{d1}and\u{fa} \u{d8}re") == "nandu-ore");
+        assert!(slugify("\u{de}orn") == "thorn");
+        assert!(slugify("---") == "");
+        assert!(slugify("") == "");
+        assert!(slugify("\u{20AC}9.99") == "9-99");
+    }
+
+    #[test]
+    fn output_is_well_formed_and_idempotent() {
+        let all = titles();
+        let mut i = 0;
+        while i < all.len() {
+            let s = slugify(all[i]);
+            assert!(well_formed(&s));
+            assert!(slugify(&s) == s);
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn max_length() {
+        assert!(slugify_max("one two three", 7) == "one-two");
+        assert!(slugify_max("one two three", 8) == "one-two");
+        assert!(slugify_max("one two three", 13) == "one-two-three");
+        assert!(slugify_max("one two three", 100) == "one-two-three");
+        assert!(slugify_max("one two three", 3) == "one");
+        assert!(slugify_max("abcdefghij", 4) == "abcd");
+        assert!(slugify_max("one two three", 0) == "");
+        let all = titles();
+        let mut i = 0;
+        while i < all.len() {
+            let mut m = 0;
+            while m < 20 {
+                let s = slugify_max(all[i], m);
+                assert!(s.len() <= m && well_formed(&s));
+                m += 1;
+            }
+            i += 1;
+        }
+    }
+}

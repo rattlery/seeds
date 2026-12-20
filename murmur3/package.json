@@ -1,0 +1,1 @@
+{"name":"rattlery/murmur3","version":"0.1.0","description":"MurmurHash3 32-bit (x86) with a seed, for hash tables, sharding and bloom filters.","license":"Apache-2.0","deps":[]}

@@ -1,0 +1,150 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+const OFFSET_32: u32 = 0x811c9dc5;
+const PRIME_32: u32 = 0x01000193;
+const OFFSET_64: u64 = 0xcbf29ce484222325;
+const PRIME_64: u64 = 0x00000100000001b3;
+
+pub struct Fnv1a32 {
+    state: u32,
+}
+
+pub struct Fnv1a64 {
+    state: u64,
+}
+
+impl Fnv1a32 {
+    pub fn new() -> Fnv1a32 {
+        Fnv1a32 { state: OFFSET_32 }
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        let mut i: usize = 0;
+        while i < data.len() {
+            self.state = (self.state ^ data[i] as u32).wrapping_mul(PRIME_32);
+            i += 1;
+        }
+    }
+
+    pub fn finish(&self) -> u32 {
+        self.state
+    }
+}
+
+impl Fnv1a64 {
+    pub fn new() -> Fnv1a64 {
+        Fnv1a64 { state: OFFSET_64 }
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        let mut i: usize = 0;
+        while i < data.len() {
+            self.state = (self.state ^ data[i] as u64).wrapping_mul(PRIME_64);
+            i += 1;
+        }
+    }
+
+    pub fn finish(&self) -> u64 {
+        self.state
+    }
+}
+
+pub fn fnv1a_32(data: &[u8]) -> u32 {
+    let mut h = Fnv1a32::new();
+    h.update(data);
+    h.finish()
+}
+
+pub fn fnv1a_64(data: &[u8]) -> u64 {
+    let mut h = Fnv1a64::new();
+    h.update(data);
+    h.finish()
+}
+
+pub fn fnv1_32(data: &[u8]) -> u32 {
+    let mut h = OFFSET_32;
+    let mut i: usize = 0;
+    while i < data.len() {
+        h = h.wrapping_mul(PRIME_32) ^ data[i] as u32;
+        i += 1;
+    }
+    h
+}
+
+pub fn fnv1_64(data: &[u8]) -> u64 {
+    let mut h = OFFSET_64;
+    let mut i: usize = 0;
+    while i < data.len() {
+        h = h.wrapping_mul(PRIME_64) ^ data[i] as u64;
+        i += 1;
+    }
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(n: usize) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i: usize = 0;
+        while i < n {
+            v.push((i as u8).wrapping_mul(29).wrapping_add(11));
+            i += 1;
+        }
+        v
+    }
+
+    #[test]
+    fn known_vectors() {
+        assert!(fnv1a_32(b"") == 0x811c9dc5);
+        assert!(fnv1a_32(b"a") == 0xe40c292c);
+        assert!(fnv1a_32(b"foobar") == 0xbf9cf968);
+        assert!(fnv1a_64(b"") == 0xcbf29ce484222325);
+        assert!(fnv1a_64(b"a") == 0xaf63dc4c8601ec8c);
+        assert!(fnv1a_64(b"foobar") == 0x85944171f73967e8);
+        assert!(fnv1_32(b"") == 0x811c9dc5);
+        assert!(fnv1_32(b"a") == 0x050c5d7e);
+        assert!(fnv1_32(b"foobar") == 0x31f0b262);
+        assert!(fnv1_64(b"") == 0xcbf29ce484222325);
+        assert!(fnv1_64(b"a") == 0xaf63bd4c8601b7be);
+        assert!(fnv1_64(b"foobar") == 0x340d8765a4dda9c2);
+    }
+
+    #[test]
+    fn every_split_matches_one_shot() {
+        let data = sample(100);
+        let w32 = fnv1a_32(&data);
+        let w64 = fnv1a_64(&data);
+        let mut s = 0;
+        while s <= data.len() {
+            let mut a = Fnv1a32::new();
+            a.update(&data[..s]);
+            a.update(&data[s..]);
+            assert!(a.finish() == w32);
+            let mut b = Fnv1a64::new();
+            b.update(&data[..s]);
+            b.update(&data[s..]);
+            assert!(b.finish() == w64);
+            s += 1;
+        }
+    }
+
+    #[test]
+    fn variants_differ_and_bytes_matter() {
+        let data = sample(40);
+        assert!(fnv1_32(&data) != fnv1a_32(&data));
+        assert!(fnv1_64(&data) != fnv1a_64(&data));
+        let w = fnv1a_64(&data);
+        let mut i = 0;
+        while i < data.len() {
+            let mut d = data.clone();
+            d[i] = d[i].wrapping_add(1);
+            assert!(fnv1a_64(&d) != w);
+            i += 1;
+        }
+    }
+}

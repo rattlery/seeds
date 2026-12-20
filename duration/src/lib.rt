@@ -1,0 +1,199 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum ParseError {
+    Empty,
+    BadNumber,
+    BadUnit,
+    OutOfOrder,
+    Overflow,
+}
+
+const UNITS: [(&str, u64); 6] = [
+    ("w", 604_800_000),
+    ("d", 86_400_000),
+    ("h", 3_600_000),
+    ("m", 60_000),
+    ("s", 1_000),
+    ("ms", 1),
+];
+
+fn unit_at(b: &[u8], i: usize) -> Option<(usize, usize)> {
+    let mut u: usize = 0;
+    while u < UNITS.len() {
+        let name = UNITS[u].0.as_bytes();
+        if i + name.len() <= b.len() {
+            let mut same = true;
+            let mut k: usize = 0;
+            while k < name.len() {
+                if b[i + k] != name[k] {
+                    same = false;
+                }
+                k += 1;
+            }
+            let longer = u == 3 && i + 1 < b.len() && b[i + 1] == b's';
+            if same && !longer {
+                return Some((u, name.len()));
+            }
+        }
+        u += 1;
+    }
+    None
+}
+
+pub fn parse(input: &str) -> Result<u64, ParseError> {
+    let b = input.as_bytes();
+    if b.is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let mut total: u64 = 0;
+    let mut i: usize = 0;
+    let mut last: usize = 0;
+    let mut seen_any = false;
+    while i < b.len() {
+        let start = i;
+        let mut n: u64 = 0;
+        while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
+            n = match n.checked_mul(10) {
+                Some(v) => match v.checked_add((b[i] - b'0') as u64) {
+                    Some(w) => w,
+                    None => return Err(ParseError::Overflow),
+                },
+                None => return Err(ParseError::Overflow),
+            };
+            i += 1;
+        }
+        if i == start {
+            return Err(ParseError::BadNumber);
+        }
+        let (u, len) = match unit_at(b, i) {
+            Some(r) => r,
+            None => return Err(ParseError::BadUnit),
+        };
+        if seen_any && u <= last {
+            return Err(ParseError::OutOfOrder);
+        }
+        let part = match n.checked_mul(UNITS[u].1) {
+            Some(v) => v,
+            None => return Err(ParseError::Overflow),
+        };
+        total = match total.checked_add(part) {
+            Some(v) => v,
+            None => return Err(ParseError::Overflow),
+        };
+        seen_any = true;
+        last = u;
+        i += len;
+    }
+    Ok(total)
+}
+
+pub fn format(ms: u64) -> String {
+    if ms == 0 {
+        return String::from("0s");
+    }
+    let mut rest = ms;
+    let mut out = String::new();
+    let mut u: usize = 0;
+    while u < UNITS.len() {
+        let size = UNITS[u].1;
+        let count = rest / size;
+        if count > 0 {
+            out.push_str(count.to_string().as_str());
+            out.push_str(UNITS[u].0);
+            rest -= count * size;
+        }
+        u += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(s: &str) -> Option<u64> {
+        match parse(s) {
+            Ok(v) => Some(v),
+            Err(_) => None,
+        }
+    }
+
+    #[test]
+    fn known_values() {
+        assert!(p("1h30m15s") == Some(5_415_000));
+        assert!(p("250ms") == Some(250));
+        assert!(p("2w") == Some(1_209_600_000));
+        assert!(p("1d12h") == Some(129_600_000));
+        assert!(p("90m") == Some(5_400_000));
+        assert!(p("1m1s1ms") == Some(61_001));
+        assert!(p("0s") == Some(0));
+        assert!(format(0) == "0s");
+        assert!(format(5_415_000) == "1h30m15s");
+        assert!(format(61_001) == "1m1s1ms");
+        assert!(format(999) == "999ms");
+        assert!(format(1_000) == "1s");
+    }
+
+    #[test]
+    fn round_trip() {
+        let mut ms: u64 = 0;
+        while ms < 5_000_000_000_000 {
+            assert!(p(format(ms).as_str()) == Some(ms));
+            ms = ms * 7 + 13;
+        }
+        assert!(p(format(u64::MAX).as_str()) == Some(u64::MAX));
+        assert!(p(format(u64::MAX - 1).as_str()) == Some(u64::MAX - 1));
+        let mut k: u64 = 0;
+        while k < 3000 {
+            assert!(p(format(k).as_str()) == Some(k));
+            k += 1;
+        }
+    }
+
+    #[test]
+    fn format_is_canonical() {
+        let mut ms: u64 = 1;
+        while ms < 10_000_000_000 {
+            let s = format(ms);
+            assert!(format(match parse(&s) {
+                Ok(v) => v,
+                Err(_) => 0,
+            }) == s);
+            let b = s.as_bytes();
+            let mut i = 0;
+            while i < b.len() {
+                if b[i] == b'0' {
+                    assert!(i > 0 && b[i - 1] >= b'0' && b[i - 1] <= b'9');
+                }
+                i += 1;
+            }
+            ms = ms * 3 + 1;
+        }
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert!(matches!(parse(""), Err(ParseError::Empty)));
+        assert!(matches!(parse("h"), Err(ParseError::BadNumber)));
+        assert!(matches!(parse("1h x"), Err(ParseError::BadNumber)));
+        assert!(matches!(parse("5"), Err(ParseError::BadUnit)));
+        assert!(matches!(parse("5x"), Err(ParseError::BadUnit)));
+        assert!(matches!(parse("1h2"), Err(ParseError::BadUnit)));
+        assert!(matches!(parse("30m1h"), Err(ParseError::OutOfOrder)));
+        assert!(matches!(parse("1h1h"), Err(ParseError::OutOfOrder)));
+        assert!(matches!(parse("1s1m"), Err(ParseError::OutOfOrder)));
+        assert!(matches!(parse("-1s"), Err(ParseError::BadNumber)));
+        assert!(matches!(parse("1.5s"), Err(ParseError::BadUnit)));
+    }
+
+    #[test]
+    fn rejects_overflow() {
+        assert!(matches!(parse("18446744073709551616ms"), Err(ParseError::Overflow)));
+        assert!(matches!(parse("99999999999999999w"), Err(ParseError::Overflow)));
+        assert!(matches!(parse("18446744073709551615ms1"), Err(ParseError::BadUnit)));
+        assert!(p("18446744073709551615ms") == Some(u64::MAX));
+    }
+}

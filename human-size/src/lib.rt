@@ -1,0 +1,258 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum ParseError {
+    Empty,
+    BadNumber,
+    BadUnit,
+    Overflow,
+}
+
+const BIN: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+const DEC: [&str; 7] = ["B", "kB", "MB", "GB", "TB", "PB", "EB"];
+
+fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String {
+    let mut unit: usize = 0;
+    let mut scale: u64 = 1;
+    while unit < 6 && n / scale >= base {
+        scale *= base;
+        unit += 1;
+    }
+    let whole = n / scale;
+    let tenth = (n % scale) * 10 / scale;
+    let mut out = whole.to_string();
+    if unit > 0 && tenth > 0 {
+        out.push('.');
+        out.push_str(tenth.to_string().as_str());
+    }
+    out.push(' ');
+    out.push_str(units[unit]);
+    out
+}
+
+pub fn format_binary(n: u64) -> String {
+    format_with(n, 1024, &BIN)
+}
+
+pub fn format_decimal(n: u64) -> String {
+    format_with(n, 1000, &DEC)
+}
+
+fn multiplier(unit: &[u8]) -> Option<u128> {
+    let mut lower: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < unit.len() {
+        let c = unit[i];
+        lower.push(if c >= b'A' && c <= b'Z' { c + 32 } else { c });
+        i += 1;
+    }
+    let s = match String::from_utf8(lower) {
+        Ok(s) => s,
+        Err(_) => return None,
+    };
+    let (power, binary) = match s.as_str() {
+        "" | "b" => (0u32, true),
+        "k" | "kib" => (1, true),
+        "m" | "mib" => (2, true),
+        "g" | "gib" => (3, true),
+        "t" | "tib" => (4, true),
+        "p" | "pib" => (5, true),
+        "e" | "eib" => (6, true),
+        "kb" => (1, false),
+        "mb" => (2, false),
+        "gb" => (3, false),
+        "tb" => (4, false),
+        "pb" => (5, false),
+        "eb" => (6, false),
+        _ => return None,
+    };
+    let base: u128 = if binary { 1024 } else { 1000 };
+    let mut m: u128 = 1;
+    let mut k: u32 = 0;
+    while k < power {
+        m *= base;
+        k += 1;
+    }
+    Some(m)
+}
+
+pub fn parse(input: &str) -> Result<u64, ParseError> {
+    let b = input.as_bytes();
+    let mut i: usize = 0;
+    while i < b.len() && b[i] == b' ' {
+        i += 1;
+    }
+    if i == b.len() {
+        return Err(ParseError::Empty);
+    }
+    let mut whole: u128 = 0;
+    let start = i;
+    while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
+        whole = whole * 10 + (b[i] - b'0') as u128;
+        if whole > u64::MAX as u128 {
+            return Err(ParseError::Overflow);
+        }
+        i += 1;
+    }
+    if i == start {
+        return Err(ParseError::BadNumber);
+    }
+    let mut frac: u128 = 0;
+    let mut scale: u128 = 1;
+    if i < b.len() && b[i] == b'.' {
+        i += 1;
+        let fstart = i;
+        while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
+            if scale < 1_000_000_000_000_000_000 {
+                frac = frac * 10 + (b[i] - b'0') as u128;
+                scale *= 10;
+            }
+            i += 1;
+        }
+        if i == fstart {
+            return Err(ParseError::BadNumber);
+        }
+    }
+    while i < b.len() && b[i] == b' ' {
+        i += 1;
+    }
+    let mut end = b.len();
+    while end > i && b[end - 1] == b' ' {
+        end -= 1;
+    }
+    let mult = match multiplier(&b[i..end]) {
+        Some(m) => m,
+        None => return Err(ParseError::BadUnit),
+    };
+    let total = whole * mult + frac * mult / scale;
+    if total > u64::MAX as u128 {
+        return Err(ParseError::Overflow);
+    }
+    Ok(total as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(s: &str) -> Option<u64> {
+        match parse(s) {
+            Ok(v) => Some(v),
+            Err(_) => None,
+        }
+    }
+
+    fn is_err(s: &str, want: u8) -> bool {
+        match parse(s) {
+            Ok(_) => false,
+            Err(ParseError::Empty) => want == 0,
+            Err(ParseError::BadNumber) => want == 1,
+            Err(ParseError::BadUnit) => want == 2,
+            Err(ParseError::Overflow) => want == 3,
+        }
+    }
+
+    #[test]
+    fn formats() {
+        assert!(format_binary(0) == "0 B");
+        assert!(format_binary(1023) == "1023 B");
+        assert!(format_binary(1024) == "1 KiB");
+        assert!(format_binary(1536) == "1.5 KiB");
+        assert!(format_binary(1048576) == "1 MiB");
+        assert!(format_decimal(999) == "999 B");
+        assert!(format_decimal(1000) == "1 kB");
+        assert!(format_decimal(1500) == "1.5 kB");
+        assert!(format_decimal(2500000) == "2.5 MB");
+        assert!(format_binary(u64::MAX) == "15.9 EiB");
+        assert!(format_decimal(u64::MAX) == "18.4 EB");
+    }
+
+    #[test]
+    fn largest_unit_for_every_power() {
+        let names = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+        let mut scale: u64 = 1;
+        let mut k = 0;
+        while k < 7 {
+            let s = format_binary(scale);
+            let mut want = String::from("1 ");
+            want.push_str(names[k]);
+            assert!(s == want);
+            if k < 6 {
+                scale *= 1024;
+            }
+            k += 1;
+        }
+    }
+
+    #[test]
+    fn parse_of_format_whole_multiples_is_exact() {
+        let mut scale_b: u64 = 1;
+        let mut scale_d: u64 = 1;
+        let mut k = 0;
+        while k < 7 {
+            let mut m: u64 = 1;
+            while m < 1000 {
+                if scale_b.checked_mul(m).is_some() {
+                    let n = scale_b * m;
+                    assert!(p(format_binary(n).as_str()) == Some(n));
+                }
+                if scale_d.checked_mul(m).is_some() {
+                    let n = scale_d * m;
+                    assert!(p(format_decimal(n).as_str()) == Some(n));
+                }
+                m += 37;
+            }
+            if k < 6 {
+                scale_b *= 1024;
+                scale_d *= 1000;
+            }
+            k += 1;
+        }
+    }
+
+    #[test]
+    fn rounding_error_is_small() {
+        let mut n: u64 = 1;
+        while n < 4000000000000 {
+            let f = p(format_binary(n).as_str());
+            let d = p(format_decimal(n).as_str());
+            match (f, d) {
+                (Some(fv), Some(dv)) => {
+                    assert!(fv <= n && dv <= n);
+                    assert!(n - fv <= n / 10 + 1 && n - dv <= n / 10 + 1);
+                }
+                _ => assert!(false),
+            }
+            n = n * 3 + 7;
+        }
+    }
+
+    #[test]
+    fn parses_forms() {
+        assert!(p("1536") == Some(1536));
+        assert!(p("1536 B") == Some(1536));
+        assert!(p("1.5KiB") == Some(1536));
+        assert!(p("  2 mib  ") == Some(2097152));
+        assert!(p("2 MB") == Some(2000000));
+        assert!(p("2 M") == Some(2097152));
+        assert!(p("0.5 kB") == Some(500));
+        assert!(p("1.000000000000000000001 B") == Some(1));
+        assert!(p("18446744073709551615") == Some(u64::MAX));
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert!(is_err("", 0));
+        assert!(is_err("   ", 0));
+        assert!(is_err("abc", 1));
+        assert!(is_err(".5 KB", 1));
+        assert!(is_err("1. KB", 1));
+        assert!(is_err("1 XB", 2));
+        assert!(is_err("1 K B", 2));
+        assert!(is_err("18446744073709551616", 3));
+        assert!(is_err("17 EiB", 3));
+        assert!(is_err("20 EB", 3));
+    }
+}
