@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `rounds_left`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `padding_len`, each with contracts the build proves.

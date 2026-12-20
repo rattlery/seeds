@@ -384,3 +384,10 @@ pub fn variant_bits(b8: u8) -> u8
 {
     b8 / 64
 }
+
+pub fn with_version(b6: u8, v: u8) -> u8
+    requires { v ≤ 15 }
+    ensures { v ≤ result / 16 → result / 16 ≤ v }
+{
+    b6 % 16 + v * 16
+}

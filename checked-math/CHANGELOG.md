@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `clamp_u64`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `abs_diff_u64`, each with contracts the build proves.

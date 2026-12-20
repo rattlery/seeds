@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `join_nibbles`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `nibble_char`, each with contracts the build proves.

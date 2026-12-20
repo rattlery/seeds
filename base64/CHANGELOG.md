@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `padding_for`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `decoded_max`, each with contracts the build proves.

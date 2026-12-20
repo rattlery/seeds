@@ -342,3 +342,9 @@ pub fn decoded_max(n: u64) -> u64
 {
     n / 4 * 3
 }
+
+pub fn padding_for(n: u64) -> u64
+    ensures { result ≤ 2 }
+{
+    (3 - n % 3) % 3
+}

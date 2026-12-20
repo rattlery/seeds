@@ -315,3 +315,11 @@ pub fn padding_len(n: u64) -> u64
 {
     (64 - (n + 9) % 64) % 64
 }
+
+pub fn rounds_left(i: u64) -> u64
+    requires { i ≤ 64 }
+    ensures rounds_le { result ≤ 64 }
+    ensures rounds_sum { i + result ≡ 64 }
+{
+    64 - i
+}

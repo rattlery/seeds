@@ -324,3 +324,11 @@ pub fn clamp_index(i: usize, len: usize) -> usize
 {
     if i > len { len } else { i }
 }
+
+pub fn upper_mid(lo: usize, hi: usize) -> usize
+    requires { lo < hi }
+    ensures upper_gt_lo { lo < result }
+    ensures upper_le_hi { result ≤ hi }
+{
+    lo + (hi - lo + 1) / 2
+}

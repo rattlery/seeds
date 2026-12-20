@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Adds `is_printable`, each with contracts the build proves.
+
 ## 0.2.0
 
 - Adds `digit_value`, each with contracts the build proves.

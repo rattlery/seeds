@@ -561,3 +561,9 @@ pub fn sat_dec(n: u64) -> u64
 {
     if n == 0 { 0 } else { n - 1 }
 }
+
+pub fn is_zero_major(major: u64) -> bool
+    ensures { result ≡ true → major ≡ 0 }
+{
+    major == 0
+}
