@@ -9,10 +9,10 @@
 <p align="center">
   <a href="https://github.com/rattlery/seeds/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/seeds/gate.yml?branch=main&style=flat&label=CI"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat"></a>
-  <a href="https://rattlery.com"><img alt="rattlery.com" src="https://img.shields.io/badge/rattlery.com-open-15231D?style=flat"></a>
+  <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-The first packages on [Rattlery](https://rattlery.com), written in Rattle and proved by its compiler. A GitHub Actions workflow builds each one, then publishes it with the run's own identity and no secret. Nothing is built on the hub.
+The first packages on [Rattlery](https://rattlery.dev), written in Rattle and proved by its compiler. Each one is built and proved in GitHub Actions and published with the run's own identity. The hub's checker then re-proves every new version on its own builders and logs the verdict.
 
 | Package | What it does |
 | --- | --- |
@@ -35,6 +35,6 @@ rtly add rattlery/semver
 
 Publish with the `seeds` workflow (Actions, Run workflow). `tools/mkpkg` packs one package into a canonical archive.
 
-[Why Rattlery](https://rattlery.com/why) · [Install rtly](https://rattlery.com/install)
+[Why Rattlery](https://rattlery.dev/why) · [Install rtly](https://rattlery.dev/install)
 
 Licensed under Apache-2.0.

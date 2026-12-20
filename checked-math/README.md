@@ -19,11 +19,7 @@ Each function comes in `u64`, `u32` and `usize` forms, named with a suffix such 
 
 ## What is checked
 
-Proved by the Rattle build:
-
-- Memory safe.
-- No undefined behaviour.
-- Both in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
 Tested, not proved:
 

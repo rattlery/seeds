@@ -25,11 +25,7 @@ fn main() {
 
 ## What is checked
 
-Proved by the Rattle build:
-
-- Memory safe.
-- No undefined behaviour.
-- Both hold in the Rust dialect, where overflow, bad index and division by zero panic.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
 Tested, not proved:
 
