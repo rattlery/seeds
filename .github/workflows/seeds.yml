@@ -74,7 +74,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/stage"
           go run . -dir "../../$PKG" -toolchain "sha256:$BUNDLE_SHA256" -out "$RUNNER_TEMP/stage"
 
-      - uses: rattlery/action@9ea081948bb6c47b913a8555608e8882e5239b3d # main
+      - uses: rattlery/action@7cacfbd8cffea135ab500066a3b0d8031b29d70f # main
         with:
           publish: true
           path: seeds/${{ matrix.pkg }}
