@@ -1,0 +1,34 @@
+# semver
+
+Semantic Versioning 2.0.0: strict parse, ordering, bumps and simple requirement matching.
+
+```
+rtly add rattlery/semver
+```
+
+```rust
+use semver::{compare, parse, parse_req};
+
+let v = parse("1.4.2-rc.1").unwrap_or_else(|_| panic!());
+let req = parse_req("^1.2.0");
+let next = v.bump_minor();
+let order = compare(&v, &v);
+```
+
+## What is checked
+
+Proved by the Rattle build:
+
+- Memory safe.
+- No undefined behaviour, in the Rust dialect.
+
+Tested, not proved:
+
+- Strict parse accepts exactly the SemVer 2.0.0 grammar.
+- To_string round trips parse.
+- Ordering follows spec section 11.
+- Build metadata is ignored in ordering.
+- Bumps reset lower parts and never overflow.
+- Caret, tilde and exact requirement matching.
+
+Licence: Apache-2.0.

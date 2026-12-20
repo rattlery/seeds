@@ -1,0 +1,15 @@
+# Copyright 2026 Rattlery contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "utf8",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "utf8_test",
+    size = "small",
+    crate = ":utf8",
+)

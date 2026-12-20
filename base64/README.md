@@ -1,0 +1,39 @@
+# base64
+
+RFC 4648 base64 and base64url, padded and unpadded, with strict decoding.
+
+```
+rtly add rattlery/base64
+```
+
+```rust
+use base64::{decode, encode};
+
+let text = encode(b"foobar");
+assert!(text == "Zm9vYmFy");
+match decode(&text) {
+    Ok(bytes) => assert!(bytes.len() == 6),
+    Err(_) => {}
+}
+
+// Also: encode_nopad, encode_url, encode_url_nopad and the matching decode_* functions.
+```
+
+## What is checked
+
+Proved by the Rattle build:
+
+- Memory safe.
+- No undefined behaviour.
+- Both hold in the Rust dialect, where overflow, bad index and division by zero panic.
+
+Tested, not proved:
+
+- encode then decode returns the input
+- output matches the RFC 4648 test vectors
+- padded and unpadded output lengths
+- standard and URL alphabets are kept apart
+- decode rejects bad bytes, lengths and padding
+- decode rejects non-zero trailing bits
+
+Licence: Apache-2.0.

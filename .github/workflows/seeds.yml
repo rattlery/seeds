@@ -1,0 +1,80 @@
+name: seeds
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: seeds-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUNDLE_URL: https://github.com/apenugon/maraca/releases/download/v0.1.0/rattle-0.1.0-x86_64-linux.tar.zst
+  BUNDLE_SHA256: 3a69602cbbcfee15125c1b9cb9fac5641c5845fc4d87d48b7c32155366984bc9
+  RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+  ANTT_SHA256: 20cb0cffff5163c22fb652d29a49a4306a63583df6b33dbff1838390c365dabe
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.pkg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write # keyless publish identity for rtly
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [base64, hex, utf8, ascii, semver, uuid, sha256, crc32, json, sorted-map, checked-math, ring-buffer]
+    env:
+      PKG: ${{ matrix.pkg }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: seeds
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rattlery/core
+          path: seeds/tools/core
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: seeds/tools/mkpkg/go.mod
+          cache: false
+
+      - name: Download the toolchain bundle and check it
+        run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/rattle-0.1.0.tar.zst"
+          curl -fsSL --retry 3 -o "$f" "$BUNDLE_URL"
+          echo "$BUNDLE_SHA256  $f" | sha256sum -c -
+          mkdir -p rattle-src/rattle
+          tar --zstd -xf "$f" -C rattle-src/rattle
+          rm -f "$f"
+          echo "$RATTLE_SHA256  rattle-src/rattle/build/rattle" | sha256sum -c -
+          echo "$ANTT_SHA256  rattle-src/rattle/build/cargo/release/antt" | sha256sum -c -
+          : > rattle-src/rattle/user.bazelrc
+          mkdir -p "$HOME/.rattle/bin"
+          ln -sf "$PWD/rattle-src/rattle/build/cargo/release/antt" "$HOME/.rattle/bin/antt"
+          echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
+
+      - name: Build and prove
+        working-directory: seeds
+        run: |
+          set -euo pipefail
+          c=$(echo "$PKG" | tr - _)
+          bazel build --define checked=take "//$PKG:$c"
+          bazel test --define checked=take "//$PKG:${c}_test"
+
+      - name: Write the manifest
+        working-directory: seeds/tools/mkpkg
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage"
+          go run . -dir "../../$PKG" -toolchain "sha256:$BUNDLE_SHA256" -out "$RUNNER_TEMP/stage"
+
+      - uses: rattlery/action@9ea081948bb6c47b913a8555608e8882e5239b3d # main
+        with:
+          publish: true
+          path: seeds/${{ matrix.pkg }}

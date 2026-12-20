@@ -1,0 +1,1 @@
+{"name":"rattlery/sorted-map","version":"0.1.0","description":"Sorted map backed by a sorted vector with binary search","license":"Apache-2.0","deps":[]}
