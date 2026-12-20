@@ -1,1 +1,1 @@
-{"name":"rattlery/union-find","version":"0.1.0","description":"Disjoint-set union with path compression and union by size.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/union-find","version":"0.1.1","description":"Disjoint-set union with path compression and union by size.","license":"Apache-2.0","deps":[]}

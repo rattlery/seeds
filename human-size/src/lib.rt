@@ -256,3 +256,16 @@ mod tests {
         assert!(is_err("20 EB", 3));
     }
 }
+
+pub fn kib_to_bytes(n: u64) -> u64
+    requires { n ≤ 1125899906842623 }
+    ensures { result ≡ n * 1024 }
+{
+    n * 1024
+}
+
+pub fn whole_kib(n: u64) -> u64
+    ensures { result ≤ n }
+{
+    n / 1024
+}

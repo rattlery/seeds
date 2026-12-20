@@ -148,3 +148,15 @@ mod tests {
         }
     }
 }
+
+pub fn low_lane(x: u64) -> u64
+    ensures { result ≤ 4294967295 }
+{
+    x % 4294967296
+}
+
+pub fn step_ok(i: usize, n: usize) -> bool
+    ensures { result ≡ true → i < n }
+{
+    i < n
+}

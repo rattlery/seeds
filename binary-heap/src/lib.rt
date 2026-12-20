@@ -168,3 +168,17 @@ mod tests {
         assert!(h.pop() == Some((2, String::from("b"))));
     }
 }
+
+pub fn parent_index(i: usize) -> usize
+    requires { 0 < i }
+    ensures { result < i }
+{
+    (i - 1) / 2
+}
+
+pub fn left_child(i: usize) -> usize
+    requires { i ≤ 1152921504606846975 }
+    ensures { i < result }
+{
+    2 * i + 1
+}

@@ -200,3 +200,15 @@ mod tests {
         assert!(cidr_contains(net, 33, net).is_none());
     }
 }
+
+pub fn octet_ok(v: u32) -> bool
+    ensures { result ≡ true → v ≤ 255 }
+{
+    v <= 255
+}
+
+pub fn join_octets(a: u8, b: u8, c: u8, d: u8) -> u32
+    ensures { result ≤ 4294967295 }
+{
+    (a as u32) * 16777216 + (b as u32) * 65536 + (c as u32) * 256 + (d as u32)
+}
