@@ -1,7 +1,0 @@
-#![dialect(Rust)]
-
-pub fn min_u64(a: u64, b: u64) -> u64
-    ensures { result ≤ a }
-{
-    if a < b { a } else { b }
-}

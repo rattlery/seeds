@@ -401,3 +401,10 @@ mod tests {
         assert!(count(s) == 4);
     }
 }
+
+pub fn is_continuation(b: u8) -> bool
+    ensures cont_lo { result ≡ true → 128 ≤ b }
+    ensures cont_hi { result ≡ true → b ≤ 191 }
+{
+    b >= 128 && b <= 191
+}

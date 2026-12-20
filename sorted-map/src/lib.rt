@@ -310,3 +310,11 @@ mod tests {
         assert!(it.next().is_none());
     }
 }
+
+pub fn midpoint(lo: usize, hi: usize) -> usize
+    requires { lo ≤ hi }
+    ensures mid_ge_lo { lo ≤ result }
+    ensures mid_le_hi { result ≤ hi }
+{
+    lo + (hi - lo) / 2
+}

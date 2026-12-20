@@ -226,3 +226,22 @@ mod tests {
         assert!(matches!(decode("0@"), Err(DecodeError::InvalidByte)));
     }
 }
+
+pub fn high_nibble(b: u8) -> u8
+    ensures { result ≤ 15 }
+{
+    b / 16
+}
+
+pub fn low_nibble(b: u8) -> u8
+    ensures { result ≤ 15 }
+{
+    b % 16
+}
+
+pub fn encoded_len(n: u64) -> u64
+    requires { n ≤ 4611686018427387903 }
+    ensures { result ≡ n * 2 }
+{
+    n * 2
+}

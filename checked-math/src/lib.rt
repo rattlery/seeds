@@ -324,3 +324,30 @@ mod tests {
         }
     }
 }
+
+pub fn sat_add_u64(a: u64, b: u64) -> u64
+    ensures sat_add_ge_a { a ≤ result }
+    ensures sat_add_ge_b { b ≤ result }
+{
+    if a > 18446744073709551615 - b { 18446744073709551615 } else { a + b }
+}
+
+pub fn sat_sub_u64(a: u64, b: u64) -> u64
+    ensures sat_sub_le_a { result ≤ a }
+{
+    if a > b { a - b } else { 0 }
+}
+
+pub fn min_u64(a: u64, b: u64) -> u64
+    ensures min_le_a { result ≤ a }
+    ensures min_le_b { result ≤ b }
+{
+    if a < b { a } else { b }
+}
+
+pub fn max_u64(a: u64, b: u64) -> u64
+    ensures max_ge_a { a ≤ result }
+    ensures max_ge_b { b ≤ result }
+{
+    if a > b { a } else { b }
+}

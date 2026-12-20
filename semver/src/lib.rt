@@ -549,3 +549,9 @@ mod tests {
         assert!(parse_req("^^1.0.0").is_err());
     }
 }
+
+pub fn sat_inc(n: u64) -> u64
+    ensures { n ≤ result }
+{
+    if n == 18446744073709551615 { n } else { n + 1 }
+}

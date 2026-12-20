@@ -372,3 +372,9 @@ mod tests {
         assert!(Uuid::max().timestamp_ms().is_none());
     }
 }
+
+pub fn version_nibble(b6: u8) -> u8
+    ensures { result ≤ 15 }
+{
+    b6 / 16
+}
