@@ -1,0 +1,170 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub struct MinHeap<T> {
+    data: Vec<T>,
+}
+
+impl<T: Ord> MinHeap<T> {
+    pub fn new() -> MinHeap<T> {
+        MinHeap { data: Vec::new() }
+    }
+
+    pub fn len(&self) -> usize {
+        self.data.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.data.len() == 0
+    }
+
+    pub fn peek(&self) -> Option<&T> {
+        self.data.get(0)
+    }
+
+    pub fn push(&mut self, item: T) {
+        self.data.push(item);
+        let mut i = self.data.len() - 1;
+        while i > 0 {
+            let parent = (i - 1) / 2;
+            if self.data[i] < self.data[parent] {
+                self.data.swap(i, parent);
+                i = parent;
+            } else {
+                break;
+            }
+        }
+    }
+
+    pub fn pop(&mut self) -> Option<T> {
+        if self.data.is_empty() {
+            return None;
+        }
+        let last = self.data.len() - 1;
+        self.data.swap(0, last);
+        let out = self.data.pop();
+        let n = self.data.len();
+        let mut i: usize = 0;
+        loop {
+            let l = 2 * i + 1;
+            let r = l + 1;
+            let mut smallest = i;
+            if l < n && self.data[l] < self.data[smallest] {
+                smallest = l;
+            }
+            if r < n && self.data[r] < self.data[smallest] {
+                smallest = r;
+            }
+            if smallest == i {
+                break;
+            }
+            self.data.swap(i, smallest);
+            i = smallest;
+        }
+        out
+    }
+
+    pub fn into_sorted_vec(self) -> Vec<T> {
+        let mut heap = self;
+        let mut out: Vec<T> = Vec::new();
+        while let Some(x) = heap.pop() {
+            out.push(x);
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pseudo(n: usize, modulus: u32) -> Vec<u32> {
+        let mut v: Vec<u32> = Vec::new();
+        let mut x: u32 = 12345;
+        let mut i = 0;
+        while i < n {
+            x = x.wrapping_mul(1103515245).wrapping_add(12345);
+            v.push((x >> 8) % modulus);
+            i += 1;
+        }
+        v
+    }
+
+    fn insertion_sorted(v: &Vec<u32>) -> Vec<u32> {
+        let mut out: Vec<u32> = Vec::new();
+        let mut i = 0;
+        while i < v.len() {
+            let mut at = out.len();
+            while at > 0 && out[at - 1] > v[i] {
+                at -= 1;
+            }
+            out.insert(at, v[i]);
+            i += 1;
+        }
+        out
+    }
+
+    #[test]
+    fn drains_in_order_and_complete() {
+        let mods: Vec<u32> = vec![2, 10, 1000, 1000000];
+        let mut k = 0;
+        while k < mods.len() {
+            let input = pseudo(300, mods[k]);
+            let mut h: MinHeap<u32> = MinHeap::new();
+            let mut i = 0;
+            while i < input.len() {
+                h.push(input[i]);
+                i += 1;
+            }
+            assert!(h.len() == input.len());
+            assert!(h.into_sorted_vec() == insertion_sorted(&input));
+            k += 1;
+        }
+    }
+
+    #[test]
+    fn interleaved_matches_model() {
+        let input = pseudo(500, 100);
+        let mut h: MinHeap<u32> = MinHeap::new();
+        let mut model: Vec<u32> = Vec::new();
+        let mut i = 0;
+        while i < input.len() {
+            if input[i] % 3 == 0 && !model.is_empty() {
+                let want = model.remove(0);
+                assert!(h.peek() == Some(&want));
+                assert!(h.pop() == Some(want));
+            } else {
+                h.push(input[i]);
+                let mut at = model.len();
+                while at > 0 && model[at - 1] > input[i] {
+                    at -= 1;
+                }
+                model.insert(at, input[i]);
+            }
+            assert!(h.len() == model.len());
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn empty_heap() {
+        let mut h: MinHeap<u32> = MinHeap::new();
+        assert!(h.is_empty() && h.peek().is_none() && h.pop().is_none());
+        h.push(1);
+        assert!(h.pop() == Some(1));
+        assert!(h.pop().is_none());
+    }
+
+    #[test]
+    fn strings_and_tuples() {
+        let mut h: MinHeap<(u32, String)> = MinHeap::new();
+        h.push((2, String::from("b")));
+        h.push((1, String::from("z")));
+        h.push((1, String::from("a")));
+        assert!(h.pop() == Some((1, String::from("a"))));
+        assert!(h.pop() == Some((1, String::from("z"))));
+        assert!(h.pop() == Some((2, String::from("b"))));
+    }
+}

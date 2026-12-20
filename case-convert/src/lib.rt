@@ -1,0 +1,223 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+fn is_upper(c: u8) -> bool {
+    c >= b'A' && c <= b'Z'
+}
+
+fn is_lower(c: u8) -> bool {
+    c >= b'a' && c <= b'z'
+}
+
+fn is_digit(c: u8) -> bool {
+    c >= b'0' && c <= b'9'
+}
+
+fn is_word(c: u8) -> bool {
+    is_upper(c) || is_lower(c) || is_digit(c) || c >= 0x80
+}
+
+fn lower(c: u8) -> u8 {
+    if is_upper(c) { c + 32 } else { c }
+}
+
+fn upper(c: u8) -> u8 {
+    if is_lower(c) { c - 32 } else { c }
+}
+
+fn to_text(v: Vec<u8>) -> String {
+    match String::from_utf8(v) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+fn split(input: &str) -> Vec<Vec<u8>> {
+    let b = input.as_bytes();
+    let mut words: Vec<Vec<u8>> = Vec::new();
+    let mut cur: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < b.len() {
+        let c = b[i];
+        if !is_word(c) {
+            if !cur.is_empty() {
+                words.push(cur);
+                cur = Vec::new();
+            }
+            i += 1;
+            continue;
+        }
+        if is_upper(c) && !cur.is_empty() {
+            let prev = cur[cur.len() - 1];
+            let next_lower = i + 1 < b.len() && is_lower(b[i + 1]);
+            if is_lower(prev) || is_digit(prev) || (is_upper(prev) && next_lower) {
+                words.push(cur);
+                cur = Vec::new();
+            }
+        }
+        cur.push(c);
+        i += 1;
+    }
+    if !cur.is_empty() {
+        words.push(cur);
+    }
+    words
+}
+
+pub fn words(input: &str) -> Vec<String> {
+    let parts = split(input);
+    let mut out: Vec<String> = Vec::new();
+    let mut i: usize = 0;
+    while i < parts.len() {
+        out.push(to_text(parts[i].clone()));
+        i += 1;
+    }
+    out
+}
+
+fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper: bool) -> String {
+    let parts = split(input);
+    let mut out: Vec<u8> = Vec::new();
+    let mut w: usize = 0;
+    while w < parts.len() {
+        if w > 0 {
+            if let Some(s) = sep {
+                out.push(s);
+            }
+        }
+        let cap = if w == 0 { cap_first } else { cap_rest };
+        let mut k: usize = 0;
+        while k < parts[w].len() {
+            let c = parts[w][k];
+            let o = if all_upper {
+                upper(c)
+            } else if k == 0 && cap {
+                upper(c)
+            } else {
+                lower(c)
+            };
+            out.push(o);
+            k += 1;
+        }
+        w += 1;
+    }
+    to_text(out)
+}
+
+pub fn to_snake(input: &str) -> String {
+    join(input, Some(b'_'), false, false, false)
+}
+
+pub fn to_kebab(input: &str) -> String {
+    join(input, Some(b'-'), false, false, false)
+}
+
+pub fn to_screaming_snake(input: &str) -> String {
+    join(input, Some(b'_'), false, false, true)
+}
+
+pub fn to_camel(input: &str) -> String {
+    join(input, None, false, true, false)
+}
+
+pub fn to_pascal(input: &str) -> String {
+    join(input, None, true, true, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inputs() -> Vec<&'static str> {
+        vec![
+            "hello world", "helloWorld", "HelloWorld", "hello_world", "hello-world", "HTTPServer",
+            "parseHTTPResponse", "XMLHttpRequest", "already_snake_case", "SCREAMING_SNAKE", "  spaced   out  ",
+            "a", "A", "ab12Cd", "v2Beta", "caf\u{e9}Au\u{e9}", "", "---", "mixed-Separators_and spaces",
+        ]
+    }
+
+    fn lowercase_only(s: &str) -> bool {
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if is_upper(b[i]) {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
+    #[test]
+    fn splits_words() {
+        assert!(words("HTTPServer") == vec![String::from("HTTP"), String::from("Server")]);
+        assert!(words("parseHTTPResponse") == vec![String::from("parse"), String::from("HTTP"), String::from("Response")]);
+        assert!(words("a_b-c d") == vec![String::from("a"), String::from("b"), String::from("c"), String::from("d")]);
+        assert!(words("ab12Cd") == vec![String::from("ab12"), String::from("Cd")]);
+        assert!(words("").len() == 0);
+        assert!(words("-_ ").len() == 0);
+    }
+
+    #[test]
+    fn known_conversions() {
+        assert!(to_snake("parseHTTPResponse") == "parse_http_response");
+        assert!(to_kebab("XMLHttpRequest") == "xml-http-request");
+        assert!(to_camel("hello_world-again") == "helloWorldAgain");
+        assert!(to_pascal("hello_world") == "HelloWorld");
+        assert!(to_screaming_snake("helloWorld") == "HELLO_WORLD");
+        assert!(to_snake("  spaced   out  ") == "spaced_out");
+    }
+
+    #[test]
+    fn idempotent() {
+        let all = inputs();
+        let mut i = 0;
+        while i < all.len() {
+            let s = to_snake(all[i]);
+            assert!(to_snake(&s) == s);
+            let k = to_kebab(all[i]);
+            assert!(to_kebab(&k) == k);
+            let u = to_screaming_snake(all[i]);
+            assert!(to_screaming_snake(&u) == u);
+            let c = to_camel(all[i]);
+            assert!(to_camel(&c) == c);
+            let p = to_pascal(all[i]);
+            assert!(to_pascal(&p) == p);
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn snake_camel_round_trip_for_plain_words() {
+        let snakes = ["hello", "hello_world", "ab_cd_ef", "one_two_three_four", "x"];
+        let mut i = 0;
+        while i < snakes.len() {
+            assert!(to_snake(to_camel(snakes[i]).as_str()) == snakes[i]);
+            assert!(to_snake(to_pascal(snakes[i]).as_str()) == snakes[i]);
+            assert!(to_kebab(to_snake(snakes[i]).as_str()) == to_kebab(snakes[i]));
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn output_shape() {
+        let all = inputs();
+        let mut i = 0;
+        while i < all.len() {
+            let s = to_snake(all[i]);
+            assert!(lowercase_only(&s));
+            let b = s.as_bytes();
+            if b.len() > 0 {
+                assert!(b[0] != b'_' && b[b.len() - 1] != b'_');
+            }
+            let mut j = 1;
+            while j < b.len() {
+                assert!(!(b[j] == b'_' && b[j - 1] == b'_'));
+                j += 1;
+            }
+            i += 1;
+        }
+    }
+}

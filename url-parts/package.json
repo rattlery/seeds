@@ -1,0 +1,1 @@
+{"name":"rattlery/url-parts","version":"0.1.0","description":"Split a URL into scheme, userinfo, host, port, path, query and fragment, and put it back together.","license":"Apache-2.0","deps":[]}

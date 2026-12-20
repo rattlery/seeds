@@ -1,0 +1,187 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub struct UnionFind {
+    parent: Vec<usize>,
+    size: Vec<usize>,
+    sets: usize,
+}
+
+impl UnionFind {
+    pub fn new(n: usize) -> UnionFind {
+        let mut parent: Vec<usize> = Vec::new();
+        let mut size: Vec<usize> = Vec::new();
+        let mut i: usize = 0;
+        while i < n {
+            parent.push(i);
+            size.push(1);
+            i += 1;
+        }
+        UnionFind { parent, size, sets: n }
+    }
+
+    pub fn len(&self) -> usize {
+        self.parent.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.parent.len() == 0
+    }
+
+    pub fn count(&self) -> usize {
+        self.sets
+    }
+
+    pub fn find(&mut self, x: usize) -> Option<usize> {
+        if x >= self.parent.len() {
+            return None;
+        }
+        let mut r = x;
+        while self.parent[r] != r {
+            let up = self.parent[self.parent[r]];
+            self.parent[r] = up;
+            r = up;
+        }
+        Some(r)
+    }
+
+    pub fn union(&mut self, a: usize, b: usize) -> bool {
+        let ra = match self.find(a) {
+            Some(r) => r,
+            None => return false,
+        };
+        let rb = match self.find(b) {
+            Some(r) => r,
+            None => return false,
+        };
+        if ra == rb {
+            return false;
+        }
+        let (big, small) = if self.size[ra] >= self.size[rb] { (ra, rb) } else { (rb, ra) };
+        self.parent[small] = big;
+        self.size[big] += self.size[small];
+        self.sets -= 1;
+        true
+    }
+
+    pub fn connected(&mut self, a: usize, b: usize) -> Option<bool> {
+        let ra = self.find(a)?;
+        let rb = self.find(b)?;
+        Some(ra == rb)
+    }
+
+    pub fn size_of(&mut self, x: usize) -> Option<usize> {
+        let r = self.find(x)?;
+        Some(self.size[r])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relabel(label: &mut Vec<usize>, from: usize, to: usize) {
+        let mut i = 0;
+        while i < label.len() {
+            if label[i] == from {
+                label[i] = to;
+            }
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn matches_labelling_model() {
+        let n: usize = 60;
+        let mut uf = UnionFind::new(n);
+        let mut label: Vec<usize> = Vec::new();
+        let mut i = 0;
+        while i < n {
+            label.push(i);
+            i += 1;
+        }
+        let mut x: usize = 7;
+        let mut step = 0;
+        while step < 200 {
+            x = (x * 1103515245 + 12345) % 2147483648;
+            let a = (x >> 4) % n;
+            let b = (x >> 12) % n;
+            let merged = label[a] != label[b];
+            assert!(uf.union(a, b) == merged);
+            if merged {
+                let from = label[b];
+                let to = label[a];
+                relabel(&mut label, from, to);
+            }
+            let mut distinct: Vec<usize> = Vec::new();
+            let mut k = 0;
+            while k < n {
+                let mut seen = false;
+                let mut m = 0;
+                while m < distinct.len() {
+                    if distinct[m] == label[k] {
+                        seen = true;
+                    }
+                    m += 1;
+                }
+                if !seen {
+                    distinct.push(label[k]);
+                }
+                k += 1;
+            }
+            assert!(uf.count() == distinct.len());
+            step += 1;
+        }
+        let mut a = 0;
+        while a < n {
+            let mut size = 0;
+            let mut b = 0;
+            while b < n {
+                let same = label[a] == label[b];
+                assert!(uf.connected(a, b) == Some(same));
+                if same {
+                    size += 1;
+                }
+                b += 1;
+            }
+            assert!(uf.size_of(a) == Some(size));
+            a += 1;
+        }
+    }
+
+    #[test]
+    fn out_of_range() {
+        let mut uf = UnionFind::new(3);
+        assert!(!uf.union(0, 3));
+        assert!(!uf.union(9, 1));
+        assert!(uf.find(3).is_none());
+        assert!(uf.connected(0, 5).is_none());
+        assert!(uf.size_of(3).is_none());
+        assert!(uf.count() == 3);
+    }
+
+    #[test]
+    fn empty_and_single() {
+        let mut e = UnionFind::new(0);
+        assert!(e.is_empty() && e.count() == 0 && e.find(0).is_none());
+        let mut s = UnionFind::new(1);
+        assert!(!s.union(0, 0));
+        assert!(s.connected(0, 0) == Some(true));
+    }
+
+    #[test]
+    fn long_chain() {
+        let n: usize = 5000;
+        let mut uf = UnionFind::new(n);
+        let mut i = 1;
+        while i < n {
+            assert!(uf.union(i - 1, i));
+            i += 1;
+        }
+        assert!(uf.count() == 1);
+        assert!(uf.size_of(n - 1) == Some(n));
+        assert!(uf.connected(0, n - 1) == Some(true));
+    }
+}

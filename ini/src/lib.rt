@@ -1,0 +1,216 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum ParseError {
+    UnclosedSection(usize),
+    MissingEquals(usize),
+    EmptyKey(usize),
+}
+
+pub struct Ini {
+    names: Vec<String>,
+    entries: Vec<Vec<(String, String)>>,
+}
+
+fn text(b: &[u8], lo: usize, hi: usize) -> String {
+    match String::from_utf8(b[lo..hi].to_vec()) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+fn is_space(c: u8) -> bool {
+    c == b' ' || c == b'\t' || c == b'\r'
+}
+
+fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
+    let mut a = lo;
+    let mut z = hi;
+    while a < z && is_space(b[a]) {
+        a += 1;
+    }
+    while z > a && is_space(b[z - 1]) {
+        z -= 1;
+    }
+    text(b, a, z)
+}
+
+impl Ini {
+    fn section_index(&mut self, name: &str) -> usize {
+        let mut i: usize = 0;
+        while i < self.names.len() {
+            if self.names[i].as_str() == name {
+                return i;
+            }
+            i += 1;
+        }
+        self.names.push(String::from(name));
+        self.entries.push(Vec::new());
+        self.names.len() - 1
+    }
+
+    pub fn get(&self, section: &str, key: &str) -> Option<&str> {
+        let mut i: usize = 0;
+        while i < self.names.len() {
+            if self.names[i].as_str() == section {
+                let list = &self.entries[i];
+                let mut j = list.len();
+                while j > 0 {
+                    j -= 1;
+                    if list[j].0.as_str() == key {
+                        return Some(list[j].1.as_str());
+                    }
+                }
+                return None;
+            }
+            i += 1;
+        }
+        None
+    }
+
+    pub fn sections(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < self.names.len() {
+            if !self.names[i].is_empty() {
+                out.push(self.names[i].clone());
+            }
+            i += 1;
+        }
+        out
+    }
+
+    pub fn keys(&self, section: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < self.names.len() {
+            if self.names[i].as_str() == section {
+                let mut j: usize = 0;
+                while j < self.entries[i].len() {
+                    out.push(self.entries[i][j].0.clone());
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+}
+
+pub fn parse(input: &str) -> Result<Ini, ParseError> {
+    let b = input.as_bytes();
+    let mut doc = Ini { names: Vec::new(), entries: Vec::new() };
+    let mut current = doc.section_index("");
+    let mut start: usize = 0;
+    let mut line_no: usize = 1;
+    while start <= b.len() {
+        let mut end = start;
+        while end < b.len() && b[end] != b'\n' {
+            end += 1;
+        }
+        let mut lo = start;
+        while lo < end && is_space(b[lo]) {
+            lo += 1;
+        }
+        let mut hi = end;
+        while hi > lo && is_space(b[hi - 1]) {
+            hi -= 1;
+        }
+        if lo < hi && b[lo] != b';' && b[lo] != b'#' {
+            if b[lo] == b'[' {
+                if b[hi - 1] != b']' {
+                    return Err(ParseError::UnclosedSection(line_no));
+                }
+                let name = trimmed(b, lo + 1, hi - 1);
+                current = doc.section_index(name.as_str());
+            } else {
+                let mut eq = lo;
+                while eq < hi && b[eq] != b'=' {
+                    eq += 1;
+                }
+                if eq == hi {
+                    return Err(ParseError::MissingEquals(line_no));
+                }
+                let key = trimmed(b, lo, eq);
+                if key.is_empty() {
+                    return Err(ParseError::EmptyKey(line_no));
+                }
+                let value = trimmed(b, eq + 1, hi);
+                doc.entries[current].push((key, value));
+            }
+        }
+        start = end + 1;
+        line_no += 1;
+    }
+    Ok(doc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn doc(s: &str) -> Ini {
+        match parse(s) {
+            Ok(d) => d,
+            Err(_) => {
+                assert!(false);
+                Ini { names: Vec::new(), entries: Vec::new() }
+            }
+        }
+    }
+
+    #[test]
+    fn global_and_sections() {
+        let d = doc("a=1\n[s]\nb = 2\n[t]\nc=3");
+        assert!(d.get("", "a") == Some("1"));
+        assert!(d.get("s", "b") == Some("2"));
+        assert!(d.get("t", "c") == Some("3"));
+        assert!(d.get("s", "a").is_none());
+        assert!(d.get("nope", "a").is_none());
+        assert!(d.sections() == vec![String::from("s"), String::from("t")]);
+    }
+
+    #[test]
+    fn trimming_and_inner_spaces() {
+        let d = doc("[ s ]\n  key name  =  some value  \n");
+        assert!(d.get("s", "key name") == Some("some value"));
+    }
+
+    #[test]
+    fn later_duplicate_wins() {
+        let d = doc("[s]\nk=1\nk=2\n[s]\nk=3\nj=9\n");
+        assert!(d.get("s", "k") == Some("3"));
+        assert!(d.get("s", "j") == Some("9"));
+        assert!(d.keys("s").len() == 4);
+    }
+
+    #[test]
+    fn comments_blanks_and_crlf() {
+        let d = doc("; one\r\n# two\r\n\r\n   \r\n[s]\r\nk=v\r\n");
+        assert!(d.get("s", "k") == Some("v"));
+        assert!(d.keys("s").len() == 1);
+    }
+
+    #[test]
+    fn first_equals_splits() {
+        let d = doc("url=http://x/?a=b\nempty=\n");
+        assert!(d.get("", "url") == Some("http://x/?a=b"));
+        assert!(d.get("", "empty") == Some(""));
+    }
+
+    #[test]
+    fn rejects_malformed_with_line() {
+        assert!(matches!(parse("a=1\n[oops\n"), Err(ParseError::UnclosedSection(2))));
+        assert!(matches!(parse("a=1\n\njunk\n"), Err(ParseError::MissingEquals(3))));
+        assert!(matches!(parse("=v\n"), Err(ParseError::EmptyKey(1))));
+        assert!(matches!(parse("  = v\n"), Err(ParseError::EmptyKey(1))));
+    }
+
+    #[test]
+    fn empty_input() {
+        let d = doc("");
+        assert!(d.sections().len() == 0 && d.keys("").len() == 0);
+    }
+}

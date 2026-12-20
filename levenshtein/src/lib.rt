@@ -1,0 +1,142 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
+    if a.len() == 0 {
+        return b.len();
+    }
+    if b.len() == 0 {
+        return a.len();
+    }
+    let mut prev: Vec<usize> = Vec::new();
+    let mut j: usize = 0;
+    while j <= b.len() {
+        prev.push(j);
+        j += 1;
+    }
+    let mut i: usize = 1;
+    while i <= a.len() {
+        let mut cur: Vec<usize> = Vec::new();
+        cur.push(i);
+        j = 1;
+        while j <= b.len() {
+            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let del = prev[j] + 1;
+            let ins = cur[j - 1] + 1;
+            let sub = prev[j - 1] + cost;
+            let mut best = del;
+            if ins < best {
+                best = ins;
+            }
+            if sub < best {
+                best = sub;
+            }
+            cur.push(best);
+            j += 1;
+        }
+        prev = cur;
+        i += 1;
+    }
+    prev[b.len()]
+}
+
+pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize {
+    distance_slices(a, b)
+}
+
+pub fn distance(a: &str, b: &str) -> usize {
+    let mut ac: Vec<char> = Vec::new();
+    for c in a.chars() {
+        ac.push(c);
+    }
+    let mut bc: Vec<char> = Vec::new();
+    for c in b.chars() {
+        bc.push(c);
+    }
+    distance_slices(ac.as_slice(), bc.as_slice())
+}
+
+pub fn within(a: &str, b: &str, max: usize) -> bool {
+    distance(a, b) <= max
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words() -> Vec<&'static str> {
+        vec![
+            "", "a", "ab", "abc", "kitten", "sitting", "saturday", "sunday", "flaw", "lawn",
+            "intention", "execution", "rosettacode", "raisethysword", "aaaa", "bbbb", "abab", "baba",
+        ]
+    }
+
+    #[test]
+    fn known_distances() {
+        assert!(distance("kitten", "sitting") == 3);
+        assert!(distance("saturday", "sunday") == 3);
+        assert!(distance("flaw", "lawn") == 2);
+        assert!(distance("intention", "execution") == 5);
+        assert!(distance("rosettacode", "raisethysword") == 8);
+        assert!(distance("", "") == 0);
+        assert!(distance("", "abc") == 3);
+        assert!(distance("abc", "") == 3);
+        assert!(distance("abab", "baba") == 2);
+    }
+
+    #[test]
+    fn identity_and_symmetry() {
+        let w = words();
+        let mut i = 0;
+        while i < w.len() {
+            assert!(distance(w[i], w[i]) == 0);
+            let mut j = 0;
+            while j < w.len() {
+                assert!(distance(w[i], w[j]) == distance(w[j], w[i]));
+                assert!((distance(w[i], w[j]) == 0) == (w[i] == w[j]));
+                j += 1;
+            }
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn triangle_and_bounds() {
+        let w = words();
+        let mut i = 0;
+        while i < w.len() {
+            let mut j = 0;
+            while j < w.len() {
+                let d = distance(w[i], w[j]);
+                let la = w[i].len();
+                let lb = w[j].len();
+                let lo = if la > lb { la - lb } else { lb - la };
+                let hi = if la > lb { la } else { lb };
+                assert!(d >= lo && d <= hi);
+                let mut k = 0;
+                while k < w.len() {
+                    assert!(d <= distance(w[i], w[k]) + distance(w[k], w[j]));
+                    k += 1;
+                }
+                j += 1;
+            }
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn counts_characters_not_bytes() {
+        assert!(distance("caf\u{e9}", "cafe") == 1);
+        assert!(distance("\u{20AC}", "e") == 1);
+        assert!(distance_bytes("caf\u{e9}".as_bytes(), b"cafe") == 2);
+    }
+
+    #[test]
+    fn slices_and_within() {
+        assert!(distance_slices(&[1, 2, 3], &[1, 3]) == 1);
+        assert!(within("kitten", "sitting", 3));
+        assert!(!within("kitten", "sitting", 2));
+    }
+}

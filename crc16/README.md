@@ -1,0 +1,33 @@
+# crc16
+
+CRC-16 in the CCITT-FALSE, XMODEM, ARC and MODBUS variants.
+
+```
+rtly add rattlery/crc16
+```
+
+```rust
+use crc16::{ccitt_false, modbus};
+
+fn main() {
+    assert!(ccitt_false(b"123456789") == 0x29B1);
+    assert!(modbus(b"123456789") == 0x4B37);
+}
+```
+
+## What is checked
+
+Proved by the Rattle build:
+
+- Memory safe.
+- No undefined behaviour.
+- Both hold in the Rust dialect, where overflow, bad index and division by zero panic.
+
+Tested, not proved:
+
+- Each variant returns its standard check value for `123456789`.
+- Appending the checksum in the variant's byte order makes the checksum of the whole message zero.
+- Changing any single byte or flipping any single bit of a sample changes the checksum.
+- The empty input returns each variant's initial value.
+
+Licence: Apache-2.0.

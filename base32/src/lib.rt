@@ -1,0 +1,187 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum DecodeError {
+    InvalidByte,
+    InvalidLength,
+    InvalidPadding,
+    TrailingBits,
+}
+
+const ALPHABET: [u8; 32] = *b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+fn encode_raw(data: &[u8]) -> String {
+    let mut out = String::new();
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    let mut i: usize = 0;
+    while i < data.len() {
+        buf = (buf << 8) | data[i] as u32;
+        bits += 8;
+        while bits >= 5 {
+            out.push(ALPHABET[((buf >> (bits - 5)) & 31) as usize] as char);
+            bits -= 5;
+        }
+        buf &= (1u32 << bits) - 1;
+        i += 1;
+    }
+    if bits > 0 {
+        out.push(ALPHABET[((buf << (5 - bits)) & 31) as usize] as char);
+    }
+    out
+}
+
+pub fn encode_nopad(data: &[u8]) -> String {
+    encode_raw(data)
+}
+
+pub fn encode(data: &[u8]) -> String {
+    let mut out = encode_raw(data);
+    while out.len() % 8 != 0 {
+        out.push('=');
+    }
+    out
+}
+
+fn value(c: u8) -> Option<u32> {
+    if c >= b'A' && c <= b'Z' {
+        Some((c - b'A') as u32)
+    } else if c >= b'2' && c <= b'7' {
+        Some((c - b'2') as u32 + 26)
+    } else {
+        None
+    }
+}
+
+fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError> {
+    let rem = b.len() % 8;
+    if rem == 1 || rem == 3 || rem == 6 {
+        return Err(DecodeError::InvalidLength);
+    }
+    let mut out: Vec<u8> = Vec::new();
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    let mut i: usize = 0;
+    while i < b.len() {
+        let v = match value(b[i]) {
+            Some(v) => v,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        buf = (buf << 5) | v;
+        bits += 5;
+        if bits >= 8 {
+            out.push(((buf >> (bits - 8)) & 0xff) as u8);
+            bits -= 8;
+            buf &= (1u32 << bits) - 1;
+        }
+        i += 1;
+    }
+    if buf != 0 {
+        return Err(DecodeError::TrailingBits);
+    }
+    Ok(out)
+}
+
+pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError> {
+    decode_chars(input.as_bytes())
+}
+
+pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
+    let b = input.as_bytes();
+    if b.len() % 8 != 0 {
+        return Err(DecodeError::InvalidLength);
+    }
+    let mut end = b.len();
+    while end > 0 && b[end - 1] == b'=' {
+        end -= 1;
+    }
+    let pad = b.len() - end;
+    let rem = end % 8;
+    let want = if rem == 0 { 0 } else { 8 - rem };
+    if pad != want {
+        return Err(DecodeError::InvalidPadding);
+    }
+    decode_chars(&b[..end])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
+        match r {
+            Ok(v) => v.as_slice() == want,
+            Err(_) => false,
+        }
+    }
+
+    fn sample(len: usize) -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut i = 0;
+        while i < len {
+            v.push(((i * 53 + len * 7) % 256) as u8);
+            i += 1;
+        }
+        v
+    }
+
+    #[test]
+    fn rfc_vectors() {
+        assert!(encode(b"") == "");
+        assert!(encode(b"f") == "MY======");
+        assert!(encode(b"fo") == "MZXQ====");
+        assert!(encode(b"foo") == "MZXW6===");
+        assert!(encode(b"foob") == "MZXW6YQ=");
+        assert!(encode(b"fooba") == "MZXW6YTB");
+        assert!(encode(b"foobar") == "MZXW6YTBOI======");
+        assert!(encode_nopad(b"foobar") == "MZXW6YTBOI");
+        assert!(same(decode("MZXW6YTBOI======"), b"foobar"));
+        assert!(same(decode_nopad("MZXW6YQ"), b"foob"));
+    }
+
+    #[test]
+    fn round_trip_and_lengths() {
+        let mut len = 0;
+        while len < 40 {
+            let d = sample(len);
+            let p = encode(&d);
+            let u = encode_nopad(&d);
+            assert!(same(decode(&p), &d));
+            assert!(same(decode_nopad(&u), &d));
+            assert!(p.len() == 8 * ((len + 4) / 5));
+            assert!(u.len() == (8 * len + 4) / 5);
+            len += 1;
+        }
+    }
+
+    #[test]
+    fn rejects_bad_bytes() {
+        assert!(matches!(decode("MZXW6YT!"), Err(DecodeError::InvalidByte)));
+        assert!(matches!(decode("mzxw6ytb"), Err(DecodeError::InvalidByte)));
+        assert!(matches!(decode("MZXW0YTB"), Err(DecodeError::InvalidByte)));
+        assert!(matches!(decode("MZXW1YTB"), Err(DecodeError::InvalidByte)));
+    }
+
+    #[test]
+    fn rejects_bad_lengths_and_padding() {
+        assert!(matches!(decode("MZXW6"), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode_nopad("M"), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode_nopad("MZX"), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode_nopad("MZXW6Y"), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode("MZXW6YQ="), Ok(_)));
+        assert!(matches!(decode("MZXW6Y=="), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode("MZXW6=YQ"), Err(DecodeError::InvalidByte)));
+        assert!(matches!(decode("MZXW6YTB========"), Err(DecodeError::InvalidPadding)));
+        assert!(matches!(decode("MZXQ=="), Err(DecodeError::InvalidLength)));
+        assert!(matches!(decode_nopad("MY======"), Err(DecodeError::InvalidByte)));
+    }
+
+    #[test]
+    fn rejects_trailing_bits() {
+        assert!(same(decode("MY======"), b"f"));
+        assert!(matches!(decode("MZ======"), Err(DecodeError::TrailingBits)));
+        assert!(matches!(decode_nopad("MZXW6YR"), Err(DecodeError::TrailingBits)));
+    }
+}

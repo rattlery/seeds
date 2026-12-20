@@ -1,0 +1,297 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum UrlError {
+    MissingScheme,
+    BadScheme,
+    InvalidChar,
+    BadHost,
+    BadPort,
+}
+
+pub struct Url {
+    pub scheme: String,
+    pub userinfo: Option<String>,
+    pub host: String,
+    pub port: Option<u16>,
+    pub path: String,
+    pub query: Option<String>,
+    pub fragment: Option<String>,
+}
+
+fn text(b: &[u8], lo: usize, hi: usize) -> String {
+    match String::from_utf8(b[lo..hi].to_vec()) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+fn is_alpha(c: u8) -> bool {
+    (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
+}
+
+fn find(b: &[u8], from: usize, to: usize, want: u8) -> Option<usize> {
+    let mut i = from;
+    while i < to {
+        if b[i] == want {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError> {
+    if lo >= hi || hi - lo > 5 {
+        return Err(UrlError::BadPort);
+    }
+    if b[lo] == b'0' && hi - lo > 1 {
+        return Err(UrlError::BadPort);
+    }
+    let mut v: u32 = 0;
+    let mut i = lo;
+    while i < hi {
+        if b[i] < b'0' || b[i] > b'9' {
+            return Err(UrlError::BadPort);
+        }
+        v = v * 10 + (b[i] - b'0') as u32;
+        i += 1;
+    }
+    if v > 65535 {
+        return Err(UrlError::BadPort);
+    }
+    Ok(v as u16)
+}
+
+pub fn parse(input: &str) -> Result<Url, UrlError> {
+    let b = input.as_bytes();
+    let n = b.len();
+    let mut i: usize = 0;
+    while i < n {
+        if b[i] <= 0x20 || b[i] == 0x7f {
+            return Err(UrlError::InvalidChar);
+        }
+        i += 1;
+    }
+    let colon = match find(b, 0, n, b':') {
+        Some(c) => c,
+        None => return Err(UrlError::MissingScheme),
+    };
+    if colon == 0 || !is_alpha(b[0]) {
+        return Err(UrlError::BadScheme);
+    }
+    i = 0;
+    while i < colon {
+        let c = b[i];
+        if !(is_alpha(c) || (c >= b'0' && c <= b'9') || c == b'+' || c == b'-' || c == b'.') {
+            return Err(UrlError::BadScheme);
+        }
+        i += 1;
+    }
+    if colon + 2 >= n || b[colon + 1] != b'/' || b[colon + 2] != b'/' {
+        return Err(UrlError::MissingScheme);
+    }
+    let auth_start = colon + 3;
+    let mut auth_end = auth_start;
+    while auth_end < n && b[auth_end] != b'/' && b[auth_end] != b'?' && b[auth_end] != b'#' {
+        auth_end += 1;
+    }
+    let mut host_start = auth_start;
+    let mut userinfo: Option<String> = None;
+    let mut at = auth_end;
+    while at > auth_start {
+        at -= 1;
+        if b[at] == b'@' {
+            userinfo = Some(text(b, auth_start, at));
+            host_start = at + 1;
+            break;
+        }
+    }
+    let host_end: usize;
+    let mut port: Option<u16> = None;
+    if host_start < auth_end && b[host_start] == b'[' {
+        let close = match find(b, host_start, auth_end, b']') {
+            Some(c) => c,
+            None => return Err(UrlError::BadHost),
+        };
+        host_end = close + 1;
+        if host_end < auth_end {
+            if b[host_end] != b':' {
+                return Err(UrlError::BadHost);
+            }
+            port = Some(parse_port(b, host_end + 1, auth_end)?);
+        }
+    } else {
+        match find(b, host_start, auth_end, b':') {
+            Some(c) => {
+                host_end = c;
+                port = Some(parse_port(b, c + 1, auth_end)?);
+            }
+            None => host_end = auth_end,
+        }
+    }
+    let host = text(b, host_start, host_end);
+    let mut path_end = auth_end;
+    while path_end < n && b[path_end] != b'?' && b[path_end] != b'#' {
+        path_end += 1;
+    }
+    let path = text(b, auth_end, path_end);
+    let mut query: Option<String> = None;
+    let mut frag_start = path_end;
+    if path_end < n && b[path_end] == b'?' {
+        let mut q_end = path_end + 1;
+        while q_end < n && b[q_end] != b'#' {
+            q_end += 1;
+        }
+        query = Some(text(b, path_end + 1, q_end));
+        frag_start = q_end;
+    }
+    let mut fragment: Option<String> = None;
+    if frag_start < n {
+        fragment = Some(text(b, frag_start + 1, n));
+    }
+    Ok(Url { scheme: text(b, 0, colon), userinfo, host, port, path, query, fragment })
+}
+
+impl Url {
+    pub fn format(&self) -> String {
+        let mut out = String::new();
+        out.push_str(self.scheme.as_str());
+        out.push_str("://");
+        if let Some(u) = &self.userinfo {
+            out.push_str(u.as_str());
+            out.push('@');
+        }
+        out.push_str(self.host.as_str());
+        if let Some(p) = self.port {
+            out.push(':');
+            out.push_str(p.to_string().as_str());
+        }
+        out.push_str(self.path.as_str());
+        if let Some(q) = &self.query {
+            out.push('?');
+            out.push_str(q.as_str());
+        }
+        if let Some(f) = &self.fragment {
+            out.push('#');
+            out.push_str(f.as_str());
+        }
+        out
+    }
+}
+
+pub fn query_pairs(query: &str) -> Vec<(String, String)> {
+    let b = query.as_bytes();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut start: usize = 0;
+    while start <= b.len() {
+        let mut end = start;
+        while end < b.len() && b[end] != b'&' {
+            end += 1;
+        }
+        if end > start {
+            match find(b, start, end, b'=') {
+                Some(eq) => out.push((text(b, start, eq), text(b, eq + 1, end))),
+                None => out.push((text(b, start, end), String::new())),
+            }
+        }
+        start = end + 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(s: &str) -> Url {
+        match parse(s) {
+            Ok(u) => u,
+            Err(_) => {
+                assert!(false);
+                Url { scheme: String::new(), userinfo: None, host: String::new(), port: None, path: String::new(), query: None, fragment: None }
+            }
+        }
+    }
+
+    #[test]
+    fn format_returns_input() {
+        let urls = [
+            "http://example.com",
+            "https://example.com/",
+            "https://user:pw@example.com:8080/a/b?x=1&y=2#top",
+            "ftp://h/p#",
+            "http://h?",
+            "http://h?#",
+            "file:///etc/hosts",
+            "http://[::1]:80/x",
+            "http://[2001:db8::1]/",
+            "git+ssh://git@host.example:22/repo.git",
+            "http://h/a%20b?q=%41",
+            "http://h:0/",
+        ];
+        let mut i = 0;
+        while i < urls.len() {
+            assert!(parsed(urls[i]).format() == urls[i]);
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn splits_fields() {
+        let u = parsed("https://user:pw@example.com:8080/a/b?x=1#top");
+        assert!(u.scheme == "https");
+        assert!(u.userinfo == Some(String::from("user:pw")));
+        assert!(u.host == "example.com");
+        assert!(u.port == Some(8080));
+        assert!(u.path == "/a/b");
+        assert!(u.query == Some(String::from("x=1")));
+        assert!(u.fragment == Some(String::from("top")));
+        let v = parsed("http://example.com");
+        assert!(v.userinfo.is_none() && v.port.is_none() && v.query.is_none() && v.fragment.is_none());
+        assert!(v.path == "");
+    }
+
+    #[test]
+    fn ipv6_and_at_in_path() {
+        let u = parsed("http://[::1]:8080/p@q");
+        assert!(u.host == "[::1]" && u.port == Some(8080) && u.userinfo.is_none());
+        assert!(u.path == "/p@q");
+    }
+
+    #[test]
+    fn port_limits() {
+        assert!(parsed("http://h:65535/").port == Some(65535));
+        assert!(matches!(parse("http://h:65536/"), Err(UrlError::BadPort)));
+        assert!(matches!(parse("http://h:080/"), Err(UrlError::BadPort)));
+        assert!(matches!(parse("http://h:/"), Err(UrlError::BadPort)));
+        assert!(matches!(parse("http://h:1a/"), Err(UrlError::BadPort)));
+        assert!(matches!(parse("http://h:123456/"), Err(UrlError::BadPort)));
+    }
+
+    #[test]
+    fn rejects_malformed() {
+        assert!(matches!(parse("example.com"), Err(UrlError::MissingScheme)));
+        assert!(matches!(parse("http:/x"), Err(UrlError::MissingScheme)));
+        assert!(matches!(parse("://x"), Err(UrlError::BadScheme)));
+        assert!(matches!(parse("1http://x"), Err(UrlError::BadScheme)));
+        assert!(matches!(parse("ht_tp://x"), Err(UrlError::BadScheme)));
+        assert!(matches!(parse("http://a b/"), Err(UrlError::InvalidChar)));
+        assert!(matches!(parse("http://a\n/"), Err(UrlError::InvalidChar)));
+        assert!(matches!(parse("http://[::1/"), Err(UrlError::BadHost)));
+        assert!(matches!(parse("http://[::1]x/"), Err(UrlError::BadHost)));
+    }
+
+    #[test]
+    fn query_pairs_split() {
+        let p = query_pairs("a=1&b=&c&d=x=y&&");
+        assert!(p.len() == 4);
+        assert!(p[0].0 == "a" && p[0].1 == "1");
+        assert!(p[1].0 == "b" && p[1].1 == "");
+        assert!(p[2].0 == "c" && p[2].1 == "");
+        assert!(p[3].0 == "d" && p[3].1 == "x=y");
+        assert!(query_pairs("").len() == 0);
+    }
+}

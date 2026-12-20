@@ -1,0 +1,218 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+pub enum CsvError {
+    UnterminatedQuote,
+    StrayQuote,
+    BareCr,
+    BadUtf8,
+}
+
+fn field_text(f: Vec<u8>) -> Result<String, CsvError> {
+    match String::from_utf8(f) {
+        Ok(s) => Ok(s),
+        Err(_) => Err(CsvError::BadUtf8),
+    }
+}
+
+pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
+    let b = input.as_bytes();
+    let n = b.len();
+    let mut i: usize = 0;
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    while i < n {
+        let mut row: Vec<String> = Vec::new();
+        loop {
+            let mut field: Vec<u8> = Vec::new();
+            if i < n && b[i] == b'"' {
+                i += 1;
+                let mut closed = false;
+                while i < n {
+                    if b[i] == b'"' {
+                        if i + 1 < n && b[i + 1] == b'"' {
+                            field.push(b'"');
+                            i += 2;
+                        } else {
+                            i += 1;
+                            closed = true;
+                            break;
+                        }
+                    } else {
+                        field.push(b[i]);
+                        i += 1;
+                    }
+                }
+                if !closed {
+                    return Err(CsvError::UnterminatedQuote);
+                }
+                if i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
+                    return Err(CsvError::StrayQuote);
+                }
+            } else {
+                while i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
+                    if b[i] == b'"' {
+                        return Err(CsvError::StrayQuote);
+                    }
+                    field.push(b[i]);
+                    i += 1;
+                }
+            }
+            row.push(field_text(field)?);
+            if i < n && b[i] == b',' {
+                i += 1;
+                if i >= n {
+                    row.push(String::new());
+                    break;
+                }
+                continue;
+            }
+            if i < n && b[i] == b'\r' {
+                i += 1;
+                if i < n && b[i] == b'\n' {
+                    i += 1;
+                } else {
+                    return Err(CsvError::BareCr);
+                }
+            } else if i < n && b[i] == b'\n' {
+                i += 1;
+            }
+            break;
+        }
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+fn needs_quotes(f: &str, lone: bool) -> bool {
+    if f.is_empty() {
+        return lone;
+    }
+    let b = f.as_bytes();
+    let mut i: usize = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b',' || c == b'"' || c == b'\n' || c == b'\r' {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+pub fn write(rows: &[Vec<String>]) -> String {
+    let mut out = String::new();
+    let mut r: usize = 0;
+    while r < rows.len() {
+        let row = &rows[r];
+        let mut c: usize = 0;
+        while c < row.len() {
+            if c > 0 {
+                out.push(',');
+            }
+            let f = row[c].as_str();
+            if needs_quotes(f, row.len() == 1) {
+                out.push('"');
+                let b = f.as_bytes();
+                let mut raw: Vec<u8> = Vec::new();
+                let mut i: usize = 0;
+                while i < b.len() {
+                    if b[i] == b'"' {
+                        raw.push(b'"');
+                    }
+                    raw.push(b[i]);
+                    i += 1;
+                }
+                match String::from_utf8(raw) {
+                    Ok(s) => out.push_str(s.as_str()),
+                    Err(_) => {}
+                }
+                out.push('"');
+            } else {
+                out.push_str(f);
+            }
+            c += 1;
+        }
+        out.push_str("\r\n");
+        r += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(s: &str) -> Vec<Vec<String>> {
+        match parse(s) {
+            Ok(r) => r,
+            Err(_) => {
+                assert!(false);
+                Vec::new()
+            }
+        }
+    }
+
+    fn row(items: &[&str]) -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        let mut i = 0;
+        while i < items.len() {
+            v.push(String::from(items[i]));
+            i += 1;
+        }
+        v
+    }
+
+    #[test]
+    fn plain_and_line_ends() {
+        assert!(rows("a,b\n1,2\n") == vec![row(&["a", "b"]), row(&["1", "2"])]);
+        assert!(rows("a,b\r\n1,2") == vec![row(&["a", "b"]), row(&["1", "2"])]);
+        assert!(rows("").len() == 0);
+    }
+
+    #[test]
+    fn quoted_fields() {
+        assert!(rows("\"a,b\",\"c\"\"d\"\n") == vec![row(&["a,b", "c\"d"])]);
+        assert!(rows("\"x\ny\",z\n") == vec![row(&["x\ny", "z"])]);
+        assert!(rows("\"\"\n") == vec![row(&[""])]);
+    }
+
+    #[test]
+    fn empty_fields() {
+        assert!(rows("a,,c\n") == vec![row(&["a", "", "c"])]);
+        assert!(rows("a,\n") == vec![row(&["a", ""])]);
+        assert!(rows("a,") == vec![row(&["a", ""])]);
+        assert!(rows(",\n") == vec![row(&["", ""])]);
+        assert!(rows("\n") == vec![row(&[""])]);
+    }
+
+    #[test]
+    fn write_then_parse_returns_rows() {
+        let tricky = vec![
+            row(&["a", "b,c", "d\"e", "f\ng", "h\r\ni", ""]),
+            row(&[""]),
+            row(&["", ""]),
+            row(&[" lead", "trail ", "\"\""]),
+            row(&["only"]),
+            row(&["\u{e9}t\u{e9}", "\u{20AC}"]),
+        ];
+        assert!(rows(write(&tricky).as_str()) == tricky);
+    }
+
+    #[test]
+    fn write_shape() {
+        let r = vec![row(&["a", "b c", "d,e"])];
+        assert!(write(&r) == "a,b c,\"d,e\"\r\n");
+        assert!(write(&[]) == "");
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert!(matches!(parse("\"abc"), Err(CsvError::UnterminatedQuote)));
+        assert!(matches!(parse("a\"b"), Err(CsvError::StrayQuote)));
+        assert!(matches!(parse("\"a\"b"), Err(CsvError::StrayQuote)));
+        assert!(matches!(parse("a\rb"), Err(CsvError::BareCr)));
+        assert!(matches!(parse("a\r"), Err(CsvError::BareCr)));
+    }
+}
