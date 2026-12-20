@@ -43,6 +43,14 @@ jobs:
           go-version-file: seeds/tools/mkpkg/go.mod
           cache: false
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: anthropics/rattle
+          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          path: rattle-src/upstream
+          sparse-checkout: x86-model
+          persist-credentials: false
+
       - name: Download the toolchain bundle and check it
         run: |
           set -euo pipefail
@@ -59,6 +67,9 @@ jobs:
           ln -sf "$PWD/rattle-src/rattle/build/cargo/release/antt" "$HOME/.rattle/bin/antt"
           echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
 
+      - name: Put x86-model beside the bundle
+        run: mv rattle-src/upstream/x86-model rattle-src/x86-model
+
       - name: Build and prove
         working-directory: seeds
         run: |
@@ -74,7 +85,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/stage"
           go run . -dir "../../$PKG" -toolchain "sha256:$BUNDLE_SHA256" -out "$RUNNER_TEMP/stage"
 
-      - uses: rattlery/action@7cacfbd8cffea135ab500066a3b0d8031b29d70f # main
+      - uses: rattlery/action@5a70e5d48e4a54415331b79cd658616b1edd0e7e # v0.1.0
         with:
           publish: true
           path: seeds/${{ matrix.pkg }}
