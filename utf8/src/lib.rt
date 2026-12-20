@@ -127,7 +127,10 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<char>, Utf8Error> {
     Ok(out)
 }
 
-pub fn len_utf8(c: char) -> usize {
+pub fn len_utf8(c: char) -> usize
+    ensures len_utf8_min { 1 ≤ result }
+    ensures len_utf8_max { result ≤ 4 }
+{
     let cp = c as u32;
     if cp < 0x80 {
         1
