@@ -201,3 +201,16 @@ mod tests {
         }
     }
 }
+
+pub fn half_raw(x: u64) -> u64
+    ensures { result ≤ x }
+{
+    x / 2
+}
+
+pub fn sat_add_raw(a: u64, b: u64) -> u64
+    ensures sat_add_raw_1 { a ≤ result }
+    ensures sat_add_raw_2 { b ≤ result }
+{
+    if a > 18446744073709551615 - b { 18446744073709551615 } else { a + b }
+}

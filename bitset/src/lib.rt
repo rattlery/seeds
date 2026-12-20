@@ -248,3 +248,15 @@ mod tests {
         assert!(z.is_empty() && z.count_ones() == 0 && z.ones().len() == 0);
     }
 }
+
+pub fn word_index(bit: usize) -> usize
+    ensures { result ≤ bit }
+{
+    bit / 64
+}
+
+pub fn bit_offset(bit: usize) -> usize
+    ensures { result ≤ 63 }
+{
+    bit % 64
+}

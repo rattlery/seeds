@@ -179,3 +179,16 @@ mod tests {
         assert!(matches!(decode_u64(&long), Err(VarintError::Overflow)));
     }
 }
+
+pub fn groups_for_bits(bits: u64) -> u64
+    requires { bits ≤ 64 }
+    ensures { result ≤ 10 }
+{
+    (bits + 6) / 7
+}
+
+pub fn payload_bits(b: u8) -> u8
+    ensures { result ≤ 127 }
+{
+    b % 128
+}

@@ -1,1 +1,1 @@
-{"name":"rattlery/fixed-vec","version":"0.1.0","description":"Vector with a fixed capacity that hands the item back instead of growing.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/fixed-vec","version":"0.1.1","description":"Vector with a fixed capacity that hands the item back instead of growing.","license":"Apache-2.0","deps":[]}

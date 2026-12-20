@@ -140,3 +140,17 @@ mod tests {
         assert!(v.len() == 0 && v.capacity() == 3);
     }
 }
+
+pub fn has_room(len: usize, cap: usize) -> bool
+    ensures { result ≡ true → len < cap }
+{
+    len < cap
+}
+
+pub fn room_left(len: usize, cap: usize) -> usize
+    requires { len ≤ cap }
+    ensures room_left_1 { result ≤ cap }
+    ensures room_left_2 { len + result ≡ cap }
+{
+    cap - len
+}
