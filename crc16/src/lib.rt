@@ -135,3 +135,16 @@ mod tests {
         }
     }
 }
+
+pub fn low_byte(x: u32) -> u32
+    ensures { result ≤ 255 }
+{
+    x % 256
+}
+
+pub fn high_byte(x: u32) -> u32
+    requires { x ≤ 65535 }
+    ensures { result ≤ 255 }
+{
+    x / 256
+}

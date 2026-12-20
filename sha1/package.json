@@ -1,1 +1,1 @@
-{"name":"rattlery/sha1","version":"0.1.0","description":"SHA-1 digest, one-shot and incremental. For checksums and legacy formats, not for new security uses.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/sha1","version":"0.1.1","description":"SHA-1 digest, one-shot and incremental. For checksums and legacy formats, not for new security uses.","license":"Apache-2.0","deps":[]}
