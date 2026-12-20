@@ -24,7 +24,7 @@ type meta struct {
 	Deps        []manifest.Dep `json:"deps"`
 }
 
-var skipped = map[string]bool{"rattlery.json": true, "claims.json": true, "bazel-bin": true, "bazel-out": true, "bazel-testlogs": true}
+var skipped = map[string]bool{"rattlery.json": true, "bazel-bin": true, "bazel-out": true, "bazel-testlogs": true}
 
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "mkpkg:", err)

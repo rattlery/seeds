@@ -70,13 +70,18 @@ jobs:
       - name: Put x86-model beside the bundle
         run: mv rattle-src/upstream/x86-model rattle-src/x86-model
 
-      - name: Build and prove
-        working-directory: seeds
+      - name: Install rtly
+        env:
+          RTLY_COMMIT: 885c71e69163035cd1f9c074b25a7dd10ee1abdb
+          GOBIN: ${{ runner.temp }}/rtly-bin
         run: |
           set -euo pipefail
-          c=$(echo "$PKG" | tr - _)
-          bazel build --define checked=take "//$PKG:$c"
-          bazel test --define checked=take "//$PKG:${c}_test"
+          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+
+      - name: Build, prove and print the claims
+        working-directory: seeds
+        run: rtly claims "$PKG"
 
       - name: Write the manifest
         working-directory: seeds/tools/mkpkg
@@ -85,7 +90,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/stage"
           go run . -dir "../../$PKG" -toolchain "sha256:$BUNDLE_SHA256" -out "$RUNNER_TEMP/stage"
 
-      - uses: rattlery/action@5a70e5d48e4a54415331b79cd658616b1edd0e7e # v0.1.0
-        with:
-          publish: true
-          path: seeds/${{ matrix.pkg }}
+      - name: Publish
+        working-directory: seeds
+        run: rtly publish --yes "$PKG"
