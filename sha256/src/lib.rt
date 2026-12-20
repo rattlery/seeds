@@ -301,3 +301,10 @@ mod tests {
         }
     }
 }
+
+pub fn block_count(n: u64) -> u64
+    requires { n ≤ 4611686018427387903 }
+    ensures { n + 9 ≤ result * 64 }
+{
+    (n + 72) / 64
+}

@@ -72,7 +72,7 @@ jobs:
 
       - name: Install rtly
         env:
-          RTLY_COMMIT: 885c71e69163035cd1f9c074b25a7dd10ee1abdb
+          RTLY_COMMIT: 1dcbe3f5f6b58e5ce923551b20d73da80b6e40f3
           GOBIN: ${{ runner.temp }}/rtly-bin
         run: |
           set -euo pipefail

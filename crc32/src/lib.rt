@@ -247,3 +247,9 @@ mod tests {
         assert!(crc32(b"123456789") != crc32c(b"123456789"));
     }
 }
+
+pub fn byte_lane(x: u32) -> u32
+    ensures { result ≤ 255 }
+{
+    x % 256
+}

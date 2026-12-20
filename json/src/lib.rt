@@ -717,3 +717,9 @@ mod tests {
         }
     }
 }
+
+pub fn is_space_byte(b: u8) -> bool
+    ensures { result ≡ true → b ≤ 32 }
+{
+    b == 32 || b == 9 || b == 10 || b == 13
+}

@@ -3,11 +3,17 @@
 
 #![dialect(Rust)]
 
-pub fn is_upper(b: u8) -> bool {
+pub fn is_upper(b: u8) -> bool
+    ensures is_upper_lo { result ≡ true → 65 ≤ b }
+    ensures is_upper_hi { result ≡ true → b ≤ 90 }
+{
     b >= b'A' && b <= b'Z'
 }
 
-pub fn is_lower(b: u8) -> bool {
+pub fn is_lower(b: u8) -> bool
+    ensures is_lower_lo { result ≡ true → 97 ≤ b }
+    ensures is_lower_hi { result ≡ true → b ≤ 122 }
+{
     b >= b'a' && b <= b'z'
 }
 
@@ -15,7 +21,10 @@ pub fn is_alpha(b: u8) -> bool {
     is_upper(b) || is_lower(b)
 }
 
-pub fn is_digit(b: u8) -> bool {
+pub fn is_digit(b: u8) -> bool
+    ensures is_digit_lo { result ≡ true → 48 ≤ b }
+    ensures is_digit_hi { result ≡ true → b ≤ 57 }
+{
     b >= b'0' && b <= b'9'
 }
 

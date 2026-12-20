@@ -335,3 +335,10 @@ mod tests {
         }
     }
 }
+
+pub fn next_index(i: usize, cap: usize) -> usize
+    requires { i < cap }
+    ensures { result < cap }
+{
+    if i + 1 == cap { 0 } else { i + 1 }
+}

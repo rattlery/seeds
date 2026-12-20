@@ -328,3 +328,10 @@ mod tests {
         assert!(matches!(decode_url_nopad("Zm9"), Err(DecodeError::NonCanonical)));
     }
 }
+
+pub fn quads(n: u64) -> u64
+    requires { n ≤ 4611686018427387903 }
+    ensures { n ≤ result * 3 }
+{
+    (n + 2) / 3
+}
