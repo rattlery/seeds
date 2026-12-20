@@ -24,6 +24,7 @@ jobs:
       id-token: write # keyless publish identity for rtly
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         pkg: [base64, hex, utf8, ascii, semver, uuid, sha256, crc32, json, sorted-map, checked-math, ring-buffer, varint, adler32, bitset, fixed-vec, ini, csv, url-parts, fixed-point, base32, fnv, percent-encoding, luhn, binary-heap, union-find, levenshtein, glob, ipv4, human-size, case-convert, murmur3, sha1, crc16, bit-math, duration, slug]
     env:
