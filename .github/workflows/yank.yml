@@ -1,0 +1,42 @@
+name: yank
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to yank, for example rattlery/ascii
+        required: true
+      version:
+        description: Version to yank, for example 0.1.0
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: yank-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  yank:
+    name: Yank ${{ inputs.package }}@${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # keyless identity for rtly
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Install rtly
+        env:
+          RTLY_COMMIT: 885c71e69163035cd1f9c074b25a7dd10ee1abdb
+          GOBIN: ${{ runner.temp }}/rtly-bin
+        run: |
+          set -euo pipefail
+          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+      - name: Yank
+        env:
+          SPEC: ${{ inputs.package }}@${{ inputs.version }}
+        run: rtly yank "$SPEC"
