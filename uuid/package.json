@@ -1,1 +1,1 @@
-{"name":"rattlery/uuid","version":"0.1.1","description":"UUID text form: parse, lower-case format, version and variant, v4 and v7 from caller-supplied random bytes.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/uuid","version":"0.2.0","description":"UUID text form: parse, lower-case format, version and variant, v4 and v7 from caller-supplied random bytes.","license":"Apache-2.0","deps":[]}

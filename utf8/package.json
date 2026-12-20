@@ -1,1 +1,1 @@
-{"name":"rattlery/utf8","version":"0.1.1","description":"UTF-8 validation with error position, char counting, and lossless decode and encode.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/utf8","version":"0.2.0","description":"UTF-8 validation with error position, char counting, and lossless decode and encode.","license":"Apache-2.0","deps":[]}

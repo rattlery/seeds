@@ -318,3 +318,9 @@ pub fn midpoint(lo: usize, hi: usize) -> usize
 {
     lo + (hi - lo) / 2
 }
+
+pub fn clamp_index(i: usize, len: usize) -> usize
+    ensures { result ≤ len }
+{
+    if i > len { len } else { i }
+}

@@ -253,3 +253,9 @@ pub fn byte_lane(x: u32) -> u32
 {
     x % 256
 }
+
+pub fn shift_byte(x: u32) -> u32
+    ensures { result ≤ 16777215 }
+{
+    x / 256
+}

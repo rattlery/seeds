@@ -555,3 +555,9 @@ pub fn sat_inc(n: u64) -> u64
 {
     if n == 18446744073709551615 { n } else { n + 1 }
 }
+
+pub fn sat_dec(n: u64) -> u64
+    ensures { result ≤ n }
+{
+    if n == 0 { 0 } else { n - 1 }
+}

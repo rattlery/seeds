@@ -428,3 +428,11 @@ mod tests {
         assert!(trim_str("\u{3000}") == "\u{3000}");
     }
 }
+
+pub fn digit_value(b: u8) -> u8
+    requires { 48 ≤ b }
+    requires { b ≤ 57 }
+    ensures { result ≤ 9 }
+{
+    b - 48
+}

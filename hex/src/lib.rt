@@ -245,3 +245,11 @@ pub fn encoded_len(n: u64) -> u64
 {
     n * 2
 }
+
+pub fn nibble_char(v: u8) -> u8
+    requires { v ≤ 15 }
+    ensures nibble_char_lo { 48 ≤ result }
+    ensures nibble_char_hi { result ≤ 102 }
+{
+    if v < 10 { 48 + v } else { 87 + v }
+}
