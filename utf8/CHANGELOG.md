@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Proves `len_utf8` is always between 1 and 4.
+
 ## 0.3.0
 
 - Adds `cont_payload`, each with contracts the build proves.
