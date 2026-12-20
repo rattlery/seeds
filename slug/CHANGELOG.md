@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.1
+
+- Adds `is_dash`, `is_lower_ascii`, each with contracts the build proves.
+
+## 0.1.0
+
+- First release.

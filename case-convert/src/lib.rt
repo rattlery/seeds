@@ -221,3 +221,15 @@ mod tests {
         }
     }
 }
+
+pub fn is_word_sep(b: u8) -> bool
+    ensures { result ≡ true → b ≤ 95 }
+{
+    b == 45 || b == 95 || b == 32
+}
+
+pub fn is_underscore(b: u8) -> bool
+    ensures { result ≡ true → b ≡ 95 }
+{
+    b == 95
+}

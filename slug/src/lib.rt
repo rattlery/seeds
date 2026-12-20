@@ -162,3 +162,16 @@ mod tests {
         }
     }
 }
+
+pub fn is_dash(b: u8) -> bool
+    ensures { result ≡ true → b ≡ 45 }
+{
+    b == 45
+}
+
+pub fn is_lower_ascii(b: u8) -> bool
+    ensures is_lower_ascii_1 { result ≡ true → 97 ≤ b }
+    ensures is_lower_ascii_2 { result ≡ true → b ≤ 122 }
+{
+    b >= 97 && b <= 122
+}

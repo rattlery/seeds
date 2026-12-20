@@ -183,3 +183,16 @@ mod tests {
         assert!(ceil_log2(u64::MAX) == Some(64));
     }
 }
+
+pub fn half_up(x: u64) -> u64
+    requires { x ≤ 9223372036854775807 }
+    ensures { x ≤ result * 2 }
+{
+    (x + 1) / 2
+}
+
+pub fn half_down(x: u64) -> u64
+    ensures { result ≤ x }
+{
+    x / 2
+}

@@ -197,3 +197,16 @@ mod tests {
         assert!(p("18446744073709551615ms") == Some(u64::MAX));
     }
 }
+
+pub fn secs_to_ms(s: u64) -> u64
+    requires { s ≤ 1125899906842623 }
+    ensures { result ≡ s * 1000 }
+{
+    s * 1000
+}
+
+pub fn minute_part(s: u64) -> u64
+    ensures { result ≤ 59 }
+{
+    s / 60 % 60
+}
