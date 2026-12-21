@@ -30,6 +30,15 @@ jobs:
           mkdir -p "$HOME/rattle-src/rattle"
           tar --zstd -xf "$f" -C "$HOME/rattle-src/rattle"
           rm -f "$f"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: anthropics/rattle
+          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          path: rattle-upstream
+          sparse-checkout: x86-model
+          persist-credentials: false
+      - name: Put x86-model beside the toolchain
+        run: mv rattle-upstream/x86-model "$HOME/rattle-src/x86-model"
       - name: Write a module that depends on a seed
         env:
           VERSION: ${{ inputs.version }}
