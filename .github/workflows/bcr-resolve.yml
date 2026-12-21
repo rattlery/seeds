@@ -1,0 +1,33 @@
+name: bcr-resolve
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of rattlery/semver to resolve
+        default: 0.1.0
+        required: true
+concurrency:
+  group: bcr-resolve-${{ github.ref }}
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  resolve:
+    name: Resolve a seed through the Rattlery registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Write a module that depends on a seed
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          printf 'module(name = "consumer", version = "0.0.0")\n\nbazel_dep(name = "rtly_rattlery_semver", version = "%s")\n' "$VERSION" > MODULE.bazel
+          printf 'common --registry=https://rattlery.dev/bcr/\ncommon --registry=https://bcr.bazel.build\n' > .bazelrc
+          : > BUILD.bazel
+      - name: Fetch the seed
+        working-directory: ${{ runner.temp }}/consumer
+        run: bazel fetch @rtly_rattlery_semver//...
