@@ -1,0 +1,50 @@
+name: toolchain-install
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/toolchain-install.yml
+permissions: {}
+concurrency:
+  group: toolchain-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install the toolchain with rtly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/mkpkg/go.mod
+          cache: false
+      - name: Install rtly
+        env:
+          RTLY_COMMIT: 2799334167a0c5e85d6e5fc0ed79df53225b46db
+          GOBIN: ${{ runner.temp }}/rtly-bin
+        run: |
+          set -euo pipefail
+          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+      - name: Install the toolchain
+        run: |
+          set -euo pipefail
+          start=$(date +%s.%N)
+          rtly toolchain install --json | tee "$RUNNER_TEMP/install.json"
+          end=$(date +%s.%N)
+          echo "toolchain install took $(echo "$end - $start" | bc) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
+      - name: Check the tools run
+        run: |
+          set -euo pipefail
+          ls -l "$HOME/.rattle/bin"
+          antt --version
+          rattle --version || rattle --help | head -5
+      - name: A second install does nothing new
+        run: rtly toolchain install

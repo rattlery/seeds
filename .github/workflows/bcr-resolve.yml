@@ -13,8 +13,7 @@ concurrency:
   cancel-in-progress: false
 permissions: {}
 env:
-  BUNDLE_URL: https://github.com/apenugon/maraca/releases/download/v0.1.0/rattle-0.1.0-x86_64-linux.tar.zst
-  BUNDLE_SHA256: 3a69602cbbcfee15125c1b9cb9fac5641c5845fc4d87d48b7c32155366984bc9
+  RTLY_COMMIT: 2799334167a0c5e85d6e5fc0ed79df53225b46db
 jobs:
   resolve:
     name: Resolve a seed through the Rattlery registry
@@ -23,24 +22,30 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Install the toolchain where the install page puts it
-        run: |
-          set -euo pipefail
-          f="$RUNNER_TEMP/rattle.tar.zst"
-          curl -fsSL --retry 3 -o "$f" "$BUNDLE_URL"
-          echo "$BUNDLE_SHA256  $f" | sha256sum -c -
-          mkdir -p "$HOME/rattle-src/rattle"
-          tar --zstd -xf "$f" -C "$HOME/rattle-src/rattle"
-          rm -f "$f"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anthropics/rattle
           ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
-          path: rattle-upstream
-          sparse-checkout: x86-model
+          path: rattle-src
+          sparse-checkout: |
+            antt
+            rattle
+            x86-model
           persist-credentials: false
-      - name: Put x86-model beside the toolchain
-        run: mv rattle-upstream/x86-model "$HOME/rattle-src/x86-model"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Install the toolchain where the install page puts it
+        env:
+          GOBIN: ${{ runner.temp }}/rtly-bin
+        run: |
+          set -euo pipefail
+          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
+          "$GOBIN/rtly" toolchain install
+          mkdir -p rattle-src/rattle/build
+          cp "$HOME/.rattle/bin/rattle" rattle-src/rattle/build/rattle
+          : > rattle-src/rattle/user.bazelrc
       - name: Write a module that depends on a seed
         env:
           VERSION: ${{ inputs.version || '0.1.0' }}
@@ -50,7 +55,7 @@ jobs:
           cd "$RUNNER_TEMP/consumer"
           printf 'module(name = "consumer", version = "0.0.0")\n\nbazel_dep(name = "rtly_rattlery_semver", version = "%s")\n' "$VERSION" > MODULE.bazel
           printf 'common --registry=https://rattlery.dev/bcr/\ncommon --registry=https://bcr.bazel.build\n' > .bazelrc
-          printf '\nbazel_dep(name = "rattle")\nlocal_path_override(\n    module_name = "rattle",\n    path = "%s/rattle-src/rattle",\n)\n' "$HOME" >> MODULE.bazel
+          printf '\nbazel_dep(name = "rattle")\nlocal_path_override(\n    module_name = "rattle",\n    path = "%s/rattle-src/rattle",\n)\n' "$GITHUB_WORKSPACE" >> MODULE.bazel
           : > BUILD.bazel
       - name: Fetch the seed
         working-directory: ${{ runner.temp }}/consumer
