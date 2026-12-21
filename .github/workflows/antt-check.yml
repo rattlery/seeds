@@ -1,0 +1,85 @@
+name: antt-check
+on:
+  workflow_dispatch:
+permissions: {}
+
+jobs:
+  ours:
+    name: antt route with our bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rattlery/rtly
+          path: rtly-src
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: rtly-src/go.mod
+          cache: false
+      - name: Build rtly and install the toolchain
+        run: |
+          set -euo pipefail
+          git -C rtly-src log -1 --format=%H
+          (cd rtly-src && go build -o "$RUNNER_TEMP/bin/rtly" ./cmd/rtly)
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/rtly" toolchain install
+          echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
+      - name: Toolchain layout
+        run: |
+          ls -l "$HOME/.rattle/bin"
+          ls -la "$(dirname "$(readlink -f "$HOME/.rattle/bin/antt")")/.." || true
+          antt --version || true
+          antt --help | head -40 || true
+      - name: rtly claims through antt
+        run: |
+          set -uo pipefail
+          d="$RUNNER_TEMP/pkg"
+          mkdir -p "$d"
+          cp -r ascii/. "$d"/
+          rm -f "$d"/BUILD.bazel "$d"/MODULE.bazel "$d"/WORKSPACE
+          find "$d" -type f
+          cd "$d"
+          echo "--- rtly claims"
+          rtly claims . ; echo "rtly exit $?"
+          echo "--- antt report"
+          antt report . --no-cache > "$RUNNER_TEMP/report.json" 2> "$RUNNER_TEMP/antt.err"; echo "antt exit $?"
+          head -c 3000 "$RUNNER_TEMP/report.json"; echo
+          echo "--- antt stderr"
+          head -c 6000 "$RUNNER_TEMP/antt.err"
+
+  third-party:
+    name: third-party bundle listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      BUNDLE_URL: https://github.com/apenugon/maraca/releases/download/v0.1.0/rattle-0.1.0-x86_64-linux.tar.zst
+      BUNDLE_SHA256: 3a69602cbbcfee15125c1b9cb9fac5641c5845fc4d87d48b7c32155366984bc9
+    steps:
+      - name: List the bundle
+        run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/b.tar.zst"
+          curl -fsSL --retry 3 -o "$f" "$BUNDLE_URL"
+          echo "$BUNDLE_SHA256  $f" | sha256sum -c -
+          ls -l "$f"
+          tar --zstd -tvf "$f" > "$RUNNER_TEMP/list.txt"
+          wc -l "$RUNNER_TEMP/list.txt"
+          echo "--- top level"
+          awk '{print $6}' "$RUNNER_TEMP/list.txt" | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -40
+          echo "--- build/checked"
+          grep -c 'build/checked' "$RUNNER_TEMP/list.txt" || true
+          grep 'build/checked' "$RUNNER_TEMP/list.txt" | awk '{s+=$3} END {print s " bytes"}'
+          grep 'build/checked' "$RUNNER_TEMP/list.txt" | head -15
+          echo "--- total uncompressed"
+          awk '{s+=$3} END {print s " bytes"}' "$RUNNER_TEMP/list.txt"
+          echo "--- largest 15"
+          sort -k3 -n -r "$RUNNER_TEMP/list.txt" | head -15
