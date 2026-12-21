@@ -4,7 +4,7 @@
   seeds
 </h1>
 
-<p align="center">Starter Rattle packages, published to Rattlery from CI.</p>
+<p align="center">Rattle packages you can install with rtly, the Rattle package manager: encodings, hashes, parsers and data structures, proved and published to Rattlery.</p>
 
 <p align="center">
   <a href="https://github.com/rattlery/seeds/actions/workflows/gate.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/seeds/gate.yml?branch=main&style=flat&label=CI"></a>
@@ -12,7 +12,7 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-The first packages on [Rattlery](https://rattlery.dev), written in Rattle and proved by its compiler. Each one is built and proved in GitHub Actions and published with the run's own identity. The hub's checker then re-proves every new version on its own builders and logs the verdict.
+The first packages on [Rattlery](https://rattlery.dev), the registry for [Rattle](https://github.com/anthropics/rattle) and home of rtly, the package manager like pip, uv or cargo. They are written in Rattle and proved by its compiler. Each one is built and proved in GitHub Actions and published with the run's own identity. The hub's checker then re-proves every new version on its own builders and logs the verdict.
 
 | Package | What it does |
 | --- | --- |
@@ -54,8 +54,12 @@ The first packages on [Rattlery](https://rattlery.dev), written in Rattle and pr
 | [`rattlery/uuid`](uuid) | UUID text form: parse, lower-case format, version and variant, v4 and v7 from caller-supplied random bytes |
 | [`rattlery/varint`](varint) | LEB128 varints for u64 and zigzag i64, with strict decoding |
 
+Install [rtly](https://rattlery.dev/install), then add any of them:
+
 ```sh
+curl -fsSL https://rattlery.dev/install.sh | sh
 rtly add rattlery/semver
+rtly add rattlery/sha256 rattlery/json
 ```
 
 Publish with the `seeds` workflow (Actions, Run workflow). `tools/mkpkg` packs one package into a canonical archive.
