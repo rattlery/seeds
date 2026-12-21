@@ -1,0 +1,10 @@
+name: Package request
+description: A package or feature seeds should have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need and why
+    validations:
+      required: true
