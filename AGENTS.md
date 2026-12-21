@@ -8,7 +8,7 @@ The starter packages for Rattlery, written in Rattle and published with rtly. Pu
 | --- | --- |
 | Package folders | One package each: src/, proofs/, BUILD.bazel, package.json, its own README. |
 | docs/packages.md | The package list. |
-| tools/mkpkg | Packs one package into a canonical archive. Go. Builds against core cloned into tools/core. |
+| tools/mkpkg | Packs one package into a canonical archive. Go. Builds against the core version pinned in its go.mod. |
 | .github/workflows | gate, the publish workflow, build checks, yank and the BCR resolve check. |
 | .config/ | Lint configs, copied from the org's shared set. |
 

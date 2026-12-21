@@ -7,13 +7,20 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 
 	"github.com/rattlery/core/archive"
 	"github.com/rattlery/core/manifest"
+)
+
+const (
+	dirMode  = 0o750
+	fileMode = 0o600
 )
 
 type meta struct {
@@ -25,44 +32,60 @@ type meta struct {
 	Deps        []manifest.Dep `json:"deps"`
 }
 
-var skipped = map[string]bool{"rattlery.json": true, "bazel-bin": true, "bazel-out": true, "bazel-testlogs": true}
-
-func fail(err error) {
-	fmt.Fprintln(os.Stderr, "mkpkg:", err)
-	os.Exit(1)
+func skipped(name string) bool {
+	switch name {
+	case "rattlery.json", "bazel-bin", "bazel-out", "bazel-testlogs":
+		return true
+	default:
+		return false
+	}
 }
 
-func stage(from, to string) error {
+func stage(from, dest string) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {
-		return err
+		return fmt.Errorf("read %s: %w", from, err)
 	}
 
+	root, err := os.OpenRoot(dest)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", dest, err)
+	}
+
+	err = stageEntries(root, from, dest, entries)
+
+	return errors.Join(err, root.Close())
+}
+
+func stageEntries(root *os.Root, from, dest string, entries []os.DirEntry) error {
 	for _, entry := range entries {
-		if skipped[entry.Name()] {
+		if skipped(entry.Name()) {
 			continue
 		}
 
-		src, dst := filepath.Join(from, entry.Name()), filepath.Join(to, entry.Name())
+		src, dst := filepath.Join(from, entry.Name()), filepath.Join(dest, entry.Name())
 		if entry.IsDir() {
-			if err := os.MkdirAll(dst, 0o755); err != nil {
-				return err
+			err := root.Mkdir(entry.Name(), dirMode)
+			if err != nil {
+				return fmt.Errorf("make %s: %w", dst, err)
 			}
 
-			if err := stage(src, dst); err != nil {
+			err = stage(src, dst)
+			if err != nil {
 				return err
 			}
 
 			continue
 		}
 
-		data, err := os.ReadFile(src)
+		data, err := os.ReadFile(filepath.Clean(src))
 		if err != nil {
-			return err
+			return fmt.Errorf("read %s: %w", src, err)
 		}
 
-		if err := os.WriteFile(dst, data, 0o644); err != nil {
-			return err
+		err = root.WriteFile(entry.Name(), data, fileMode)
+		if err != nil {
+			return fmt.Errorf("write %s: %w", dst, err)
 		}
 	}
 
@@ -71,81 +94,139 @@ func stage(from, to string) error {
 
 func pack(dir string) ([]byte, error) {
 	var buf bytes.Buffer
-	if err := archive.Write(&buf, os.DirFS(dir)); err != nil {
-		return nil, err
+
+	err := archive.Write(&buf, os.DirFS(dir))
+	if err != nil {
+		return nil, fmt.Errorf("pack %s: %w", dir, err)
 	}
 
 	return buf.Bytes(), nil
 }
 
-func main() {
-	dir := flag.String("dir", "", "package folder")
-	toolchain := flag.String("toolchain", "", "toolchain hash, sha256:<hex>")
-	out := flag.String("out", ".", "folder for the archive")
-	flag.Parse()
-
-	raw, err := os.ReadFile(filepath.Join(*dir, "package.json"))
-	if err != nil {
-		fail(err)
-	}
-
+func readMeta(dir string) (meta, error) {
 	var info meta
-	if err := json.Unmarshal(raw, &info); err != nil {
-		fail(err)
-	}
 
-	stagedir, err := os.MkdirTemp("", "mkpkg")
+	raw, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "package.json")))
 	if err != nil {
-		fail(err)
-	}
-	defer func() { _ = os.RemoveAll(stagedir) }()
-
-	if err := stage(*dir, stagedir); err != nil {
-		fail(err)
+		return info, fmt.Errorf("read package.json: %w", err)
 	}
 
-	source, err := pack(stagedir)
+	err = json.Unmarshal(raw, &info)
 	if err != nil {
-		fail(err)
+		return info, fmt.Errorf("parse package.json: %w", err)
 	}
 
+	return info, nil
+}
+
+func encodeManifest(info *meta, toolchain string, source []byte) ([]byte, error) {
 	man := manifest.Manifest{
-		Name: info.Name, Version: info.Version, Description: info.Description, Keywords: info.Keywords, License: info.License,
-		Toolchain: *toolchain, Deps: info.Deps,
-		Files: []manifest.File{{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))}},
+		Name:        info.Name,
+		Version:     info.Version,
+		Description: info.Description,
+		Keywords:    info.Keywords,
+		License:     info.License,
+		Toolchain:   toolchain,
+		Deps:        info.Deps,
+		Files: []manifest.File{
+			{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))},
+		},
+		CacheKey: "",
 	}
 
 	key, code := manifest.CacheKey(man)
 	if code != "" {
-		fail(code)
+		return nil, fmt.Errorf("cache key: %w", code)
 	}
 
 	man.CacheKey = key
 
 	text, err := manifest.Encode(man)
 	if err != nil {
-		fail(err)
+		return nil, fmt.Errorf("encode manifest: %w", err)
 	}
 
-	if err := os.WriteFile(filepath.Join(stagedir, "rattlery.json"), text, 0o644); err != nil {
-		fail(err)
+	return text, nil
+}
+
+func build(dir, toolchain, out, stagedir string) error {
+	info, err := readMeta(dir)
+	if err != nil {
+		return err
 	}
 
-	if err := os.WriteFile(filepath.Join(*dir, "rattlery.json"), text, 0o644); err != nil {
-		fail(err)
+	err = stage(dir, stagedir)
+	if err != nil {
+		return err
+	}
+
+	source, err := pack(stagedir)
+	if err != nil {
+		return err
+	}
+
+	text, err := encodeManifest(&info, toolchain, source)
+	if err != nil {
+		return err
+	}
+
+	err = os.WriteFile(filepath.Join(stagedir, "rattlery.json"), text, fileMode)
+	if err != nil {
+		return fmt.Errorf("write staged manifest: %w", err)
+	}
+
+	err = os.WriteFile(filepath.Join(dir, "rattlery.json"), text, fileMode)
+	if err != nil {
+		return fmt.Errorf("write manifest: %w", err)
 	}
 
 	final, err := pack(stagedir)
 	if err != nil {
-		fail(err)
+		return err
 	}
 
-	id := manifest.Hash(final)
-	name := filepath.Join(*out, fmt.Sprintf("%s-%s.tar", filepath.Base(*dir), info.Version))
+	name := filepath.Join(out, fmt.Sprintf("%s-%s.tar", filepath.Base(dir), info.Version))
 
-	if err := os.WriteFile(name, final, 0o644); err != nil {
-		fail(err)
+	err = os.WriteFile(name, final, fileMode)
+	if err != nil {
+		return fmt.Errorf("write archive: %w", err)
 	}
 
-	fmt.Println(name, id, "manifest", manifest.Hash(text))
+	_, err = fmt.Fprintln(os.Stdout, name, manifest.Hash(final), "manifest", manifest.Hash(text))
+	if err != nil {
+		return fmt.Errorf("print result: %w", err)
+	}
+
+	return nil
+}
+
+func run() error {
+	flags := flag.NewFlagSet("mkpkg", flag.ContinueOnError)
+	dir := flags.String("dir", "", "package folder")
+	toolchain := flags.String("toolchain", "", "toolchain hash, sha256:<hex>")
+	out := flags.String("out", ".", "folder for the archive")
+
+	err := flags.Parse(os.Args[1:])
+	if err != nil {
+		return fmt.Errorf("parse flags: %w", err)
+	}
+
+	stagedir, err := os.MkdirTemp("", "mkpkg")
+	if err != nil {
+		return fmt.Errorf("make staging folder: %w", err)
+	}
+
+	err = build(*dir, *toolchain, *out, stagedir)
+
+	return errors.Join(err, os.RemoveAll(stagedir))
+}
+
+func main() {
+	log.SetFlags(0)
+	log.SetPrefix("mkpkg: ")
+
+	err := run()
+	if err != nil {
+		log.Fatal(err)
+	}
 }
