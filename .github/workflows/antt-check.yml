@@ -1,7 +1,13 @@
 name: antt-check
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/antt-check.yml
 permissions: {}
+concurrency:
+  group: antt-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ours:
