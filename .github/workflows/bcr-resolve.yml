@@ -1,5 +1,7 @@
 name: bcr-resolve
 on:
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
     inputs:
       version:
@@ -41,7 +43,7 @@ jobs:
         run: mv rattle-upstream/x86-model "$HOME/rattle-src/x86-model"
       - name: Write a module that depends on a seed
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ inputs.version || '0.1.0' }}
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/consumer"
