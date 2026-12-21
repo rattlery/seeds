@@ -1,0 +1,9 @@
+[files]
+extend-exclude = ["go.sum"]
+
+[default.extend-words]
+# Test vectors: the base64 and hex inputs "fo", "abd" and "caf\u{e9}" are deliberate.
+fo = "fo"
+abd = "abd"
+caf = "caf"
+Caf = "Caf"

@@ -23,8 +23,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: actionlint
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= .github/workflows/*.yml
-      - name: zizmor
-        # zizmor: ignore[adhoc-packages] same pinned linter as the other public repos
-        run: uvx zizmor@1.33.1 --pedantic .github/workflows
+      - name: Install tools
+        # zizmor: ignore[adhoc-packages] the gate needs the same pinned linters as local runs
+        run: |
+          uv tool install typos==1.50.3
+          npm install --global markdownlint-cli2@0.23.3
+      - name: Gate
+        run: make gate

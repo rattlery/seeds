@@ -1,7 +1,7 @@
 name: bcr-resolve
 on:
   schedule:
-    - cron: "17 5 * * *"
+    - cron: 17 5 * * *
   workflow_dispatch:
     inputs:
       version:
@@ -53,9 +53,13 @@ jobs:
           set -euo pipefail
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
-          printf 'module(name = "consumer", version = "0.0.0")\n\nbazel_dep(name = "rtly_rattlery_semver", version = "%s")\n' "$VERSION" > MODULE.bazel
+          printf 'module(name = "consumer", version = "0.0.0")\n\n' > MODULE.bazel
+          printf 'bazel_dep(name = "rtly_rattlery_semver", version = "%s")\n' \
+            "$VERSION" >> MODULE.bazel
           printf 'common --registry=https://rattlery.dev/bcr/\ncommon --registry=https://bcr.bazel.build\n' > .bazelrc
-          printf '\nbazel_dep(name = "rattle")\nlocal_path_override(\n    module_name = "rattle",\n    path = "%s/rattle-src/rattle",\n)\n' "$GITHUB_WORKSPACE" >> MODULE.bazel
+          printf '\nbazel_dep(name = "rattle")\nlocal_path_override(\n    module_name = "rattle",\n' >> MODULE.bazel
+          printf '    path = "%s/rattle-src/rattle",\n)\n' \
+            "$GITHUB_WORKSPACE" >> MODULE.bazel
           : > BUILD.bazel
       - name: Fetch the seed
         working-directory: ${{ runner.temp }}/consumer
