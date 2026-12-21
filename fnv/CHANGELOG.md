@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Adds topic keywords.
+
 ## 0.1.1
 
 - Adds `low_lane`, `step_ok`, each with contracts the build proves.

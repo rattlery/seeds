@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Adds topic keywords.
+
 ## 0.1.1
 
 - Adds `parent_index`, `left_child`, each with contracts the build proves.

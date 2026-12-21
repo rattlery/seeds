@@ -1,1 +1,1 @@
-{"name":"rattlery/percent-encoding","version":"0.1.1","description":"Percent-encode and strictly decode bytes for URL components and form data.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/percent-encoding","version":"0.1.2","description":"Percent-encode and strictly decode bytes for URL components and form data.","keywords":["encoding","url"],"license":"Apache-2.0","deps":[]}

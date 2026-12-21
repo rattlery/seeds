@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Adds topic keywords.
+
 ## 0.3.0
 
 - Adds `padding_for`, each with contracts the build proves.

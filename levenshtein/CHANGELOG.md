@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Adds topic keywords.
+
 ## 0.1.1
 
 - Adds `min_of_three`, `cost_of`, each with contracts the build proves.
