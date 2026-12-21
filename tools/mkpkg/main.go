@@ -20,6 +20,7 @@ type meta struct {
 	Name        string         `json:"name"`
 	Version     string         `json:"version"`
 	Description string         `json:"description"`
+	Keywords    []string       `json:"keywords"`
 	License     string         `json:"license"`
 	Deps        []manifest.Dep `json:"deps"`
 }
@@ -109,7 +110,7 @@ func main() {
 	}
 
 	man := manifest.Manifest{
-		Name: info.Name, Version: info.Version, Description: info.Description, License: info.License,
+		Name: info.Name, Version: info.Version, Description: info.Description, Keywords: info.Keywords, License: info.License,
 		Toolchain: *toolchain, Deps: info.Deps,
 		Files: []manifest.File{{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))}},
 	}

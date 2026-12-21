@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Adds topic keywords.
+
 ## 0.3.0
 
 - Adds `depth_ok`, each with contracts the build proves.

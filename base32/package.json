@@ -1,1 +1,1 @@
-{"name":"rattlery/base32","version":"0.1.1","description":"RFC 4648 base32, padded and unpadded, with strict decoding.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/base32","version":"0.1.2","description":"RFC 4648 base32, padded and unpadded, with strict decoding.","keywords":["encoding","base32"],"license":"Apache-2.0","deps":[]}

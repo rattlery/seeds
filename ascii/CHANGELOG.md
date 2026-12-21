@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Adds topic keywords.
+
 ## 0.4.0
 
 - Proves `to_lower_byte` and `to_upper_byte` map exactly the letters and leave other bytes alone.

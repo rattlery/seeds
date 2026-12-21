@@ -1,1 +1,1 @@
-{"name":"rattlery/levenshtein","version":"0.1.1","description":"Levenshtein edit distance for strings, bytes and any slice of comparable items.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/levenshtein","version":"0.1.2","description":"Levenshtein edit distance for strings, bytes and any slice of comparable items.","keywords":["strings","edit-distance","algorithms"],"license":"Apache-2.0","deps":[]}

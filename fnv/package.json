@@ -1,1 +1,1 @@
-{"name":"rattlery/fnv","version":"0.1.1","description":"FNV-1 and FNV-1a hashes in 32 and 64 bits, one-shot and incremental.","license":"Apache-2.0","deps":[]}
+{"name":"rattlery/fnv","version":"0.1.2","description":"FNV-1 and FNV-1a hashes in 32 and 64 bits, one-shot and incremental.","keywords":["hash","fnv"],"license":"Apache-2.0","deps":[]}

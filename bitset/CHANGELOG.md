@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Adds topic keywords.
+
 ## 0.1.1
 
 - Adds `word_index`, `bit_offset`, each with contracts the build proves.
