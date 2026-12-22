@@ -1,17 +1,23 @@
 // Copyright 2026 Rattlery contributors
 // SPDX-License-Identifier: Apache-2.0
 
-// Command mkpkg writes rattlery.json and the canonical archive of one seed package.
+// Command mkpkg writes the canonical archive of one seed package, and signs the archives CI built.
+//
+//	mkpkg -dir <package> -toolchain sha256:<hex> -out <folder>
+//	mkpkg -sign <folder of downloaded artefacts> [-signatures <folder>]
 package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/rattlery/core/archive"
@@ -19,8 +25,9 @@ import (
 )
 
 const (
-	dirMode  = 0o750
-	fileMode = 0o600
+	dirMode     = 0o750
+	fileMode    = 0o600
+	archiveFile = "archive.tar.gz"
 )
 
 type meta struct {
@@ -119,7 +126,21 @@ func readMeta(dir string) (meta, error) {
 	return info, nil
 }
 
-func encodeManifest(info *meta, toolchain string, source []byte) ([]byte, error) {
+func sourceOf(stagedir string) (archive.Source, error) {
+	bare, err := pack(stagedir)
+	if err != nil {
+		return archive.Source{}, err
+	}
+
+	source, err := archive.SourceHash(bare)
+	if err != nil {
+		return source, fmt.Errorf("hash source: %w", err)
+	}
+
+	return source, nil
+}
+
+func encodeManifest(info *meta, toolchain string, source archive.Source) ([]byte, error) {
 	man := manifest.Manifest{
 		Name:        info.Name,
 		Version:     info.Version,
@@ -129,7 +150,7 @@ func encodeManifest(info *meta, toolchain string, source []byte) ([]byte, error)
 		Toolchain:   toolchain,
 		Deps:        info.Deps,
 		Files: []manifest.File{
-			{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))},
+			{Role: "source", Hash: source.Hash, Size: source.Size},
 		},
 		CacheKey: "",
 	}
@@ -160,7 +181,7 @@ func build(dir, toolchain, out, stagedir string) error {
 		return err
 	}
 
-	source, err := pack(stagedir)
+	source, err := sourceOf(stagedir)
 	if err != nil {
 		return err
 	}
@@ -175,24 +196,95 @@ func build(dir, toolchain, out, stagedir string) error {
 		return fmt.Errorf("write staged manifest: %w", err)
 	}
 
-	err = os.WriteFile(filepath.Join(dir, "rattlery.json"), text, fileMode)
-	if err != nil {
-		return fmt.Errorf("write manifest: %w", err)
-	}
-
 	final, err := pack(stagedir)
 	if err != nil {
 		return err
 	}
 
-	name := filepath.Join(out, fmt.Sprintf("%s-%s.tar", filepath.Base(dir), info.Version))
+	packed, err := compress(final)
+	if err != nil {
+		return err
+	}
 
-	err = os.WriteFile(name, final, fileMode)
+	name := filepath.Join(out, archiveFile)
+
+	err = os.WriteFile(name, packed, fileMode)
 	if err != nil {
 		return fmt.Errorf("write archive: %w", err)
 	}
 
-	_, err = fmt.Fprintln(os.Stdout, name, manifest.Hash(final), "manifest", manifest.Hash(text))
+	_, err = fmt.Fprintln(os.Stdout, name, manifest.Hash(packed))
+	if err != nil {
+		return fmt.Errorf("print result: %w", err)
+	}
+
+	return nil
+}
+
+func compress(data []byte) ([]byte, error) {
+	var buf bytes.Buffer
+
+	zip, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err != nil {
+		return nil, fmt.Errorf("compress: %w", err)
+	}
+
+	_, err = zip.Write(data)
+
+	err = errors.Join(err, zip.Close())
+	if err != nil {
+		return nil, fmt.Errorf("compress: %w", err)
+	}
+
+	return buf.Bytes(), nil
+}
+
+// pending lists the downloaded packages, one folder <name>-<version> each, that have no signature.
+func pending(folder, signatures string) ([]string, error) {
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", folder, err)
+	}
+
+	var names []string
+
+	for _, entry := range entries {
+		_, err = os.Stat(filepath.Join(signatures, entry.Name()+".sig"))
+		if errors.Is(err, os.ErrNotExist) && entry.IsDir() {
+			names = append(names, entry.Name())
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("check signature: %w", err)
+		}
+	}
+
+	return names, nil
+}
+
+func sign(ctx context.Context, folder, signatures string) error {
+	names, err := pending(folder, signatures)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(signatures, dirMode)
+	if err != nil {
+		return fmt.Errorf("make %s: %w", signatures, err)
+	}
+
+	for _, name := range names {
+		//nolint:gosec // fixed program, its arguments are folders the operator names
+		cmd := exec.CommandContext(ctx, "rtly", "sign", filepath.Join(folder, name, archiveFile),
+			"--claims", filepath.Join(folder, name, "claims.json"),
+			"-o", filepath.Join(signatures, name+".sig"))
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+
+		err = cmd.Run()
+		if err != nil {
+			return fmt.Errorf("rtly sign %s: %w", name, err)
+		}
+	}
+
+	_, err = fmt.Fprintln(os.Stdout, "signed", len(names))
 	if err != nil {
 		return fmt.Errorf("print result: %w", err)
 	}
@@ -206,9 +298,16 @@ func run() error {
 	toolchain := flags.String("toolchain", "", "toolchain hash, sha256:<hex>")
 	out := flags.String("out", ".", "folder for the archive")
 
+	signFolder := flags.String("sign", "", "folder of downloaded artefacts to sign")
+	signatures := flags.String("signatures", "../../signatures", "folder for the signatures")
+
 	err := flags.Parse(os.Args[1:])
 	if err != nil {
 		return fmt.Errorf("parse flags: %w", err)
+	}
+
+	if *signFolder != "" {
+		return sign(context.Background(), *signFolder, *signatures)
 	}
 
 	stagedir, err := os.MkdirTemp("", "mkpkg")
