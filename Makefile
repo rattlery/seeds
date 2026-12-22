@@ -12,7 +12,7 @@ YAMLLINT := yamllint@1.38.0
 .PHONY: gate
 
 gate:
-	cd $(MKPKG) && $(GOLANGCI) run --config $(CONFIG)/golangci.yml
+	cd $(MKPKG) && $(GOLANGCI) run --allow-parallel-runners --config $(CONFIG)/golangci.yml
 	cd $(MKPKG) && $(GOLANGCI) fmt --config $(CONFIG)/golangci.yml --diff
 	cd $(MKPKG) && go test -race ./...
 	cd $(MKPKG) && go mod tidy -diff
