@@ -13,7 +13,7 @@ The starter packages for Rattlery, written in Rattle and published with rtly. Pu
 | .github/workflows | gate, the publish workflow, build checks, yank and the BCR resolve check. |
 | .config/ | Lint configs, copied from the org's shared set. |
 
-MODULE.bazel and .bazelrc stay at the root because Bazel reads them there.
+MODULE.bazel stays at the root because Bazel reads it there.
 
 ## Commands
 

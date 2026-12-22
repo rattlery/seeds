@@ -143,6 +143,7 @@ jobs:
           VERSION: ${{ steps.state.outputs.version }}
         run: |
           set -euo pipefail
+          echo 'build --define checked=take' >> "$HOME/.bazelrc"
           out="$RUNNER_TEMP/signed/$PKG-$VERSION"
           mkdir -p "$out"
           claims=$(rtly claims "$PKG")
