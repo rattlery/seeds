@@ -7,10 +7,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BUNDLE_URL: https://github.com/apenugon/maraca/releases/download/v0.1.0/rattle-0.1.0-x86_64-linux.tar.zst
-  BUNDLE_SHA256: 3a69602cbbcfee15125c1b9cb9fac5641c5845fc4d87d48b7c32155366984bc9
-  RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
-  ANTT_SHA256: 20cb0cffff5163c22fb652d29a49a4306a63583df6b33dbff1838390c365dabe
+  TOOLCHAIN_VERSION: 0.1.1
 
 jobs:
   build:
@@ -70,41 +67,24 @@ jobs:
           go-version-file: seeds/tools/mkpkg/go.mod
           cache: false
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: anthropics/rattle
-          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
-          path: rattle-src/upstream
-          sparse-checkout: x86-model
-          persist-credentials: false
-
-      - name: Download the toolchain bundle and check it
-        run: |
-          set -euo pipefail
-          f="$RUNNER_TEMP/rattle-0.1.0.tar.zst"
-          curl -fsSL --retry 3 -o "$f" "$BUNDLE_URL"
-          echo "$BUNDLE_SHA256  $f" | sha256sum -c -
-          mkdir -p rattle-src/rattle
-          tar --zstd -xf "$f" -C rattle-src/rattle
-          rm -f "$f"
-          echo "$RATTLE_SHA256  rattle-src/rattle/build/rattle" | sha256sum -c -
-          echo "$ANTT_SHA256  rattle-src/rattle/build/cargo/release/antt" | sha256sum -c -
-          : > rattle-src/rattle/user.bazelrc
-          mkdir -p "$HOME/.rattle/bin"
-          ln -sf "$PWD/rattle-src/rattle/build/cargo/release/antt" "$HOME/.rattle/bin/antt"
-          echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
-
-      - name: Put x86-model beside the bundle
-        run: mv rattle-src/upstream/x86-model rattle-src/x86-model
-
       - name: Install rtly
-        env:
-          RTLY_COMMIT: 1dcbe3f5f6b58e5ce923551b20d73da80b6e40f3
-          GOBIN: ${{ runner.temp }}/rtly-bin
+        uses: rattlery/action@3c0ea95a275ef5f8256bbc9ca3583b7e6a271b83 # v0.2.0
+        with:
+          version: v0.8.0
+
+      - name: Install the toolchain from Rattlery
         run: |
           set -euo pipefail
-          go install "github.com/rattlery/rtly/cmd/rtly@$RTLY_COMMIT"
-          echo "$GOBIN" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/toolchain"
+          cd "$RUNNER_TEMP/toolchain"
+          rtly toolchain pin "$TOOLCHAIN_VERSION"
+          rtly toolchain install --json > install.json
+          workspace=$(jq -er .workspace install.json)
+          mkdir "$GITHUB_WORKSPACE/rattle-src"
+          cp -a "$(dirname "$workspace")/." "$GITHUB_WORKSPACE/rattle-src/"
+          cp "$(jq -er .dir install.json)/toolchain.json" "$GITHUB_WORKSPACE/rattle-src/"
+          : > "$GITHUB_WORKSPACE/rattle-src/rattle/user.bazelrc"
+          jq -er .bin install.json >> "$GITHUB_PATH"
 
       - name: Build, prove and print the claims
         working-directory: seeds
