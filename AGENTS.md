@@ -20,6 +20,16 @@ MODULE.bazel stays at the root because Bazel reads it there.
 - `make gate` runs every check. The pre-push hook runs it.
 - The `seeds` workflow publishes the packages. Run it from Actions.
 
+## Publish a new version
+
+The owner key has to sign it:
+
+1. Run the `seeds` workflow. It builds and proves every unpublished version and uploads each as an artefact.
+2. Where the owner key is, with rtly 0.7.3 or newer: `gh run download <run-id> --dir out` into an empty `out`, then `go -C tools/mkpkg run . -sign ../../out`.
+3. Merge the new files in `signatures/` and run the workflow again. It publishes the same bytes.
+
+If a package changes after it was signed, delete its signature and start again.
+
 ## Hard rules
 
 - Commit subjects are Conventional Commits. Never skip a hook.
