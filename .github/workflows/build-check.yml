@@ -110,4 +110,9 @@ jobs:
         working-directory: seeds
         env:
           PKG: ${{ matrix.pkg }}
-        run: rtly claims "$PKG"
+        run: |
+          set -euo pipefail
+          if [ "$PKG" != ascii ]; then
+            echo 'build --define checked=take' >> "$HOME/.bazelrc"
+          fi
+          rtly claims "$PKG"
