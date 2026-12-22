@@ -99,7 +99,7 @@ jobs:
 
       - name: Install rtly
         if: steps.state.outputs.published == 'false'
-        uses: rattlery/action@3c0ea95a275ef5f8256bbc9ca3583b7e6a271b83 # v0.2.0
+        uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
         with:
           version: v0.8.0
 
@@ -143,7 +143,7 @@ jobs:
 
       - name: Publish
         if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'true'
-        uses: rattlery/action@3c0ea95a275ef5f8256bbc9ca3583b7e6a271b83 # v0.2.0
+        uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
         with:
           version: v0.8.0
           archive: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/archive.tar.gz
