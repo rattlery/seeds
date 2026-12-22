@@ -1,0 +1,22 @@
+name: Prove action
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: prove-action-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prove:
+    name: Prove semver with the action
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rattlery/action@2822e9b34c6d7dcd30a7b30c118120335bcb0d35 # v0.3.0
+        with:
+          prove: true
+          path: semver
+          min-proved: 1
