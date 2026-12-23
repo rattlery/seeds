@@ -75,7 +75,8 @@ jobs:
           set -euo pipefail
           version=$(jq -er .version "seeds/$PKG/package.json")
           index="$RUNNER_TEMP/index"
-          code=$(curl -sS --retry 3 -o "$index" -w '%{http_code}' "https://files.rattlery.com/index/github.com/rattlery/$PKG")
+          url="https://files.rattlery.com/index/github.com/rattlery/$PKG"
+          code=$(curl -sS --retry 3 -o "$index" -w '%{http_code}' "$url")
           case "$code" in
             200) ;;
             404) : > "$index" ;;
