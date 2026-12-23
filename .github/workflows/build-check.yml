@@ -70,7 +70,7 @@ jobs:
       - name: Install rtly
         uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
         with:
-          version: v0.8.0
+          version: v0.10.0
 
       - name: Install the toolchain from Rattlery
         run: |
