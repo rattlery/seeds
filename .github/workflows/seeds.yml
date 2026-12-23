@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           version=$(jq -er .version "seeds/$PKG/package.json")
           index="$RUNNER_TEMP/index"
-          code=$(curl -sS --retry 3 -o "$index" -w '%{http_code}' "https://files.rattlery.com/index/rattlery/$PKG")
+          code=$(curl -sS --retry 3 -o "$index" -w '%{http_code}' "https://files.rattlery.com/index/github.com/rattlery/$PKG")
           case "$code" in
             200) ;;
             404) : > "$index" ;;
@@ -101,7 +101,7 @@ jobs:
         if: steps.state.outputs.published == 'false'
         uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
         with:
-          version: v0.10.0
+          version: v0.13.0
 
       - name: Install the toolchain from Rattlery
         if: steps.state.outputs.published == 'false'
@@ -145,7 +145,7 @@ jobs:
         if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'true'
         uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
         with:
-          version: v0.10.0
+          version: v0.13.0
           archive: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/archive.tar.gz
           claims: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/claims.json
           signature: seeds/signatures/${{ matrix.pkg }}-${{ steps.state.outputs.version }}.sig

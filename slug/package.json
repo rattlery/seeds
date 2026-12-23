@@ -1,1 +1,1 @@
-{"name":"rattlery/slug","version":"0.1.2","description":"Turn titles into lower-case URL slugs, folding common Latin accents to ASCII.","keywords":["slug","strings","url"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/slug","version":"0.1.2","description":"Turn titles into lower-case URL slugs, folding common Latin accents to ASCII.","keywords":["slug","strings","url"],"license":"Apache-2.0","deps":[]}

@@ -3,7 +3,7 @@
 MurmurHash3 32-bit (x86) with a seed, for hash tables, sharding and bloom filters.
 
 ```
-rtly add rattlery/murmur3
+rtly add github.com/rattlery/murmur3
 ```
 
 ```rust

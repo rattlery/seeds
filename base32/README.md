@@ -3,7 +3,7 @@
 RFC 4648 base32, padded and unpadded, with strict decoding.
 
 ```
-rtly add rattlery/base32
+rtly add github.com/rattlery/base32
 ```
 
 ```rust

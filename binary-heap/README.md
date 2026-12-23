@@ -3,7 +3,7 @@
 Min-heap priority queue with push, pop, peek and sorted drain.
 
 ```
-rtly add rattlery/binary-heap
+rtly add github.com/rattlery/binary-heap
 ```
 
 ```rust

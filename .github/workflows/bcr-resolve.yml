@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version of rattlery/semver to resolve
+        description: Version of github.com/rattlery/semver to resolve
         default: 0.1.0
         required: true
 concurrency:

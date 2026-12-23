@@ -3,7 +3,7 @@
 Parse and format durations like 1h30m15s as whole milliseconds, with overflow reported.
 
 ```
-rtly add rattlery/duration
+rtly add github.com/rattlery/duration
 ```
 
 ```rust

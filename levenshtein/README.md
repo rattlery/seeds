@@ -3,7 +3,7 @@
 Levenshtein edit distance for strings, bytes and any slice of comparable items.
 
 ```
-rtly add rattlery/levenshtein
+rtly add github.com/rattlery/levenshtein
 ```
 
 ```rust

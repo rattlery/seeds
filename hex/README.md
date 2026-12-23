@@ -3,7 +3,7 @@
 Hex encoding in lower or upper case, with strict decoding.
 
 ```
-rtly add rattlery/hex
+rtly add github.com/rattlery/hex
 ```
 
 ```rust

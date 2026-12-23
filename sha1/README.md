@@ -3,7 +3,7 @@
 SHA-1 digest, one-shot and incremental. For checksums and legacy formats, not for new security uses.
 
 ```
-rtly add rattlery/sha1
+rtly add github.com/rattlery/sha1
 ```
 
 ```rust

@@ -3,7 +3,7 @@
 Strict IPv4 address and CIDR parsing, formatting and containment checks.
 
 ```
-rtly add rattlery/ipv4
+rtly add github.com/rattlery/ipv4
 ```
 
 ```rust

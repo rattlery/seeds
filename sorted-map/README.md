@@ -2,7 +2,7 @@
 
 A sorted map on a sorted vector with binary search.
 
-    rtly add rattlery/sorted-map
+    rtly add github.com/rattlery/sorted-map
 
 ```rust
 use sorted_map::SortedMap;

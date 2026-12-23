@@ -1,1 +1,1 @@
-{"name":"rattlery/binary-heap","version":"0.1.2","description":"Min-heap priority queue with push, pop, peek and sorted drain.","keywords":["heap","priority-queue","collections"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/binary-heap","version":"0.1.2","description":"Min-heap priority queue with push, pop, peek and sorted drain.","keywords":["heap","priority-queue","collections"],"license":"Apache-2.0","deps":[]}

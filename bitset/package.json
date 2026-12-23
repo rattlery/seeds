@@ -1,1 +1,1 @@
-{"name":"rattlery/bitset","version":"0.1.2","description":"Fixed-length bit set with set algebra and ordered iteration of set bits.","keywords":["bitset","bits","collections"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/bitset","version":"0.1.2","description":"Fixed-length bit set with set algebra and ordered iteration of set bits.","keywords":["bitset","bits","collections"],"license":"Apache-2.0","deps":[]}

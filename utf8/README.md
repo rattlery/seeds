@@ -4,7 +4,7 @@ UTF-8 validation with error position, char counting, and lossless decode and enc
 
 Install:
 
-`rtly add rattlery/utf8`
+`rtly add github.com/rattlery/utf8`
 
 ```rust
 use utf8::{decode, encode, validate};

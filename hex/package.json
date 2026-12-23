@@ -1,1 +1,1 @@
-{"name":"rattlery/hex","version":"0.3.1","description":"Hex encode (lower or upper case) and strict decode of bytes.","keywords":["encoding","hex"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/hex","version":"0.3.1","description":"Hex encode (lower or upper case) and strict decode of bytes.","keywords":["encoding","hex"],"license":"Apache-2.0","deps":[]}

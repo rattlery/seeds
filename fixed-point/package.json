@@ -1,1 +1,1 @@
-{"name":"rattlery/fixed-point","version":"0.1.2","description":"Q16.16 fixed-point numbers with checked arithmetic that reports overflow.","keywords":["math","fixed-point","overflow"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/fixed-point","version":"0.1.2","description":"Q16.16 fixed-point numbers with checked arithmetic that reports overflow.","keywords":["math","fixed-point","overflow"],"license":"Apache-2.0","deps":[]}

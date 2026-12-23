@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: Package to yank, for example rattlery/ascii
+        description: Package to yank, for example github.com/rattlery/ascii
         required: true
       version:
         description: Version to yank, for example 0.1.0

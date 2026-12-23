@@ -18,9 +18,9 @@ Thirty-seven packages cover encodings, hashes, checksums, parsers, identifiers a
 
 ```sh
 curl -fsSL https://rattlery.dev/install.sh | sh
-rtly add rattlery/semver
-rtly add rattlery/sha256
-rtly add rattlery/json
+rtly add github.com/rattlery/semver
+rtly add github.com/rattlery/sha256
+rtly add github.com/rattlery/json
 ```
 
 Each package folder has its own README, source and proofs.

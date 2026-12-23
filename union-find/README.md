@@ -3,7 +3,7 @@
 Disjoint-set union with path compression and union by size.
 
 ```
-rtly add rattlery/union-find
+rtly add github.com/rattlery/union-find
 ```
 
 ```rust

@@ -4,7 +4,7 @@ ASCII case conversion, classification, trimming and case-insensitive comparison 
 
 Install:
 
-`rtly add rattlery/ascii`
+`rtly add github.com/rattlery/ascii`
 
 ```rust
 use ascii::{eq_ignore_case_str, to_lower_str, trim_str};

@@ -2,7 +2,7 @@ module mkpkg
 
 go 1.27
 
-require github.com/rattlery/core v0.0.0-20261221204604-82c201d8a179
+require github.com/rattlery/core v0.0.0-20261223113037-aea3d486eb85
 
 require (
 	golang.org/x/mod v0.44.0 // indirect

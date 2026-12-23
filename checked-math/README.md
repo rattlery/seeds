@@ -2,7 +2,7 @@
 
 Checked integer helpers that never panic and return `Option` where they can fail.
 
-Install: `rtly add rattlery/checked-math`
+Install: `rtly add github.com/rattlery/checked-math`
 
 ```rust
 use checked_math::{align_up_u64, mul_div_u64};
