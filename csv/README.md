@@ -3,7 +3,7 @@
 RFC 4180 CSV parser and writer with quoted fields.
 
 ```
-rtly add rattlery/csv
+rtly add github.com/rattlery/csv
 ```
 
 ```rust

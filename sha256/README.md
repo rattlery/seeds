@@ -2,7 +2,7 @@
 
 SHA-256 (FIPS 180-4) with a one-shot function and an incremental hasher.
 
-Install: `rtly add rattlery/sha256`
+Install: `rtly add github.com/rattlery/sha256`
 
 ```rust
 use sha256::{sha256, to_hex, Sha256};

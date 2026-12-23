@@ -3,7 +3,7 @@
 LEB128 varints for u64 and zigzag i64, with strict decoding.
 
 ```
-rtly add rattlery/varint
+rtly add github.com/rattlery/varint
 ```
 
 ```rust

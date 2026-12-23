@@ -3,7 +3,7 @@
 UUID text form: parse, lower-case format, version and variant, v4 and v7 from caller-supplied random bytes.
 
 ```
-rtly add rattlery/uuid
+rtly add github.com/rattlery/uuid
 ```
 
 ```rust

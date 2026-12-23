@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: Package to yank, for example rattlery/ascii
+        description: Package to yank, for example github.com/rattlery/ascii
         required: true
       version:
         description: Version to yank, for example 0.1.0
@@ -30,7 +30,7 @@ jobs:
           cache: false
       - name: Install rtly
         env:
-          RTLY_COMMIT: 5ff1a095acb726f6570d4f273e1905b8cf21ad16
+          RTLY_COMMIT: fa798196299bf3cfca348b0b6b8860f96d0832fd
           GOBIN: ${{ runner.temp }}/rtly-bin
         run: |
           set -euo pipefail

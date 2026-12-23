@@ -3,7 +3,7 @@
 Adler-32 checksum, one-shot and incremental.
 
 ```
-rtly add rattlery/adler32
+rtly add github.com/rattlery/adler32
 ```
 
 ```rust

@@ -3,7 +3,7 @@
 Shell-style glob matching with star, question mark, character classes and escapes.
 
 ```
-rtly add rattlery/glob
+rtly add github.com/rattlery/glob
 ```
 
 ```rust

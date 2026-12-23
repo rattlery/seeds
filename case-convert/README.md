@@ -3,7 +3,7 @@
 Split identifiers into words and convert between snake, kebab, camel, Pascal and screaming case.
 
 ```
-rtly add rattlery/case-convert
+rtly add github.com/rattlery/case-convert
 ```
 
 ```rust

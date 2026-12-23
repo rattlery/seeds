@@ -3,7 +3,7 @@
 FNV-1 and FNV-1a hashes in 32 and 64 bits, one-shot and incremental.
 
 ```
-rtly add rattlery/fnv
+rtly add github.com/rattlery/fnv
 ```
 
 ```rust

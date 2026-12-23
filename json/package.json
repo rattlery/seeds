@@ -1,1 +1,1 @@
-{"name":"rattlery/json","version":"0.3.1","description":"Strict RFC 8259 JSON parser and compact printer with depth limit and byte offset errors","keywords":["json","parser","data-format"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/json","version":"0.3.1","description":"Strict RFC 8259 JSON parser and compact printer with depth limit and byte offset errors","keywords":["json","parser","data-format"],"license":"Apache-2.0","deps":[]}

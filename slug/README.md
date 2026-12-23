@@ -3,7 +3,7 @@
 Turn titles into lower-case URL slugs, folding common Latin accents to ASCII.
 
 ```
-rtly add rattlery/slug
+rtly add github.com/rattlery/slug
 ```
 
 ```rust

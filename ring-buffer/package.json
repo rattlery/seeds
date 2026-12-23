@@ -1,1 +1,1 @@
-{"name":"rattlery/ring-buffer","version":"0.3.1","description":"Fixed-capacity ring buffer that evicts the oldest item when full. Capacity zero is allowed.","keywords":["collections","buffer"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/ring-buffer","version":"0.3.1","description":"Fixed-capacity ring buffer that evicts the oldest item when full. Capacity zero is allowed.","keywords":["collections","buffer"],"license":"Apache-2.0","deps":[]}

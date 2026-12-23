@@ -3,7 +3,7 @@
 Percent-encode and strictly decode bytes for URL components and form data.
 
 ```
-rtly add rattlery/percent-encoding
+rtly add github.com/rattlery/percent-encoding
 ```
 
 ```rust

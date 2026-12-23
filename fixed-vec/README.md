@@ -3,7 +3,7 @@
 Vector with a fixed capacity that hands the item back instead of growing.
 
 ```
-rtly add rattlery/fixed-vec
+rtly add github.com/rattlery/fixed-vec
 ```
 
 ```rust

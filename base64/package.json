@@ -1,1 +1,1 @@
-{"name":"rattlery/base64","version":"0.3.1","description":"RFC 4648 base64 and base64url encode and strict decode, padded and unpadded.","keywords":["encoding","base64"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/base64","version":"0.3.1","description":"RFC 4648 base64 and base64url encode and strict decode, padded and unpadded.","keywords":["encoding","base64"],"license":"Apache-2.0","deps":[]}

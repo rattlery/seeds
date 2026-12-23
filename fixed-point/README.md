@@ -3,7 +3,7 @@
 Q16.16 fixed-point numbers with checked arithmetic that reports overflow.
 
 ```
-rtly add rattlery/fixed-point
+rtly add github.com/rattlery/fixed-point
 ```
 
 ```rust

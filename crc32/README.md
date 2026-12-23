@@ -2,7 +2,7 @@
 
 CRC-32 (IEEE 802.3, as in zlib and gzip) and CRC-32C (Castagnoli) with an incremental update API.
 
-Install: `rtly add rattlery/crc32`
+Install: `rtly add github.com/rattlery/crc32`
 
 ```rust
 use crc32::{crc32, crc32c, Crc32, Variant};

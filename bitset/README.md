@@ -3,7 +3,7 @@
 Fixed-length bit set with set algebra and ordered iteration of set bits.
 
 ```
-rtly add rattlery/bitset
+rtly add github.com/rattlery/bitset
 ```
 
 ```rust

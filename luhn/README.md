@@ -3,7 +3,7 @@
 Luhn check digits: validate a number and compute or append its check digit.
 
 ```
-rtly add rattlery/luhn
+rtly add github.com/rattlery/luhn
 ```
 
 ```rust

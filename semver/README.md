@@ -3,7 +3,7 @@
 Semantic Versioning 2.0.0: strict parse, ordering, bumps and simple requirement matching.
 
 ```
-rtly add rattlery/semver
+rtly add github.com/rattlery/semver
 ```
 
 ```rust

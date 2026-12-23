@@ -3,7 +3,7 @@
 RFC 4648 base64 and base64url, padded and unpadded, with strict decoding.
 
 ```
-rtly add rattlery/base64
+rtly add github.com/rattlery/base64
 ```
 
 ```rust

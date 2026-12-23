@@ -3,7 +3,7 @@
 INI parser with sections, comments and lookups. Strict about malformed lines.
 
 ```
-rtly add rattlery/ini
+rtly add github.com/rattlery/ini
 ```
 
 ```rust

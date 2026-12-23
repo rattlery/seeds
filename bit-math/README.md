@@ -3,7 +3,7 @@
 Checked bit tricks: field extract and insert, sign extension, powers of two and integer logs.
 
 ```
-rtly add rattlery/bit-math
+rtly add github.com/rattlery/bit-math
 ```
 
 ```rust

@@ -2,7 +2,7 @@
 
 A fixed-capacity ring buffer. Pushing into a full buffer evicts the oldest item.
 
-Install: `rtly add rattlery/ring-buffer`
+Install: `rtly add github.com/rattlery/ring-buffer`
 
 ```rust
 use ring_buffer::RingBuffer;

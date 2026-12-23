@@ -3,7 +3,7 @@
 Split a URL into scheme, userinfo, host, port, path, query and fragment, and put it back together.
 
 ```
-rtly add rattlery/url-parts
+rtly add github.com/rattlery/url-parts
 ```
 
 ```rust

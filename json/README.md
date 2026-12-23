@@ -2,7 +2,7 @@
 
 A strict RFC 8259 JSON parser and compact printer.
 
-    rtly add rattlery/json
+    rtly add github.com/rattlery/json
 
 ```rust
 use json::{parse, Value};

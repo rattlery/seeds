@@ -3,7 +3,7 @@
 CRC-16 in the CCITT-FALSE, XMODEM, ARC and MODBUS variants.
 
 ```
-rtly add rattlery/crc16
+rtly add github.com/rattlery/crc16
 ```
 
 ```rust

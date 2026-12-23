@@ -3,7 +3,7 @@
 Format byte counts as 1.5 KiB or 1.5 kB and parse them back, with overflow reported.
 
 ```
-rtly add rattlery/human-size
+rtly add github.com/rattlery/human-size
 ```
 
 ```rust

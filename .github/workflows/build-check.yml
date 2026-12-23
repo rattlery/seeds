@@ -68,9 +68,9 @@ jobs:
           cache: false
 
       - name: Install rtly
-        uses: rattlery/action@5e2135b595effd25b7af56672db7ff50c8c527c5 # v0.3.0
+        uses: rattlery/action@a4d0bd0eaafd2812792021f276a031a72a882453 # v0.4.2
         with:
-          version: v0.10.0
+          version: v0.13.0
 
       - name: Install the toolchain from Rattlery
         run: |
