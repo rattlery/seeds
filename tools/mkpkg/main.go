@@ -1,10 +1,11 @@
 // Copyright 2026 Rattlery contributors
 // SPDX-License-Identifier: Apache-2.0
 
-// Command mkpkg writes the canonical archive of one seed package, and signs the archives CI built.
+// Command mkpkg packs one seed package, signs what CI built and names the packages a change affects.
 //
 //	mkpkg -dir <package> -toolchain sha256:<hex> -out <folder>
 //	mkpkg -sign <folder of downloaded artefacts> [-signatures <folder>]
+//	mkpkg -affected <repository> < changed-files
 package main
 
 import (
@@ -301,9 +302,15 @@ func run() error {
 	signFolder := flags.String("sign", "", "folder of downloaded artefacts to sign")
 	signatures := flags.String("signatures", "../../signatures", "folder for the signatures")
 
+	root := flags.String("affected", "", "repository whose changed files are on standard input")
+
 	err := flags.Parse(os.Args[1:])
 	if err != nil {
 		return fmt.Errorf("parse flags: %w", err)
+	}
+
+	if *root != "" {
+		return printAffected(*root, os.Stdin, os.Stdout)
 	}
 
 	if *signFolder != "" {
