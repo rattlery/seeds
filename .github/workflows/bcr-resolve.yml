@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 permissions: {}
 env:
-  RTLY_COMMIT: 5ff1a095acb726f6570d4f273e1905b8cf21ad16
+  RTLY_COMMIT: fa798196299bf3cfca348b0b6b8860f96d0832fd
 jobs:
   resolve:
     name: Resolve a seed through the Rattlery registry
