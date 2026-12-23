@@ -10,49 +10,38 @@ env:
   TOOLCHAIN_VERSION: 0.1.1
 
 jobs:
+  changes:
+    name: Find the packages to prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/mkpkg/go.mod
+          cache: false
+      - name: List what the change affects
+        id: affected
+        run: |
+          set -euo pipefail
+          packages=$(git diff --name-only --no-renames HEAD^1 HEAD | go -C tools/mkpkg run . -affected ../..)
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build and prove ${{ matrix.pkg }}
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
     strategy:
       fail-fast: false
       matrix:
-        pkg:
-          - ascii
-          - base64
-          - checked-math
-          - crc32
-          - hex
-          - json
-          - ring-buffer
-          - semver
-          - sha256
-          - sorted-map
-          - utf8
-          - uuid
-          - varint
-          - adler32
-          - bitset
-          - fixed-vec
-          - ini
-          - csv
-          - url-parts
-          - fixed-point
-          - base32
-          - fnv
-          - percent-encoding
-          - luhn
-          - binary-heap
-          - union-find
-          - levenshtein
-          - glob
-          - ipv4
-          - human-size
-          - case-convert
-          - murmur3
-          - sha1
-          - crc16
-          - bit-math
-          - duration
-          - slug
+        pkg: ${{ fromJSON(needs.changes.outputs.packages) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
