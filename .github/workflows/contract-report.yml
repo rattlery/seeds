@@ -25,3 +25,6 @@ jobs:
           prove: true
           contracts: true
           path: adler32
+      - name: Show the step summaries
+        if: always()
+        run: cat "$RUNNER_TEMP"/_runner_file_commands/step_summary_* || true

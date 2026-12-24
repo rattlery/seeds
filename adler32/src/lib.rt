@@ -120,6 +120,12 @@ pub fn first_sum() -> u32
     1
 }
 
+pub fn first_high() -> u32
+    ensures { result ≤ 0 }
+{
+    0
+}
+
 pub fn low_half(x: u32) -> u32
     ensures { result ≤ 65535 }
 {
