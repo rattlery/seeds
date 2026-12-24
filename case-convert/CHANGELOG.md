@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- The README shows the full package name, `github.com/rattlery/case-convert`.
+
 ## 0.1.2
 
 - Adds topic keywords.

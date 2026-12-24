@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/crc32","version":"0.3.1","description":"CRC-32 (IEEE 802.3) and CRC-32C (Castagnoli) with an incremental update API.","keywords":["checksum","crc","hash"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/crc32","version":"0.3.2","description":"CRC-32 (IEEE 802.3) and CRC-32C (Castagnoli) with an incremental update API.","keywords":["checksum","crc","hash"],"license":"Apache-2.0","deps":[]}

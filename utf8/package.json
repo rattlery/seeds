@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/utf8","version":"0.4.1","description":"UTF-8 validation with error position, char counting, and lossless decode and encode.","keywords":["utf8","unicode","encoding"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/utf8","version":"0.4.2","description":"UTF-8 validation with error position, char counting, and lossless decode and encode.","keywords":["utf8","unicode","encoding"],"license":"Apache-2.0","deps":[]}

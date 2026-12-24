@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/ascii","version":"0.4.1","description":"ASCII case conversion, classification, trimming and case-insensitive comparison over bytes and strings.","keywords":["ascii","text","strings"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/ascii","version":"0.4.2","description":"ASCII case conversion, classification, trimming and case-insensitive comparison over bytes and strings.","keywords":["ascii","text","strings"],"license":"Apache-2.0","deps":[]}

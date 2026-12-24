@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- The README shows the full package name, `github.com/rattlery/sorted-map`.
+
 ## 0.3.1
 
 - Adds topic keywords.

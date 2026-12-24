@@ -1,6 +1,6 @@
 # Packages
 
-Every package here is published to [Rattlery](https://rattlery.dev) as `rattlery/<name>`. Add one with `rtly add github.com/rattlery/<name>`.
+Every package here is published to [Rattlery](https://rattlery.dev) as `github.com/rattlery/<name>`. Add one with `rtly add github.com/rattlery/<name>`.
 
 | Package | What it does |
 | --- | --- |

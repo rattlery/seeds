@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- The README shows the full package name, `github.com/rattlery/utf8`.
+
 ## 0.4.1
 
 - Adds topic keywords.
