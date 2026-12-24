@@ -109,7 +109,7 @@ mod tests {
 }
 
 pub fn reduce_sum(x: u32) -> u32
-    ensures { result ≤ 65535 }
+    ensures { result ≤ 100 }
 {
     x % 65521
 }
