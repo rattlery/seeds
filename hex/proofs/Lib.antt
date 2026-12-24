@@ -1,3 +1,113 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod HexLaws
+from Rattle.hex.crate.needs use
+    decode-loop-i-preserved-goal, decode-returns-clause-digits-goal,
+    decode-returns-clause-size-goal, decode-returns-goal, decode-returns-in-None-2-goal,
+    decode-returns-in-None-goal, decode-returns-then-rem-ne0-goal,
+    encode_with-loop-i-preserved-goal, encode_with-returns-goal,
+    encode_lower-returns-clause-back-goal,
+    encode_lower-returns-clause-size-goal, encode_upper-returns-clause-back-goal,
+    encode_upper-returns-clause-size-goal
+use Rattle.hex.crate.proofs.HexLaws as laws
+from std.Bool use false, true
+from std.Path use ap, ◌∙◌, ◌≡◌
+from std.Option use some
+from Prim.Native.Nat use ◌%◌
+use Rattle.hex.specs.Hex as hex
+from native.List use length
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub encode_lower-returns-clause-back {𝓁} : encode_lower-returns-clause-back-goal {𝓁}
+encode_lower-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap hex.decode known.encode_with.ensures.value
+    ∙ laws.decode-encode false bytes (laws.bytes-of-items bytes known.ranges.data-items)
+
+pub encode_lower-returns-clause-size {𝓁} : encode_lower-returns-clause-size-goal {𝓁}
+encode_lower-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.encode-size false known.args.data.now
+
+pub encode_upper-returns-clause-back {𝓁} : encode_upper-returns-clause-back-goal {𝓁}
+encode_upper-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap hex.decode known.encode_with.ensures.value
+    ∙ laws.decode-encode true bytes (laws.bytes-of-items bytes known.ranges.data-items)
+
+pub encode_upper-returns-clause-size {𝓁} : encode_upper-returns-clause-size-goal {𝓁}
+encode_upper-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.encode-size true known.args.data.now
+
+pub decode-returns-then-rem-ne0 {𝓁} : decode-returns-then-rem-ne0-goal {𝓁}
+decode-returns-then-rem-ne0 known =
+    let same = known.as_bytes-bytes.ensures.same in
+    let odd : length known.args.input.now % 2 ≡ 1 =
+      omega only (known.if-rem-ne0.is, known.len-len.ensures.value, ap length same) in
+    laws.decode-odd known.args.input.now odd
+
+pub encode_with-loop-i-preserved {𝓁} : encode_with-loop-i-preserved-goal {𝓁}
+encode_with-loop-i-preserved known = grind (
+    laws.encode-step known.args.upper known.args.data.now known.loop-i.out known.loop-i.i
+      known.element-data.value known.element-data.is known.loop-i.invariant.1)
+
+pub encode_with-returns {𝓁} : encode_with-returns-goal {𝓁}
+encode_with-returns known =
+    laws.encode-end known.args.upper known.args.data.now known.loop-i.out known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value))
+      known.loop-i.invariant.1
+
+pub decode-returns-in-None {𝓁} : decode-returns-in-None-goal {𝓁}
+decode-returns-in-None known = grind only (
+    laws.refused-first known.as_bytes-bytes.result.now known.loop-i.out known.loop-i.i
+      known.element-bytes.value known.element-bytes.is,
+    known.nibble.ensures.value, known.in-None.is, known.loop-i.invariant,
+    known.as_bytes-bytes.ensures.same)
+
+pub decode-returns-in-None-2 {𝓁} : decode-returns-in-None-2-goal {𝓁}
+decode-returns-in-None-2 known = grind only (
+    laws.refused-second known.as_bytes-bytes.result.now known.loop-i.out known.loop-i.i
+      known.element-bytes.value known.element-bytes-2.value known.in-Some.field-0
+      known.element-bytes.is known.element-bytes-2.is,
+    known.nibble.ensures.value, known.in-Some.is, known.nibble-2.ensures.value,
+    known.in-None-nibble.is, known.loop-i.invariant.2, known.as_bytes-bytes.ensures.same)
+
+pub decode-loop-i-preserved {𝓁} : decode-loop-i-preserved-goal {𝓁}
+decode-loop-i-preserved known = grind only (
+    laws.decode-step known.as_bytes-bytes.result.now known.loop-i.out known.loop-i.i
+      known.element-bytes.value known.element-bytes-2.value
+      known.in-Some.field-0 known.in-Some-nibble.field-0
+      known.element-bytes.is known.element-bytes-2.is,
+    known.nibble.ensures.value, known.in-Some.is, known.nibble-2.ensures.value,
+    known.in-Some-nibble.is, known.loop-i.invariant, known.push.ensures.value, known.i.is,
+    known.loop-i-test.is, known.len-len.ensures.value)
+
+pub decode-returns {𝓁} : decode-returns-goal {𝓁}
+decode-returns known =
+    laws.loop-finished known.as_bytes-bytes.result.now known.args.input.now known.loop-i.out
+        known.loop-i.i known.as_bytes-bytes.ensures.same known.loop-i.invariant.0
+        known.loop-i.invariant.1
+        (omega only (known.if-rem-ne0.is, known.len-len.ensures.value))
+        (omega only (known.loop-i-test.is, known.len-len.ensures.value))
+        known.loop-i.invariant.2
+
+pub decode-returns-clause-size {𝓁} : decode-returns-clause-size-goal {𝓁}
+decode-returns-clause-size known bytes found =
+    let decoded = laws.loop-finished known.as_bytes-bytes.result.now known.args.input.now known.loop-i.out
+        known.loop-i.i known.as_bytes-bytes.ensures.same known.loop-i.invariant.0
+        known.loop-i.invariant.1
+        (omega only (known.if-rem-ne0.is, known.len-len.ensures.value))
+        (omega only (known.loop-i-test.is, known.len-len.ensures.value))
+        known.loop-i.invariant.2 in
+    let same : known.loop-i.out ≡ bytes = cc only found in
+    (laws.decode-accepts known.args.input.now bytes (decoded ∙ ap some same)).0
+
+pub decode-returns-clause-digits {𝓁} : decode-returns-clause-digits-goal {𝓁}
+decode-returns-clause-digits known bytes found =
+    let decoded = laws.loop-finished known.as_bytes-bytes.result.now known.args.input.now known.loop-i.out
+        known.loop-i.i known.as_bytes-bytes.ensures.same known.loop-i.invariant.0
+        known.loop-i.invariant.1
+        (omega only (known.if-rem-ne0.is, known.len-len.ensures.value))
+        (omega only (known.loop-i-test.is, known.len-len.ensures.value))
+        known.loop-i.invariant.2 in
+    let same : known.loop-i.out ≡ bytes = cc only found in
+    (laws.decode-accepts known.args.input.now bytes (decoded ∙ ap some same)).1

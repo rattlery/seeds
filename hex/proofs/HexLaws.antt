@@ -1,0 +1,175 @@
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.hex.specs.Hex use AreBytes, all_digits, decode, digit, encode, is_digit, onto, pair, value_of
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.List use drop, drop_of_length-le, get_elem?, length
+from std.Bool use Bool, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+value_of-digit : (upper : Bool) (n : ℕ) → n < 16 → value_of (digit upper n) ≡ some n
+value_of-digit true n small = grind
+value_of-digit false n small = grind
+
+pub decode-encode : (upper : Bool) (bytes : List ℕ) → AreBytes bytes
+    → decode (encode upper bytes) ≡ some bytes
+decode-encode upper [] _ = refl
+decode-encode upper (byte ∷ rest) are =
+    let high : value_of (digit upper (byte / 16)) ≡ some (byte / 16) =
+      value_of-digit upper (byte / 16) (omega only are.0) in
+    let low : value_of (digit upper (byte % 16)) ≡ some (byte % 16) =
+      value_of-digit upper (byte % 16) omega in
+    let whole : byte / 16 * 16 + byte % 16 ≡ byte = omega in
+    grind only (high, low, whole, decode-encode upper rest are.1)
+
+pub encode-size : (upper : Bool) (bytes : List ℕ) → length (encode upper bytes) ≡ 2 * length bytes
+encode-size upper [] = refl
+encode-size upper (byte ∷ rest) = omega only (encode-size upper rest)
+
+pub decode-odd : (text : List ℕ) → length text % 2 ≡ 1 → decode text ≡ none
+decode-odd [] is = absurd omega
+decode-odd [ _ ] is = refl
+decode-odd (high ∷ low ∷ rest) is =
+    grind only (decode-odd rest (omega only is))
+
+value_of-is_digit : (c v : ℕ) → value_of c ≡ some v → is_digit c ≡ true
+value_of-is_digit c v is = grind
+
+digit-ascii : (upper : Bool) (n : ℕ) → n < 16 → digit upper n < 128
+digit-ascii true n small = grind
+digit-ascii false n small = grind
+
+pub encode-step : (upper : Bool) (input out : List ℕ) (i byte : ℕ)
+    → get_elem? input i ≡ some byte
+    → out ++ encode upper (drop i input) ≡ encode upper input
+    → ((out ++ [ digit upper (byte / 16) ]) ++ [ digit upper (byte % 16) ])
+        ++ encode upper (drop (i + 1) input)
+      ≡ encode upper input
+encode-step upper input out i byte found written =
+    let rest = encode upper (drop (i + 1) input) in
+    let first = digit upper (byte / 16) in
+    let second = digit upper (byte % 16) in
+    append_assoc (out ++ [ first ]) [ second ] rest
+    ∙ append_assoc out [ first ] (second ∷ rest)
+    ∙ sym (ap (λ left. out ++ encode upper left) (drop_next input i found))
+    ∙ written
+
+pub encode-end : (upper : Bool) (input out : List ℕ) (i : ℕ)
+    → length input ≤ i
+    → out ++ encode upper (drop i input) ≡ encode upper input
+    → out ≡ encode upper input
+encode-end upper input out i ended written =
+    sym (append-nil out)
+    ∙ sym (ap (λ left. out ++ encode upper left) (drop_of_length-le input ended))
+    ∙ written
+
+onto-onto : (front back : List ℕ) (it : Option (List ℕ))
+    → onto front (onto back it) ≡ onto (front ++ back) it
+onto-onto front back none = refl
+onto-onto front back (some it) = ap some (sym (append_assoc front back it))
+
+onto-none : (front : List ℕ) (text whole : List ℕ)
+    → decode text ≡ none
+    → onto front (decode text) ≡ decode whole
+    → decode whole ≡ none
+onto-none front text whole bad so-far = sym so-far ∙ ap (onto front) bad
+
+bad-first : (first : ℕ) (rest : List ℕ) → value_of first ≡ none → decode (first ∷ rest) ≡ none
+bad-first first [] bad = refl
+bad-first first (second ∷ rest) bad = λ i. pair (bad i) (value_of second) (decode rest)
+
+bad-second : (first second high : ℕ) (rest : List ℕ)
+    → value_of first ≡ some high
+    → value_of second ≡ none
+    → decode (first ∷ second ∷ rest) ≡ none
+bad-second first second high rest good bad = λ i. pair (good i) (bad i) (decode rest)
+
+pub refused-first : (text out : List ℕ) (i first : ℕ)
+    → get_elem? text i ≡ some first
+    → value_of first ≡ none
+    → onto out (decode (drop i text)) ≡ decode text
+    → decode text ≡ none
+refused-first text out i first found bad so-far =
+    onto-none out (drop i text) text
+      (ap decode (drop_next text i found) ∙ bad-first first (drop (i + 1) text) bad)
+      so-far
+
+pub refused-second : (text out : List ℕ) (i first second high : ℕ)
+    → get_elem? text i ≡ some first
+    → get_elem? text (i + 1) ≡ some second
+    → value_of first ≡ some high
+    → value_of second ≡ none
+    → onto out (decode (drop i text)) ≡ decode text
+    → decode text ≡ none
+refused-second text out i first second high found next good bad so-far =
+    let pair-left : drop i text ≡ first ∷ second ∷ drop (i + 1 + 1) text =
+      drop_next text i found ∙ ap (λ left. first ∷ left) (drop_next text (i + 1) next) in
+    onto-none out (drop i text) text
+      (ap decode pair-left ∙ bad-second first second high (drop (i + 1 + 1) text) good bad)
+      so-far
+
+pub decode-step : (text out : List ℕ) (i first second high low : ℕ)
+    → get_elem? text i ≡ some first
+    → get_elem? text (i + 1) ≡ some second
+    → value_of first ≡ some high
+    → value_of second ≡ some low
+    → onto out (decode (drop i text)) ≡ decode text
+    → onto (out ++ [ high * 16 + low ]) (decode (drop (i + 1 + 1) text)) ≡ decode text
+decode-step text out i first second high low found next good also so-far =
+    let rest = drop (i + 1 + 1) text in
+    let pair-left : drop i text ≡ first ∷ second ∷ rest =
+      drop_next text i found ∙ ap (λ left. first ∷ left) (drop_next text (i + 1) next) in
+    let joined : decode (first ∷ second ∷ rest) ≡ onto [ high * 16 + low ] (decode rest) =
+      λ j. pair (good j) (also j) (decode rest) in
+    sym (onto-onto out [ high * 16 + low ] (decode rest))
+    ∙ sym (ap (onto out) (ap decode pair-left ∙ joined))
+    ∙ so-far
+
+pub decode-end : (text out : List ℕ) (i : ℕ)
+    → length text ≤ i
+    → onto out (decode (drop i text)) ≡ decode text
+    → decode text ≡ some out
+decode-end text out i ended so-far =
+    sym so-far
+    ∙ ap (λ left. onto out (decode left)) (drop_of_length-le text ended)
+    ∙ ap some (append-nil out)
+
+pub loop-finished : (text whole out : List ℕ) (i : ℕ) → text ≡ whole
+    → i ≤ length text → i % 2 ≡ 0 → length text % 2 ≡ 0 → length text ≤ i + 1
+    → onto out (decode (drop i text)) ≡ decode text
+    → decode whole ≡ some out
+loop-finished text whole out i same within even all ended so-far =
+    ap decode (sym same)
+    ∙ decode-end text out i (omega only (within, even, all, ended)) so-far
+
+pub decode-accepts : (text bytes : List ℕ) → decode text ≡ some bytes
+    → (length text ≡ 2 * length bytes) × (all_digits text ≡ true)
+decode-accepts [] bytes is = (grind only is, refl)
+decode-accepts [ _ ] bytes is = absurd (cc only is)
+decode-accepts (high ∷ low ∷ rest) bytes is =
+    go (value_of high) (value_of low) (decode rest) refl refl (decode-accepts rest) is
+  where
+    go : (a b : Option ℕ) (it : Option (List ℕ))
+        → value_of high ≡ a
+        → value_of low ≡ b
+        → ((back : List ℕ) → it ≡ some back
+            → (length rest ≡ 2 * length back) × (all_digits rest ≡ true))
+        → pair a b it ≡ some bytes
+        → (length (high ∷ low ∷ rest) ≡ 2 * length bytes)
+          × (all_digits (high ∷ low ∷ rest) ≡ true)
+    go none _ _ _ _ _ is = absurd (cc only is)
+    go (some _) none _ _ _ _ is = absurd (cc only is)
+    go (some _) (some _) none _ _ _ is = absurd (cc only is)
+    go (some a) (some b) (some back) first second tail is =
+        let known = tail back refl in
+        let all : (a * 16 + b) ∷ back ≡ bytes = cc only is in
+        let high-is : is_digit high ≡ true = value_of-is_digit high a first in
+        let low-is : is_digit low ≡ true = value_of-is_digit low b second in
+        (omega only (known.0, ap length all), grind only (high-is, low-is, known.1))
