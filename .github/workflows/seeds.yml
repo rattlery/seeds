@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/signed/$PKG-$VERSION"
           mkdir -p "$out"
-          claims=$(rtly claims "$PKG")
+          claims=$(rtly claims --json "$PKG")
           antt=$(jq -er .antt ../rattle-src/toolchain.json)
           printf '%s' "$claims" > "$out/claims.json"
           go -C tools/mkpkg run . -dir "../../$PKG" -toolchain "$antt" -out "$out"
