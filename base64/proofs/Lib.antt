@@ -1,3 +1,345 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use Err, Ok, ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Base64Laws
+from Rattle.base64.crate.needs use
+    pad_with-returns-goal,
+    encode_with-loop-len-preserved-goal,
+    encode_with-returns-then-rest-eq1-goal,
+    encode_with-returns-then-rest-eq2-goal,
+    encode_with-returns-goal,
+    two-returns-goal,
+    three-returns-goal,
+    four-returns-goal,
+    decode_chars-returns-in-None-goal,
+    decode_chars-loop-len-preserved-goal,
+    decode_chars-returns-then-rem-ne0-goal,
+    decode_chars-returns-then-rest-eq2-goal,
+    decode_chars-returns-in-None-3-goal,
+    decode_chars-returns-then-rem-ne0-2-goal,
+    decode_chars-returns-then-rest-eq3-goal,
+    decode_chars-returns-goal,
+    content_len-loop-end-init-goal,
+    content_len-loop-end-preserved-goal,
+    content_len-returns-then-b-ne61-goal,
+    body_len-returns-goal,
+    encode-returns-clause-back-goal,
+    encode-returns-clause-size-goal,
+    encode_nopad-returns-clause-back-goal,
+    encode_nopad-returns-clause-size-goal,
+    encode_url-returns-clause-back-goal,
+    encode_url-returns-clause-size-goal,
+    encode_url_nopad-returns-clause-back-goal,
+    encode_url_nopad-returns-clause-size-goal,
+    decode-returns-clause-canonical-goal,
+    decode_nopad-returns-clause-canonical-goal,
+    decode_url-returns-clause-canonical-goal,
+    decode_url_nopad-returns-clause-canonical-goal
+use Rattle.base64.crate.proofs.Base64Laws as laws
+use Rattle.base64.specs.Base64 as twin
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from std.Bool use cond, false, true
+from std.List use append-nil, ◌++◌, ◌∷◌, []
+from std.Path use ap, sym, refl, subst, ◌∙◌, ◌≡◌
+from std.Option use some, none
+from native.List use drop, drop_of_length-le, length, take
+from native.Bool use eqb
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub pad_with-returns {𝓁} : pad_with-returns-goal {𝓁}
+pad_with-returns known =
+    known.end-out
+    ∙ sym (append-nil known.args.out.old)
+    ∙ ap (λ p. known.args.out.old ++ twin.padding p known.args.text.now) (sym known.if-pad.is)
+pub encode_with-loop-len-preserved {𝓁} : encode_with-loop-len-preserved-goal {𝓁}
+encode_with-loop-len-preserved known =
+    let bytes = known.args.data.now in
+    let url = known.args.url in
+    let pad = known.args.pad in
+    let a1 = laws.at bytes known.loop-len.i (known.loop-len.i + 1) known.element-data.value known.element-data.is refl in
+    let a2 = laws.at bytes (known.loop-len.i + 1) (known.loop-len.i + 2) known.element-data-2.value known.element-data-2.is omega in
+    let a3 = laws.at bytes (known.loop-len.i + 2) known.i.result known.element-data-3.value known.element-data-3.is (omega only known.i.is) in
+    let split = a1 ∙ ap (λ r. known.element-data.value ∷ r) (a2 ∙ ap (λ r. known.element-data-2.value ∷ r) a3) in
+    let consumed = ap (λ k. twin.chars4 url k ++ twin.encode url pad (drop known.i.result bytes)) known.n.is
+        ∙ ap (twin.encode url pad) (sym split) in
+    let c1 = known.push_symbol.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 262144 % 64) ]) (known.borrow-push_symbol.new) (known.borrow-push_symbol-2.new) ([ twin.digit known.args.url (known.n.result / 4096 % 64) ]) c1 known.push_symbol-2.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ])) (known.borrow-push_symbol-2.new) (known.borrow-push_symbol-3.new) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) c2 known.push_symbol-3.ensures.value in
+    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-3.new) (known.borrow-push_symbol-4.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c3 known.push_symbol-4.ensures.value in
+    (omega only (known.loop-len-test.is, known.i.is, known.len-len.ensures.value),
+      laws.encode-consumed url pad bytes known.loop-len.out known.borrow-push_symbol-4.new ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])
+        (drop known.loop-len.i bytes) (drop known.i.result bytes) known.loop-len.invariant.1 c4 consumed)
+pub encode_with-returns-then-rest-eq1 {𝓁} : encode_with-returns-then-rest-eq1-goal {𝓁}
+encode_with-returns-then-rest-eq1 known =
+    let bytes = known.args.data.now in
+    let url = known.args.url in
+    let pad = known.args.pad in
+    let a1 = laws.at bytes known.loop-len.i (known.loop-len.i + 1) known.element-data.value known.element-data.is refl in
+    let past : length bytes ≤ known.loop-len.i + 1 =
+      omega only (known.rest.is, known.if-rest-eq1.is, known.len-len.ensures.value, known.loop-len.invariant.0) in
+    let split = a1 ∙ ap (λ r. known.element-data.value ∷ r) (drop_of_length-le bytes past) in
+    let shaped = ap (λ k. twin.chars2 url k ++ twin.padding pad (61 ∷ 61 ∷ [])) known.n.is
+        ∙ ap (twin.encode url pad) (sym split) in
+    let c1 = known.push_symbol-then-rest-eq1.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) (known.borrow-push_symbol-then-rest-eq1.new) (known.borrow-push_symbol-then-rest-eq1-2.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c1 known.push_symbol-then-rest-eq1-2.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])) (known.borrow-push_symbol-then-rest-eq1-2.new) (known.borrow-pad_with.new) ((twin.padding known.args.pad (61 ∷ 61 ∷ []))) c2 known.pad_with.ensures.value in
+    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with.new (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ]) ++ (twin.padding known.args.pad (61 ∷ 61 ∷ [])))
+      (drop known.loop-len.i bytes) known.loop-len.invariant.1 c3 shaped
+pub encode_with-returns-then-rest-eq2 {𝓁} : encode_with-returns-then-rest-eq2-goal {𝓁}
+encode_with-returns-then-rest-eq2 known =
+    let bytes = known.args.data.now in
+    let url = known.args.url in
+    let pad = known.args.pad in
+    let a1 = laws.at bytes known.loop-len.i (known.loop-len.i + 1) known.element-data.value known.element-data.is refl in
+    let a2 = laws.at bytes (known.loop-len.i + 1) (known.loop-len.i + 2) known.element-data-2.value known.element-data-2.is omega in
+    let past : length bytes ≤ known.loop-len.i + 2 =
+      omega only (known.rest.is, known.if-rest-eq2.is, known.len-len.ensures.value, known.loop-len.invariant.0) in
+    let split = a1 ∙ ap (λ r. known.element-data.value ∷ r) (a2 ∙ ap (λ r. known.element-data-2.value ∷ r) (drop_of_length-le bytes past)) in
+    let shaped = ap (λ k. twin.chars3 url k ++ twin.padding pad (61 ∷ [])) known.n.is
+        ∙ ap (twin.encode url pad) (sym split) in
+    let c1 = known.push_symbol-then-rest-eq2.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 4096 % 64) ]) (known.borrow-push_symbol-then-rest-eq2.new) (known.borrow-push_symbol-then-rest-eq2-2.new) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) c1 known.push_symbol-then-rest-eq2-2.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-then-rest-eq2-2.new) (known.borrow-push_symbol-then-rest-eq2-3.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c2 known.push_symbol-then-rest-eq2-3.ensures.value in
+    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])) (known.borrow-push_symbol-then-rest-eq2-3.new) (known.borrow-pad_with-then-rest-eq2.new) ((twin.padding known.args.pad (61 ∷ []))) c3 known.pad_with-then-rest-eq2.ensures.value in
+    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with-then-rest-eq2.new ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ]) ++ (twin.padding known.args.pad (61 ∷ [])))
+      (drop known.loop-len.i bytes) known.loop-len.invariant.1 c4 shaped
+pub encode_with-returns {𝓁} : encode_with-returns-goal {𝓁}
+encode_with-returns known =
+    let done : length known.args.data.now ≤ known.loop-len.i =
+      omega only (known.loop-len-test.is, known.len-len.ensures.value, known.rest.is,
+        known.loop-len.invariant.0, known.if-rest-eq1.is, known.if-rest-eq2.is) in
+    laws.encode-ended known.args.url known.args.pad known.args.data.now known.loop-len.out known.loop-len.i done
+      known.loop-len.invariant.1
+pub two-returns {𝓁} : two-returns-goal {𝓁}
+two-returns known =
+    let bytes = known.args.b.now in
+    let split = laws.at bytes known.args.i (known.args.i + 1) known.element-b.value known.element-b.is refl
+        ∙ ap (λ r. known.element-b.value ∷ r)
+          (laws.at bytes (known.args.i + 1) (known.args.i + 2) known.element-b-2.value known.element-b-2.is omega) in
+    known.join.ensures.value
+    ∙ (λ k. twin.join (known.value.ensures.value k) 64 (known.value-2.ensures.value k))
+    ∙ sym (ap (twin.two known.args.url) split)
+pub three-returns {𝓁} : three-returns-goal {𝓁}
+three-returns known =
+    let bytes = known.args.b.now in
+    let later = laws.drop-drop bytes known.args.i 2
+        ∙ laws.at bytes (known.args.i + 2) (known.args.i + 3) known.element-b.value known.element-b.is omega in
+    known.join.ensures.value
+    ∙ (λ k. twin.join (known.two.ensures.value k) 64 (known.value.ensures.value k))
+    ∙ sym (laws.three-split known.args.url (drop known.args.i bytes) (drop (known.args.i + 3) bytes) known.element-b.value later)
+pub four-returns {𝓁} : four-returns-goal {𝓁}
+four-returns known =
+    let bytes = known.args.b.now in
+    let long : 4 ≤ length (drop known.args.i bytes) =
+      subst (λ m. 4 ≤ m) (sym (laws.length-dropped bytes known.args.i)) (omega only known.requires) in
+    let later = known.two-2.ensures.value ∙ ap (twin.two known.args.url) (sym (laws.drop-drop bytes known.args.i 2)) in
+    known.join.ensures.value
+    ∙ (λ k. twin.join (known.two.ensures.value k) 4096 (later k))
+    ∙ sym (laws.four-split known.args.url (drop known.args.i bytes) long)
+pub decode_chars-returns-in-None {𝓁} : decode_chars-returns-in-None-goal {𝓁}
+decode_chars-returns-in-None known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let long : 4 ≤ length rest =
+      subst (λ m. 4 ≤ m) (sym (laws.length-dropped known.args.b.now known.loop-len.i))
+        (omega only (known.loop-len-test.is, known.len-len.ensures.value)) in
+    let nothing = sym known.four.ensures.value ∙ known.in-None.is in
+    sym known.loop-len.invariant.1
+    ∙ ap (twin.onto known.loop-len.out)
+        (laws.decode-step url rest long ∙ ap (λ o. twin.full o (twin.decode_body url (drop 4 rest))) nothing)
+pub decode_chars-loop-len-preserved {𝓁} : decode_chars-loop-len-preserved-goal {𝓁}
+decode_chars-loop-len-preserved known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let long : 4 ≤ length rest =
+      subst (λ m. 4 ≤ m) (sym (laws.length-dropped known.args.b.now known.loop-len.i))
+        (omega only (known.loop-len-test.is, known.len-len.ensures.value)) in
+    let found = sym known.four.ensures.value ∙ known.in-Some.is in
+    let after = laws.drop-drop known.args.b.now known.loop-len.i 4 ∙ ap (λ m. drop m known.args.b.now) (sym known.i.is) in
+    let c1 = known.push_byte.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ known.in-Some.field-0 / 65536 % 256 ]) (known.borrow-push_byte.new) (known.borrow-push_byte-2.new) ([ known.in-Some.field-0 / 256 % 256 ]) c1 known.push_byte-2.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ known.in-Some.field-0 / 65536 % 256 ] ++ [ known.in-Some.field-0 / 256 % 256 ])) (known.borrow-push_byte-2.new) (known.borrow-push_byte-3.new) ([ known.in-Some.field-0 / 1 % 256 ]) c2 known.push_byte-3.ensures.value in
+    let kept = ap (twin.onto known.loop-len.out)
+          (laws.decode-step url rest long
+            ∙ (λ j. twin.full (found j) (twin.decode_body url (after j)))) in
+    let moved = ap (λ out. twin.onto out (twin.decode_body url (drop known.i.result known.args.b.now))) c3 in
+    (omega only (known.loop-len-test.is, known.i.is, known.len-len.ensures.value),
+        moved
+        ∙ sym (laws.onto-full known.loop-len.out known.in-Some.field-0 (twin.decode_body url (drop known.i.result known.args.b.now)))
+        ∙ sym kept
+        ∙ known.loop-len.invariant.1)
+pub decode_chars-returns-then-rem-ne0 {𝓁} : decode_chars-returns-then-rem-ne0-goal {𝓁}
+decode_chars-returns-then-rem-ne0 known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let size : length rest ≡ 2 =
+      laws.length-dropped known.args.b.now known.loop-len.i
+      ∙ omega only (known.rest.is, known.if-rest-eq2.is, known.len-len.ensures.value) in
+    let found = sym known.two.ensures.value ∙ known.in-Some-two.is in
+    sym known.loop-len.invariant.1
+    ∙ ap (twin.onto known.loop-len.out)
+        (laws.tail2 url rest size ∙ ap (twin.last 16 twin.bytes1) found
+          ∙ laws.last-bad 16 twin.bytes1 known.in-Some-two.field-0 known.if-rem-ne0.is)
+pub decode_chars-returns-then-rest-eq2 {𝓁} : decode_chars-returns-then-rest-eq2-goal {𝓁}
+decode_chars-returns-then-rest-eq2 known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let size : length rest ≡ 2 =
+      laws.length-dropped known.args.b.now known.loop-len.i
+      ∙ omega only (known.rest.is, known.if-rest-eq2.is, known.len-len.ensures.value) in
+    let found = sym known.two.ensures.value ∙ known.in-Some-two.is in
+    let c1 = known.push_byte-then-rest-eq2.ensures.value in
+    let whole = laws.tail2 url rest size
+        ∙ laws.last-ok 16 twin.bytes1 (twin.two url rest) known.in-Some-two.field-0 (twin.bytes1 (known.in-Some-two.field-0 / 16)) found
+            known.if-rem-ne0.is refl in
+    sym known.loop-len.invariant.1 ∙ ap (twin.onto known.loop-len.out) whole ∙ ap some (sym c1)
+pub decode_chars-returns-in-None-3 {𝓁} : decode_chars-returns-in-None-3-goal {𝓁}
+decode_chars-returns-in-None-3 known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let size : length rest ≡ 3 =
+      laws.length-dropped known.args.b.now known.loop-len.i
+      ∙ omega only (known.rest.is, known.if-rest-eq3.is, known.len-len.ensures.value) in
+    let nothing = sym known.three.ensures.value ∙ known.in-None-three.is in
+    sym known.loop-len.invariant.1
+    ∙ ap (twin.onto known.loop-len.out) (laws.tail3 url rest size ∙ ap (twin.last 4 twin.bytes2) nothing)
+pub decode_chars-returns-then-rem-ne0-2 {𝓁} : decode_chars-returns-then-rem-ne0-2-goal {𝓁}
+decode_chars-returns-then-rem-ne0-2 known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let size : length rest ≡ 3 =
+      laws.length-dropped known.args.b.now known.loop-len.i
+      ∙ omega only (known.rest.is, known.if-rest-eq3.is, known.len-len.ensures.value) in
+    let found = sym known.three.ensures.value ∙ known.in-Some-three.is in
+    sym known.loop-len.invariant.1
+    ∙ ap (twin.onto known.loop-len.out)
+        (laws.tail3 url rest size ∙ ap (twin.last 4 twin.bytes2) found
+          ∙ laws.last-bad 4 twin.bytes2 known.in-Some-three.field-0 known.if-rem-ne0-then-rest-eq3.is)
+pub decode_chars-returns-then-rest-eq3 {𝓁} : decode_chars-returns-then-rest-eq3-goal {𝓁}
+decode_chars-returns-then-rest-eq3 known =
+    let url = known.args.url in
+    let rest = drop known.loop-len.i known.args.b.now in
+    let size : length rest ≡ 3 =
+      laws.length-dropped known.args.b.now known.loop-len.i
+      ∙ omega only (known.rest.is, known.if-rest-eq3.is, known.len-len.ensures.value) in
+    let found = sym known.three.ensures.value ∙ known.in-Some-three.is in
+    let c1 = known.push_byte-then-rest-eq3.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ (known.in-Some-three.field-0 / 4) / 256 % 256 ]) (known.borrow-push_byte-then-rest-eq3.new) (known.borrow-push_byte-then-rest-eq3-2.new) ([ (known.in-Some-three.field-0 / 4) / 1 % 256 ]) c1 known.push_byte-then-rest-eq3-2.ensures.value in
+    let whole = laws.tail3 url rest size
+        ∙ laws.last-ok 4 twin.bytes2 (twin.three url rest) known.in-Some-three.field-0 (twin.bytes2 (known.in-Some-three.field-0 / 4)) found
+            known.if-rem-ne0-then-rest-eq3.is refl in
+    sym known.loop-len.invariant.1 ∙ ap (twin.onto known.loop-len.out) whole ∙ ap some (sym c2)
+pub decode_chars-returns {𝓁} : decode_chars-returns-goal {𝓁}
+decode_chars-returns known =
+    let done : length known.args.b.now ≤ known.loop-len.i =
+      omega only (known.loop-len-test.is, known.len-len.ensures.value, known.rest.is,
+        known.loop-len.invariant.0, known.if-rest-eq1.is, known.if-rest-eq2.is, known.if-rest-eq3.is) in
+    sym known.loop-len.invariant.1
+    ∙ ap (λ r. twin.onto known.loop-len.out (twin.decode_body known.args.url r)) (drop_of_length-le known.args.b.now done)
+    ∙ ap some (append-nil known.loop-len.out)
+pub content_len-loop-end-init {𝓁} : content_len-loop-end-init-goal {𝓁}
+content_len-loop-end-init known =
+    let whole = ap (λ n. take n known.args.b.now) known.len-end.ensures.value ∙ laws.take-all known.args.b.now in
+    (omega only known.len-end.ensures.value, ap twin.unpadded whole)
+
+pub content_len-loop-end-preserved {𝓁} : content_len-loop-end-preserved-goal {𝓁}
+content_len-loop-end-preserved known =
+    let less = known.loop-end.end - 1 in
+    let one : less + 1 ≡ known.loop-end.end = omega only known.loop-end-test.is in
+    let split = ap (λ n. take n known.args.b.now) (sym one)
+        ∙ laws.take-snoc known.args.b.now less known.element-b.value known.element-b.is
+        ∙ ap (λ x. take less known.args.b.now ++ (x ∷ [])) known.if-b-ne61.is in
+    (omega only (known.end.is, known.loop-end.invariant.0),
+      ap (λ n. twin.unpadded (take n known.args.b.now)) known.end.is
+      ∙ sym (laws.unpadded-snoc (take less known.args.b.now))
+      ∙ sym (ap twin.unpadded split)
+      ∙ known.loop-end.invariant.1)
+
+pub content_len-returns-then-b-ne61 {𝓁} : content_len-returns-then-b-ne61-goal {𝓁}
+content_len-returns-then-b-ne61 known =
+    let less = known.loop-end.end - 1 in
+    let one : less + 1 ≡ known.loop-end.end = omega only known.loop-end-test.is in
+    let split = ap (λ n. take n known.args.b.now) (sym one)
+        ∙ laws.take-snoc known.args.b.now less known.element-b.value known.element-b.is in
+    let kept = laws.unpadded-kept (take less known.args.b.now) known.element-b.value
+        (laws.eqb-false known.element-b.value 61 known.if-b-ne61.is) in
+    split ∙ sym kept ∙ sym (ap twin.unpadded split) ∙ known.loop-end.invariant.1
+
+pub body_len-returns {𝓁} : body_len-returns-goal {𝓁}
+body_len-returns known =
+    let b = known.args.b.now in
+    let len = known.len-len.result in
+    let total : len ≡ length b = known.len-len.ensures.value in
+    let other : eqb (length b % 4) 1 ≡ false =
+      ap (λ n. eqb (n % 4) 1) (sym total) ∙ laws.eqb-false (len % 4) 1 known.if-rem-eq1.is in
+    let whole : take len b ≡ b = ap (λ n. take n b) total ∙ laws.take-all b in
+    ap (λ p. twin.body p b) known.if-pad.is
+    ∙ ap (λ a. twin.checked (cond a false true) b) other
+    ∙ ap some (sym whole)
+pub encode-returns-clause-back {𝓁} : encode-returns-clause-back-goal {𝓁}
+encode-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode false true) known.encode_with.ensures.value
+    ∙ laws.decode-encode false true bytes (laws.bytes-of-items bytes known.ranges.data-items)
+pub encode-returns-clause-size {𝓁} : encode-returns-clause-size-goal {𝓁}
+encode-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.padded-size false known.args.data.now
+pub encode_nopad-returns-clause-back {𝓁} : encode_nopad-returns-clause-back-goal {𝓁}
+encode_nopad-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode false false) known.encode_with.ensures.value
+    ∙ laws.decode-encode false false bytes (laws.bytes-of-items bytes known.ranges.data-items)
+pub encode_nopad-returns-clause-size {𝓁} : encode_nopad-returns-clause-size-goal {𝓁}
+encode_nopad-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.encode-size false known.args.data.now
+pub encode_url-returns-clause-back {𝓁} : encode_url-returns-clause-back-goal {𝓁}
+encode_url-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode true true) known.encode_with.ensures.value
+    ∙ laws.decode-encode true true bytes (laws.bytes-of-items bytes known.ranges.data-items)
+pub encode_url-returns-clause-size {𝓁} : encode_url-returns-clause-size-goal {𝓁}
+encode_url-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.padded-size true known.args.data.now
+pub encode_url_nopad-returns-clause-back {𝓁} : encode_url_nopad-returns-clause-back-goal {𝓁}
+encode_url_nopad-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode true false) known.encode_with.ensures.value
+    ∙ laws.decode-encode true false bytes (laws.bytes-of-items bytes known.ranges.data-items)
+pub encode_url_nopad-returns-clause-size {𝓁} : encode_url_nopad-returns-clause-size-goal {𝓁}
+encode_url_nopad-returns-clause-size known =
+    ap length known.encode_with.ensures.value ∙ laws.encode-size true known.args.data.now
+pub decode-returns-clause-canonical {𝓁} : decode-returns-clause-canonical-goal {𝓁}
+decode-returns-clause-canonical known bytes found =
+    let read : twin.decode false true known.args.input.now ≡ some bytes =
+      subst (λ r. elim r
+          [ Ok out ↦ twin.decode false true known.args.input.now ≡ some out
+          | Err _ ↦ twin.decode false true known.args.input.now ≡ none ])
+        found known.decode_with.ensures.value in
+    laws.decode-canonical false true known.args.input.now bytes read
+
+pub decode_nopad-returns-clause-canonical {𝓁} : decode_nopad-returns-clause-canonical-goal {𝓁}
+decode_nopad-returns-clause-canonical known bytes found =
+    let read : twin.decode false false known.args.input.now ≡ some bytes =
+      subst (λ r. elim r
+          [ Ok out ↦ twin.decode false false known.args.input.now ≡ some out
+          | Err _ ↦ twin.decode false false known.args.input.now ≡ none ])
+        found known.decode_with.ensures.value in
+    laws.decode-canonical false false known.args.input.now bytes read
+
+pub decode_url-returns-clause-canonical {𝓁} : decode_url-returns-clause-canonical-goal {𝓁}
+decode_url-returns-clause-canonical known bytes found =
+    let read : twin.decode true true known.args.input.now ≡ some bytes =
+      subst (λ r. elim r
+          [ Ok out ↦ twin.decode true true known.args.input.now ≡ some out
+          | Err _ ↦ twin.decode true true known.args.input.now ≡ none ])
+        found known.decode_with.ensures.value in
+    laws.decode-canonical true true known.args.input.now bytes read
+
+pub decode_url_nopad-returns-clause-canonical {𝓁} : decode_url_nopad-returns-clause-canonical-goal {𝓁}
+decode_url_nopad-returns-clause-canonical known bytes found =
+    let read : twin.decode true false known.args.input.now ≡ some bytes =
+      subst (λ r. elim r
+          [ Ok out ↦ twin.decode true false known.args.input.now ≡ some out
+          | Err _ ↦ twin.decode true false known.args.input.now ≡ none ])
+        found known.decode_with.ensures.value in
+    laws.decode-canonical true false known.args.input.now bytes read
+

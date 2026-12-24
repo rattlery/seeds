@@ -1,0 +1,529 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.base64.specs.Base64 use AreBytes, body, bytes1, bytes2, bytes3, chars2, chars3, chars4, checked, decode, decode_body, digit, encode, four, full, inside, join, keep, last, onto, padding, run, three, two, unpadded, value_of
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.Bool use eqb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+length-joined : (a b : List ℕ) → length (a ++ b) ≡ length a + length b
+length-joined [] b = omega
+length-joined (x ∷ a) b = omega only (length-joined a b)
+
+ltb-true : (a b : ℕ) → a < b → ltb a b ≡ true
+ltb-true a b less = grind
+
+ltb-sound : (a b : ℕ) → ltb a b ≡ true → a < b
+ltb-sound a b is = grind
+
+pub eqb-same : (n : ℕ) → eqb n n ≡ true
+eqb-same n = grind
+
+pub eqb-sound : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb-sound a b is = grind
+
+pub eqb-false : (a b : ℕ) → (¬ (a ≡ b)) → eqb a b ≡ false
+eqb-false a b apart = go (eqb a b) refl
+  where
+    go : (c : Bool) → eqb a b ≡ c → eqb a b ≡ false
+    go false is = is
+    go true is = absurd (apart (eqb-sound a b is))
+
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+pub appended : (out front prev next more : List ℕ)
+    → prev ≡ out ++ front → next ≡ prev ++ more → next ≡ out ++ (front ++ more)
+appended out front prev next more before pushed =
+    pushed ∙ ap (λ left. left ++ more) before ∙ append_assoc out front more
+
+pub at : (input : List ℕ) (i j x : ℕ)
+    → get_elem? input i ≡ some x → i + 1 ≡ j → drop i input ≡ x ∷ drop j input
+at input i j x found next = drop_next input i found ∙ ap (λ k. x ∷ drop k input) next
+
+pub encode-consumed : (url pad : Bool) (input out next front rest after : List ℕ)
+    → out ++ encode url pad rest ≡ encode url pad input
+    → next ≡ out ++ front
+    → front ++ encode url pad after ≡ encode url pad rest
+    → next ++ encode url pad after ≡ encode url pad input
+encode-consumed url pad input out next front rest after written pushed used =
+    ap (λ left. left ++ encode url pad after) pushed
+    ∙ append_assoc out front (encode url pad after)
+    ∙ ap (λ right. out ++ right) used
+    ∙ written
+
+pub encode-finished : (url pad : Bool) (input out next front rest : List ℕ)
+    → out ++ encode url pad rest ≡ encode url pad input
+    → next ≡ out ++ front
+    → front ≡ encode url pad rest
+    → next ≡ encode url pad input
+encode-finished url pad input out next front rest written pushed used =
+    pushed ∙ ap (λ right. out ++ right) used ∙ written
+
+pub encode-ended : (url pad : Bool) (input out : List ℕ) (i : ℕ)
+    → length input ≤ i
+    → out ++ encode url pad (drop i input) ≡ encode url pad input
+    → out ≡ encode url pad input
+encode-ended url pad input out i ended written =
+    sym (append-nil out)
+    ∙ sym (ap (λ left. out ++ encode url pad left) (drop_of_length-le input ended))
+    ∙ written
+
+value_of-digit : (url : Bool) (v : ℕ) → v < 64 → value_of url (digit url v) ≡ some v
+value_of-digit false v small = grind
+value_of-digit true v small = grind
+
+digit-symbol : (url : Bool) (v : ℕ) → v < 64 → eqb (digit url v) 61 ≡ false
+digit-symbol false v small = grind
+digit-symbol true v small = grind
+
+value-back : (url : Bool) (c v : ℕ) → value_of url c ≡ some v → (c ≡ digit url v) × (v < 64)
+value-back false c v is = grind
+value-back true c v is = grind
+
+join-some : (a b : Option ℕ) (x w y : ℕ) → a ≡ some x → b ≡ some y → join a w b ≡ some (x * w + y)
+join-some a b x w y first second = λ i. join (first i) w (second i)
+
+pair2 : (url : Bool) (a b : ℕ) → a < 64 → b < 64
+    → two url (digit url a ∷ digit url b ∷ []) ≡ some (a * 64 + b)
+pair2 url a b p q =
+    join-some (value_of url (digit url a)) (value_of url (digit url b)) a 64 b
+        (value_of-digit url a p) (value_of-digit url b q)
+
+two-chars : (url : Bool) (n : ℕ) → n < 4096 → two url (chars2 url n) ≡ some n
+two-chars url n small =
+    let whole : n / 64 % 64 * 64 + n / 1 % 64 ≡ n = omega only small in
+    pair2 url (n / 64 % 64) (n / 1 % 64) omega omega ∙ ap some whole
+
+three-chars : (url : Bool) (n : ℕ) → n < 262144 → three url (chars3 url n) ≡ some n
+three-chars url n small =
+    let a = n / 4096 % 64 in
+    let b = n / 64 % 64 in
+    let c = n / 1 % 64 in
+    let whole : (a * 64 + b) * 64 + c ≡ n = omega only small in
+    join-some (two url (digit url a ∷ digit url b ∷ [])) (value_of url (digit url c)) (a * 64 + b) 64 c
+        (pair2 url a b omega omega) (value_of-digit url c omega)
+    ∙ ap some whole
+
+four-chars : (url : Bool) (n : ℕ) → n < 16777216 → four url (chars4 url n) ≡ some n
+four-chars url n small =
+    let a = n / 262144 % 64 in
+    let b = n / 4096 % 64 in
+    let c = n / 64 % 64 in
+    let d = n / 1 % 64 in
+    let whole : (a * 64 + b) * 4096 + (c * 64 + d) ≡ n = omega only small in
+    join-some (two url (digit url a ∷ digit url b ∷ [])) (two url (digit url c ∷ digit url d ∷ []))
+        (a * 64 + b) 4096 (c * 64 + d) (pair2 url a b omega omega) (pair2 url c d omega omega)
+    ∙ ap some whole
+
+pub last-ok : (w : ℕ) (bytes : ℕ → List ℕ) (o : Option ℕ) (n : ℕ) (out : List ℕ)
+    → o ≡ some n → n % w ≡ 0 → bytes (n / w) ≡ out → last w bytes o ≡ some out
+last-ok w bytes o n out found clean same =
+    ap (last w bytes) found
+    ∙ ap (λ r. cond (eqb r 0) (some (bytes (n / w))) none) clean
+    ∙ ap some same
+
+full-ok : (o : Option ℕ) (rest : Option (List ℕ)) (n : ℕ) (back : List ℕ)
+    → o ≡ some n → rest ≡ some back → full o rest ≡ some (bytes3 n ++ back)
+full-ok o rest n back found tail = λ i. full (found i) (tail i)
+
+pub body-encode : (url : Bool) (bytes : List ℕ) → AreBytes bytes
+    → decode_body url (encode url false bytes) ≡ some bytes
+body-encode url [] _ = refl
+body-encode url (a ∷ []) are =
+    let n = a * 16 in
+    let p : n / 16 / 1 % 256 ≡ a = omega only are.0 in
+    last-ok 16 bytes1 (two url (chars2 url n)) n [ a ]
+        (two-chars url n (omega only are.0)) omega (λ i. p i ∷ [])
+body-encode url (a ∷ b ∷ []) are =
+    let n = (a * 256 + b) * 4 in
+    let p : n / 4 / 256 % 256 ≡ a = omega only (are.0, are.1.0) in
+    let q : n / 4 / 1 % 256 ≡ b = omega only (are.0, are.1.0) in
+    last-ok 4 bytes2 (three url (chars3 url n)) n (a ∷ b ∷ [])
+        (three-chars url n (omega only (are.0, are.1.0))) omega (λ i. p i ∷ q i ∷ [])
+body-encode url (a ∷ b ∷ c ∷ rest) are =
+    let n = a * 65536 + b * 256 + c in
+    let x = are.0 in
+    let y = are.1.0 in
+    let z = are.1.1.0 in
+    let p : n / 65536 % 256 ≡ a = omega only (x, y, z) in
+    let q : n / 256 % 256 ≡ b = omega only (x, y, z) in
+    let r : n / 1 % 256 ≡ c = omega only (x, y, z) in
+    full-ok (four url (chars4 url n)) (decode_body url (encode url false rest)) n rest
+        (four-chars url n (omega only (x, y, z))) (body-encode url rest are.1.1.1)
+    ∙ ap some (λ i. p i ∷ q i ∷ r i ∷ rest)
+
+pub encode-size : (url : Bool) (bytes : List ℕ) → length (encode url false bytes) ≡ (4 * length bytes + 2) / 3
+encode-size url [] = refl
+encode-size url (a ∷ []) = refl
+encode-size url (a ∷ b ∷ []) = refl
+encode-size url (a ∷ b ∷ c ∷ rest) = omega only (encode-size url rest)
+
+pub padded-size : (url : Bool) (bytes : List ℕ) → length (encode url true bytes) ≡ 4 * ((length bytes + 2) / 3)
+padded-size url [] = refl
+padded-size url (a ∷ []) = refl
+padded-size url (a ∷ b ∷ []) = refl
+padded-size url (a ∷ b ∷ c ∷ rest) = omega only (padded-size url rest)
+
+abbrev repeat : ℕ → List ℕ
+repeat zero = []
+repeat (suc n) = 61 ∷ repeat n
+
+abbrev missing : ℕ → ℕ
+missing used = (4 - used % 4) % 4
+
+missing-step : (n : ℕ) → missing (4 + n) ≡ missing n
+missing-step n = omega
+
+padded-shape : (url : Bool) (bytes : List ℕ)
+    → encode url true bytes ≡ encode url false bytes ++ repeat (missing (length (encode url false bytes)))
+padded-shape url [] = refl
+padded-shape url (a ∷ []) = refl
+padded-shape url (a ∷ b ∷ []) = refl
+padded-shape url (a ∷ b ∷ c ∷ rest) =
+    let n = a * 65536 + b * 256 + c in
+    let tail = encode url false rest in
+    let size : length (chars4 url n ++ tail) ≡ 4 + length tail = omega in
+    ap (λ x. chars4 url n ++ x) (padded-shape url rest)
+    ∙ sym (append_assoc (chars4 url n) tail (repeat (missing (length tail))))
+    ∙ ap (λ k. (chars4 url n ++ tail) ++ repeat k) (sym (ap missing size ∙ missing-step (length tail)))
+
+abbrev Symbols : List ℕ → Type 0
+Symbols [] = Unit {0}
+Symbols (c ∷ rest) = (eqb c 61 ≡ false) × Symbols rest
+
+keep-other : (c : ℕ) (rest : List ℕ) → eqb c 61 ≡ false → keep c rest ≡ c ∷ rest
+keep-other c [] other = ap (λ is. cond is [] (c ∷ [])) other
+keep-other c (next ∷ rest) other = refl
+
+unpadded-front : (front back : List ℕ) → Symbols front
+    → unpadded (front ++ back) ≡ front ++ unpadded back
+unpadded-front [] back _ = refl
+unpadded-front (c ∷ front) back symbols =
+    ap (keep c) (unpadded-front front back symbols.1)
+    ∙ keep-other c (front ++ unpadded back) symbols.0
+
+symbol-of : (url : Bool) (n : ℕ) → eqb (digit url (n % 64)) 61 ≡ false
+symbol-of url n = digit-symbol url (n % 64) omega
+
+unpadded-encode : (url : Bool) (bytes : List ℕ) → unpadded (encode url true bytes) ≡ encode url false bytes
+unpadded-encode url [] = refl
+unpadded-encode url (a ∷ []) =
+    let n = a * 16 in
+    unpadded-front (chars2 url n) (repeat 2) (symbol-of url (n / 64), (symbol-of url (n / 1), record {}))
+unpadded-encode url (a ∷ b ∷ []) =
+    let n = (a * 256 + b) * 4 in
+    unpadded-front (chars3 url n) (repeat 1)
+        (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url (n / 1), record {})))
+unpadded-encode url (a ∷ b ∷ c ∷ rest) =
+    let n = a * 65536 + b * 256 + c in
+    unpadded-front (chars4 url n) (encode url true rest)
+        (symbol-of url (n / 262144), (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url (n / 1), record {}))))
+    ∙ ap (λ x. chars4 url n ++ x) (unpadded-encode url rest)
+
+pub body-encoded : (url pad : Bool) (bytes : List ℕ)
+    → body pad (encode url pad bytes) ≡ some (encode url false bytes)
+body-encoded url false bytes =
+    let text = encode url false bytes in
+    let size = length bytes in
+    let long : length text ≡ (4 * size + 2) / 3 = encode-size url bytes in
+    let other : eqb (length text % 4) 1 ≡ false =
+      eqb-false (length text % 4) 1 (λ one. absurd (omega only (long, one))) in
+    ap (λ a. checked (cond a false true) text) other
+body-encoded url true bytes =
+    let text = encode url true bytes in
+    let short = encode url false bytes in
+    let stripped : unpadded text ≡ short = unpadded-encode url bytes in
+    let size = length bytes in
+    let long : length text ≡ 4 * ((size + 2) / 3) = padded-size url bytes in
+    let less : length short ≡ (4 * size + 2) / 3 = encode-size url bytes in
+    let whole : length text % 4 ≡ 0 = omega only long in
+    let few : length text - length short < 3 = omega only (long, less) in
+    let near : ltb (length text - length short) 3 ≡ true = ltb-true (length text - length short) 3 few in
+    let ok : cond (eqb (length text % 4) 0) (ltb (length text - length (unpadded text)) 3) false ≡ true =
+      ap (λ r. cond (eqb r 0) (ltb (length text - length (unpadded text)) 3) false) whole
+      ∙ ap (λ u. ltb (length text - length u) 3) stripped
+      ∙ near in
+    λ i. checked (ok i) (stripped i)
+
+pub decode-encode : (url pad : Bool) (bytes : List ℕ) → AreBytes bytes
+    → decode url pad (encode url pad bytes) ≡ some bytes
+decode-encode url pad bytes are = ap (run url) (body-encoded url pad bytes) ∙ body-encode url bytes are
+
+join-elim : {P : Type 0} (a b : Option ℕ) (w n : ℕ) → join a w b ≡ some n
+    → ((x y : ℕ) → a ≡ some x → b ≡ some y → x * w + y ≡ n → P) → P
+join-elim none b w n is then = absurd (cc only is)
+join-elim (some x) none w n is then = absurd (cc only is)
+join-elim (some x) (some y) w n is then = then x y refl refl (cc only is)
+
+two-back : (url : Bool) (a b n : ℕ) → two url (a ∷ b ∷ []) ≡ some n
+    → (a ∷ b ∷ [] ≡ chars2 url n) × (n < 4096)
+two-back url a b n is =
+    join-elim (value_of url a) (value_of url b) 64 n is λ x y first second whole.
+      let p = value-back url a x first in
+      let q = value-back url b y second in
+      let e1 : x ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
+      let e2 : y ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
+      let one : a ≡ digit url (n / 64 % 64) = p.0 ∙ ap (digit url) e1 in
+      let other : b ≡ digit url (n / 1 % 64) = q.0 ∙ ap (digit url) e2 in
+      ((λ i. one i ∷ other i ∷ []), omega only (whole, p.1, q.1))
+
+three-back : (url : Bool) (a b c n : ℕ) → three url (a ∷ b ∷ c ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ [] ≡ chars3 url n) × (n < 262144)
+three-back url a b c n is =
+    join-elim (two url (a ∷ b ∷ [])) (value_of url c) 64 n is λ x y first second whole.
+      let p = two-back url a b x first in
+      let q = value-back url c y second in
+      let e1 : x / 64 % 64 ≡ n / 4096 % 64 = omega only (whole, p.1, q.1) in
+      let e2 : x / 1 % 64 ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
+      let e3 : y ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
+      let last-one : c ≡ digit url (n / 1 % 64) = q.0 ∙ ap (digit url) e3 in
+      let joined : chars2 url x ++ (c ∷ []) ≡ chars3 url n =
+        λ i. digit url (e1 i) ∷ digit url (e2 i) ∷ last-one i ∷ [] in
+      (ap (λ l. l ++ (c ∷ [])) p.0 ∙ joined, omega only (whole, p.1, q.1))
+
+four-back : (url : Bool) (a b c d n : ℕ) → four url (a ∷ b ∷ c ∷ d ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ d ∷ [] ≡ chars4 url n) × (n < 16777216)
+four-back url a b c d n is =
+    join-elim (two url (a ∷ b ∷ [])) (two url (c ∷ d ∷ [])) 4096 n is λ x y first second whole.
+      let p = two-back url a b x first in
+      let q = two-back url c d y second in
+      let e1 : x / 64 % 64 ≡ n / 262144 % 64 = omega only (whole, p.1, q.1) in
+      let e2 : x / 1 % 64 ≡ n / 4096 % 64 = omega only (whole, p.1, q.1) in
+      let e3 : y / 64 % 64 ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
+      let e4 : y / 1 % 64 ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
+      let joined : chars2 url x ++ chars2 url y ≡ chars4 url n =
+        λ i. digit url (e1 i) ∷ digit url (e2 i) ∷ digit url (e3 i) ∷ digit url (e4 i) ∷ [] in
+      (ap (λ l. l ++ (c ∷ d ∷ [])) p.0 ∙ ap (λ r. chars2 url x ++ r) q.0 ∙ joined, omega only (whole, p.1, q.1))
+
+last-elim : {P : Type 0} (w : ℕ) (bytes : ℕ → List ℕ) (o : Option ℕ) (out : List ℕ)
+    → last w bytes o ≡ some out
+    → ((n : ℕ) → o ≡ some n → n % w ≡ 0 → bytes (n / w) ≡ out → P) → P
+last-elim {P = P} w bytes none out is then = absurd (cc only is)
+last-elim {P = P} w bytes (some n) out is then = go (eqb (n % w) 0) refl is
+  where
+    go : (b : Bool) → eqb (n % w) 0 ≡ b
+        → cond b (some (bytes (n / w))) none ≡ some out → P
+    go false _ bad = absurd (cc only bad)
+    go true found good = then n refl (eqb-sound (n % w) 0 found) (cc only good)
+
+full-elim : {P : Type 0} (o : Option ℕ) (rest : Option (List ℕ)) (out : List ℕ)
+    → full o rest ≡ some out
+    → ((n : ℕ) (back : List ℕ) → o ≡ some n → rest ≡ some back → bytes3 n ++ back ≡ out → P) → P
+full-elim none rest out is then = absurd (cc only is)
+full-elim (some n) none out is then = absurd (cc only is)
+full-elim (some n) (some back) out is then = then n back refl refl (cc only is)
+
+pub body-decode : (url : Bool) (text bytes : List ℕ) → decode_body url text ≡ some bytes
+    → text ≡ encode url false bytes
+body-decode url [] bytes is =
+    let none-left : [] ≡ bytes = cc only is in
+    ap (encode url false) none-left
+body-decode url (a ∷ []) bytes is = absurd (cc only is)
+body-decode url (a ∷ b ∷ []) bytes is =
+    last-elim 16 bytes1 (two url (a ∷ b ∷ [])) bytes is λ n found clean same.
+      let p = two-back url a b n found in
+      let k = n / 16 in
+      let m : k / 1 % 256 * 16 ≡ n = omega only (clean, p.1) in
+      p.0 ∙ ap (chars2 url) (sym m) ∙ ap (encode url false) same
+body-decode url (a ∷ b ∷ c ∷ []) bytes is =
+    last-elim 4 bytes2 (three url (a ∷ b ∷ c ∷ [])) bytes is λ n found clean same.
+      let p = three-back url a b c n found in
+      let k = n / 4 in
+      let m : (k / 256 % 256 * 256 + k / 1 % 256) * 4 ≡ n = omega only (clean, p.1) in
+      p.0 ∙ ap (chars3 url) (sym m) ∙ ap (encode url false) same
+body-decode url (a ∷ b ∷ c ∷ d ∷ rest) bytes is =
+    full-elim (four url (a ∷ b ∷ c ∷ d ∷ [])) (decode_body url rest) bytes is
+      λ n back found tail same.
+        let p = four-back url a b c d n found in
+        let m : n / 65536 % 256 * 65536 + n / 256 % 256 * 256 + n / 1 % 256 ≡ n = omega only p.1 in
+        ap (λ l. l ++ rest) p.0
+        ∙ ap (λ r. chars4 url n ++ r) (body-decode url rest back tail)
+        ∙ ap (λ k. chars4 url k ++ encode url false back) (sym m)
+        ∙ ap (encode url false) same
+
+unpadded-split : (text : List ℕ)
+    → text ≡ unpadded text ++ repeat (length text - length (unpadded text))
+unpadded-split [] = refl
+unpadded-split (c ∷ rest) =
+    go (unpadded rest) refl (unpadded-split rest) (unpadded-shorter rest)
+  where
+    go : (u : List ℕ) → unpadded rest ≡ u
+        → rest ≡ u ++ repeat (length rest - length u)
+        → length (unpadded rest) ≤ length rest
+        → c ∷ rest ≡ keep c u ++ repeat (length (c ∷ rest) - length (keep c u))
+    go [] is split short = last-one (eqb c 61) refl
+      where
+        last-one : (b : Bool) → eqb c 61 ≡ b
+            → c ∷ rest ≡ cond b [] (c ∷ []) ++ repeat (length (c ∷ rest) - length (cond b [] (c ∷ [])))
+        last-one true found =
+            let pad : c ≡ 61 = eqb-sound c 61 found in
+            let more : suc (length rest - length {A = ℕ} []) ≡ length (c ∷ rest) - length {A = ℕ} [] = omega in
+            (λ i. pad i ∷ split i) ∙ ap repeat more
+        last-one false found =
+            let fewer : length (c ∷ rest) - length (c ∷ []) ≡ length rest - length {A = ℕ} [] = omega in
+            ap (λ r. c ∷ r) split ∙ ap (λ k. c ∷ repeat k) (sym fewer)
+    go (next ∷ more) is split short =
+        let fewer : length (c ∷ rest) - length (c ∷ next ∷ more) ≡ length rest - length (next ∷ more) = omega in
+        ap (λ r. c ∷ r) split ∙ ap (λ k. c ∷ next ∷ more ++ repeat k) (sym fewer)
+    unpadded-shorter : (l : List ℕ) → length (unpadded l) ≤ length l
+    unpadded-shorter [] = omega
+    unpadded-shorter (d ∷ l) = shorter (unpadded l) (unpadded-shorter l)
+      where
+        shorter : (u : List ℕ) → length u ≤ length l → length (keep d u) ≤ length (d ∷ l)
+        shorter [] _ = one (eqb d 61)
+          where
+            one : (b : Bool) → length (cond b [] (d ∷ [])) ≤ length (d ∷ l)
+            one true = omega
+            one false = omega
+        shorter (e ∷ u) is = omega only is
+
+run-elim : {P : Type 0} (url : Bool) (o : Option (List ℕ)) (out : List ℕ)
+    → run url o ≡ some out
+    → ((text : List ℕ) → o ≡ some text → decode_body url text ≡ some out → P) → P
+run-elim url none out is then = absurd (cc only is)
+run-elim url (some text) out is then = then text refl is
+
+checked-elim : {P : Type 0} (a : Bool) (given text : List ℕ) → checked a given ≡ some text
+    → (a ≡ true → given ≡ text → P) → P
+checked-elim false given text is then = absurd (cc only is)
+checked-elim true given text is then = then refl (cc only is)
+
+pub decode-canonical : (url pad : Bool) (text bytes : List ℕ) → decode url pad text ≡ some bytes
+    → text ≡ encode url pad bytes
+decode-canonical url false text bytes is =
+    run-elim url (body false text) bytes is λ inner found good.
+      checked-elim (cond (eqb (length text % 4) 1) false true) text inner found λ _ same.
+        body-decode url text bytes (ap (decode_body url) same ∙ good)
+decode-canonical url true text bytes is =
+    run-elim url (body true text) bytes is λ inner found good.
+      checked-elim (cond (eqb (length text % 4) 0) (ltb (length text - length (unpadded text)) 3) false)
+          (unpadded text) inner found λ right same.
+        go (eqb (length text % 4) 0) refl right (body-decode url (unpadded text) bytes (ap (decode_body url) same ∙ good))
+  where
+    go : (a : Bool) → eqb (length text % 4) 0 ≡ a
+        → cond a (ltb (length text - length (unpadded text)) 3) false ≡ true
+        → unpadded text ≡ encode url false bytes → text ≡ encode url true bytes
+    go false _ bad _ = absurd (cc only bad)
+    go true divides near short =
+        let whole : length text % 4 ≡ 0 = eqb-sound (length text % 4) 0 divides in
+        let few : length text - length (unpadded text) < 3 =
+          ltb-sound (length text - length (unpadded text)) 3 near in
+        let split = unpadded-split text in
+        let total : length text ≡ length (unpadded text) + length (repeat (length text - length (unpadded text))) =
+          ap length split ∙ length-joined (unpadded text) (repeat (length text - length (unpadded text))) in
+        let stripped : length (unpadded text) ≡ (4 * length bytes + 2) / 3 =
+          ap length short ∙ encode-size url bytes in
+        let over : length text - length (unpadded text) ≡ length (repeat (length text - length (unpadded text))) =
+          omega only total in
+        let pads : length text - length (unpadded text) ≡ missing (length (unpadded text)) =
+          omega only (whole, few, stripped, over, total) in
+        split
+        ∙ ap (λ k. unpadded text ++ repeat k) pads
+        ∙ ap (λ u. u ++ repeat (missing (length u))) short
+        ∙ sym (padded-shape url bytes)
+
+drop-nil : (n : ℕ) → drop {A = ℕ} n [] ≡ []
+drop-nil zero = refl
+drop-nil (suc n) = refl
+
+pub drop-drop : (l : List ℕ) (i k : ℕ) → drop k (drop i l) ≡ drop (i + k) l
+drop-drop l zero k =
+    let same : k ≡ 0 + k = omega in
+    ap (λ n. drop n l) same
+drop-drop [] (suc i) k = drop-nil k ∙ sym (drop-nil (suc i + k))
+drop-drop (x ∷ l) (suc i) k =
+    let next : suc i + k ≡ suc (i + k) = omega in
+    drop-drop l i k ∙ sym (ap (λ n. drop n (x ∷ l)) next)
+
+pub length-dropped : (l : List ℕ) (i : ℕ) → length (drop i l) ≡ length l - i
+length-dropped l zero = omega
+length-dropped [] (suc i) =
+    let none-left : 0 ≡ length {A = ℕ} [] - suc i = omega in
+    none-left
+length-dropped (x ∷ l) (suc i) =
+    let next : length l - i ≡ length (x ∷ l) - suc i = omega in
+    length-dropped l i ∙ next
+
+pub four-split : (url : Bool) (l : List ℕ) → 4 ≤ length l → four url l ≡ join (two url l) 4096 (two url (drop 2 l))
+four-split url [] long = absurd (omega only long)
+four-split url (a ∷ []) long = absurd (omega only long)
+four-split url (a ∷ b ∷ []) long = absurd (omega only long)
+four-split url (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+four-split url (a ∷ b ∷ c ∷ d ∷ r) long = refl
+
+pub three-split : (url : Bool) (l rest : List ℕ) (e : ℕ) → drop 2 l ≡ e ∷ rest → three url l ≡ join (two url l) 64 (value_of url e)
+three-split url [] rest e is = absurd (cc only is)
+three-split url (a ∷ []) rest e is = absurd (cc only is)
+three-split url (a ∷ b ∷ []) rest e is = absurd (cc only is)
+three-split url (a ∷ b ∷ x ∷ r) rest e is =
+    let same : x ≡ e = cc only is in
+    ap (λ y. join (two url (a ∷ b ∷ [])) 64 (value_of url y)) same
+
+pub decode-step : (url : Bool) (l : List ℕ) → 4 ≤ length l → decode_body url l ≡ full (four url l) (decode_body url (drop 4 l))
+decode-step url [] long = absurd (omega only long)
+decode-step url (a ∷ []) long = absurd (omega only long)
+decode-step url (a ∷ b ∷ []) long = absurd (omega only long)
+decode-step url (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+decode-step url (a ∷ b ∷ c ∷ d ∷ r) long = refl
+
+pub onto-full : (out : List ℕ) (n : ℕ) (rest : Option (List ℕ))
+    → onto out (full (some n) rest) ≡ onto (out ++ bytes3 n) rest
+onto-full out n none = refl
+onto-full out n (some back) = ap some (sym (append_assoc out (bytes3 n) back))
+
+pub tail1 : (url : Bool) (t : List ℕ) → length t ≡ 1 → decode_body url t ≡ none
+tail1 url [] is = absurd (omega only is)
+tail1 url (a ∷ []) is = refl
+tail1 url (a ∷ b ∷ r) is = absurd (omega only is)
+
+pub tail2 : (url : Bool) (t : List ℕ) → length t ≡ 2 → decode_body url t ≡ last 16 bytes1 (two url t)
+tail2 url [] is = absurd (omega only is)
+tail2 url (a ∷ []) is = absurd (omega only is)
+tail2 url (a ∷ b ∷ []) is = refl
+tail2 url (a ∷ b ∷ c ∷ r) is = absurd (omega only is)
+
+pub tail3 : (url : Bool) (t : List ℕ) → length t ≡ 3 → decode_body url t ≡ last 4 bytes2 (three url t)
+tail3 url [] is = absurd (omega only is)
+tail3 url (a ∷ []) is = absurd (omega only is)
+tail3 url (a ∷ b ∷ []) is = absurd (omega only is)
+tail3 url (a ∷ b ∷ c ∷ []) is = refl
+tail3 url (a ∷ b ∷ c ∷ d ∷ r) is = absurd (omega only is)
+
+pub last-bad : (w : ℕ) (bytes : ℕ → List ℕ) (n : ℕ) → (¬ (n % w ≡ 0)) → last w bytes (some n) ≡ none
+last-bad w bytes n apart =
+    ap (λ c. cond c (some (bytes (n / w))) none) (eqb-false (n % w) 0 apart)
+
+pub unpadded-snoc : (l : List ℕ) → unpadded (l ++ (61 ∷ [])) ≡ unpadded l
+unpadded-snoc [] = refl
+unpadded-snoc (c ∷ l) = ap (keep c) (unpadded-snoc l)
+
+pub unpadded-kept : (l : List ℕ) (x : ℕ) → eqb x 61 ≡ false → unpadded (l ++ (x ∷ [])) ≡ l ++ (x ∷ [])
+unpadded-kept [] x other = keep-other x [] other
+unpadded-kept (c ∷ []) x other = ap (keep c) (unpadded-kept [] x other)
+unpadded-kept (c ∷ d ∷ l) x other = ap (keep c) (unpadded-kept (d ∷ l) x other)
+
+pub take-snoc : (l : List ℕ) (j x : ℕ) → get_elem? l j ≡ some x → take (j + 1) l ≡ take j l ++ (x ∷ [])
+take-snoc [] j x is = absurd (cc only is)
+take-snoc (c ∷ l) zero x is =
+    let same : c ≡ x = cc only is in
+    ap (λ y. y ∷ []) same
+take-snoc (c ∷ l) (suc j) x is =
+    let next : suc j + 1 ≡ suc (j + 1) = omega in
+    ap (λ n. take n (c ∷ l)) next ∙ ap (λ r. c ∷ r) (take-snoc l j x is)
+
+pub take-all : (l : List ℕ) → take (length l) l ≡ l
+take-all [] = refl
+take-all (c ∷ l) = ap (λ r. c ∷ r) (take-all l)
+
+pub length-taken : (l : List ℕ) (j : ℕ) → j ≤ length l → length (take j l) ≡ j
+length-taken l zero short = refl
+length-taken [] (suc j) short = absurd (omega only short)
+length-taken (c ∷ l) (suc j) short = ap suc (length-taken l j (omega only short))
+
