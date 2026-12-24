@@ -1,0 +1,726 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.base32.specs.Base32 use AreBytes, bytes1, bytes2, bytes3, bytes4, bytes5, chars2, chars4, chars5, chars7, chars8, checked, decode_nopad, decode_padded, digit, eight, encode, five, four, full, join, keep, last, onto, padding, seven, two, unpadded, value_of, wanted
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.Bool use eqb
+from native.List use drop, drop_of_length-le, get_elem?, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+pub appended : (out front prev next more : List ℕ)
+    → prev ≡ out ++ front → next ≡ prev ++ more → next ≡ out ++ (front ++ more)
+appended out front prev next more before pushed =
+    pushed ∙ ap (λ left. left ++ more) before ∙ append_assoc out front more
+
+pub at : (input : List ℕ) (i j x : ℕ)
+    → get_elem? input i ≡ some x → i + 1 ≡ j → drop i input ≡ x ∷ drop j input
+at input i j x found next = drop_next input i found ∙ ap (λ k. x ∷ drop k input) next
+
+pub encode-consumed : (pad : Bool) (input out next front rest after : List ℕ)
+    → out ++ encode pad rest ≡ encode pad input
+    → next ≡ out ++ front
+    → front ++ encode pad after ≡ encode pad rest
+    → next ++ encode pad after ≡ encode pad input
+encode-consumed pad input out next front rest after written pushed used =
+    ap (λ left. left ++ encode pad after) pushed
+    ∙ append_assoc out front (encode pad after)
+    ∙ ap (λ right. out ++ right) used
+    ∙ written
+
+pub encode-finished : (pad : Bool) (input out next front rest : List ℕ)
+    → out ++ encode pad rest ≡ encode pad input
+    → next ≡ out ++ front
+    → front ≡ encode pad rest
+    → next ≡ encode pad input
+encode-finished pad input out next front rest written pushed used =
+    pushed ∙ ap (λ right. out ++ right) used ∙ written
+
+pub encode-ended : (pad : Bool) (input out : List ℕ) (i : ℕ)
+    → length input ≤ i
+    → out ++ encode pad (drop i input) ≡ encode pad input
+    → out ≡ encode pad input
+encode-ended pad input out i ended written =
+    sym (append-nil out)
+    ∙ sym (ap (λ left. out ++ encode pad left) (drop_of_length-le input ended))
+    ∙ written
+
+value_of-digit : (v : ℕ) → v < 32 → value_of (digit v) ≡ some v
+value_of-digit v small = grind
+
+digit-symbol : (v : ℕ) → v < 32 → eqb (digit v) 61 ≡ false
+digit-symbol v small = grind
+
+value-back : (c v : ℕ) → value_of c ≡ some v → (c ≡ digit v) × (v < 32)
+value-back c v is = grind
+
+join-some : (a b : Option ℕ) (x w y : ℕ) → a ≡ some x → b ≡ some y → join a w b ≡ some (x * w + y)
+join-some a b x w y first second = λ i. join (first i) w (second i)
+
+pair2 : (a b : ℕ) → a < 32 → b < 32
+    → two (digit a ∷ digit b ∷ []) ≡ some (a * 32 + b)
+pair2 a b p q =
+    join-some (value_of (digit a)) (value_of (digit b)) a 32 b (value_of-digit a p) (value_of-digit b q)
+
+two-chars : (n : ℕ) → n < 1024 → two (chars2 n) ≡ some n
+two-chars n small = pair2 (n / 32 % 32) (n / 1 % 32) omega omega ∙ ap some omega
+
+four-chars : (n : ℕ) → n < 1048576 → four (chars4 n) ≡ some n
+four-chars n small =
+    let a = n / 32768 % 32 in
+    let b = n / 1024 % 32 in
+    let c = n / 32 % 32 in
+    let d = n / 1 % 32 in
+    join-some (two (digit a ∷ digit b ∷ [])) (two (digit c ∷ digit d ∷ []))
+        (a * 32 + b) 1024 (c * 32 + d)
+        (pair2 a b omega omega) (pair2 c d omega omega)
+    ∙ ap some omega
+
+five-chars : (n : ℕ) → n < 33554432 → five (chars5 n) ≡ some n
+five-chars n small =
+    let a = n / 1048576 % 32 in
+    let b = n / 32768 % 32 in
+    let c = n / 1024 % 32 in
+    let d = n / 32 % 32 in
+    let e = n / 1 % 32 in
+    let m = n / 32 in
+    let head : four (digit a ∷ digit b ∷ digit c ∷ digit d ∷ []) ≡ some ((a * 32 + b) * 1024 + (c * 32 + d)) =
+      join-some (two (digit a ∷ digit b ∷ [])) (two (digit c ∷ digit d ∷ []))
+          (a * 32 + b) 1024 (c * 32 + d) (pair2 a b omega omega) (pair2 c d omega omega) in
+    join-some (four (digit a ∷ digit b ∷ digit c ∷ digit d ∷ [])) (value_of (digit e))
+        ((a * 32 + b) * 1024 + (c * 32 + d)) 32 e head (value_of-digit e omega)
+    ∙ ap some omega
+
+four-digits : (a b c d : ℕ) → a < 32 → b < 32 → c < 32 → d < 32
+    → four (digit a ∷ digit b ∷ digit c ∷ digit d ∷ []) ≡ some ((a * 32 + b) * 1024 + (c * 32 + d))
+four-digits a b c d p q r s =
+    join-some (two (digit a ∷ digit b ∷ [])) (two (digit c ∷ digit d ∷ []))
+        (a * 32 + b) 1024 (c * 32 + d) (pair2 a b p q) (pair2 c d r s)
+
+seven-chars : (n : ℕ) → n < 34359738368 → seven (chars7 n) ≡ some n
+seven-chars n small =
+    let a = n / 1073741824 % 32 in
+    let b = n / 33554432 % 32 in
+    let c = n / 1048576 % 32 in
+    let d = n / 32768 % 32 in
+    let e = n / 1024 % 32 in
+    let f = n / 32 % 32 in
+    let g = n / 1 % 32 in
+    let head : five (digit a ∷ digit b ∷ digit c ∷ digit d ∷ digit e ∷ [])
+        ≡ some (((a * 32 + b) * 1024 + (c * 32 + d)) * 32 + e) =
+      join-some (four (digit a ∷ digit b ∷ digit c ∷ digit d ∷ [])) (value_of (digit e))
+          ((a * 32 + b) * 1024 + (c * 32 + d)) 32 e
+          (four-digits a b c d omega omega omega omega) (value_of-digit e omega) in
+    join-some (five (digit a ∷ digit b ∷ digit c ∷ digit d ∷ digit e ∷ [])) (two (digit f ∷ digit g ∷ []))
+        (((a * 32 + b) * 1024 + (c * 32 + d)) * 32 + e) 1024 (f * 32 + g) head (pair2 f g omega omega)
+    ∙ ap some omega
+
+eight-chars : (n : ℕ) → n < 1099511627776 → eight (chars8 n) ≡ some n
+eight-chars n small =
+    let a = n / 34359738368 % 32 in
+    let b = n / 1073741824 % 32 in
+    let c = n / 33554432 % 32 in
+    let d = n / 1048576 % 32 in
+    let e = n / 32768 % 32 in
+    let f = n / 1024 % 32 in
+    let g = n / 32 % 32 in
+    let h = n / 1 % 32 in
+    join-some (four (digit a ∷ digit b ∷ digit c ∷ digit d ∷ [])) (four (digit e ∷ digit f ∷ digit g ∷ digit h ∷ []))
+        ((a * 32 + b) * 1024 + (c * 32 + d)) 1048576 ((e * 32 + f) * 1024 + (g * 32 + h))
+        (four-digits a b c d omega omega omega omega) (four-digits e f g h omega omega omega omega)
+    ∙ ap some omega
+
+pub last-ok : (w : ℕ) (bytes : ℕ → List ℕ) (o : Option ℕ) (n : ℕ) (out : List ℕ)
+    → o ≡ some n → n % w ≡ 0 → bytes (n / w) ≡ out → last w bytes o ≡ some out
+last-ok w bytes o n out found clean same =
+    ap (last w bytes) found
+    ∙ ap (λ r. cond (eqb r 0) (some (bytes (n / w))) none) clean
+    ∙ ap some same
+
+full-ok : (o : Option ℕ) (rest : Option (List ℕ)) (n : ℕ) (back : List ℕ)
+    → o ≡ some n → rest ≡ some back → full o rest ≡ some (bytes5 n ++ back)
+full-ok o rest n back found tail = λ i. full (found i) (tail i)
+
+pub decode-encode : (bytes : List ℕ) → AreBytes bytes → decode_nopad (encode false bytes) ≡ some bytes
+decode-encode [] _ = refl
+decode-encode (a ∷ []) are =
+    let n = a * 4 in
+    let p : n / 4 / 1 % 256 ≡ a = omega only are.0 in
+    last-ok 4 bytes1 (two (chars2 n)) n [ a ]
+        (two-chars n (omega only are.0)) omega (λ i. p i ∷ [])
+decode-encode (a ∷ b ∷ []) are =
+    let n = (a * 256 + b) * 16 in
+    let p : n / 16 / 256 % 256 ≡ a = omega only (are.0, are.1.0) in
+    let q : n / 16 / 1 % 256 ≡ b = omega only (are.0, are.1.0) in
+    last-ok 16 bytes2 (four (chars4 n)) n (a ∷ b ∷ [])
+        (four-chars n (omega only (are.0, are.1.0))) omega (λ i. p i ∷ q i ∷ [])
+decode-encode (a ∷ b ∷ c ∷ []) are =
+    let n = (a * 65536 + b * 256 + c) * 2 in
+    let p : n / 2 / 65536 % 256 ≡ a = omega only (are.0, are.1.0, are.1.1.0) in
+    let q : n / 2 / 256 % 256 ≡ b = omega only (are.0, are.1.0, are.1.1.0) in
+    let r : n / 2 / 1 % 256 ≡ c = omega only (are.0, are.1.0, are.1.1.0) in
+    last-ok 2 bytes3 (five (chars5 n)) n (a ∷ b ∷ c ∷ [])
+        (five-chars n (omega only (are.0, are.1.0, are.1.1.0))) omega (λ i. p i ∷ q i ∷ r i ∷ [])
+decode-encode (a ∷ b ∷ c ∷ d ∷ []) are =
+    let n = (a * 16777216 + b * 65536 + c * 256 + d) * 8 in
+    let p : n / 8 / 16777216 % 256 ≡ a = omega only (are.0, are.1.0, are.1.1.0, are.1.1.1.0) in
+    let q : n / 8 / 65536 % 256 ≡ b = omega only (are.0, are.1.0, are.1.1.0, are.1.1.1.0) in
+    let r : n / 8 / 256 % 256 ≡ c = omega only (are.0, are.1.0, are.1.1.0, are.1.1.1.0) in
+    let t : n / 8 / 1 % 256 ≡ d = omega only (are.0, are.1.0, are.1.1.0, are.1.1.1.0) in
+    last-ok 8 bytes4 (seven (chars7 n)) n (a ∷ b ∷ c ∷ d ∷ [])
+        (seven-chars n (omega only (are.0, are.1.0, are.1.1.0, are.1.1.1.0))) omega
+        (λ i. p i ∷ q i ∷ r i ∷ t i ∷ [])
+decode-encode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) are =
+    let n = a * 4294967296 + b * 16777216 + c * 65536 + d * 256 + e in
+    let x = are.0 in
+    let y = are.1.0 in
+    let z = are.1.1.0 in
+    let u = are.1.1.1.0 in
+    let v = are.1.1.1.1.0 in
+    let p : n / 4294967296 % 256 ≡ a = omega only (x, y, z, u, v) in
+    let q : n / 16777216 % 256 ≡ b = omega only (x, y, z, u, v) in
+    let r : n / 65536 % 256 ≡ c = omega only (x, y, z, u, v) in
+    let s : n / 256 % 256 ≡ d = omega only (x, y, z, u, v) in
+    let t : n / 1 % 256 ≡ e = omega only (x, y, z, u, v) in
+    full-ok (eight (chars8 n)) (decode_nopad (encode false rest)) n rest
+        (eight-chars n (omega only (x, y, z, u, v))) (decode-encode rest are.1.1.1.1.1)
+    ∙ ap some (λ i. p i ∷ q i ∷ r i ∷ s i ∷ t i ∷ rest)
+
+pub encode-size : (bytes : List ℕ) → length (encode false bytes) ≡ (8 * length bytes + 4) / 5
+encode-size [] = refl
+encode-size (a ∷ []) = refl
+encode-size (a ∷ b ∷ []) = refl
+encode-size (a ∷ b ∷ c ∷ []) = refl
+encode-size (a ∷ b ∷ c ∷ d ∷ []) = refl
+encode-size (a ∷ b ∷ c ∷ d ∷ e ∷ rest) = omega only (encode-size rest)
+
+pub padded-size : (bytes : List ℕ) → length (encode true bytes) ≡ 8 * ((length bytes + 4) / 5)
+padded-size [] = refl
+padded-size (a ∷ []) = refl
+padded-size (a ∷ b ∷ []) = refl
+padded-size (a ∷ b ∷ c ∷ []) = refl
+padded-size (a ∷ b ∷ c ∷ d ∷ []) = refl
+padded-size (a ∷ b ∷ c ∷ d ∷ e ∷ rest) = omega only (padded-size rest)
+
+abbrev repeat : ℕ → List ℕ
+repeat zero = []
+repeat (suc n) = 61 ∷ repeat n
+
+wanted-step : (n : ℕ) → wanted (8 + n) ≡ wanted n
+wanted-step n =
+    let same : (8 + n) % 8 ≡ n % 8 = omega in
+    ap (λ r. cond (eqb r 0) 0 (8 - r)) same
+
+padded-shape : (bytes : List ℕ)
+    → encode true bytes ≡ encode false bytes ++ repeat (wanted (length (encode false bytes)))
+padded-shape [] = refl
+padded-shape (a ∷ []) = refl
+padded-shape (a ∷ b ∷ []) = refl
+padded-shape (a ∷ b ∷ c ∷ []) = refl
+padded-shape (a ∷ b ∷ c ∷ d ∷ []) = refl
+padded-shape (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
+    let n = a * 4294967296 + b * 16777216 + c * 65536 + d * 256 + e in
+    let tail = encode false rest in
+    let size : length (chars8 n ++ tail) ≡ 8 + length tail = omega in
+    ap (λ x. chars8 n ++ x) (padded-shape rest)
+    ∙ sym (append_assoc (chars8 n) tail (repeat (wanted (length tail))))
+    ∙ ap (λ k. (chars8 n ++ tail) ++ repeat k) (sym (ap wanted size ∙ wanted-step (length tail)))
+
+abbrev Symbols : List ℕ → Type 0
+Symbols [] = Unit {0}
+Symbols (c ∷ rest) = (eqb c 61 ≡ false) × Symbols rest
+
+keep-other : (c : ℕ) (rest : List ℕ) → eqb c 61 ≡ false → keep c rest ≡ c ∷ rest
+keep-other c [] other = ap (λ is. cond is [] (c ∷ [])) other
+keep-other c (next ∷ rest) other = refl
+
+unpadded-front : (front back : List ℕ) → Symbols front
+    → unpadded (front ++ back) ≡ front ++ unpadded back
+unpadded-front [] back _ = refl
+unpadded-front (c ∷ front) back symbols =
+    ap (keep c) (unpadded-front front back symbols.1)
+    ∙ keep-other c (front ++ unpadded back) symbols.0
+
+symbol-of : (n : ℕ) → eqb (digit (n % 32)) 61 ≡ false
+symbol-of n = digit-symbol (n % 32) omega
+
+unpadded-encode : (bytes : List ℕ) → unpadded (encode true bytes) ≡ encode false bytes
+unpadded-encode [] = refl
+unpadded-encode (a ∷ []) =
+    let n = a * 4 in
+    unpadded-front (chars2 n) (repeat 6) (symbol-of (n / 32), (symbol-of (n / 1), record {}))
+unpadded-encode (a ∷ b ∷ []) =
+    let n = (a * 256 + b) * 16 in
+    unpadded-front (chars4 n) (repeat 4)
+        (symbol-of (n / 32768), (symbol-of (n / 1024), (symbol-of (n / 32), (symbol-of (n / 1), record {}))))
+unpadded-encode (a ∷ b ∷ c ∷ []) =
+    let n = (a * 65536 + b * 256 + c) * 2 in
+    unpadded-front (chars5 n) (repeat 3)
+        (symbol-of (n / 1048576), (symbol-of (n / 32768), (symbol-of (n / 1024), (symbol-of (n / 32), (symbol-of (n / 1), record {})))))
+unpadded-encode (a ∷ b ∷ c ∷ d ∷ []) =
+    let n = (a * 16777216 + b * 65536 + c * 256 + d) * 8 in
+    unpadded-front (chars7 n) (repeat 1)
+        (symbol-of (n / 1073741824), (symbol-of (n / 33554432), (symbol-of (n / 1048576), (symbol-of (n / 32768), (symbol-of (n / 1024), (symbol-of (n / 32), (symbol-of (n / 1), record {})))))))
+unpadded-encode (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
+    let n = a * 4294967296 + b * 16777216 + c * 65536 + d * 256 + e in
+    unpadded-front (chars8 n) (encode true rest)
+        (symbol-of (n / 34359738368), (symbol-of (n / 1073741824), (symbol-of (n / 33554432), (symbol-of (n / 1048576), (symbol-of (n / 32768), (symbol-of (n / 1024), (symbol-of (n / 32), (symbol-of (n / 1), record {}))))))))
+    ∙ ap (λ x. chars8 n ++ x) (unpadded-encode rest)
+
+pub eqb-same : (n : ℕ) → eqb n n ≡ true
+eqb-same n = grind
+
+eqb-sound : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb-sound a b is = grind
+
+pub padded-encode : (bytes : List ℕ) → AreBytes bytes → decode_padded (encode true bytes) ≡ some bytes
+padded-encode bytes are =
+    let text = encode true bytes in
+    let short = encode false bytes in
+    let stripped : unpadded text ≡ short = unpadded-encode bytes in
+    let size = length bytes in
+    let long : length text ≡ 8 * ((size + 4) / 5) = padded-size bytes in
+    let less : length short ≡ (8 * size + 4) / 5 = encode-size bytes in
+    let whole : length text % 8 ≡ 0 = omega only long in
+    let pads : length text - length short ≡ wanted (length short) =
+      wanted-of (length short) (length text) (omega only (long, less)) in
+    let ok : cond (eqb (length text % 8) 0)
+          (eqb (length text - length (unpadded text)) (wanted (length (unpadded text)))) false
+        ≡ true =
+      ap (λ r. cond (eqb r 0)
+            (eqb (length text - length (unpadded text)) (wanted (length (unpadded text)))) false) whole
+      ∙ ap (λ u. eqb (length text - length u) (wanted (length u))) stripped
+      ∙ ap (λ p. eqb p (wanted (length short))) pads
+      ∙ eqb-same (wanted (length short)) in
+    (λ i. checked (ok i) (stripped i)) ∙ decode-encode bytes are
+  where
+    wanted-of : (u l : ℕ) → l ≡ 8 * ((u + 7) / 8) → l - u ≡ wanted u
+    wanted-of u l is = go (eqb (u % 8) 0) refl
+      where
+        go : (b : Bool) → eqb (u % 8) 0 ≡ b → l - u ≡ cond b 0 (8 - u % 8)
+        go true found =
+            let even : u % 8 ≡ 0 = eqb-sound (u % 8) 0 found in
+            omega only (is, even)
+        go false found =
+            let odd : u % 8 ≡ 0 → ⊥ = λ even.
+              absurd (cc only (sym found ∙ ap (λ r. eqb r 0) even)) in
+            omega only (is, odd)
+
+join-elim : {P : Type 0} (a b : Option ℕ) (w n : ℕ) → join a w b ≡ some n
+    → ((x y : ℕ) → a ≡ some x → b ≡ some y → x * w + y ≡ n → P) → P
+join-elim none b w n is then = absurd (cc only is)
+join-elim (some x) none w n is then = absurd (cc only is)
+join-elim (some x) (some y) w n is then = then x y refl refl (cc only is)
+
+two-back : (a b n : ℕ) → two (a ∷ b ∷ []) ≡ some n
+    → (a ∷ b ∷ [] ≡ chars2 n) × (n < 1024)
+two-back a b n is =
+    join-elim (value_of a) (value_of b) 32 n is λ x y first second whole.
+      let p = value-back a x first in
+      let q = value-back b y second in
+      let e1 : x ≡ n / 32 % 32 = omega only (whole, p.1, q.1) in
+      let e2 : y ≡ n / 1 % 32 = omega only (whole, p.1, q.1) in
+      ((λ i. (p.0 ∙ ap digit e1) i ∷ (q.0 ∙ ap digit e2) i ∷ []), omega only (whole, p.1, q.1))
+
+four-back : (a b c d n : ℕ) → four (a ∷ b ∷ c ∷ d ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ d ∷ [] ≡ chars4 n) × (n < 1048576)
+four-back a b c d n is =
+    join-elim (two (a ∷ b ∷ [])) (two (c ∷ d ∷ [])) 1024 n is λ x y first second whole.
+      let p = two-back a b x first in
+      let q = two-back c d y second in
+      let e1 : x / 32 % 32 ≡ n / 32768 % 32 = omega only (whole, p.1, q.1) in
+      let e2 : x / 1 % 32 ≡ n / 1024 % 32 = omega only (whole, p.1, q.1) in
+      let e3 : y / 32 % 32 ≡ n / 32 % 32 = omega only (whole, p.1, q.1) in
+      let e4 : y / 1 % 32 ≡ n / 1 % 32 = omega only (whole, p.1, q.1) in
+      let joined : chars2 x ++ chars2 y ≡ chars4 n =
+        λ i. digit (e1 i) ∷ digit (e2 i) ∷ digit (e3 i) ∷ digit (e4 i) ∷ [] in
+      (ap (λ l. l ++ (c ∷ d ∷ [])) p.0 ∙ ap (λ r. chars2 x ++ r) q.0 ∙ joined, omega only (whole, p.1, q.1))
+
+five-back : (a b c d e n : ℕ) → five (a ∷ b ∷ c ∷ d ∷ e ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ d ∷ e ∷ [] ≡ chars5 n) × (n < 33554432)
+five-back a b c d e n is =
+    join-elim (four (a ∷ b ∷ c ∷ d ∷ [])) (value_of e) 32 n is λ x y first second whole.
+      let p = four-back a b c d x first in
+      let q = value-back e y second in
+      let e1 : x / 32768 % 32 ≡ n / 1048576 % 32 = omega only (whole, p.1, q.1) in
+      let e2 : x / 1024 % 32 ≡ n / 32768 % 32 = omega only (whole, p.1, q.1) in
+      let e3 : x / 32 % 32 ≡ n / 1024 % 32 = omega only (whole, p.1, q.1) in
+      let e4 : x / 1 % 32 ≡ n / 32 % 32 = omega only (whole, p.1, q.1) in
+      let e5 : y ≡ n / 1 % 32 = omega only (whole, p.1, q.1) in
+      let joined : chars4 x ++ [ digit y ] ≡ chars5 n =
+        λ i. digit (e1 i) ∷ digit (e2 i) ∷ digit (e3 i) ∷ digit (e4 i) ∷ digit (e5 i) ∷ [] in
+      (ap (λ l. l ++ (e ∷ [])) p.0 ∙ ap (λ r. chars4 x ++ [ r ]) q.0 ∙ joined, omega only (whole, p.1, q.1))
+
+seven-back : (a b c d e f g n : ℕ) → seven (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ [] ≡ chars7 n) × (n < 34359738368)
+seven-back a b c d e f g n is =
+    join-elim (five (a ∷ b ∷ c ∷ d ∷ e ∷ [])) (two (f ∷ g ∷ [])) 1024 n is λ x y first second whole.
+      let p = five-back a b c d e x first in
+      let q = two-back f g y second in
+      let e1 : x / 1048576 % 32 ≡ n / 1073741824 % 32 = omega only (whole, p.1, q.1) in
+      let e2 : x / 32768 % 32 ≡ n / 33554432 % 32 = omega only (whole, p.1, q.1) in
+      let e3 : x / 1024 % 32 ≡ n / 1048576 % 32 = omega only (whole, p.1, q.1) in
+      let e4 : x / 32 % 32 ≡ n / 32768 % 32 = omega only (whole, p.1, q.1) in
+      let e5 : x / 1 % 32 ≡ n / 1024 % 32 = omega only (whole, p.1, q.1) in
+      let e6 : y / 32 % 32 ≡ n / 32 % 32 = omega only (whole, p.1, q.1) in
+      let e7 : y / 1 % 32 ≡ n / 1 % 32 = omega only (whole, p.1, q.1) in
+      let joined : chars5 x ++ chars2 y ≡ chars7 n =
+        λ i. digit (e1 i) ∷ digit (e2 i) ∷ digit (e3 i) ∷ digit (e4 i) ∷ digit (e5 i) ∷ digit (e6 i)
+          ∷ digit (e7 i) ∷ [] in
+      (ap (λ l. l ++ (f ∷ g ∷ [])) p.0 ∙ ap (λ r. chars5 x ++ r) q.0 ∙ joined, omega only (whole, p.1, q.1))
+
+eight-back : (a b c d e f g h n : ℕ) → eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []) ≡ some n
+    → (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ [] ≡ chars8 n) × (n < 1099511627776)
+eight-back a b c d e f g h n is =
+    join-elim (four (a ∷ b ∷ c ∷ d ∷ [])) (four (e ∷ f ∷ g ∷ h ∷ [])) 1048576 n is λ x y first second whole.
+      let p = four-back a b c d x first in
+      let q = four-back e f g h y second in
+      let e1 : x / 32768 % 32 ≡ n / 34359738368 % 32 = omega only (whole, p.1, q.1) in
+      let e2 : x / 1024 % 32 ≡ n / 1073741824 % 32 = omega only (whole, p.1, q.1) in
+      let e3 : x / 32 % 32 ≡ n / 33554432 % 32 = omega only (whole, p.1, q.1) in
+      let e4 : x / 1 % 32 ≡ n / 1048576 % 32 = omega only (whole, p.1, q.1) in
+      let e5 : y / 32768 % 32 ≡ n / 32768 % 32 = omega only (whole, p.1, q.1) in
+      let e6 : y / 1024 % 32 ≡ n / 1024 % 32 = omega only (whole, p.1, q.1) in
+      let e7 : y / 32 % 32 ≡ n / 32 % 32 = omega only (whole, p.1, q.1) in
+      let e8 : y / 1 % 32 ≡ n / 1 % 32 = omega only (whole, p.1, q.1) in
+      let joined : chars4 x ++ chars4 y ≡ chars8 n =
+        λ i. digit (e1 i) ∷ digit (e2 i) ∷ digit (e3 i) ∷ digit (e4 i) ∷ digit (e5 i) ∷ digit (e6 i)
+          ∷ digit (e7 i) ∷ digit (e8 i) ∷ [] in
+      (ap (λ l. l ++ (e ∷ f ∷ g ∷ h ∷ [])) p.0 ∙ ap (λ r. chars4 x ++ r) q.0 ∙ joined,
+        omega only (whole, p.1, q.1))
+
+last-elim : {P : Type 0} (w : ℕ) (bytes : ℕ → List ℕ) (o : Option ℕ) (out : List ℕ)
+    → last w bytes o ≡ some out
+    → ((n : ℕ) → o ≡ some n → n % w ≡ 0 → bytes (n / w) ≡ out → P) → P
+last-elim {P = P} w bytes none out is then = absurd (cc only is)
+last-elim {P = P} w bytes (some n) out is then = go (eqb (n % w) 0) refl is
+  where
+    go : (b : Bool) → eqb (n % w) 0 ≡ b
+        → cond b (some (bytes (n / w))) none ≡ some out → P
+    go false _ bad = absurd (cc only bad)
+    go true found good = then n refl (eqb-sound (n % w) 0 found) (cc only good)
+
+full-elim : {P : Type 0} (o : Option ℕ) (rest : Option (List ℕ)) (out : List ℕ)
+    → full o rest ≡ some out
+    → ((n : ℕ) (back : List ℕ) → o ≡ some n → rest ≡ some back → bytes5 n ++ back ≡ out → P) → P
+full-elim none rest out is then = absurd (cc only is)
+full-elim (some n) none out is then = absurd (cc only is)
+full-elim (some n) (some back) out is then = then n back refl refl (cc only is)
+
+pub encode-decode : (text bytes : List ℕ) → decode_nopad text ≡ some bytes → text ≡ encode false bytes
+encode-decode [] bytes is =
+    let none-left : [] ≡ bytes = cc only is in
+    ap (encode false) none-left
+encode-decode (a ∷ []) bytes is = absurd (cc only is)
+encode-decode (a ∷ b ∷ []) bytes is =
+    last-elim 4 bytes1 (two (a ∷ b ∷ [])) bytes is λ n found clean same.
+      let p = two-back a b n found in
+      let k = n / 4 in
+      let m : k / 1 % 256 * 4 ≡ n = omega only (clean, p.1) in
+      p.0 ∙ ap chars2 (sym m) ∙ ap (encode false) same
+encode-decode (a ∷ b ∷ c ∷ []) bytes is = absurd (cc only is)
+encode-decode (a ∷ b ∷ c ∷ d ∷ []) bytes is =
+    last-elim 16 bytes2 (four (a ∷ b ∷ c ∷ d ∷ [])) bytes is λ n found clean same.
+      let p = four-back a b c d n found in
+      let k = n / 16 in
+      let m : (k / 256 % 256 * 256 + k / 1 % 256) * 16 ≡ n = omega only (clean, p.1) in
+      p.0 ∙ ap chars4 (sym m) ∙ ap (encode false) same
+encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ []) bytes is =
+    last-elim 2 bytes3 (five (a ∷ b ∷ c ∷ d ∷ e ∷ [])) bytes is λ n found clean same.
+      let p = five-back a b c d e n found in
+      let k = n / 2 in
+      let m : (k / 65536 % 256 * 65536 + k / 256 % 256 * 256 + k / 1 % 256) * 2 ≡ n =
+        omega only (clean, p.1) in
+      p.0 ∙ ap chars5 (sym m) ∙ ap (encode false) same
+encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) bytes is = absurd (cc only is)
+encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) bytes is =
+    last-elim 8 bytes4 (seven (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ [])) bytes is λ n found clean same.
+      let p = seven-back a b c d e f g n found in
+      let k = n / 8 in
+      let m : (k / 16777216 % 256 * 16777216 + k / 65536 % 256 * 65536 + k / 256 % 256 * 256 + k / 1 % 256) * 8
+          ≡ n = omega only (clean, p.1) in
+      p.0 ∙ ap chars7 (sym m) ∙ ap (encode false) same
+encode-decode (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ rest) bytes is =
+    full-elim (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ [])) (decode_nopad rest) bytes is
+      λ n back found tail same.
+        let p = eight-back a b c d e f g h n found in
+        let m : n / 4294967296 % 256 * 4294967296 + n / 16777216 % 256 * 16777216
+              + n / 65536 % 256 * 65536 + n / 256 % 256 * 256 + n / 1 % 256 ≡ n = omega only p.1 in
+        ap (λ l. l ++ rest) p.0
+        ∙ ap (λ r. chars8 n ++ r) (encode-decode rest back tail)
+        ∙ ap (λ k. chars8 k ++ encode false back) (sym m)
+        ∙ ap (encode false) same
+
+unpadded-split : (text : List ℕ)
+    → text ≡ unpadded text ++ repeat (length text - length (unpadded text))
+unpadded-split [] = refl
+unpadded-split (c ∷ rest) =
+    go (unpadded rest) refl (unpadded-split rest) (unpadded-shorter rest)
+  where
+    go : (u : List ℕ) → unpadded rest ≡ u
+        → rest ≡ u ++ repeat (length rest - length u)
+        → length (unpadded rest) ≤ length rest
+        → c ∷ rest ≡ keep c u ++ repeat (length (c ∷ rest) - length (keep c u))
+    go [] is split short = last-one (eqb c 61) refl
+      where
+        last-one : (b : Bool) → eqb c 61 ≡ b
+            → c ∷ rest ≡ cond b [] (c ∷ []) ++ repeat (length (c ∷ rest) - length (cond b [] (c ∷ [])))
+        last-one true found =
+            let pad : c ≡ 61 = eqb-sound c 61 found in
+            let more : suc (length rest - length {A = ℕ} []) ≡ length (c ∷ rest) - length {A = ℕ} [] = omega in
+            (λ i. pad i ∷ split i) ∙ ap repeat more
+        last-one false found =
+            let fewer : length (c ∷ rest) - length (c ∷ []) ≡ length rest - length {A = ℕ} [] = omega in
+            ap (λ r. c ∷ r) split ∙ ap (λ k. c ∷ repeat k) (sym fewer)
+    go (next ∷ more) is split short =
+        let fewer : length (c ∷ rest) - length (c ∷ next ∷ more) ≡ length rest - length (next ∷ more) = omega in
+        ap (λ r. c ∷ r) split ∙ ap (λ k. c ∷ next ∷ more ++ repeat k) (sym fewer)
+    unpadded-shorter : (l : List ℕ) → length (unpadded l) ≤ length l
+    unpadded-shorter [] = omega
+    unpadded-shorter (d ∷ l) = shorter (unpadded l) (unpadded-shorter l)
+      where
+        shorter : (u : List ℕ) → length u ≤ length l → length (keep d u) ≤ length (d ∷ l)
+        shorter [] _ = one (eqb d 61)
+          where
+            one : (b : Bool) → length (cond b [] (d ∷ [])) ≤ length (d ∷ l)
+            one true = omega
+            one false = omega
+        shorter (e ∷ u) is = omega only is
+
+pub padded-decode : (text bytes : List ℕ) → decode_padded text ≡ some bytes → text ≡ encode true bytes
+padded-decode text bytes is =
+    go (eqb (length text % 8) 0) (eqb (length text - length (unpadded text)) (wanted (length (unpadded text))))
+      refl is
+  where
+    go : (a b : Bool) → eqb (length text - length (unpadded text)) (wanted (length (unpadded text))) ≡ b
+        → checked (cond a b false) (unpadded text) ≡ some bytes → text ≡ encode true bytes
+    go false _ _ bad = absurd (cc only bad)
+    go true false _ bad = absurd (cc only bad)
+    go true true found good =
+        let pads = eqb-sound (length text - length (unpadded text)) (wanted (length (unpadded text))) found in
+        let short : unpadded text ≡ encode false bytes = encode-decode (unpadded text) bytes good in
+        unpadded-split text
+        ∙ ap (λ k. unpadded text ++ repeat k) pads
+        ∙ ap (λ u. u ++ repeat (wanted (length u))) short
+        ∙ sym (padded-shape bytes)
+
+drop-nil : (n : ℕ) → drop {A = ℕ} n [] ≡ []
+drop-nil zero = refl
+drop-nil (suc n) = refl
+
+pub drop-drop : (l : List ℕ) (i k : ℕ) → drop k (drop i l) ≡ drop (i + k) l
+drop-drop l zero k =
+    let same : k ≡ 0 + k = omega in
+    ap (λ n. drop n l) same
+drop-drop [] (suc i) k = drop-nil k ∙ sym (drop-nil (suc i + k))
+drop-drop (x ∷ l) (suc i) k =
+    let next : suc i + k ≡ suc (i + k) = omega in
+    drop-drop l i k ∙ sym (ap (λ n. drop n (x ∷ l)) next)
+
+pub length-dropped : (l : List ℕ) (i : ℕ) → length (drop i l) ≡ length l - i
+length-dropped l zero = omega
+length-dropped [] (suc i) =
+    let none-left : 0 ≡ length {A = ℕ} [] - suc i = omega in
+    none-left
+length-dropped (x ∷ l) (suc i) =
+    let next : length l - i ≡ length (x ∷ l) - suc i = omega in
+    length-dropped l i ∙ next
+
+pub four-split : (l : List ℕ) → 4 ≤ length l → four l ≡ join (two l) 1024 (two (drop 2 l))
+four-split [] long = absurd (omega only long)
+four-split (a ∷ []) long = absurd (omega only long)
+four-split (a ∷ b ∷ []) long = absurd (omega only long)
+four-split (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+four-split (a ∷ b ∷ c ∷ d ∷ r) long = refl
+
+pub five-split : (l rest : List ℕ) (e : ℕ) → drop 4 l ≡ e ∷ rest → five l ≡ join (four l) 32 (value_of e)
+five-split [] rest e is = absurd (cc only is)
+five-split (a ∷ []) rest e is = absurd (cc only is)
+five-split (a ∷ b ∷ []) rest e is = absurd (cc only is)
+five-split (a ∷ b ∷ c ∷ []) rest e is = absurd (cc only is)
+five-split (a ∷ b ∷ c ∷ d ∷ []) rest e is = absurd (cc only is)
+five-split (a ∷ b ∷ c ∷ d ∷ x ∷ r) rest e is =
+    let same : x ≡ e = cc only is in
+    ap (λ y. join (four (a ∷ b ∷ c ∷ d ∷ [])) 32 (value_of y)) same
+
+pub seven-split : (l : List ℕ) → 7 ≤ length l → seven l ≡ join (five l) 1024 (two (drop 5 l))
+seven-split [] long = absurd (omega only long)
+seven-split (a ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ c ∷ d ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ c ∷ d ∷ e ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) long = absurd (omega only long)
+seven-split (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ r) long = refl
+
+pub eight-split : (l : List ℕ) → 8 ≤ length l → eight l ≡ join (four l) 1048576 (four (drop 4 l))
+eight-split [] long = absurd (omega only long)
+eight-split (a ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ d ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ d ∷ e ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) long = absurd (omega only long)
+eight-split (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) long = refl
+
+pub decode-step : (l : List ℕ) → 8 ≤ length l → decode_nopad l ≡ full (eight l) (decode_nopad (drop 8 l))
+decode-step [] long = absurd (omega only long)
+decode-step (a ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ d ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ d ∷ e ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) long = absurd (omega only long)
+decode-step (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) long = refl
+
+pub onto-full : (out : List ℕ) (n : ℕ) (rest : Option (List ℕ))
+    → onto out (full (some n) rest) ≡ onto (out ++ bytes5 n) rest
+onto-full out n none = refl
+onto-full out n (some back) = ap some (sym (append_assoc out (bytes5 n) back))
+
+pub full-none : (o : Option ℕ) → full o none ≡ none
+full-none none = refl
+full-none (some n) = refl
+
+pub tail2 : (t : List ℕ) → length t ≡ 2 → decode_nopad t ≡ last 4 bytes1 (two t)
+tail2 [] is = absurd (omega only is)
+tail2 (a ∷ []) is = absurd (omega only is)
+tail2 (a ∷ b ∷ []) is = refl
+tail2 (a ∷ b ∷ c ∷ r) is = absurd (omega only is)
+
+pub tail4 : (t : List ℕ) → length t ≡ 4 → decode_nopad t ≡ last 16 bytes2 (four t)
+tail4 [] is = absurd (omega only is)
+tail4 (a ∷ []) is = absurd (omega only is)
+tail4 (a ∷ b ∷ []) is = absurd (omega only is)
+tail4 (a ∷ b ∷ c ∷ []) is = absurd (omega only is)
+tail4 (a ∷ b ∷ c ∷ d ∷ []) is = refl
+tail4 (a ∷ b ∷ c ∷ d ∷ e ∷ r) is = absurd (omega only is)
+
+pub tail5 : (t : List ℕ) → length t ≡ 5 → decode_nopad t ≡ last 2 bytes3 (five t)
+tail5 [] is = absurd (omega only is)
+tail5 (a ∷ []) is = absurd (omega only is)
+tail5 (a ∷ b ∷ []) is = absurd (omega only is)
+tail5 (a ∷ b ∷ c ∷ []) is = absurd (omega only is)
+tail5 (a ∷ b ∷ c ∷ d ∷ []) is = absurd (omega only is)
+tail5 (a ∷ b ∷ c ∷ d ∷ e ∷ []) is = refl
+tail5 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ r) is = absurd (omega only is)
+
+pub tail7 : (t : List ℕ) → length t ≡ 7 → decode_nopad t ≡ last 8 bytes4 (seven t)
+tail7 [] is = absurd (omega only is)
+tail7 (a ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ c ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ c ∷ d ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ c ∷ d ∷ e ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) is = absurd (omega only is)
+tail7 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) is = refl
+tail7 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) is = absurd (omega only is)
+
+pub cut1 : (t : List ℕ) → length t % 8 ≡ 1 → decode_nopad t ≡ none
+cut1 [] is = absurd (omega only is)
+cut1 (a ∷ []) is = refl
+cut1 (a ∷ b ∷ []) is = absurd (omega only is)
+cut1 (a ∷ b ∷ c ∷ []) is = refl
+cut1 (a ∷ b ∷ c ∷ d ∷ []) is = absurd (omega only is)
+cut1 (a ∷ b ∷ c ∷ d ∷ e ∷ []) is = absurd (omega only is)
+cut1 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) is = refl
+cut1 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) is = absurd (omega only is)
+cut1 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) is =
+    let shorter : length r % 8 ≡ 1 = omega only is in
+    ap (full (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))) (cut1 r shorter)
+    ∙ full-none (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))
+
+pub cut3 : (t : List ℕ) → length t % 8 ≡ 3 → decode_nopad t ≡ none
+cut3 [] is = absurd (omega only is)
+cut3 (a ∷ []) is = refl
+cut3 (a ∷ b ∷ []) is = absurd (omega only is)
+cut3 (a ∷ b ∷ c ∷ []) is = refl
+cut3 (a ∷ b ∷ c ∷ d ∷ []) is = absurd (omega only is)
+cut3 (a ∷ b ∷ c ∷ d ∷ e ∷ []) is = absurd (omega only is)
+cut3 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) is = refl
+cut3 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) is = absurd (omega only is)
+cut3 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) is =
+    let shorter : length r % 8 ≡ 3 = omega only is in
+    ap (full (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))) (cut3 r shorter)
+    ∙ full-none (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))
+
+pub cut6 : (t : List ℕ) → length t % 8 ≡ 6 → decode_nopad t ≡ none
+cut6 [] is = absurd (omega only is)
+cut6 (a ∷ []) is = refl
+cut6 (a ∷ b ∷ []) is = absurd (omega only is)
+cut6 (a ∷ b ∷ c ∷ []) is = refl
+cut6 (a ∷ b ∷ c ∷ d ∷ []) is = absurd (omega only is)
+cut6 (a ∷ b ∷ c ∷ d ∷ e ∷ []) is = absurd (omega only is)
+cut6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) is = refl
+cut6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) is = absurd (omega only is)
+cut6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ r) is =
+    let shorter : length r % 8 ≡ 6 = omega only is in
+    ap (full (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))) (cut6 r shorter)
+    ∙ full-none (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ []))
+
+pub eqb-false : (a b : ℕ) → (¬ (a ≡ b)) → eqb a b ≡ false
+eqb-false a b apart = go (eqb a b) refl
+  where
+    go : (c : Bool) → eqb a b ≡ c → eqb a b ≡ false
+    go false is = is
+    go true is = absurd (apart (eqb-sound a b is))
+
+pub last-bad : (w : ℕ) (bytes : ℕ → List ℕ) (n : ℕ) → (¬ (n % w ≡ 0)) → last w bytes (some n) ≡ none
+last-bad w bytes n apart =
+    ap (λ c. cond c (some (bytes (n / w))) none) (eqb-false (n % w) 0 apart)
+
+pub unpadded-snoc : (l : List ℕ) → unpadded (l ++ (61 ∷ [])) ≡ unpadded l
+unpadded-snoc [] = refl
+unpadded-snoc (c ∷ l) = ap (keep c) (unpadded-snoc l)
+
+pub unpadded-kept : (l : List ℕ) (x : ℕ) → eqb x 61 ≡ false → unpadded (l ++ (x ∷ [])) ≡ l ++ (x ∷ [])
+unpadded-kept [] x other = keep-other x [] other
+unpadded-kept (c ∷ []) x other = ap (keep c) (unpadded-kept [] x other)
+unpadded-kept (c ∷ d ∷ l) x other = ap (keep c) (unpadded-kept (d ∷ l) x other)
+
+pub take-snoc : (l : List ℕ) (j x : ℕ) → get_elem? l j ≡ some x → take (j + 1) l ≡ take j l ++ (x ∷ [])
+take-snoc [] j x is = absurd (cc only is)
+take-snoc (c ∷ l) zero x is =
+    let same : c ≡ x = cc only is in
+    ap (λ y. y ∷ []) same
+take-snoc (c ∷ l) (suc j) x is =
+    let next : suc j + 1 ≡ suc (j + 1) = omega in
+    ap (λ n. take n (c ∷ l)) next ∙ ap (λ r. c ∷ r) (take-snoc l j x is)
+
+pub take-all : (l : List ℕ) → take (length l) l ≡ l
+take-all [] = refl
+take-all (c ∷ l) = ap (λ r. c ∷ r) (take-all l)
+
+pub length-taken : (l : List ℕ) (j : ℕ) → j ≤ length l → length (take j l) ≡ j
+length-taken l zero short = refl
+length-taken [] (suc j) short = absurd (omega only short)
+length-taken (c ∷ l) (suc j) short = ap suc (length-taken l j (omega only short))
+
+pub padded-odd : (t : List ℕ) → eqb (length t % 8) 0 ≡ false → decode_padded t ≡ none
+padded-odd t odd =
+    ap (λ a. checked (cond a (eqb (length t - length (unpadded t)) (wanted (length (unpadded t)))) false)
+        (unpadded t)) odd
+
+pub padded-wrong : (t : List ℕ)
+    → eqb (length t - length (unpadded t)) (wanted (length (unpadded t))) ≡ false → decode_padded t ≡ none
+padded-wrong t wrong =
+    ap (λ b. checked (cond (eqb (length t % 8) 0) b false) (unpadded t)) wrong ∙ go (eqb (length t % 8) 0)
+  where
+    go : (a : Bool) → checked (cond a false false) (unpadded t) ≡ none
+    go false = refl
+    go true = refl
+
+pub padded-checked : (t : List ℕ) → eqb (length t % 8) 0 ≡ true
+    → eqb (length t - length (unpadded t)) (wanted (length (unpadded t))) ≡ true
+    → decode_padded t ≡ decode_nopad (unpadded t)
+padded-checked t whole right =
+    (λ i. checked (cond (whole i) (right i) false) (unpadded t))

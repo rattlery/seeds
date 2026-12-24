@@ -3,6 +3,9 @@
 
 #![dialect(Rust)]
 
+ghost { from native.List use take };
+ghost { use Rattle.base32.specs.Base32 as twin };
+
 pub enum DecodeError {
     InvalidByte,
     InvalidLength,
@@ -10,97 +13,303 @@ pub enum DecodeError {
     TrailingBits,
 }
 
-const ALPHABET: [u8; 32] = *b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+fn symbol(v: u8) -> char
+    requires { v ≤ 31 }
+    ensures { result ≡ twin.digit v }
+{
+    let b = if v < 26 { b'A' + v } else { b'2' + (v - 26) };
+    b as char
+}
 
-fn encode_raw(data: &[u8]) -> String {
+fn push_symbol(out: &mut String, n: u64, unit: u64)
+    requires { 0 < unit }
+    ensures { out.new ≡ out.old ++ [ twin.digit (n / unit % 32) ] }
+{
+    out.push(symbol(((n / unit) % 32) as u8));
+}
+
+fn pad_with(out: &mut String, pad: bool, text: &str)
+    ensures { out.new ≡ out.old ++ twin.padding pad text.now }
+{
+    if pad {
+        out.push_str(text);
+        return;
+    }
+}
+
+fn encode_with(data: &[u8], pad: bool) -> String
+    ensures { result ≡ twin.encode pad data.now }
+{
     let mut out = String::new();
-    let mut buf: u32 = 0;
-    let mut bits: u32 = 0;
-    let mut i: usize = 0;
-    while i < data.len() {
-        buf = (buf << 8) | data[i] as u32;
-        bits += 8;
-        while bits >= 5 {
-            out.push(ALPHABET[((buf >> (bits - 5)) & 31) as usize] as char);
-            bits -= 5;
-        }
-        buf &= (1u32 << bits) - 1;
-        i += 1;
+    let len = data.len();
+    let mut i = 0;
+    while len - i >= 5 {
+        let n = (data[i] as u64) * 4294967296
+            + (data[i + 1] as u64) * 16777216
+            + (data[i + 2] as u64) * 65536
+            + (data[i + 3] as u64) * 256
+            + (data[i + 4] as u64);
+        push_symbol(&mut out, n, 34359738368);
+        push_symbol(&mut out, n, 1073741824);
+        push_symbol(&mut out, n, 33554432);
+        push_symbol(&mut out, n, 1048576);
+        push_symbol(&mut out, n, 32768);
+        push_symbol(&mut out, n, 1024);
+        push_symbol(&mut out, n, 32);
+        push_symbol(&mut out, n, 1);
+        i += 5;
     }
-    if bits > 0 {
-        out.push(ALPHABET[((buf << (5 - bits)) & 31) as usize] as char);
+    let rest = len - i;
+    if rest == 1 {
+        let n = (data[i] as u64) * 4;
+        push_symbol(&mut out, n, 32);
+        push_symbol(&mut out, n, 1);
+        pad_with(&mut out, pad, "======");
+        return out;
+    } else if rest == 2 {
+        let n = ((data[i] as u64) * 256 + (data[i + 1] as u64)) * 16;
+        push_symbol(&mut out, n, 32768);
+        push_symbol(&mut out, n, 1024);
+        push_symbol(&mut out, n, 32);
+        push_symbol(&mut out, n, 1);
+        pad_with(&mut out, pad, "====");
+        return out;
+    } else if rest == 3 {
+        let n = ((data[i] as u64) * 65536 + (data[i + 1] as u64) * 256 + (data[i + 2] as u64)) * 2;
+        push_symbol(&mut out, n, 1048576);
+        push_symbol(&mut out, n, 32768);
+        push_symbol(&mut out, n, 1024);
+        push_symbol(&mut out, n, 32);
+        push_symbol(&mut out, n, 1);
+        pad_with(&mut out, pad, "===");
+        return out;
+    } else if rest == 4 {
+        let n = ((data[i] as u64) * 16777216
+            + (data[i + 1] as u64) * 65536
+            + (data[i + 2] as u64) * 256
+            + (data[i + 3] as u64))
+            * 8;
+        push_symbol(&mut out, n, 1073741824);
+        push_symbol(&mut out, n, 33554432);
+        push_symbol(&mut out, n, 1048576);
+        push_symbol(&mut out, n, 32768);
+        push_symbol(&mut out, n, 1024);
+        push_symbol(&mut out, n, 32);
+        push_symbol(&mut out, n, 1);
+        pad_with(&mut out, pad, "=");
+        return out;
     }
     out
 }
 
-pub fn encode_nopad(data: &[u8]) -> String {
-    encode_raw(data)
+pub fn encode_nopad(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode false data.now }
+    ensures back { twin.decode_nopad result ≡ Some data.now }
+    ensures size { length result ≡ (8 * length data.now + 4) / 5 }
+{
+    encode_with(data, false)
 }
 
-pub fn encode(data: &[u8]) -> String {
-    let mut out = encode_raw(data);
-    while out.len() % 8 != 0 {
-        out.push('=');
-    }
-    out
+pub fn encode(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode true data.now }
+    ensures back { twin.decode_padded result ≡ Some data.now }
+    ensures size { length result ≡ 8 * ((length data.now + 4) / 5) }
+{
+    encode_with(data, true)
 }
 
-fn value(c: u8) -> Option<u32> {
+fn value(c: u8) -> Option<u64>
+    ensures value { result ≡ twin.value_of c }
+    ensures small { (v : ℕ) → result ≡ Some v → v < 32 }
+{
     if c >= b'A' && c <= b'Z' {
-        Some((c - b'A') as u32)
+        Some((c - b'A') as u64)
     } else if c >= b'2' && c <= b'7' {
-        Some((c - b'2') as u32 + 26)
+        Some((c - b'2') as u64 + 26)
     } else {
         None
     }
 }
 
-fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError> {
-    let rem = b.len() % 8;
-    if rem == 1 || rem == 3 || rem == 6 {
+fn join(high: Option<u64>, weight: u64, low: Option<u64>) -> Option<u64>
+    requires fits { (a b : ℕ) → high ≡ Some a → low ≡ Some b → a * weight + b < 1099511627776 }
+    ensures { result ≡ twin.join high weight low }
+{
+    match high {
+        Some(a) => match low {
+            Some(b) => Some(a * weight + b),
+            None => None,
+        },
+        None => None,
+    }
+}
+
+fn two(b: &[u8], i: usize) -> Option<u64>
+    requires { i + 2 ≤ length b.now }
+    ensures value { result ≡ twin.two (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 1024 }
+{
+    join(value(b[i]), 32, value(b[i + 1]))
+}
+
+fn four(b: &[u8], i: usize) -> Option<u64>
+    requires { i + 4 ≤ length b.now }
+    ensures value { result ≡ twin.four (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 1048576 }
+{
+    join(two(b, i), 1024, two(b, i + 2))
+}
+
+fn five(b: &[u8], i: usize) -> Option<u64>
+    requires { i + 5 ≤ length b.now }
+    ensures value { result ≡ twin.five (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 33554432 }
+{
+    join(four(b, i), 32, value(b[i + 4]))
+}
+
+fn seven(b: &[u8], i: usize) -> Option<u64>
+    requires { i + 7 ≤ length b.now }
+    ensures value { result ≡ twin.seven (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 34359738368 }
+{
+    join(five(b, i), 1024, two(b, i + 5))
+}
+
+fn eight(b: &[u8], i: usize) -> Option<u64>
+    requires { i + 8 ≤ length b.now }
+    ensures value { result ≡ twin.eight (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 1099511627776 }
+{
+    join(four(b, i), 1048576, four(b, i + 4))
+}
+
+fn push_byte(out: &mut Vec<u8>, n: u64, unit: u64)
+    requires { 0 < unit }
+    ensures { out.new ≡ out.old ++ [ n / unit % 256 ] }
+{
+    out.push(((n / unit) % 256) as u8);
+}
+
+fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode_nopad b.now ≡ Some bytes | Err _ ↦ twin.decode_nopad b.now ≡ None ] }
+{
+    let len = b.len();
+    let rem = len % 8;
+    if rem == 1 {
+        return Err(DecodeError::InvalidLength);
+    }
+    if rem == 3 {
+        return Err(DecodeError::InvalidLength);
+    }
+    if rem == 6 {
         return Err(DecodeError::InvalidLength);
     }
     let mut out: Vec<u8> = Vec::new();
-    let mut buf: u32 = 0;
-    let mut bits: u32 = 0;
     let mut i: usize = 0;
-    while i < b.len() {
-        let v = match value(b[i]) {
-            Some(v) => v,
+    while len - i >= 8 {
+        let n = match eight(b, i) {
+            Some(n) => n,
             None => return Err(DecodeError::InvalidByte),
         };
-        buf = (buf << 5) | v;
-        bits += 5;
-        if bits >= 8 {
-            out.push(((buf >> (bits - 8)) & 0xff) as u8);
-            bits -= 8;
-            buf &= (1u32 << bits) - 1;
-        }
-        i += 1;
+        push_byte(&mut out, n, 4294967296);
+        push_byte(&mut out, n, 16777216);
+        push_byte(&mut out, n, 65536);
+        push_byte(&mut out, n, 256);
+        push_byte(&mut out, n, 1);
+        i += 8;
     }
-    if buf != 0 {
-        return Err(DecodeError::TrailingBits);
+    let rest = len - i;
+    if rest == 2 {
+        let n = match two(b, i) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 4 != 0 {
+            return Err(DecodeError::TrailingBits);
+        }
+        push_byte(&mut out, n / 4, 1);
+        return Ok(out);
+    } else if rest == 4 {
+        let n = match four(b, i) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 16 != 0 {
+            return Err(DecodeError::TrailingBits);
+        }
+        push_byte(&mut out, n / 16, 256);
+        push_byte(&mut out, n / 16, 1);
+        return Ok(out);
+    } else if rest == 5 {
+        let n = match five(b, i) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 2 != 0 {
+            return Err(DecodeError::TrailingBits);
+        }
+        push_byte(&mut out, n / 2, 65536);
+        push_byte(&mut out, n / 2, 256);
+        push_byte(&mut out, n / 2, 1);
+        return Ok(out);
+    } else if rest == 7 {
+        let n = match seven(b, i) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 8 != 0 {
+            return Err(DecodeError::TrailingBits);
+        }
+        push_byte(&mut out, n / 8, 16777216);
+        push_byte(&mut out, n / 8, 65536);
+        push_byte(&mut out, n / 8, 256);
+        push_byte(&mut out, n / 8, 1);
+        return Ok(out);
     }
     Ok(out)
 }
 
-pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError> {
+fn content_len(b: &[u8]) -> usize
+    ensures fits { result ≤ length b.now }
+    ensures value { take result b.now ≡ twin.unpadded b.now }
+{
+    let mut end = b.len();
+    while end > 0 {
+        if b[end - 1] != b'=' {
+            return end;
+        }
+        end -= 1;
+    }
+    end
+}
+
+fn padding_for(used: usize) -> usize
+    ensures { result ≡ twin.wanted used }
+{
+    if used % 8 == 0 {
+        return 0;
+    }
+    8 - used % 8
+}
+
+pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode_nopad input.now ≡ Some bytes | Err _ ↦ twin.decode_nopad input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode false bytes }
+{
     decode_chars(input.as_bytes())
 }
 
-pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode_padded input.now ≡ Some bytes | Err _ ↦ twin.decode_padded input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode true bytes }
+{
     let b = input.as_bytes();
     if b.len() % 8 != 0 {
         return Err(DecodeError::InvalidLength);
     }
-    let mut end = b.len();
-    while end > 0 && b[end - 1] == b'=' {
-        end -= 1;
-    }
-    let pad = b.len() - end;
-    let rem = end % 8;
-    let want = if rem == 0 { 0 } else { 8 - rem };
-    if pad != want {
+    let end = content_len(b);
+    if b.len() - end != padding_for(end) {
         return Err(DecodeError::InvalidPadding);
     }
     decode_chars(&b[..end])
@@ -188,13 +397,14 @@ mod tests {
 
 pub fn groups_of_five(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
-    ensures { n ≤ result * 5 }
+    ensures value { result ≡ twin.groups_of_five n }
+    ensures covers { n ≤ result * 5 }
 {
     (n + 4) / 5
 }
 
 pub fn index_ok(v: u8) -> bool
-    ensures { result ≡ true → v ≤ 31 }
+    ensures { result ≡ twin.index_ok v }
 {
     v < 32
 }

@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌%◌, ◌≤◌
+from native.List use drop, length, take
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.base32.crate.given {𝓁} as given
+use Rattle.base32.specs.Base32 as twin
+
+abbrev pub encode_with : given.encode_with-given
+encode_with = record {
+  loop-len = λ now.
+      (now.i ≤ length now.data.now)
+      × (now.out ++ twin.encode now.pad (drop now.i now.data.now) ≡ twin.encode now.pad now.data.now);
+}
+
+abbrev pub decode_chars : given.decode_chars-given
+decode_chars = record {
+  loop-len = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.i % 8 ≡ 0)
+      × (twin.onto now.out (twin.decode_nopad (drop now.i now.b.now)) ≡ twin.decode_nopad now.b.now);
+}
+
+abbrev pub content_len : given.content_len-given
+content_len = record {
+  loop-end = λ now.
+      (now.end ≤ length now.b.now)
+      × (twin.unpadded (take now.end now.b.now) ≡ twin.unpadded now.b.now);
+}
