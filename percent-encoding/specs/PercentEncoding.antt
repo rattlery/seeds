@@ -1,0 +1,66 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub inside : ℕ → ℕ → ℕ → Bool
+inside c low high = cond (ltb c low) false (ltb c high)
+
+abbrev pub unreserved : ℕ → Bool
+unreserved c = cond (inside c 97 123) true (
+    cond (inside c 65 91) true (
+      cond (inside c 48 58) true (
+        cond (eqb c 45) true (cond (eqb c 46) true (cond (eqb c 95) true (eqb c 126))))))
+
+abbrev pub hex : ℕ → ℕ
+hex v = cond (ltb v 10) (v + 48) (v + 55)
+
+abbrev pub is_space : Bool → ℕ → Bool
+is_space form c = cond form (eqb c 32) false
+
+abbrev pub piece : Bool → ℕ → List ℕ
+piece form c = cond (unreserved c) (c ∷ []) (
+    cond (is_space form c) (43 ∷ []) (37 ∷ hex (c / 16) ∷ hex (c % 16) ∷ []))
+
+abbrev pub encode : Bool → List ℕ → List ℕ
+encode form [] = []
+encode form (c ∷ rest) = piece form c ++ encode form rest
+
+abbrev pub allowed : Bool → ℕ → Bool
+allowed form c = cond (unreserved c) true (cond (eqb c 37) true (cond form (eqb c 43) false))
+
+abbrev pub Allowed : Bool → List ℕ → Type 0
+Allowed form [] = Unit {0}
+Allowed form (c ∷ rest) = (allowed form c ≡ true) × Allowed form rest
+
+abbrev pub nibble : ℕ → Option ℕ
+nibble c = cond (inside c 48 58) (some (c - 48)) (
+    cond (inside c 97 103) (some (c - 87)) (cond (inside c 65 71) (some (c - 55)) none))
+
+abbrev pub plain : Bool → ℕ → ℕ
+plain form c = cond (cond form (eqb c 43) false) 32 c
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+abbrev pub prepend : ℕ → Option (List ℕ) → Option (List ℕ)
+prepend byte rest = onto (byte ∷ []) rest
+
+abbrev pub escaped : Option ℕ → Option ℕ → Option (List ℕ) → Option (List ℕ)
+escaped none _ _ = none
+escaped (some _) none _ = none
+escaped (some high) (some low) rest = prepend (high * 16 + low) rest
+
+abbrev pub decode : Bool → List ℕ → Option (List ℕ)
+decode form [] = some []
+decode form (c ∷ []) = cond (eqb c 37) none (some (plain form c ∷ []))
+decode form (c ∷ a ∷ []) = cond (eqb c 37) none (prepend (plain form c) (decode form (a ∷ [])))
+decode form (c ∷ a ∷ b ∷ rest) = cond (eqb c 37)
+    (escaped (nibble a) (nibble b) (decode form rest))
+    (prepend (plain form c) (decode form (a ∷ b ∷ rest)))
+
+abbrev pub triplet_len : ℕ → ℕ
+triplet_len n = n * 3

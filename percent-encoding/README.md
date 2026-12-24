@@ -23,11 +23,11 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+The build also proves that `decode` returns the bytes given to `encode_component`, and `decode_form` those given to `encode_form`, for every input, and that the encoded text holds only unreserved characters and `%`, plus `+` in the form variant. The exact encoded and decoded forms are written out in `specs/PercentEncoding.antt`, and the code is proved to match them.
+
 Tested, not proved:
 
-- `decode` of `encode_component` returns the input for every byte value and for sampled lengths.
-- Only unreserved characters (letters, digits, `-`, `.`, `_`, `~`) are left as they are, and escapes use upper-case hex.
-- `decode` accepts upper- and lower-case hex and rejects truncated escapes and non-hex digits.
-- The form variants turn space into `+` and back, and keep a real `+` as `%2B`.
+- the test vectors in `src/lib.rt`
+- which error a refused text gets
 
 Licence: Apache-2.0.
