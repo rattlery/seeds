@@ -1,0 +1,50 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub pow128 : ℕ → ℕ
+pow128 zero = 1
+pow128 (suc n) = 128 * pow128 n
+
+abbrev pub encode_within : ℕ → ℕ → List ℕ
+encode_within zero n = n ∷ []
+encode_within (suc more) n = cond (ltb n 128) (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))
+
+abbrev pub encode : ℕ → List ℕ
+encode n = encode_within 9 n
+
+abbrev pub accept : ℕ → ℕ → Option (ℕ × ℕ)
+accept before b = cond (cond (eqb before 0) false (eqb b 0)) none (some (b, 1))
+
+abbrev pub extend : ℕ → Option (ℕ × ℕ) → Option (ℕ × ℕ)
+extend low none = none
+extend low (some (high, used)) = some (low + 128 * high, used + 1)
+
+abbrev pub read : ℕ → ℕ → List ℕ → Option (ℕ × ℕ)
+read before more [] = none
+read before zero (b ∷ rest) = cond (ltb b 2) (accept before b) none
+read before (suc more) (b ∷ rest) =
+    cond (ltb b 128) (accept before b) (extend (b % 128) (read (suc before) more rest))
+
+abbrev pub decode : List ℕ → Option (ℕ × ℕ)
+decode bytes = read 0 9 bytes
+
+abbrev pub zigzag : ℤ → ℕ
+zigzag (pos n) = 2 * n
+zigzag (negsuc n) = 2 * n + 1
+
+abbrev pub unzigzag : ℕ → ℤ
+unzigzag n = cond (eqb (n % 2) 0) (pos (n / 2)) (negsuc (n / 2))
+
+abbrev pub signed : Option (ℕ × ℕ) → Option (ℤ × ℕ)
+signed none = none
+signed (some (n, used)) = some (unzigzag n, used)
+
+abbrev pub groups_for_bits : ℕ → ℕ
+groups_for_bits bits = (bits + 6) / 7
+
+abbrev pub payload_bits : ℕ → ℕ
+payload_bits b = b % 128

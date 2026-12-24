@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.varint.crate.given {𝓁} as given
+use Rattle.varint.specs.Varint as twin
+
+abbrev pub encode_u64 : given.encode_u64-given
+encode_u64 = record {
+  loop-v = λ now.
+      (now.n ≤ 9)
+      × (now.v < 2 * twin.pow128 (9 - now.n))
+      × (now.out.old ++ twin.encode_within (9 - now.n) now.v ≡ now.args.out.old ++ twin.encode now.value)
+      × (now.n + length (twin.encode_within (9 - now.n) now.v) ≡ length (twin.encode now.value));
+}

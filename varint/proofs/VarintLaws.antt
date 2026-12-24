@@ -1,0 +1,179 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.varint.specs.Varint use accept, decode, encode, encode_within, extend, pow128, read
+from native.Bool use eqb, ltb
+from native.List use length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+eqb-sound : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb-sound a b is = grind
+
+pub eqb-false : (a b : ℕ) → (a ≡ b → ⊥) → eqb a b ≡ false
+eqb-false a b differ = go (eqb a b) refl
+  where
+    go : (t : Bool) → eqb a b ≡ t → eqb a b ≡ false
+    go false found = found
+    go true found = absurd (differ (eqb-sound a b found))
+
+ltb-true : (a b : ℕ) → a < b → ltb a b ≡ true
+ltb-true a b less = grind
+
+ltb-false : (a b : ℕ) → b ≤ a → ltb a b ≡ false
+ltb-false a b most = grind
+
+ltb-sound : (a b : ℕ) → ltb a b ≡ true → a < b
+ltb-sound a b is = grind
+
+ltb-over : (a b : ℕ) → ltb a b ≡ false → b ≤ a
+ltb-over a b is = grind
+
+by-size : {G : Type 0} (n : ℕ) → (n < 128 → G) → (128 ≤ n → G) → G
+by-size {G = G} n little large = go (ltb n 128) refl
+  where
+    go : (t : Bool) → ltb n 128 ≡ t → G
+    go true is = little (ltb-sound n 128 is)
+    go false is = large (ltb-over n 128 is)
+
+pub small : (more n : ℕ) → n < 128 → encode_within more n ≡ n ∷ []
+small zero n less = refl
+small (suc more) n less =
+    ap (λ t. cond t (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))) (ltb-true n 128 less)
+
+pub big : (more n : ℕ) → 128 ≤ n
+    → encode_within (suc more) n ≡ (n % 128 + 128) ∷ encode_within more (n / 128)
+big more n most =
+    ap (λ t. cond t (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))) (ltb-false n 128 most)
+
+accepted : (before n : ℕ) → cond (eqb before 0) false (eqb n 0) ≡ false → accept before n ≡ some (n, 1)
+accepted before n kept = ap (λ t. cond t none (some (n, 1))) kept
+
+pub read-small : (before more n : ℕ) (tail : List ℕ) → n < 128 → n < 2 * pow128 more
+    → cond (eqb before 0) false (eqb n 0) ≡ false
+    → read before more (n ∷ tail) ≡ some (n, 1)
+read-small before zero n tail less bound kept =
+    ap (λ t. cond t (accept before n) none) (ltb-true n 2 bound) ∙ accepted before n kept
+read-small before (suc more) n tail less bound kept =
+    ap (λ t. cond t (accept before n) (extend (n % 128) (read (suc before) more tail))) (ltb-true n 128 less)
+    ∙ accepted before n kept
+
+pub back : (before more n : ℕ) (tail : List ℕ) → n < 2 * pow128 more
+    → cond (eqb before 0) false (eqb n 0) ≡ false
+    → read before more (encode_within more n ++ tail) ≡ some (n, length (encode_within more n))
+back before zero n tail bound kept =
+    read-small before zero n tail (let h : n < 2 = bound in omega only h) bound kept
+back before (suc more) n tail bound kept = by-size n
+    (λ less. subst (λ e. read before (suc more) (e ++ tail) ≡ some (n, length e))
+        (sym (small (suc more) n less))
+        (read-small before (suc more) n tail less bound kept))
+    (λ most.
+        let low = n % 128 + 128 in
+        let high = n / 128 in
+        let wide : n < 2 * (128 * pow128 more) = bound in
+        let inner = back (suc before) more high tail (omega only wide)
+              (ap (λ t. cond t false (eqb high 0)) (eqb-false (suc before) 0 (λ z. omega only z))
+                ∙ eqb-false high 0 (λ z. omega only (z, most))) in
+        let skip = ap (λ t. cond t (accept before low)
+                (extend (low % 128) (read (suc before) more (encode_within more high ++ tail))))
+              (ltb-false low 128 (omega only)) in
+        let whole : low % 128 + 128 * high ≡ n = omega only in
+        let counted : length (encode_within more high) + 1 ≡ suc (length (encode_within more high)) = omega only in
+        let found : read before (suc more) ((low ∷ encode_within more high) ++ tail)
+              ≡ some (n, length (low ∷ encode_within more high)) =
+              skip ∙ ap (extend (low % 128)) inner
+              ∙ ap (λ k. some (k, length (encode_within more high) + 1)) whole
+              ∙ ap (λ c. some (n, c)) counted in
+        subst (λ e. read before (suc more) (e ++ tail) ≡ some (n, length e)) (sym (big more n most)) found)
+
+pub empty : (before more : ℕ) → read before more [] ≡ none
+empty before zero = refl
+empty before (suc more) = refl
+
+single : (before more n k : ℕ) → k < 1 → read before more (take k (n ∷ [])) ≡ none
+single before more n zero less = empty before more
+single before more n (suc k) less = absurd (omega only less)
+
+longer : (before more n k : ℕ) → 128 ≤ n
+    → ((j : ℕ) → j < length (encode_within more (n / 128))
+        → read (suc before) more (take j (encode_within more (n / 128))) ≡ none)
+    → k < length ((n % 128 + 128) ∷ encode_within more (n / 128))
+    → read before (suc more) (take k ((n % 128 + 128) ∷ encode_within more (n / 128))) ≡ none
+longer before more n zero most inner room = empty before (suc more)
+longer before more n (suc j) most inner room =
+    let low = n % 128 + 128 in
+    let rest = take j (encode_within more (n / 128)) in
+    let skip = ap (λ t. cond t (accept before low) (extend (low % 128) (read (suc before) more rest)))
+          (ltb-false low 128 (omega only)) in
+    skip ∙ ap (extend (low % 128)) (inner j (omega only room))
+
+pub cut : (before more n k : ℕ) → k < length (encode_within more n)
+    → read before more (take k (encode_within more n)) ≡ none
+cut before zero n k less = single before zero n k less
+cut before (suc more) n k less = by-size n
+    (λ little.
+        let shape = small (suc more) n little in
+        subst (λ e. read before (suc more) (take k e) ≡ none) (sym shape)
+            (single before (suc more) n k (subst (λ e. k < length e) shape less)))
+    (λ most.
+        let shape = big more n most in
+        subst (λ e. read before (suc more) (take k e) ≡ none) (sym shape)
+            (longer before more n k most (λ j room. cut (suc before) more (n / 128) j room)
+                (subst (λ e. k < length e) shape less)))
+
+pub holds : (more n : ℕ) → n < 2 * pow128 more → n < pow128 (length (encode_within more n))
+holds zero n bound = let h : n < 2 = bound in omega only h
+holds (suc more) n bound = by-size n
+    (λ less. subst (λ e. n < pow128 (length e)) (sym (small (suc more) n less))
+        (let h : n < pow128 1 = less in h))
+    (λ most.
+        let wide : n < 2 * (128 * pow128 more) = bound in
+        let inner = holds more (n / 128) (omega only wide) in
+        let grown : n < 128 * pow128 (length (encode_within more (n / 128))) = omega only inner in
+        subst (λ e. n < pow128 (length e)) (sym (big more n most)) grown)
+
+pub advance : (more v : ℕ) → 128 ≤ v → v < 2 * pow128 more
+    → (1 ≤ more) × (v / 128 < 2 * pow128 (more - 1))
+        × (encode_within more v ≡ (v % 128 + 128) ∷ encode_within (more - 1) (v / 128))
+advance zero v most bound =
+    absurd (omega only (most, let h : v < 2 = bound in h))
+advance (suc more) v most bound =
+    let wide : v < 2 * (128 * pow128 more) = bound in
+    let halved : v / 128 < 2 * pow128 more = omega only wide in
+    let shape = big more v most in
+    let same : more ≡ suc more - 1 = omega only in
+    (omega only, subst (λ j. v / 128 < 2 * pow128 j) same halved,
+        subst (λ j. encode_within (suc more) v ≡ (v % 128 + 128) ∷ encode_within j (v / 128))
+            same shape)
+
+over : (n size : ℕ) → 128 ≤ n → ((j : ℕ) → size ≡ suc j → pow128 j ≤ n / 128) → pow128 size ≤ n
+over n zero most inner = let h : 1 ≤ n = omega only most in h
+over n (suc j) most inner =
+    let found = inner j refl in
+    let grown : 128 * pow128 j ≤ n = omega only found in
+    grown
+
+pub floor : (more n k : ℕ) → 1 ≤ n → length (encode_within more n) ≡ suc k → pow128 k ≤ n
+floor zero n k some-of one =
+    subst (λ j. pow128 j ≤ n) (let z : 0 ≡ k = omega only one in z) (let h : 1 ≤ n = some-of in h)
+floor (suc more) n k some-of one = by-size n
+    (λ less.
+        let shape = small (suc more) n less in
+        let count = subst (λ e. length e ≡ suc k) shape one in
+        subst (λ j. pow128 j ≤ n) (let z : 0 ≡ k = omega only count in z)
+            (let h : 1 ≤ n = some-of in h))
+    (λ most.
+        let count = subst (λ e. length e ≡ suc k) (big more n most) one in
+        over n k most (λ j found.
+            floor more (n / 128) j (omega only most)
+                (let h : length (encode_within more (n / 128)) ≡ suc j = omega only (count, found) in h)))
+
+pub most : (more n : ℕ) → length (encode_within more n) ≤ suc more
+most zero n = omega only
+most (suc more) n = by-size n
+    (λ less. subst (λ e. length e ≤ suc (suc more)) (sym (small (suc more) n less))
+        (let h : 1 ≤ suc (suc more) = omega only in h))
+    (λ large.
+        let inner = most more (n / 128) in
+        subst (λ e. length e ≤ suc (suc more)) (sym (big more n large))
+            (let h : suc (length (encode_within more (n / 128))) ≤ suc (suc more) = omega only inner in h))

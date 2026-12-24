@@ -1,3 +1,54 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod VarintLaws
+from Rattle.varint.crate.needs use
+    encode_u64-loop-v-init-goal,
+    encode_u64-loop-v-preserved-goal,
+    encode_u64-returns-goal
+use Rattle.varint.crate.proofs.VarintLaws as laws
+use Rattle.varint.specs.Varint as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌^◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from std.List use append_assoc, ◌++◌, ◌∷◌, []
+from std.Path use ap, sym, refl, subst, ◌∙◌, ◌≡◌
+from native.List use length
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub encode_u64-loop-v-init {𝓁} : encode_u64-loop-v-init-goal {𝓁}
+encode_u64-loop-v-init known =
+    let top : 2 * twin.pow128 9 ≡ 18446744073709551616 = refl in
+    (omega only, omega, refl, omega only)
+
+pub encode_u64-loop-v-preserved {𝓁} : encode_u64-loop-v-preserved-goal {𝓁}
+encode_u64-loop-v-preserved known =
+    let v = known.loop-v.v in
+    let n = known.loop-v.n in
+    let most : 128 ≤ v = omega only (known.loop-v-test.is) in
+    let next = laws.advance (9 - n) v most known.loop-v.invariant.1 in
+    let room : 9 - known.n.result ≡ 9 - n - 1 = omega only (known.n.is) in
+    let byte = v % 128 + 128 in
+    let kept : v % 128 % 2 ^ 8 ≡ v % 128 = omega only in
+    let inner = twin.encode_within (9 - n - 1) (v / 128) in
+    let same : twin.encode_within (9 - known.n.result) known.v.result ≡ inner =
+      λ i. twin.encode_within (room i) (known.v.is i) in
+    let low : known.v.result < 2 * twin.pow128 (9 - n - 1) = omega only (next.1, known.v.is) in
+    let bound = subst (λ j. known.v.result < 2 * twin.pow128 j) (sym room) low in
+    let count : length (twin.encode_within (9 - n) v) ≡ suc (length inner) = ap length next.2 in
+    let after : length (twin.encode_within (9 - known.n.result) known.v.result) ≡ length inner = ap length same in
+    let written = ap (λ r. known.borrow-push.new ++ r) same
+        ∙ ap (λ front. front ++ inner) (known.push.ensures.value
+            ∙ ap (λ b. known.loop-v.out ++ (b + 128) ∷ []) kept)
+        ∙ append_assoc known.loop-v.out (byte ∷ []) inner
+        ∙ ap (λ r. known.loop-v.out ++ r) (sym next.2)
+        ∙ known.loop-v.invariant.2 in
+    (omega only (most, known.n.is, known.loop-v.invariant.0, next.0), bound, written,
+      omega only (known.loop-v.invariant.3, count, after, known.n.is))
+
+pub encode_u64-returns {𝓁} : encode_u64-returns-goal {𝓁}
+encode_u64-returns known =
+    let done : known.loop-v.v < 128 = omega only (known.loop-v-test.is) in
+    let shape = laws.small (9 - known.loop-v.n) known.loop-v.v done in
+    let kept : known.loop-v.v % 2 ^ 8 ≡ known.loop-v.v = omega only done in
+    known.push-2.ensures.value
+    ∙ ap (λ b. known.loop-v.out ++ b ∷ []) kept
+    ∙ ap (λ t. known.loop-v.out ++ t) (sym shape)
+    ∙ known.loop-v.invariant.2
