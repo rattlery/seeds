@@ -1,4 +1,4 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
 from native.Bool use eqb, leb, ltb
 from RattleIntegers.Integer use neg_ℤ, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
 from std.Bool use Bool, cond, false, true
@@ -57,35 +57,20 @@ IsSigned value bits result =
     × (neg_ℤ (pos (2 ^ (bits - 1))) ≤ℤ result)
     × (result <ℤ pos (2 ^ (bits - 1)))
 
-abbrev pub up : ℕ → ℕ → ℕ → ℕ
-up zero e n = e
-up (suc fuel) e n = cond (leb n (2 ^ e)) e (up fuel (suc e) n)
-
-abbrev pub ceil_log : ℕ → ℕ
-ceil_log n = up n 0 n
-
-abbrev pub below : ℕ → ℕ → ℕ
-below zero n = 0
-below (suc k) n = cond (leb (2 ^ suc k) n) (suc k) (below k n)
+abbrev pub is_pow2 : ℕ → Bool
+is_pow2 n = eqb (2 ^ log2 n) n
 
 abbrev pub ilog2 : ℕ → Option ℕ
-ilog2 n = cond (is_zero n) none (some (below n n))
+ilog2 n = cond (eqb n 0) none (some (log2 n))
+
+abbrev pub ceiling : ℕ → ℕ
+ceiling n = cond (ltb n 2) 0 (log2 (n - 1) + 1)
 
 abbrev pub ceil_log2 : ℕ → Option ℕ
-ceil_log2 n = cond (is_zero n) none (some (ceil_log n))
+ceil_log2 n = cond (eqb n 0) none (some (ceiling n))
 
 abbrev pub next_pow2 : ℕ → ℕ → Option ℕ
-next_pow2 limit n = fit limit (2 ^ ceil_log n)
-
-abbrev pub among_powers : ℕ → ℕ → Bool
-among_powers x zero = eqb x 1
-among_powers x (suc k) = cond (eqb x (2 ^ suc k)) true (among_powers x k)
-
-abbrev pub is_pow2 : ℕ → Bool
-is_pow2 x = among_powers x x
-
-abbrev pub IsFloorLog : ℕ → ℕ → Type 0
-IsFloorLog n e = (2 ^ e ≤ n) × (n < 2 ^ (e + 1))
+next_pow2 limit n = fit limit (2 ^ ceiling n)
 
 abbrev pub IsCeilLog : ℕ → ℕ → Type 0
 IsCeilLog n e = (n ≤ 2 ^ e) × ((j : ℕ) → n ≤ 2 ^ j → e ≤ j)

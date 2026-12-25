@@ -71,7 +71,7 @@ pub fn next_pow2(n: u64) -> Option<u64>
 
 pub fn ilog2(n: u64) -> Option<u32>
     ensures value { result ≡ twin.ilog2 n }
-    ensures floor { (e : ℕ) → result ≡ Some e → twin.IsFloorLog n e }
+    ensures floor { (e : ℕ) → result ≡ Some e → 2 ^ e ≤ n × n < 2 ^ (e + 1) }
 {
     n.checked_ilog2()
 }
@@ -90,6 +90,7 @@ pub fn ceil_log2(n: u64) -> Option<u32>
 pub fn is_pow2(n: u64) -> bool
     ensures value { result ≡ twin.is_pow2 n }
     ensures power { result ≡ true → (e : ℕ) × (n ≡ 2 ^ e) }
+    ensures complete { (e : ℕ) → n ≡ 2 ^ e → result ≡ true }
 {
     n.is_power_of_two()
 }
@@ -205,14 +206,14 @@ mod tests {
 pub fn half_up(x: u64) -> u64
     requires { x ≤ 9223372036854775807 }
     ensures value { result ≡ (x + 1) / 2 }
-    ensures { x ≤ result * 2 }
+    ensures covers { x ≤ result * 2 }
 {
     (x + 1) / 2
 }
 
 pub fn half_down(x: u64) -> u64
     ensures value { result ≡ x / 2 }
-    ensures { result ≤ x }
+    ensures at_most { result ≤ x }
 {
     x / 2
 }
