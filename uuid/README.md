@@ -19,12 +19,10 @@ let version = id.version();
 
 The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
+It also proves that `parse` accepts exactly the 8-4-4-4-12 hex form in either case and reads back every value `to_string` prints in lower case. `version`, `variant`, `v4`, `v7` and `timestamp_ms` follow the bit layout of RFC 9562.
+
 Tested, not proved:
 
-- Parse and to_string round trip.
-- Parse is case-insensitive and format is lower case.
-- Version and variant bits are read correctly.
-- V4 and v7 bit layout follows RFC 9562.
-- V7 timestamp is stored in the low 48 bits.
+- Which error `parse` reports for a refused input.
 
 Licence: Apache-2.0.

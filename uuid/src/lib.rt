@@ -3,6 +3,9 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.uuid.specs.Uuid as twin };
+ghost { from Rattle.uuid.types use Variant };
+
 pub struct Uuid {
     bytes: [u8; 16],
 }
@@ -20,7 +23,9 @@ pub enum UuidError {
     Digit,
 }
 
-fn hex_val(c: u8) -> Option<u8> {
+fn hex_val(c: u8) -> Option<u8>
+    ensures { result ≡ twin.value_of c }
+{
     match c {
         b'0'..=b'9' => Some(c - b'0'),
         b'a'..=b'f' => Some(c - b'a' + 10),
@@ -29,33 +34,122 @@ fn hex_val(c: u8) -> Option<u8> {
     }
 }
 
-fn hex_char(n: u8) -> char {
-    let n = n & 15;
+fn byte_at(b: &[u8], i: usize) -> Result<u8, UuidError>
+    requires { i + 2 ≤ length b.now }
+    ensures value {
+        elim result [
+        Ok v ↦ (shape : _) → twin.read (false ∷ shape) (drop i b.now) ≡ twin.onto [ v ] (twin.read shape (drop (i + 2) b.now))
+      | Err _ ↦ (shape : _) → twin.read (false ∷ shape) (drop i b.now) ≡ None ] }
+{
+    let high = match hex_val(b[i]) {
+        Some(d) => d,
+        None => return Err(UuidError::Digit),
+    };
+    let low = match hex_val(b[i + 1]) {
+        Some(d) => d,
+        None => return Err(UuidError::Digit),
+    };
+    Ok(high * 16 + low)
+}
+
+fn pair_at(b: &[u8], i: usize) -> Result<(u8, u8), UuidError>
+    requires { i + 4 ≤ length b.now }
+    ensures value {
+        elim result [
+        Ok v ↦ (shape : _) → twin.read (false ∷ false ∷ shape) (drop i b.now) ≡ twin.onto (v.0 ∷ [ v.1 ]) (twin.read shape (drop (i + 4) b.now))
+      | Err _ ↦ (shape : _) → twin.read (false ∷ false ∷ shape) (drop i b.now) ≡ None ] }
+{
+    let first = byte_at(b, i)?;
+    let second = byte_at(b, i + 2)?;
+    Ok((first, second))
+}
+
+fn hyphen_at(b: &[u8], i: usize) -> Result<(), UuidError>
+    requires { i + 1 ≤ length b.now }
+    ensures value {
+        elim result [
+        Ok _ ↦ (shape : _) → twin.read (true ∷ shape) (drop i b.now) ≡ twin.read shape (drop (i + 1) b.now)
+      | Err _ ↦ (shape : _) → twin.read (true ∷ shape) (drop i b.now) ≡ None ] }
+{
+    if b[i] != b'-' {
+        return Err(UuidError::Separator);
+    }
+    Ok(())
+}
+
+fn push_hex(out: &mut String, n: u8)
+    requires { n < 16 }
+    ensures { out.new ≡ out.old ++ [ twin.digit n ] }
+{
     if n < 10 {
-        (b'0' + n) as char
+        out.push((b'0' + n) as char);
     } else {
-        (b'a' + (n - 10)) as char
+        out.push((b'a' + (n - 10)) as char);
     }
 }
 
+fn push_byte(out: &mut String, byte: u8)
+    ensures { out.new ≡ out.old ++ twin.digit (byte / 16) ∷ [ twin.digit (byte % 16) ] }
+{
+    push_hex(out, byte / 16);
+    push_hex(out, byte % 16);
+}
+
+fn render(b: [u8; 16]) -> String
+    ensures { result ≡ twin.print b }
+{
+    let mut out = String::new();
+    push_byte(&mut out, b[0]);
+    push_byte(&mut out, b[1]);
+    push_byte(&mut out, b[2]);
+    push_byte(&mut out, b[3]);
+    out.push('-');
+    push_byte(&mut out, b[4]);
+    push_byte(&mut out, b[5]);
+    out.push('-');
+    push_byte(&mut out, b[6]);
+    push_byte(&mut out, b[7]);
+    out.push('-');
+    push_byte(&mut out, b[8]);
+    push_byte(&mut out, b[9]);
+    out.push('-');
+    push_byte(&mut out, b[10]);
+    push_byte(&mut out, b[11]);
+    push_byte(&mut out, b[12]);
+    push_byte(&mut out, b[13]);
+    push_byte(&mut out, b[14]);
+    push_byte(&mut out, b[15]);
+    out
+}
+
 impl Uuid {
-    pub fn nil() -> Uuid {
+    pub fn nil() -> Uuid
+        ensures { result.bytes ≡ twin.filled 0 }
+    {
         Uuid { bytes: [0; 16] }
     }
 
-    pub fn max() -> Uuid {
+    pub fn max() -> Uuid
+        ensures { result.bytes ≡ twin.filled 255 }
+    {
         Uuid { bytes: [255; 16] }
     }
 
-    pub fn from_bytes(bytes: [u8; 16]) -> Uuid {
+    pub fn from_bytes(bytes: [u8; 16]) -> Uuid
+        ensures { result.bytes ≡ bytes }
+    {
         Uuid { bytes }
     }
 
-    pub fn as_bytes(&self) -> &[u8; 16] {
+    pub fn as_bytes(&self) -> &[u8; 16]
+        ensures { result.now ≡ self.now.bytes }
+    {
         &self.bytes
     }
 
-    fn all_eq(&self, x: u8) -> bool {
+    fn all_eq(&self, x: u8) -> bool
+        ensures { result ≡ twin.all_are x self.now.bytes }
+    {
         let mut i = 0;
         while i < 16 {
             if self.bytes[i] != x {
@@ -66,124 +160,116 @@ impl Uuid {
         true
     }
 
-    pub fn is_nil(&self) -> bool {
+    pub fn is_nil(&self) -> bool
+        ensures { result ≡ twin.all_are 0 self.now.bytes }
+    {
         self.all_eq(0)
     }
 
-    pub fn is_max(&self) -> bool {
+    pub fn is_max(&self) -> bool
+        ensures { result ≡ twin.all_are 255 self.now.bytes }
+    {
         self.all_eq(255)
     }
 
-    pub fn parse(s: &str) -> Result<Uuid, UuidError> {
+    pub fn parse(s: &str) -> Result<Uuid, UuidError>
+        ensures value { elim result [ Ok id ↦ twin.parsed s.now ≡ Some id.bytes | Err _ ↦ twin.parsed s.now ≡ None ] }
+    {
         let b = s.as_bytes();
         if b.len() != 36 {
             return Err(UuidError::Length);
         }
-        let mut out = [0u8; 16];
-        let mut k = 0usize;
-        let mut hi = 0u8;
-        let mut have_hi = false;
-        let mut pos = 0usize;
-        while pos < b.len() {
-            let c = b[pos];
-            if pos == 8 || pos == 13 || pos == 18 || pos == 23 {
-                if c != b'-' {
-                    return Err(UuidError::Separator);
-                }
-            } else {
-                let d = match hex_val(c) {
-                    Some(d) => d,
-                    None => return Err(UuidError::Digit),
-                };
-                if have_hi {
-                    if k < 16 {
-                        out[k] = (hi << 4) | d;
-                        k += 1;
-                    }
-                    have_hi = false;
-                } else {
-                    hi = d;
-                    have_hi = true;
-                }
-            }
-            pos += 1;
-        }
-        if k != 16 {
-            return Err(UuidError::Length);
-        }
-        Ok(Uuid { bytes: out })
+        let (b0, b1) = pair_at(b, 0)?;
+        let (b2, b3) = pair_at(b, 4)?;
+        hyphen_at(b, 8)?;
+        let (b4, b5) = pair_at(b, 9)?;
+        hyphen_at(b, 13)?;
+        let (b6, b7) = pair_at(b, 14)?;
+        hyphen_at(b, 18)?;
+        let (b8, b9) = pair_at(b, 19)?;
+        hyphen_at(b, 23)?;
+        let (b10, b11) = pair_at(b, 24)?;
+        let (b12, b13) = pair_at(b, 28)?;
+        let (b14, b15) = pair_at(b, 32)?;
+        Ok(Uuid { bytes: [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] })
     }
 
-    pub fn to_string(&self) -> String {
-        let mut out = String::new();
-        let mut i = 0;
-        while i < 16 {
-            if i == 4 || i == 6 || i == 8 || i == 10 {
-                out.push('-');
-            }
-            let b = self.bytes[i];
-            out.push(hex_char(b >> 4));
-            out.push(hex_char(b & 15));
-            i += 1;
-        }
-        out
+    pub fn to_string(&self) -> String
+        ensures value { result ≡ twin.print self.now.bytes }
+        ensures back { twin.parsed result ≡ Some self.now.bytes }
+        ensures size { length result ≡ 36 }
+    {
+        render(self.bytes)
     }
 
-    pub fn version(&self) -> u8 {
-        self.bytes[6] >> 4
+    pub fn version(&self) -> u8
+        ensures { result ≡ twin.byte self.now.bytes 6 / 16 }
+    {
+        self.bytes[6] / 16
     }
 
-    pub fn variant(&self) -> Variant {
+    pub fn variant(&self) -> Variant
+        ensures value {
+        elim result [
+            Variant.Ncs ↦ twin.byte self.now.bytes 8 / 128 ≡ 0
+          | Variant.Rfc4122 ↦ twin.byte self.now.bytes 8 / 64 ≡ 2
+          | Variant.Microsoft ↦ twin.byte self.now.bytes 8 / 32 ≡ 6
+          | Variant.Future ↦ twin.byte self.now.bytes 8 / 32 ≡ 7 ] }
+    {
         let b = self.bytes[8];
-        if (b & 0x80) == 0 {
+        if b < 128 {
             Variant::Ncs
-        } else if (b & 0x40) == 0 {
+        } else if b < 192 {
             Variant::Rfc4122
-        } else if (b & 0x20) == 0 {
+        } else if b < 224 {
             Variant::Microsoft
         } else {
             Variant::Future
         }
     }
 
-    pub fn v4(random: [u8; 16]) -> Uuid {
-        let mut bytes = random;
-        bytes[6] = (bytes[6] & 0x0f) | 0x40;
-        bytes[8] = (bytes[8] & 0x3f) | 0x80;
-        Uuid { bytes }
+    pub fn v4(random: [u8; 16]) -> Uuid
+        ensures value { result.bytes ≡ twin.v4 random }
+        ensures version { twin.byte result.bytes 6 / 16 ≡ 4 }
+        ensures variant { twin.byte result.bytes 8 / 64 ≡ 2 }
+    {
+        let r = random;
+        Uuid { bytes: [
+            r[0], r[1], r[2], r[3], r[4], r[5], r[6] % 16 + 64, r[7],
+            r[8] % 64 + 128, r[9], r[10], r[11], r[12], r[13], r[14], r[15],
+        ] }
     }
 
     // Only the low 48 bits of unix_ms are stored.
-    pub fn v7(unix_ms: u64, random: [u8; 10]) -> Uuid {
-        let mut bytes = [0u8; 16];
-        bytes[0] = (unix_ms >> 40) as u8;
-        bytes[1] = (unix_ms >> 32) as u8;
-        bytes[2] = (unix_ms >> 24) as u8;
-        bytes[3] = (unix_ms >> 16) as u8;
-        bytes[4] = (unix_ms >> 8) as u8;
-        bytes[5] = unix_ms as u8;
-        bytes[6] = 0x70 | (random[0] & 0x0f);
-        bytes[7] = random[1];
-        bytes[8] = 0x80 | (random[2] & 0x3f);
-        let mut j = 3usize;
-        while j < 10 {
-            bytes[j + 6] = random[j];
-            j += 1;
-        }
-        Uuid { bytes }
+    pub fn v7(unix_ms: u64, random: [u8; 10]) -> Uuid
+        ensures value { result.bytes ≡ twin.v7 unix_ms random }
+        ensures version { twin.byte result.bytes 6 / 16 ≡ 7 }
+        ensures variant { twin.byte result.bytes 8 / 64 ≡ 2 }
+        ensures time { twin.timestamp result.bytes ≡ Some (unix_ms % 281474976710656) }
+    {
+        let r = random;
+        Uuid { bytes: [
+            (unix_ms / 1099511627776 % 256) as u8,
+            (unix_ms / 4294967296 % 256) as u8,
+            (unix_ms / 16777216 % 256) as u8,
+            (unix_ms / 65536 % 256) as u8,
+            (unix_ms / 256 % 256) as u8,
+            (unix_ms % 256) as u8,
+            r[0] % 16 + 112, r[1], r[2] % 64 + 128, r[3], r[4], r[5], r[6], r[7], r[8], r[9],
+        ] }
     }
 
-    pub fn timestamp_ms(&self) -> Option<u64> {
+    pub fn timestamp_ms(&self) -> Option<u64>
+        ensures { result ≡ twin.timestamp self.now.bytes }
+    {
         if self.version() != 7 {
             return None;
         }
-        let mut t: u64 = 0;
-        let mut i = 0;
-        while i < 6 {
-            t = (t << 8) | (self.bytes[i] as u64);
-            i += 1;
-        }
-        Some(t)
+        let b = self.bytes;
+        Some(
+            (b[0] as u64) * 1099511627776 + (b[1] as u64) * 4294967296 + (b[2] as u64) * 16777216
+                + (b[3] as u64) * 65536 + (b[4] as u64) * 256 + (b[5] as u64),
+        )
     }
 }
 
@@ -374,20 +460,20 @@ mod tests {
 }
 
 pub fn version_nibble(b6: u8) -> u8
-    ensures { result ≤ 15 }
+    ensures { result ≡ b6 / 16 }
 {
     b6 / 16
 }
 
 pub fn variant_bits(b8: u8) -> u8
-    ensures { result ≤ 3 }
+    ensures { result ≡ b8 / 64 }
 {
     b8 / 64
 }
 
 pub fn with_version(b6: u8, v: u8) -> u8
     requires { v ≤ 15 }
-    ensures { v ≤ result / 16 → result / 16 ≤ v }
+    ensures { result ≡ b6 % 16 + v * 16 }
 {
     b6 % 16 + v * 16
 }
