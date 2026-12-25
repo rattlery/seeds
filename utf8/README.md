@@ -27,16 +27,7 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
-
-Tested, not proved:
-
-- Overlong forms, surrogates and values above U+10FFFF are rejected.
-- Error position and length follow the maximal-prefix rule.
-- Truncated input is reported with an error length of 0.
-- Decoding then encoding returns the original bytes.
-- Every char encodes to the standard UTF-8 bytes.
-- Char counts match known vectors.
+The Rattle build proves the code is memory safe and fixes what every public function returns: exactly the well-formed text of RFC 3629 is accepted (no overlong form, no surrogate, nothing above U+10FFFF), errors name the first bad sequence, decoding undoes encoding for every char, and counting and boundary checks follow the same definition.
 
 ## Licence
 

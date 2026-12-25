@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.utf8.specs.Utf8 as twin };
+
 pub struct Utf8Error {
     pub valid_up_to: usize,
     pub error_len: usize,
@@ -13,8 +15,39 @@ struct Decoded {
     len: usize,
 }
 
+fn second_low(lead: u8) -> u8
+    ensures value { result ≡ twin.second_low lead }
+{
+    if lead == 0xE0 {
+        0xA0
+    } else if lead == 0xF0 {
+        0x90
+    } else {
+        0x80
+    }
+}
+
+fn second_high(lead: u8) -> u8
+    ensures value { result ≡ twin.second_high lead }
+{
+    if lead == 0xED {
+        0x9F
+    } else if lead == 0xF4 {
+        0x8F
+    } else {
+        0xBF
+    }
+}
+
 // Err(0) means the input ends inside a sequence. Err(n) is the length of the bad prefix.
-fn decode_at(bytes: &[u8], i: usize) -> Result<Decoded, usize> {
+fn decode_at(bytes: &[u8], i: usize) -> Result<Decoded, usize>
+    ensures value {
+        elim result [
+            Ok d ↦ twin.first (drop i bytes.now) ≡ twin.char d.cp d.len
+            | Err n ↦ twin.first (drop i bytes.now) ≡ twin.bad n
+        ]
+    }
+{
     if i >= bytes.len() {
         return Err(0);
     }
@@ -25,55 +58,53 @@ fn decode_at(bytes: &[u8], i: usize) -> Result<Decoded, usize> {
     if b0 < 0xC2 || b0 > 0xF4 {
         return Err(1);
     }
-    let need: usize = if b0 < 0xE0 {
-        2
-    } else if b0 < 0xF0 {
-        3
-    } else {
-        4
-    };
-    let mut cp: u32 = if need == 2 {
-        (b0 & 0x1F) as u32
-    } else if need == 3 {
-        (b0 & 0x0F) as u32
-    } else {
-        (b0 & 0x07) as u32
-    };
-    let lo: u8 = if b0 == 0xE0 {
-        0xA0
-    } else if b0 == 0xF0 {
-        0x90
-    } else {
-        0x80
-    };
-    let hi: u8 = if b0 == 0xED {
-        0x9F
-    } else if b0 == 0xF4 {
-        0x8F
-    } else {
-        0xBF
-    };
-    let mut k: usize = 1;
-    while k < need {
-        let idx = match i.checked_add(k) {
-            Some(v) => v,
-            None => return Err(0),
-        };
-        if idx >= bytes.len() {
-            return Err(0);
-        }
-        let b = bytes[idx];
-        let ok = if k == 1 { b >= lo && b <= hi } else { b >= 0x80 && b <= 0xBF };
-        if !ok {
-            return Err(k);
-        }
-        cp = (cp << 6) | ((b & 0x3F) as u32);
-        k += 1;
+    let lo = second_low(b0);
+    let hi = second_high(b0);
+    if bytes.len() - i < 2 {
+        return Err(0);
     }
-    Ok(Decoded { cp, len: need })
+    let b1 = bytes[i + 1];
+    if b1 < lo || b1 > hi {
+        return Err(1);
+    }
+    if b0 < 0xE0 {
+        let cp = (b0 - 0xC0) as u32 * 64 + (b1 - 0x80) as u32;
+        return Ok(Decoded { cp, len: 2 });
+    }
+    if bytes.len() - i < 3 {
+        return Err(0);
+    }
+    let b2 = bytes[i + 2];
+    if b2 < 0x80 || b2 > 0xBF {
+        return Err(2);
+    }
+    if b0 < 0xF0 {
+        let cp = ((b0 - 0xE0) as u32 * 64 + (b1 - 0x80) as u32) * 64 + (b2 - 0x80) as u32;
+        return Ok(Decoded { cp, len: 3 });
+    }
+    if bytes.len() - i < 4 {
+        return Err(0);
+    }
+    let b3 = bytes[i + 3];
+    if b3 < 0x80 || b3 > 0xBF {
+        return Err(3);
+    }
+    let high = ((b0 - 0xF0) as u32 * 64 + (b1 - 0x80) as u32) * 64 + (b2 - 0x80) as u32;
+    Ok(Decoded { cp: high * 64 + (b3 - 0x80) as u32, len: 4 })
 }
 
-pub fn count_chars(bytes: &[u8]) -> Result<usize, Utf8Error> {
+pub fn count_chars(bytes: &[u8]) -> Result<usize, Utf8Error>
+    ensures value {
+        result ≡ elim (twin.tally 0 (twin.scan 0 0 bytes.now)) [
+            twin.counted n ↦ Ok n
+            | twin.broke at n ↦ Err (record { valid_up_to = at; error_len = n })
+        ]
+    }
+    ensures counts {
+        (chars : List ℕ) → twin.AreScalars chars → bytes.now ≡ twin.encode_all chars
+            → result ≡ Ok (length chars)
+    }
+{
     let mut i: usize = 0;
     let mut n: usize = 0;
     while i < bytes.len() {
@@ -88,28 +119,69 @@ pub fn count_chars(bytes: &[u8]) -> Result<usize, Utf8Error> {
     Ok(n)
 }
 
-pub fn validate(bytes: &[u8]) -> Result<(), Utf8Error> {
+pub fn validate(bytes: &[u8]) -> Result<(), Utf8Error>
+    ensures value {
+        result ≡ elim (twin.scan 0 0 bytes.now) [
+            twin.done _ ↦ Ok tt
+            | twin.stopped at n ↦ Err (record { valid_up_to = at; error_len = n })
+        ]
+    }
+    ensures accepts {
+        (chars : List ℕ) → twin.AreScalars chars → bytes.now ≡ twin.encode_all chars
+            → result ≡ Ok tt
+    }
+{
     match count_chars(bytes) {
         Ok(_) => Ok(()),
         Err(e) => Err(e),
     }
 }
 
-pub fn is_valid(bytes: &[u8]) -> bool {
+pub fn is_valid(bytes: &[u8]) -> bool
+    ensures value { result ≡ twin.valid bytes.now }
+    ensures sound {
+        result ≡ true
+            → (chars : List ℕ) × twin.AreScalars chars × (bytes.now ≡ twin.encode_all chars)
+    }
+    ensures complete {
+        (chars : List ℕ) → twin.AreScalars chars → bytes.now ≡ twin.encode_all chars
+            → result ≡ true
+    }
+{
     matches!(count_chars(bytes), Ok(_))
 }
 
-pub fn is_char_boundary(bytes: &[u8], i: usize) -> bool {
+pub fn is_char_boundary(bytes: &[u8], i: usize) -> bool
+    ensures value { result ≡ twin.boundary bytes.now i }
+    ensures between {
+        (front back : List ℕ) → bytes.now ≡ twin.encode_all front ++ twin.encode_all back
+            → i ≡ length (twin.encode_all front) → result ≡ true
+    }
+{
     if i == bytes.len() {
         return true;
     }
     if i > bytes.len() {
         return false;
     }
-    (bytes[i] & 0xC0) != 0x80
+    bytes[i] < 0x80 || bytes[i] >= 0xC0
 }
 
-pub fn decode(bytes: &[u8]) -> Result<Vec<char>, Utf8Error> {
+pub fn decode(bytes: &[u8]) -> Result<Vec<char>, Utf8Error>
+    ensures value {
+        result ≡ elim (twin.scan 0 0 bytes.now) [
+            twin.done chars ↦ Ok chars
+            | twin.stopped at n ↦ Err (record { valid_up_to = at; error_len = n })
+        ]
+    }
+    ensures decodes {
+        (chars : List ℕ) → twin.AreScalars chars → bytes.now ≡ twin.encode_all chars
+            → result ≡ Ok chars
+    }
+    ensures back {
+        (chars : List ℕ) → result ≡ Ok chars → bytes.now ≡ twin.encode_all chars
+    }
+{
     let mut out: Vec<char> = Vec::new();
     let mut i: usize = 0;
     while i < bytes.len() {
@@ -128,6 +200,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<char>, Utf8Error> {
 }
 
 pub fn len_utf8(c: char) -> usize
+    ensures value { result ≡ length (twin.encode c) }
     ensures len_utf8_min { 1 ≤ result }
     ensures len_utf8_max { result ≤ 4 }
 {
@@ -143,32 +216,40 @@ pub fn len_utf8(c: char) -> usize
     }
 }
 
-pub fn push_char(c: char, out: &mut Vec<u8>) {
+pub fn push_char(c: char, out: &mut Vec<u8>)
+    ensures value { out.new ≡ out.old ++ twin.encode c }
+{
     let cp = c as u32;
     if cp < 0x80 {
         out.push(cp as u8);
     } else if cp < 0x800 {
-        out.push(0xC0 | ((cp >> 6) as u8));
-        out.push(0x80 | ((cp & 0x3F) as u8));
+        out.push(0xC0 + (cp / 64) as u8);
+        out.push(0x80 + (cp % 64) as u8);
     } else if cp < 0x10000 {
-        out.push(0xE0 | ((cp >> 12) as u8));
-        out.push(0x80 | (((cp >> 6) & 0x3F) as u8));
-        out.push(0x80 | ((cp & 0x3F) as u8));
+        out.push(0xE0 + (cp / 4096) as u8);
+        out.push(0x80 + ((cp / 64) % 64) as u8);
+        out.push(0x80 + (cp % 64) as u8);
     } else {
-        out.push(0xF0 | ((cp >> 18) as u8));
-        out.push(0x80 | (((cp >> 12) & 0x3F) as u8));
-        out.push(0x80 | (((cp >> 6) & 0x3F) as u8));
-        out.push(0x80 | ((cp & 0x3F) as u8));
+        out.push(0xF0 + (cp / 262144) as u8);
+        out.push(0x80 + ((cp / 4096) % 64) as u8);
+        out.push(0x80 + ((cp / 64) % 64) as u8);
+        out.push(0x80 + (cp % 64) as u8);
     }
 }
 
-pub fn encode_char(c: char) -> Vec<u8> {
+pub fn encode_char(c: char) -> Vec<u8>
+    ensures value { result ≡ twin.encode c }
+    ensures back { twin.scan 0 0 result ≡ twin.done [ c ] }
+{
     let mut out: Vec<u8> = Vec::new();
     push_char(c, &mut out);
     out
 }
 
-pub fn encode(chars: &[char]) -> Vec<u8> {
+pub fn encode(chars: &[char]) -> Vec<u8>
+    ensures value { result ≡ twin.encode_all chars.now }
+    ensures back { twin.scan 0 0 result ≡ twin.done chars.now }
+{
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < chars.len() {
@@ -406,6 +487,7 @@ mod tests {
 }
 
 pub fn is_continuation(b: u8) -> bool
+    ensures value { result ≡ twin.is_tail b }
     ensures cont_lo { result ≡ true → 128 ≤ b }
     ensures cont_hi { result ≡ true → b ≤ 191 }
 {
@@ -413,6 +495,7 @@ pub fn is_continuation(b: u8) -> bool
 }
 
 pub fn seq_len(lead: u8) -> usize
+    ensures value { result ≡ twin.seq_len lead }
     ensures seq_len_max { result ≤ 4 }
     ensures seq_len_ascii { lead ≤ 127 → result ≡ 1 }
 {
@@ -422,7 +505,8 @@ pub fn seq_len(lead: u8) -> usize
 pub fn cont_payload(b: u8) -> u8
     requires { 128 ≤ b }
     requires { b ≤ 191 }
-    ensures { result ≤ 63 }
+    ensures value { result ≡ b % 64 }
+    ensures small { result ≤ 63 }
 {
     b - 128
 }
