@@ -1,51 +1,24 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from RattleOwnership.References use RefValue
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
 from native.Bool use ltb
 from native.List use drop, get_elem?, length
+from RattleOwnership.References use RefValue
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 
-pub record State (A : Type 0) : Type 0 where
+pub record Ring (A : Type 0) : Type 0 where
   pub cap : ℕ
   pub items : List A
 
-abbrev pub wrap_next : ℕ → ℕ → ℕ
-wrap_next i cap = cond (ltb (i + 1) cap) (i + 1) 0
+abbrev pub kept : {A : Type 0} → ℕ → List A → List A
+kept cap items = drop (length items - cap) items
 
-abbrev pub wrap_prev : ℕ → ℕ → ℕ
-wrap_prev i cap = cond (ltb 0 i) (i - 1) (cap - 1)
+abbrev pub evicted : {A : Type 0} → ℕ → List A → Option A
+evicted cap items = cond (ltb cap (length items)) (get_elem? items 0) none
 
-mod _ {A : Type 0} where
-  abbrev pub empty : ℕ → State A
-  empty cap = record { cap = cap; items = [] }
+abbrev pub advance : ℕ → ℕ → ℕ
+advance pos len = cond (ltb pos len) (pos + 1) pos
 
-  abbrev pub with_items : State A → List A → State A
-  with_items s items = record { cap = s.cap; items = items }
-
-  abbrev pub is_full : State A → Bool
-  is_full s = cond (ltb (length s.items) s.cap) false true
-
-  abbrev pub push : State A → A → State A
-  push s x = cond (ltb 0 s.cap)
-    (cond (is_full s) (with_items s (drop 1 s.items ++ [ x ])) (with_items s (s.items ++ [ x ])))
-    s
-
-  abbrev pub first : State A → Option A
-  first s = get_elem? s.items 0
-
-  abbrev pub evicted : State A → A → Option A
-  evicted s x = cond (ltb 0 s.cap) (cond (is_full s) (first s) none) (some x)
-
-  abbrev pub pop_front : State A → State A
-  pop_front s = with_items s (drop 1 s.items)
-
-  abbrev pub lend : Option A → Option (RefValue A)
-  lend none = none
-  lend (some x) = some (record { now = x })
-
-  abbrev pub get : State A → ℕ → Option (RefValue A)
-  get s i = lend (get_elem? s.items i)
-
-  abbrev pub back : State A → Option (RefValue A)
-  back s = get s (length s.items - 1)
+abbrev pub lent : {A : Type 0} → Option A → Option (RefValue A)
+lent none = none
+lent (some item) = some (record { now = item })

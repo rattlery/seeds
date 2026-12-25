@@ -7,6 +7,9 @@ use core::marker::Model;
 
 ghost { use Rattle.ring_buffer.specs.RingBuffer as twin };
 ghost { use Rattle.std.specs.Collections.Ring as ring };
+ghost { from native.Bool use eqb };
+ghost { from Rattle.core.specs.Traits.Iterator use Lifted };
+ghost { from native.List use drop, get_elem?, length };
 
 pub struct RingBuffer<T> {
     buf: Vec<Option<T>>,
@@ -18,21 +21,8 @@ pub struct RingBuffer<T> {
 }
 
 impl<T> Model for RingBuffer<T> {
-    ghost Value = { twin.State T };
+    ghost Value = { twin.Ring T };
     ghost RingBuffer = { λ buf head len. record { cap = length buf; items = ring.elements buf head len } };
-}
-
-fn position(cap: usize, head: usize, offset: usize) -> usize
-    requires inside { head < cap }
-    requires near { offset ≤ cap }
-    ensures { result ≡ ring.position cap head offset }
-{
-    let before_end = cap - head;
-    if offset < before_end {
-        head + offset
-    } else {
-        offset - before_end
-    }
 }
 
 pub struct Iter<'a, T> {
@@ -43,17 +33,37 @@ pub struct Iter<'a, T> {
 impl<'a, T> Iterator for Iter<'a, T> {
     type Item = &'a T;
 
+    ghost next_gives = {
+        Lifted (λ before item after.
+            (item ≡ twin.lent (get_elem? before.rb.now.items before.pos))
+            × (after ≡ record { rb = before.rb; pos = twin.advance before.pos (length before.rb.now.items) }))
+    };
+
     fn next(&mut self) -> Option<&'a T> {
         let rb: &'a RingBuffer<T> = self.rb;
         let v = rb.get(self.pos)?;
-        self.pos = self.pos.saturating_add(1);
+        self.pos += 1;
         Some(v)
+    }
+}
+
+fn position(cap: usize, head: usize, offset: usize) -> usize
+    requires inside { head < cap }
+    requires near { offset ≤ cap }
+    ensures value { result ≡ ring.position cap head offset }
+    ensures inside { result < cap }
+{
+    let before_end = cap - head;
+    if offset < before_end {
+        head + offset
+    } else {
+        offset - before_end
     }
 }
 
 impl<T> RingBuffer<T> {
     pub fn new(capacity: usize) -> Self
-        ensures { result ≡ twin.empty capacity }
+        ensures value { result ≡ record { cap = capacity; items = [] } }
     {
         let mut buf: Vec<Option<T>> = Vec::new();
         let mut i = 0;
@@ -65,8 +75,8 @@ impl<T> RingBuffer<T> {
     }
 
     pub fn push(&mut self, item: T) -> Option<T>
-        ensures value { result ≡ twin.evicted self.old item }
-        ensures contents { self.new ≡ twin.push self.old item }
+        ensures value { result ≡ twin.evicted self.old.cap (self.old.items ++ [ item ]) }
+        ensures state { self.new ≡ record { cap = self.old.cap; items = twin.kept self.old.cap (self.old.items ++ [ item ]) } }
     {
         let cap = self.buf.len();
         if cap == 0 {
@@ -86,8 +96,8 @@ impl<T> RingBuffer<T> {
     }
 
     pub fn pop_front(&mut self) -> Option<T>
-        ensures value { result ≡ twin.first self.old }
-        ensures contents { self.new ≡ twin.pop_front self.old }
+        ensures value { result ≡ get_elem? self.old.items 0 }
+        ensures state { self.new ≡ record { cap = self.old.cap; items = drop 1 self.old.items } }
     {
         if self.len == 0 {
             return None;
@@ -100,7 +110,7 @@ impl<T> RingBuffer<T> {
     }
 
     pub fn get(&self, i: usize) -> Option<&T>
-        ensures { result ≡ twin.get self.now i }
+        ensures value { result ≡ twin.lent (get_elem? self.now.items i) }
     {
         if i >= self.len {
             return None;
@@ -112,44 +122,45 @@ impl<T> RingBuffer<T> {
     }
 
     pub fn front(&self) -> Option<&T>
-        ensures { result ≡ twin.get self.now 0 }
+        ensures value { result ≡ twin.lent (get_elem? self.now.items 0) }
     {
         self.get(0)
     }
 
     pub fn back(&self) -> Option<&T>
-        ensures { result ≡ twin.back self.now }
+        ensures value { result ≡ twin.lent (get_elem? self.now.items (length self.now.items - 1)) }
     {
         let last = self.len.checked_sub(1)?;
         self.get(last)
     }
 
     pub fn len(&self) -> usize
-        ensures { result ≡ length self.now.items }
+        ensures value { result ≡ length self.now.items }
+        ensures within { result ≤ self.now.cap }
     {
         self.len
     }
 
     pub fn is_empty(&self) -> bool
-        ensures { result ≡ eqb (length self.now.items) 0 }
+        ensures value { result ≡ eqb (length self.now.items) 0 }
     {
         self.len == 0
     }
 
     pub fn capacity(&self) -> usize
-        ensures { result ≡ self.now.cap }
+        ensures value { result ≡ self.now.cap }
     {
         self.buf.len()
     }
 
     pub fn is_full(&self) -> bool
-        ensures { result ≡ twin.is_full self.now }
+        ensures value { result ≡ eqb (length self.now.items) self.now.cap }
     {
         self.len == self.buf.len()
     }
 
     pub fn clear(&mut self)
-        ensures { self.new ≡ twin.empty self.old.cap }
+        ensures state { self.new ≡ record { cap = self.old.cap; items = [] } }
     {
         self.head = 0;
         self.len = 0;
@@ -161,7 +172,9 @@ impl<T> RingBuffer<T> {
         }
     }
 
-    pub fn iter(&self) -> Iter<'_, T> {
+    pub fn iter(&self) -> Iter<'_, T>
+        ensures value { result ≡ record { rb = self; pos = 0 } }
+    {
         Iter { rb: self, pos: 0 }
     }
 }
@@ -369,26 +382,26 @@ mod tests {
 }
 
 pub fn next_index(i: usize, cap: usize) -> usize
-    requires { i < cap }
-    ensures { result < cap }
-    ensures { result ≡ twin.wrap_next i cap }
+    requires in_range { i < cap }
+    ensures value { result ≡ (i + 1) % cap }
+    ensures bound { result < cap }
 {
     if i + 1 == cap { 0 } else { i + 1 }
 }
 
 pub fn prev_index(i: usize, cap: usize) -> usize
-    requires { i < cap }
-    ensures { result < cap }
-    ensures { result ≡ twin.wrap_prev i cap }
+    requires in_range { i < cap }
+    ensures value { result ≡ (i + cap - 1) % cap }
+    ensures bound { result < cap }
 {
     if i == 0 { cap - 1 } else { i - 1 }
 }
 
 pub fn remaining(len: usize, cap: usize) -> usize
-    requires { len ≤ cap }
+    requires within_cap { len ≤ cap }
+    ensures value { result ≡ cap - len }
     ensures remaining_le_cap { result ≤ cap }
     ensures remaining_sum { len + result ≡ cap }
-    ensures remaining_value { result ≡ cap - len }
 {
     cap - len
 }

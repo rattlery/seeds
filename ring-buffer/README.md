@@ -20,8 +20,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves that the buffer acts as a plain sequence of at most `capacity` items, oldest first: `push` adds at the end and, when full, returns and drops the oldest, `pop_front` takes the oldest, `get`, `front`, `back` and `iter` read by position, `len` counts the items and `clear` empties it.
 
-It also proves every operation except iteration against a plain sequence with a capacity: `push` adds at the end and, when full, evicts and returns the oldest item, and `pop_front`, `get`, `front`, `back`, `len` and `clear` agree with that sequence. Iteration is tested, not proved.
+It also proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
 Licence: Apache-2.0.
