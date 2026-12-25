@@ -30,12 +30,10 @@ curl -fsSL https://rattlery.dev/install.sh | sh
 | [UUID](https://rattlery.dev/packages/github.com/rattlery/uuid) | `rtly add github.com/rattlery/uuid` | Text form and bit layout, never panics |
 | [Semantic versions](https://rattlery.dev/packages/github.com/rattlery/semver) | `rtly add github.com/rattlery/semver` | SemVer precedence, never panics |
 | [UTF-8](https://rattlery.dev/packages/github.com/rattlery/utf8) | `rtly add github.com/rattlery/utf8` | Exactly RFC 3629, never panics |
-| [CRC-32](https://rattlery.dev/packages/github.com/rattlery/crc32) | `rtly add github.com/rattlery/crc32` | Matches the CRC definition |
-| [URL parts](https://rattlery.dev/packages/github.com/rattlery/url-parts) | `rtly add github.com/rattlery/url-parts` | Accepted shape, rebuilds input, never panics |
 
 [All 37 packages](docs/packages.md)
 
-With Bazel alone, put this in `.bazelrc`:
+With Bazel alone, [tell it where Rattle is](https://rattlery.dev/bazel) and put this in `.bazelrc`:
 
 ```text
 common --registry=https://rattlery.dev/bcr
@@ -48,8 +46,6 @@ And this in `MODULE.bazel`:
 bazel_dep(name = "rtly_rattlery_sha256", version = "0.3.2")
 ```
 
-Bazel also needs to be told where Rattle is: see [Rattle Bazel dependencies](https://rattlery.dev/bazel).
-
 [Rattlery](https://rattlery.dev) is an independent package registry for Rattle, and rtly is its package manager. Each version is built and proved in GitHub Actions and published with the run's own identity. Rattlery then proves new versions again on separate builders, and each package page shows the result. Each package folder has its own README, source and proofs. To share your own library, read [how to publish a Rattle package](https://rattlery.dev/guides/publish).
 
 ## Build from source
@@ -61,6 +57,4 @@ rtly toolchain install --bazelrc user.bazelrc
 bazel test //hex:all
 ```
 
-[Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
-
-Licensed under Apache-2.0.
+[Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md) · Licensed under Apache-2.0
