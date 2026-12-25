@@ -1,64 +1,54 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌≤◌, ◌<◌, ◌^◌, ◌*◌, ◌+◌, ◌-◌
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌/◌, ◌≤◌, ◌^◌
 from native.List use drop, length, take
-from Rattle.core.specs.Numbers.Decimal use value_after
-from std.Logic use ◌⊎◌
+from std.List use ◌++◌
 from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use value_after
 use Rattle.human_size.crate.given {𝓁} as given
-use Rattle.human_size.specs.HumanSize as hs
+use Rattle.human_size.specs.HumanSize as twin
+use Rattle.human_size.crate.proofs.HumanSizeLaws as laws
+from RattleGenerated.Prelude use true
 
 abbrev pub format_with : given.format_with-given
 format_with = record {
   loop-unit = λ now.
       (now.unit ≤ 6)
-      × (now.base ≡ hs.base_of now.binary)
       × (now.scale ≡ now.base ^ now.unit)
-      × ((now.unit ≡ 0) ⊎ (now.scale ≤ now.n));
+      × (twin.power 6 now.base now.n ≡ now.unit + twin.power (6 - now.unit) now.base (now.n / now.scale));
 }
 
 abbrev pub skip_spaces : given.skip_spaces-given
 skip_spaces = record {
   loop-i = λ now.
-      (now.from ≤ now.i)
-      × (now.i ≤ length now.b.now)
-      × (hs.skip (drop now.i now.b.now) ≡ hs.skip (drop now.from now.b.now));
-}
-
-abbrev pub read_whole : given.read_whole-given
-read_whole = record {
-  loop-i = λ now.
-      (now.from ≤ now.i)
-      × (now.i ≤ length now.b.now)
-      × (now.whole ≤ 18446744073709551615)
-      × (value_after now.whole (hs.digits (drop now.i now.b.now))
-          ≡ value_after 0 (hs.digits (drop now.from now.b.now)))
-      × (now.i + length (hs.digits (drop now.i now.b.now))
-          ≡ now.from + length (hs.digits (drop now.from now.b.now)))
-      × (hs.after (drop now.i now.b.now) ≡ hs.after (drop now.from now.b.now));
-}
-
-abbrev pub read_fraction : given.read_fraction-given
-read_fraction = record {
-  loop-i = λ now.
-      (now.from ≤ now.i)
-      × (now.i ≤ length now.b.now)
-      × (value_after now.frac (hs.first (18 - (now.i - now.from)) (hs.digits (drop now.i now.b.now)))
-          ≡ value_after 0 (hs.first 18 (hs.digits (drop now.from now.b.now))))
-      × (now.scale * 10 ^ length (hs.first (18 - (now.i - now.from)) (hs.digits (drop now.i now.b.now)))
-          ≡ 10 ^ length (hs.first 18 (hs.digits (drop now.from now.b.now))))
-      × (((now.i - now.from < 18) × (now.scale ≡ 10 ^ (now.i - now.from)))
-          ⊎ ((18 ≤ now.i - now.from) × (now.scale ≡ 1000000000000000000)))
-      × (now.frac < now.scale)
-      × (now.i + length (hs.digits (drop now.i now.b.now))
-          ≡ now.from + length (hs.digits (drop now.from now.b.now)))
-      × (hs.after (drop now.i now.b.now) ≡ hs.after (drop now.from now.b.now));
+      (now.i ≤ length now.b.now)
+      × (twin.skip (drop now.i now.b.now) ≡ twin.skip (drop now.args.from now.b.now));
 }
 
 abbrev pub trim_end : given.trim_end-given
 trim_end = record {
   loop-end = λ now.
-      (now.from ≤ now.end)
-      × (now.end ≤ length now.b.now)
-      × (hs.trim (take (now.end - now.from) (drop now.from now.b.now)) ≡ hs.trim (drop now.from now.b.now));
+      (now.from ≤ now.end) × (now.end ≤ length now.b.now) × (twin.blank (drop now.end now.b.now) ≡ true);
+}
+
+abbrev pub read_whole : given.read_whole-given
+read_whole = record {
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.whole ≤ twin.largest)
+      × (value_after now.whole (twin.digits (drop now.i now.b.now))
+          ≡ value_after 0 (twin.digits (drop now.args.start now.b.now)))
+      × (now.i + length (twin.digits (drop now.i now.b.now))
+          ≡ now.args.start + length (twin.digits (drop now.args.start now.b.now)));
+}
+
+abbrev pub read_fraction : given.read_fraction-given
+read_fraction = record {
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.places ≤ 18)
+      × (laws.fold now.frac now.scale (18 - now.places) (twin.digits (drop now.i now.b.now))
+          ≡ laws.fold 0 1 18 (twin.digits (drop now.args.start now.b.now)))
+      × (now.i + length (twin.digits (drop now.i now.b.now))
+          ≡ now.args.start + length (twin.digits (drop now.args.start now.b.now)));
 }

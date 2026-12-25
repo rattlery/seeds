@@ -4,8 +4,7 @@
 #![dialect(Rust)]
 
 ghost { use Rattle.human_size.specs.HumanSize as twin };
-ghost { from native.List use drop, length, take };
-ghost { from Rattle.core.specs.Numbers.Decimal use value_after };
+ghost { from native.List use drop, get_elem?, length, take };
 
 pub enum ParseError {
     Empty,
@@ -14,30 +13,12 @@ pub enum ParseError {
     Overflow,
 }
 
-fn unit_name(unit: usize, binary: bool) -> &'static str
-    ensures { result.now ≡ twin.unit_name binary unit }
-{
-    match (unit, binary) {
-        (0, _) => "B",
-        (1, true) => "KiB",
-        (2, true) => "MiB",
-        (3, true) => "GiB",
-        (4, true) => "TiB",
-        (5, true) => "PiB",
-        (_, true) => "EiB",
-        (1, false) => "kB",
-        (2, false) => "MB",
-        (3, false) => "GB",
-        (4, false) => "TB",
-        (5, false) => "PB",
-        (_, false) => "EB",
-    }
-}
+const BIN: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+const DEC: [&str; 7] = ["B", "kB", "MB", "GB", "TB", "PB", "EB"];
 
-fn format_with(n: u64, binary: bool) -> String
-    ensures { result ≡ twin.formatted binary n }
+fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String
+    ensures { (name : _) → get_elem? units.now (twin.power 6 base n) ≡ Some name → result ≡ twin.written n (base ^ twin.power 6 base n) (twin.power 6 base n) name.now }
 {
-    let base: u64 = if binary { 1024 } else { 1000 };
     let mut unit: usize = 0;
     let mut scale: u64 = 1;
     while unit < 6 && n / scale >= base {
@@ -52,25 +33,29 @@ fn format_with(n: u64, binary: bool) -> String
         out.push_str(tenth.to_string().as_str());
     }
     out.push(' ');
-    out.push_str(unit_name(unit, binary));
+    out.push_str(units[unit]);
     out
 }
 
 pub fn format_binary(n: u64) -> String
-    ensures value { result ≡ twin.formatted true n }
+    ensures value { result ≡ twin.binary n }
 {
-    format_with(n, true)
+    format_with(n, 1024, &BIN)
 }
 
 pub fn format_decimal(n: u64) -> String
-    ensures value { result ≡ twin.formatted false n }
+    ensures value { result ≡ twin.decimal n }
 {
-    format_with(n, false)
+    format_with(n, 1000, &DEC)
 }
 
-fn lower(c: u8) -> u8
-    ensures { result ≡ twin.lower c }
+fn lower_at(unit: &[u8], i: usize) -> u8
+    ensures { result ≡ twin.byte_at i (twin.lower unit.now) }
 {
+    if i >= unit.len() {
+        return 0;
+    }
+    let c = unit[i];
     if c >= b'A' && c <= b'Z' {
         c + 32
     } else {
@@ -78,45 +63,80 @@ fn lower(c: u8) -> u8
     }
 }
 
-fn multiplier(unit: &[u8]) -> Option<u128>
-    ensures value { result ≡ twin.unit_value (twin.lowered unit.now) }
-    ensures bounded { (m : ℕ) → result ≡ Some(m) → m ≤ 1152921504606846976 }
+fn binary_of(a: u8) -> Option<u128>
+    ensures { result ≡ twin.binary_of a }
 {
-    let len = unit.len();
-    if len == 0 {
-        return Some(1);
-    }
-    if len > 3 {
-        return None;
-    }
-    let first = lower(unit[0]);
-    if len == 1 && first == b'b' {
-        return Some(1);
-    }
-    let (decimal, binary): (u128, u128) = match first {
-        b'k' => (1_000, 1_024),
-        b'm' => (1_000_000, 1_048_576),
-        b'g' => (1_000_000_000, 1_073_741_824),
-        b't' => (1_000_000_000_000, 1_099_511_627_776),
-        b'p' => (1_000_000_000_000_000, 1_125_899_906_842_624),
-        b'e' => (1_000_000_000_000_000_000, 1_152_921_504_606_846_976),
-        _ => return None,
-    };
-    if len == 1 {
-        Some(binary)
-    } else if len == 2 && lower(unit[1]) == b'b' {
-        Some(decimal)
-    } else if len == 3 && lower(unit[1]) == b'i' && lower(unit[2]) == b'b' {
-        Some(binary)
+    if a == b'k' {
+        Some(1024)
+    } else if a == b'm' {
+        Some(1048576)
+    } else if a == b'g' {
+        Some(1073741824)
+    } else if a == b't' {
+        Some(1099511627776)
+    } else if a == b'p' {
+        Some(1125899906842624)
+    } else if a == b'e' {
+        Some(1152921504606846976)
     } else {
         None
     }
 }
 
+fn decimal_of(a: u8) -> Option<u128>
+    ensures { result ≡ twin.decimal_of a }
+{
+    if a == b'k' {
+        Some(1000)
+    } else if a == b'm' {
+        Some(1000000)
+    } else if a == b'g' {
+        Some(1000000000)
+    } else if a == b't' {
+        Some(1000000000000)
+    } else if a == b'p' {
+        Some(1000000000000000)
+    } else if a == b'e' {
+        Some(1000000000000000000)
+    } else {
+        None
+    }
+}
+
+fn unit_code(len: usize, a: u8, b: u8, c: u8) -> Option<u128>
+    ensures { result ≡ twin.coded len a b c }
+{
+    if len == 0 {
+        Some(1)
+    } else if len == 1 {
+        if a == b'b' {
+            Some(1)
+        } else {
+            binary_of(a)
+        }
+    } else if len == 2 {
+        if b == b'b' {
+            decimal_of(a)
+        } else {
+            None
+        }
+    } else if len == 3 && b == b'i' && c == b'b' {
+        binary_of(a)
+    } else {
+        None
+    }
+}
+
+fn multiplier(unit: &[u8]) -> Option<u128>
+    ensures { result ≡ twin.multiplier unit.now }
+{
+    unit_code(unit.len(), lower_at(unit, 0), lower_at(unit, 1), lower_at(unit, 2))
+}
+
 fn skip_spaces(b: &[u8], from: usize) -> usize
     requires { from ≤ length b.now }
-    ensures bounds { from ≤ result × result ≤ length b.now }
-    ensures skipped { drop result b.now ≡ twin.skip (drop from b.now) }
+    ensures rest { drop result b.now ≡ twin.skip (drop from b.now) }
+    ensures within { result ≤ length b.now }
 {
     let mut i = from;
     while i < b.len() && b[i] == b' ' {
@@ -125,13 +145,25 @@ fn skip_spaces(b: &[u8], from: usize) -> usize
     i
 }
 
-fn read_whole(b: &[u8], from: usize) -> Option<(u128, usize)>
+fn trim_end(b: &[u8], from: usize) -> usize
     requires { from ≤ length b.now }
-    ensures over { result ≡ None → 18446744073709551615 < value_after 0 (twin.digits (drop from b.now)) }
-    ensures read { (v j : ℕ) → result ≡ Some((v, j)) → v ≡ value_after 0 (twin.digits (drop from b.now)) × v ≤ 18446744073709551615 × j ≡ from + length (twin.digits (drop from b.now)) × j ≤ length b.now × drop j b.now ≡ twin.after (drop from b.now) }
+    ensures kept { take (result - from) (drop from b.now) ≡ twin.trim (drop from b.now) }
+    ensures low { from ≤ result }
+    ensures high { result ≤ length b.now }
+{
+    let mut end = b.len();
+    while end > from && b[end - 1] == b' ' {
+        end -= 1;
+    }
+    end
+}
+
+fn read_whole(b: &[u8], start: usize) -> Option<(u128, usize)>
+    requires { start ≤ length b.now }
+    ensures { result ≡ twin.whole_read start (twin.digits (drop start b.now)) }
 {
     let mut whole: u128 = 0;
-    let mut i = from;
+    let mut i = start;
     while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
         whole = whole * 10 + (b[i] - b'0') as u128;
         if whole > u64::MAX as u128 {
@@ -142,41 +174,27 @@ fn read_whole(b: &[u8], from: usize) -> Option<(u128, usize)>
     Some((whole, i))
 }
 
-fn read_fraction(b: &[u8], from: usize) -> (u128, u128, usize)
-    requires { from ≤ length b.now }
-    ensures frac { result.0 ≡ value_after 0 (twin.first 18 (twin.digits (drop from b.now))) }
-    ensures scale { result.1 ≡ 10 ^ length (twin.first 18 (twin.digits (drop from b.now))) }
-    ensures bounds { result.0 < result.1 × result.1 ≤ 1000000000000000000 }
-    ensures ended { result.2 ≡ from + length (twin.digits (drop from b.now)) × result.2 ≤ length b.now × drop result.2 b.now ≡ twin.after (drop from b.now) }
+fn read_fraction(b: &[u8], start: usize) -> (u128, u128, usize)
+    requires { start ≤ length b.now }
+    ensures { result ≡ twin.fraction_read start (twin.digits (drop start b.now)) }
 {
     let mut frac: u128 = 0;
     let mut scale: u128 = 1;
-    let mut i = from;
+    let mut places: u32 = 0;
+    let mut i = start;
     while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
-        if scale < 1_000_000_000_000_000_000 {
+        if places < 18 {
             frac = frac * 10 + (b[i] - b'0') as u128;
             scale *= 10;
+            places += 1;
         }
         i += 1;
     }
     (frac, scale, i)
 }
 
-fn trim_end(b: &[u8], from: usize) -> usize
-    requires { from ≤ length b.now }
-    ensures bounds { from ≤ result × result ≤ length b.now }
-    ensures trimmed { take (result - from) (drop from b.now) ≡ twin.trim (drop from b.now) }
-{
-    let mut end = b.len();
-    while end > from && b[end - 1] == b' ' {
-        end -= 1;
-    }
-    end
-}
-
-pub fn parse(input: &str) -> Result<u64, ParseError>
-    ensures accepts { (v : ℕ) → result ≡ Ok(v) → twin.parsed input.now ≡ Some(v) }
-    ensures complete { (v : ℕ) → twin.parsed input.now ≡ Some(v) → result ≡ Ok(v) }
+fn parse_size(input: &str) -> Result<u64, ParseError>
+    ensures value { elim result [ Ok n ↦ twin.parsed input.now ≡ Some n | Err _ ↦ twin.parsed input.now ≡ None ] }
 {
     let b = input.as_bytes();
     let start = skip_spaces(b, 0);
@@ -194,17 +212,17 @@ pub fn parse(input: &str) -> Result<u64, ParseError>
     let mut scale: u128 = 1;
     if i < b.len() && b[i] == b'.' {
         let fstart = i + 1;
-        let (digits, places, end) = read_fraction(b, fstart);
+        let (value, unit, end) = read_fraction(b, fstart);
         if end == fstart {
             return Err(ParseError::BadNumber);
         }
-        frac = digits;
-        scale = places;
+        frac = value;
+        scale = unit;
         i = end;
     }
-    let unit = skip_spaces(b, i);
-    let end = trim_end(b, unit);
-    let mult = match multiplier(&b[unit..end]) {
+    let unit_start = skip_spaces(b, i);
+    let end = trim_end(b, unit_start);
+    let mult = match multiplier(&b[unit_start..end]) {
         Some(m) => m,
         None => return Err(ParseError::BadUnit),
     };
@@ -213,6 +231,14 @@ pub fn parse(input: &str) -> Result<u64, ParseError>
         return Err(ParseError::Overflow);
     }
     Ok(total as u64)
+}
+
+pub fn parse(input: &str) -> Result<u64, ParseError>
+    ensures value { elim result [ Ok n ↦ twin.parsed input.now ≡ Some n | Err _ ↦ twin.parsed input.now ≡ None ] }
+    ensures binary { (n : ℕ) → input.now ≡ twin.binary n → n < 18446744073709551616 → n % (1024 ^ twin.binary_unit n) * 10 % (1024 ^ twin.binary_unit n) ≡ 0 → result ≡ Ok n }
+    ensures decimal { (n : ℕ) → input.now ≡ twin.decimal n → n < 18446744073709551616 → n % (1000 ^ twin.decimal_unit n) * 10 % (1000 ^ twin.decimal_unit n) ≡ 0 → result ≡ Ok n }
+{
+    parse_size(input)
 }
 
 #[cfg(test)]
