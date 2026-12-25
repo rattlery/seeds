@@ -3,7 +3,11 @@
 
 #![dialect(Rust)]
 
-fn digit(c: u8) -> Option<u32> {
+ghost { use Rattle.luhn.specs.Luhn as twin };
+
+fn digit(c: u8) -> Option<u32>
+    ensures value { result ≡ twin.value c }
+{
     if c >= b'0' && c <= b'9' {
         Some((c - b'0') as u32)
     } else {
@@ -11,7 +15,9 @@ fn digit(c: u8) -> Option<u32> {
     }
 }
 
-fn sum_from_right(b: &[u8], double_first: bool) -> Option<u32> {
+fn sum_from_right(b: &[u8], double_first: bool) -> Option<u32>
+    ensures value { result ≡ twin.luhn double_first b.now }
+{
     let mut sum: u32 = 0;
     let mut dbl = double_first;
     let mut i = b.len();
@@ -30,7 +36,11 @@ fn sum_from_right(b: &[u8], double_first: bool) -> Option<u32> {
     Some(sum)
 }
 
-pub fn check_digit(payload: &str) -> Option<u8> {
+pub fn check_digit(payload: &str) -> Option<u8>
+    ensures value { result ≡ twin.check payload.now }
+    ensures makes_valid { (d : _) → result ≡ twin.found d → twin.holds (twin.valid (twin.extended payload.now d)) }
+    ensures only_digit { (d other : _) → result ≡ twin.found d → twin.is_decimal other → twin.holds (twin.valid (twin.extended payload.now other)) → other ≡ d }
+{
     let b = payload.as_bytes();
     if b.is_empty() {
         return None;
@@ -39,14 +49,18 @@ pub fn check_digit(payload: &str) -> Option<u8> {
     Some(((10 - sum % 10) % 10) as u8)
 }
 
-pub fn append(payload: &str) -> Option<String> {
+pub fn append(payload: &str) -> Option<String>
+    ensures value { result ≡ twin.appended payload.now }
+{
     let d = check_digit(payload)?;
     let mut out = String::from(payload);
     out.push((b'0' + d) as char);
     Some(out)
 }
 
-pub fn is_valid(number: &str) -> bool {
+pub fn is_valid(number: &str) -> bool
+    ensures value { result ≡ twin.valid number.now }
+{
     let b = number.as_bytes();
     if b.len() < 2 {
         return false;
@@ -174,6 +188,7 @@ mod tests {
 
 pub fn double_digit(d: u8) -> u8
     requires { d ≤ 9 }
+    ensures value { result ≡ twin.weigh twin.doubling d }
     ensures { result ≤ 9 }
 {
     let x = d * 2;

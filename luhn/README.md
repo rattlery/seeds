@@ -17,13 +17,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
+Proved: `is_valid` is true exactly when the number has at least two characters, all digits, and its Luhn sum is divisible by ten. The digit from `check_digit` makes the payload valid and no other digit does, and `append` writes that digit after the payload. The code is memory safe.
 
-Tested, not proved:
-
-- `append` always yields a number that `is_valid` accepts, for a sweep of payloads.
-- Every single-digit change to a valid number is rejected.
-- Swapping two adjacent different digits is rejected, except `09` and `90`.
-- Known test numbers validate, and empty input, a lone digit and non-digits are rejected.
+Tested, not proved: known test numbers, and that changed or swapped digits in samples are rejected.
 
 Licence: Apache-2.0.

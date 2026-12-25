@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from native.List use drop, length
+from std.Path use ◌≡◌
+use Rattle.luhn.crate.given {𝓁} as given
+use Rattle.luhn.specs.Luhn as twin
+
+abbrev pub sum_from_right : given.sum_from_right-given
+sum_from_right = record {
+  loop-i = λ now.
+      (twin.found now.sum ≡ twin.luhn now.double_first (drop now.i now.b.now))
+      × (now.dbl ≡ twin.alternate now.double_first (length (drop now.i now.b.now)));
+}

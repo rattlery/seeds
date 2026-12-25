@@ -1,3 +1,97 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod LuhnLaws
+from Rattle.luhn.crate.needs use
+    sum_from_right-returns-in_err-d-goal, sum_from_right-loop-i-preserved-goal, check_digit-returns-clause-makes_valid-goal, check_digit-returns-clause-only_digit-goal
+use Rattle.luhn.crate.proofs.LuhnLaws as laws
+use Rattle.luhn.specs.Luhn as twin
+from Prim.Native.Nat use suc, ◌^◌, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use ltb, ltb-eq-true_iff
+from native.List use drop, drop_of_length-le, length
+from std.Option use none, some
+from std.List use [], ◌++◌, ◌∷◌
+from std.Bool use true, false, not
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use inl, inr
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub sum_from_right-returns-in_err-d {𝓁} : sum_from_right-returns-in_err-d-goal {𝓁}
+sum_from_right-returns-in_err-d known = let missing : twin.value known.element-b.value ≡ none =
+      sym known.digit-d.ensures.value ∙ known.in_err-d.is in
+    let here : twin.luhn known.args.double_first (drop known.i.result known.args.b.now) ≡ none =
+      ap (twin.luhn known.args.double_first) (drop_next known.args.b.now known.i.result known.element-b.is)
+      ∙ ap (λ it. twin.combine
+            (twin.luhn known.args.double_first (drop (known.i.result + 1) known.args.b.now)) it
+            (twin.alternate known.args.double_first (length (drop (known.i.result + 1) known.args.b.now))))
+          missing
+      ∙ laws.combine-none _ _ in
+    sym (laws.none-before known.args.double_first known.i.result known.args.b.now here)
+
+pub sum_from_right-loop-i-preserved {𝓁} : sum_from_right-loop-i-preserved-goal {𝓁}
+sum_from_right-loop-i-preserved known = let bytes = known.args.b.now in
+    let first = known.args.double_first in
+    let rest = drop (known.i.result + 1) bytes in
+    let digit = known.in_ok-d.field-0 in
+    let next : known.i.result + 1 ≡ known.loop-i.i = omega only (known.i.is, known.sub-i.passed) in
+    let found : twin.value known.element-b.value ≡ some digit =
+      sym known.digit-d.ensures.value ∙ known.in_ok-d.is in
+    let small : digit < 10 = laws.value-small known.element-b.value digit found in
+    let before : some known.loop-i.sum ≡ twin.luhn first rest =
+      known.loop-i.invariant.0 ∙ sym (ap (λ i. twin.luhn first (drop i bytes)) next) in
+    let flag : known.loop-i.dbl ≡ twin.alternate first (length rest) =
+      known.loop-i.invariant.1 ∙ sym (ap (λ i. twin.alternate first (length (drop i bytes))) next) in
+    let split = drop_next bytes known.i.result known.element-b.is in
+    let weighed : known.if-dbl.d ≡ twin.weigh known.loop-i.dbl digit =
+      elim known.if-dbl.branch [
+        | inl on ↦
+            let twice : known.if-dbl.d ≡ digit * 2 / 10 + digit * 2 % 10 =
+              elim on.if-d-gt9.branch [
+                | inl big ↦ omega only (on.d-is, big.d-is, big.d-2.is, big.if-d-gt9.is, on.d.is, small)
+                | inr little ↦ omega only (on.d-is, little.d-is, little.if-d-gt9.is, on.d.is, small)
+              ] in
+            twice ∙ sym (laws.doubled digit) ∙ sym (ap (λ it. twin.weigh it digit) on.if-dbl.is)
+        | inr off ↦ off.d-is ∙ sym (ap (λ it. twin.weigh it digit) off.if-dbl.is)
+      ] in
+    let summed : some known.sum.result ≡ twin.luhn first (drop known.i.result bytes) =
+      ap (λ it. some it) (known.sum.is ∙ ap (λ it. known.loop-i.sum + it) weighed)
+      ∙ ap (λ sum. twin.combine sum (some digit) known.loop-i.dbl) before
+      ∙ ap (λ it. twin.combine (twin.luhn first rest) (some digit) it) flag
+      ∙ sym (ap (λ it. twin.combine (twin.luhn first rest) it (twin.alternate first (length rest))) found)
+      ∙ sym (ap (twin.luhn first) split) in
+    let turned : not known.loop-i.dbl ≡ twin.alternate first (length (drop known.i.result bytes)) =
+      laws.not-flip known.loop-i.dbl
+      ∙ ap twin.flip flag
+      ∙ sym (ap (λ it. twin.alternate first (length it)) split) in
+    (summed, turned)
+
+pub check_digit-returns-clause-makes_valid {𝓁} : check_digit-returns-clause-makes_valid-goal {𝓁}
+check_digit-returns-clause-makes_valid known = λ d is.
+    let bytes = known.args.payload.now in
+    let sum = known.in_ok-sum.field-0 in
+    let view : known.as_bytes-b.result.now ≡ bytes = known.as_bytes-b.ensures.same in
+    let summed : twin.luhn true bytes ≡ some sum =
+      sym (ap (twin.luhn true) view) ∙ sym known.sum_from_right-sum.ensures.value ∙ known.in_ok-sum.is in
+    let filled : 0 < length bytes =
+      grind only (view, known.is_empty.ensures.value, known.if-is_empty.is) in
+    let same : ((10 - sum % 10) % 10) % 2 ^ 8 ≡ d = ap laws.or-zero is in
+    let small : d < 10 = omega only (same) in
+    let zeroed : (sum + d) % 10 ≡ 0 = omega only (same) in
+    laws.valid-extended bytes sum d summed small filled
+    ∙ ap (λ it. ltb it 1) zeroed
+
+pub check_digit-returns-clause-only_digit {𝓁} : check_digit-returns-clause-only_digit-goal {𝓁}
+check_digit-returns-clause-only_digit known = λ d other is decimal holds.
+    let bytes = known.args.payload.now in
+    let sum = known.in_ok-sum.field-0 in
+    let view : known.as_bytes-b.result.now ≡ bytes = known.as_bytes-b.ensures.same in
+    let summed : twin.luhn true bytes ≡ some sum =
+      sym (ap (twin.luhn true) view) ∙ sym known.sum_from_right-sum.ensures.value ∙ known.in_ok-sum.is in
+    let filled : 0 < length bytes =
+      grind only (view, known.is_empty.ensures.value, known.if-is_empty.is) in
+    let same : ((10 - sum % 10) % 10) % 2 ^ 8 ≡ d = ap laws.or-zero is in
+    let small : other < 10 = decimal in
+    let under : (sum + other) % 10 < 1 =
+      (ltb-eq-true_iff ((sum + other) % 10) 1).0
+        (sym (laws.valid-extended bytes sum other summed small filled) ∙ holds) in
+    omega only (same, under, small)

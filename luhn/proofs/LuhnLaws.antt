@@ -1,0 +1,115 @@
+from Prim.Native.Nat use ℕ, suc, zero, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use ltb, ltb-eq-true_iff
+from native.List use drop, length
+from std.Bool use Bool, true, false, not
+from std.Option use Option, none, some
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.luhn.specs.Luhn as twin
+
+abbrev pub or-zero : Option ℕ → ℕ
+or-zero none = 0
+or-zero (some any) = any
+
+abbrev pub plus : Option ℕ → Option ℕ → Option ℕ
+plus none digit = none
+plus (some sum) none = none
+plus (some sum) (some digit) = some (sum + digit)
+
+pub not-flip : (flag : Bool) → not flag ≡ twin.flip flag
+not-flip true = refl
+not-flip false = refl
+
+pub combine-none : (sum : Option ℕ) (doubled : Bool) → twin.combine sum none doubled ≡ none
+combine-none none doubled = refl
+combine-none (some sum) doubled = refl
+
+combine-plus : (sum last digit : Option ℕ) (doubled : Bool)
+    → twin.combine (plus sum last) digit doubled ≡ plus (twin.combine sum digit doubled) last
+combine-plus none last digit doubled = refl
+combine-plus (some sum) none digit doubled =
+    sym (none-last (twin.combine (some sum) digit doubled))
+  where
+    none-last : (any : Option ℕ) → plus any none ≡ none
+    none-last none = refl
+    none-last (some any) = refl
+combine-plus (some sum) (some last) none doubled = refl
+combine-plus (some sum) (some last) (some digit) doubled =
+    let same : sum + last + twin.weigh doubled digit ≡ sum + twin.weigh doubled digit + last = omega in
+    ap (λ it. some it) same
+
+alternate-next : (first : Bool) (n : ℕ)
+    → twin.alternate first (suc n) ≡ twin.alternate (twin.flip first) n
+alternate-next true zero = refl
+alternate-next false zero = refl
+alternate-next first (suc n) = ap twin.flip (alternate-next first n)
+
+pub length-snoc : (list : List ℕ) (last : ℕ) → length (list ++ [ last ]) ≡ suc (length list)
+length-snoc [] last = refl
+length-snoc (item ∷ rest) last = ap suc (length-snoc rest last)
+
+luhn-snoc : (payload : List ℕ) (last : ℕ)
+    → twin.luhn false (payload ++ [ last ]) ≡ plus (twin.luhn true payload) (twin.value last)
+luhn-snoc [] last = start (twin.value last)
+  where
+    start : (digit : Option ℕ) → twin.combine (some 0) digit false ≡ plus (some 0) digit
+    start none = refl
+    start (some digit) = refl
+luhn-snoc (octet ∷ rest) last =
+    let doubled : twin.alternate false (length (rest ++ [ last ])) ≡ twin.alternate true (length rest) =
+      ap (twin.alternate false) (length-snoc rest last) ∙ alternate-next false (length rest) in
+    ap (λ it. twin.combine (twin.luhn false (rest ++ [ last ])) (twin.value octet) it) doubled
+    ∙ ap (λ it. twin.combine it (twin.value octet) (twin.alternate true (length rest)))
+        (luhn-snoc rest last)
+    ∙ combine-plus (twin.luhn true rest) (twin.value last) (twin.value octet)
+        (twin.alternate true (length rest))
+
+pub none-before : (first : Bool) (n : ℕ) (list : List ℕ)
+    → twin.luhn first (drop n list) ≡ none → twin.luhn first list ≡ none
+none-before first zero list is = is
+none-before first (suc n) [] is = is
+none-before first (suc n) (octet ∷ rest) is =
+    ap (λ it. twin.combine it (twin.value octet) (twin.alternate first (length rest)))
+      (none-before first n rest is)
+
+pub value-small : (octet digit : ℕ) → twin.value octet ≡ some digit → digit < 10
+value-small octet digit is = cases (ltb 47 octet) (ltb octet 58) refl refl is
+  where
+    cases : (above below : Bool) → ltb 47 octet ≡ above → ltb octet 58 ≡ below
+        → twin.digit_when above below (octet - 48) ≡ some digit → digit < 10
+    cases true true high low found =
+        let small : octet < 58 = (ltb-eq-true_iff octet 58).0 low in
+        let same : octet - 48 ≡ digit = ap or-zero found in
+        omega only (small, same)
+    cases true false high low found = grind
+    cases false below high low found = grind
+
+value-digit : (digit : ℕ) → digit < 10 → twin.value (48 + digit) ≡ some digit
+value-digit zero small = refl
+value-digit (suc zero) small = refl
+value-digit (suc (suc zero)) small = refl
+value-digit (suc (suc (suc zero))) small = refl
+value-digit (suc (suc (suc (suc zero)))) small = refl
+value-digit (suc (suc (suc (suc (suc zero))))) small = refl
+value-digit (suc (suc (suc (suc (suc (suc zero)))))) small = refl
+value-digit (suc (suc (suc (suc (suc (suc (suc zero))))))) small = refl
+value-digit (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))) small = refl
+value-digit (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))) small = refl
+value-digit (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc digit)))))))))) small = absurd omega
+
+pub doubled : (digit : ℕ) → twin.weigh true digit ≡ digit * 2 / 10 + digit * 2 % 10
+doubled digit = refl
+
+pub valid-extended : (payload : List ℕ) (sum digit : ℕ) → twin.luhn true payload ≡ some sum
+    → digit < 10 → 0 < length payload
+    → twin.valid (twin.extended payload digit) ≡ ltb ((sum + digit) % 10) 1
+valid-extended payload sum digit is small filled =
+    let long : ltb 1 (length (payload ++ [ 48 + digit ])) ≡ true =
+      (ltb-eq-true_iff 1 (length (payload ++ [ 48 + digit ]))).1
+        (omega only (filled, length-snoc payload (48 + digit))) in
+    let summed : twin.luhn false (payload ++ [ 48 + digit ]) ≡ some (sum + digit) =
+      luhn-snoc payload (48 + digit)
+      ∙ ap (λ it. plus it (twin.value (48 + digit))) is
+      ∙ ap (plus (some sum)) (value-digit digit small) in
+    ap (λ it. twin.long_enough it (twin.luhn false (payload ++ [ 48 + digit ]))) long
+    ∙ ap twin.tens summed
