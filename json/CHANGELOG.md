@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that `parse` accepts only JSON text as RFC 8259 writes it, nested at most 128 deep.
 - The README shows the full package name, `github.com/rattlery/json`.
 
 ## 0.3.1

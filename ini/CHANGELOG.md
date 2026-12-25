@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves which value `get` returns, how names and values are trimmed, and which lines `parse` refuses.
 - The README shows the full package name, `github.com/rattlery/ini`.
 
 ## 0.1.2

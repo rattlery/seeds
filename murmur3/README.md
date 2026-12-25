@@ -18,8 +18,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Proved: for every input and seed, `murmur3_32` returns MurmurHash3 x86 32-bit as published: the four-byte little-endian blocks, the tail, the length and the final mix.
-`tail_len` and `body_len` are proved to return how many bytes are left over and how many are in whole blocks.
+It also proves that, for every input and seed, `murmur3_32` returns MurmurHash3 x86 32-bit as published: the four-byte little-endian blocks, the tail, the length and the final mix. It proves too that `tail_len` and `body_len` return how many bytes are left over and how many are in whole blocks.
 
 Tested, not proved:
 

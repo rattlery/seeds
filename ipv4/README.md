@@ -21,7 +21,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Proved: `parse` accepts an address exactly when it is the dotted decimal text `format` writes (four numbers up to 255, no leading zeros) and returns that address, `to_u32` and `from_u32` convert between octets and the 32-bit number, and `cidr_contains` is true exactly when both addresses have the same leading bits.
+It also proves that `parse` accepts an address exactly when it is the dotted decimal text `format` writes (four numbers up to 255, no leading zeros) and returns that address, `to_u32` and `from_u32` convert between octets and the 32-bit number, and `cidr_contains` is true exactly when both addresses have the same leading bits.
 
 Tested, not proved:
 

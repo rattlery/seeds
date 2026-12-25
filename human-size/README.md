@@ -23,7 +23,7 @@ fn main() {
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
 It also proves that `format_binary` and `format_decimal` write the largest unit that keeps the number at least 1, with one decimal cut off and left out when zero, and that `parse` of that text returns the value whenever no digit was cut off.
-`parse` returns `Ok` only for spaces, digits, an optional point with more digits (18 count), an optional unit in any case and spaces, with exactly the value they give, and an error for every other input, overflow included.
+`parse` returns `Ok` only for spaces, digits, an optional point with more digits (of which 18 count), an optional unit in any case and spaces, with exactly the value they give, and an error for every other input, overflow included.
 
 Tested, not proved:
 

@@ -2,7 +2,9 @@
 
 A sorted map on a sorted vector with binary search.
 
-    rtly add github.com/rattlery/sorted-map
+```
+rtly add github.com/rattlery/sorted-map
+```
 
 ```rust
 use sorted_map::SortedMap;
@@ -20,7 +22,7 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
 It also proves, for every key type and whatever its comparison answers:
 

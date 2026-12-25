@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that the buffer behaves like a plain sequence of at most `capacity` items, oldest first.
 - The README shows the full package name, `github.com/rattlery/ring-buffer`.
 
 ## 0.3.1

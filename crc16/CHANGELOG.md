@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that all four variants give the CRC of bit by bit division for every input.
 - The README shows the full package name, `github.com/rattlery/crc16`.
 
 ## 0.1.2

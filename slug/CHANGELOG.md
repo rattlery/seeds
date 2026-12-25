@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves what each function returns, that slugifying a slug changes nothing and that `slugify_max` keeps the limit.
 - The README shows the full package name, `github.com/rattlery/slug`.
 
 ## 0.1.2

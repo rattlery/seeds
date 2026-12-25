@@ -2,6 +2,7 @@
 
 ## 0.4.2
 
+- Proves that exactly the well-formed text of RFC 3629 is accepted and that decoding undoes encoding.
 - The README shows the full package name, `github.com/rattlery/utf8`.
 
 ## 0.4.1

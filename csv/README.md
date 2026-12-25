@@ -25,7 +25,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Proved, for every input on which they return:
+It also proves, for every input on which they return:
 
 - `write` gives exactly the RFC 4180 text of the rows, quoting a field only where needed.
 - `parse` gives the rows and fields of RFC 4180. Records end with LF or CRLF, the last one may have no line end and a trailing comma gives a final empty field.

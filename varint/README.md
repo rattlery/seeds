@@ -24,7 +24,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-The build also proves that `encode_u64` writes the shortest LEB128 form of a number, in at most ten bytes, that `decode_u64` returns that number and its length even with bytes following, that the decoders refuse cut-off, over-long and too large input, and that `i64` values round-trip through zigzag the same way. The definitions behind these claims are in `specs/Varint.antt`.
+It also proves that `encode_u64` writes the shortest LEB128 form of a number, in at most ten bytes, that `decode_u64` returns that number and its length even with bytes following, that the decoders refuse cut-off, over-long and too large input, and that `i64` values round-trip through zigzag the same way. The definitions behind these claims are in `specs/Varint.antt`.
 
 Tested, not proved:
 

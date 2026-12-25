@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that all four hashes match the published FNV definition, fed in one go or in pieces.
 - The README shows the full package name, `github.com/rattlery/fnv`.
 
 ## 0.1.2

@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that the hash is MurmurHash3 x86 32-bit for every input and seed.
 - The README shows the full package name, `github.com/rattlery/murmur3`.
 
 ## 0.1.2

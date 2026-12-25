@@ -2,7 +2,9 @@
 
 A fixed-capacity ring buffer. Pushing into a full buffer evicts the oldest item.
 
-Install: `rtly add github.com/rattlery/ring-buffer`
+```
+rtly add github.com/rattlery/ring-buffer
+```
 
 ```rust
 use ring_buffer::RingBuffer;
@@ -20,8 +22,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves that the buffer acts as a plain sequence of at most `capacity` items, oldest first: `push` adds at the end and, when full, returns and drops the oldest, `pop_front` takes the oldest, `get`, `front`, `back` and `iter` read by position, `len` counts the items and `clear` empties it.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+It also proves that the buffer acts as a plain sequence of at most `capacity` items, oldest first: `push` adds at the end and, when full, returns and drops the oldest, `pop_front` takes the oldest, `get`, `front`, `back` and `iter` read by position, `len` counts the items and `clear` empties it.
 
 Licence: Apache-2.0.

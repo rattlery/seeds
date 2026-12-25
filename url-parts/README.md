@@ -34,7 +34,6 @@ It also proves what the functions return:
 - A port is at most 65535 and its digits in the input are the number's own, with no leading zeros.
 - `format` writes the parts in that order, so `format` of what `parse` returns is the input.
 - `query_pairs` splits on every `&`, skips empty pieces and splits each piece at its first `=`.
-
 - `parse` returns `Err` only when the input cannot be written that way, so it accepts every URL of that shape. The shape is written down in `specs/Url.antt`.
 
 Tested, not proved: which error `parse` returns.

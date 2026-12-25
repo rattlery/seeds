@@ -18,7 +18,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-The Rattle build proves that `sha1` returns the FIPS 180-4 digest (for every input under 2^61 bytes, the lengths the standard covers), that `new`, any number of `update` calls and `finalize` give that digest of all the bytes fed, however they are cut, and that `to_hex` is the lower-case hex text. The specification in `specs/` is written from the standard.
+It also proves that `sha1` returns the FIPS 180-4 digest (for every input under 2^61 bytes, the lengths the standard covers), that `new`, any number of `update` calls and `finalize` give that digest of all the bytes fed, however they are cut, and that `to_hex` is the lower-case hex text. The specification in `specs/` is written from the standard.
 
 Tested, not proved:
 

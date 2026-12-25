@@ -2,9 +2,9 @@
 
 ASCII case conversion, classification, trimming and case-insensitive comparison over bytes and strings.
 
-Install:
-
-`rtly add github.com/rattlery/ascii`
+```
+rtly add github.com/rattlery/ascii
+```
 
 ```rust
 use ascii::{eq_ignore_case_str, to_lower_str, trim_str};
@@ -18,8 +18,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and fixes what every public function returns: each class is true exactly for its ASCII bytes, case conversion changes only the letters and doing it twice is the same as once, trimming cuts only ASCII whitespace from the ends, and comparison ignores only ASCII case.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-## Licence
+It also proves what every public function returns: each class is true exactly for its ASCII bytes, case conversion changes only the letters and doing it twice is the same as once, trimming cuts only ASCII whitespace from the ends, and comparison ignores only ASCII case.
 
-Apache-2.0.
+Licence: Apache-2.0.

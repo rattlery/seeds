@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that the distance for text and bytes follows the definition of edit distance, and is symmetric.
 - The README shows the full package name, `github.com/rattlery/levenshtein`.
 
 ## 0.1.2

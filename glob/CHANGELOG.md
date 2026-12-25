@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that whenever `matches` returns, its answer follows the pattern language.
 - The README shows the full package name, `github.com/rattlery/glob`.
 
 ## 0.1.2

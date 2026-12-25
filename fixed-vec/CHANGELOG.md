@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every operation behaves like a plain sequence with a capacity, and that a refused item is handed back.
 - The README shows the full package name, `github.com/rattlery/fixed-vec`.
 
 ## 0.1.2

@@ -17,7 +17,7 @@ let version = id.version();
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
 It also proves that `parse` accepts exactly the 8-4-4-4-12 hex form in either case and reads back every value `to_string` prints in lower case. `version`, `variant`, `v4`, `v7` and `timestamp_ms` follow the bit layout of RFC 9562.
 

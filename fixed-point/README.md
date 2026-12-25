@@ -24,6 +24,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves what every public function returns, for all inputs: add, subtract, multiply, divide and the constructors give the exact value, with multiply rounding to the nearest step (ties up), and divide and `from_ratio` toward zero, or `None` exactly on overflow or division by zero. `floor`, `ceil` and `round` (ties up) are the right integers for the number `raw / 2^16`.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
+
+It also proves what every public function returns, for all inputs: add, subtract, multiply, divide and the constructors give the exact value, with multiply rounding to the nearest step (ties up), and divide and `from_ratio` toward zero, or `None` exactly on overflow or division by zero. `floor`, `ceil` and `round` (ties up) are the right integers for the number `raw / 2^16`.
 
 Licence: Apache-2.0.

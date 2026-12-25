@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that `push` and `pop` add and remove exactly one item, and that `into_sorted_vec` returns every item once.
 - The README shows the full package name, `github.com/rattlery/binary-heap`.
 
 ## 0.1.2

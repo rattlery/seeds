@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that `parse` accepts exactly the text `format` writes, and that `cidr_contains` compares the leading bits.
 - The contract of `join_octets` now states the exact number it returns. Before, it held for any `u32`.
 - The README shows the full package name, `github.com/rattlery/ipv4`.
 

@@ -1,11 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- The build proves that decoding the output of `encode_lower` or `encode_upper` gives back the input, and that `decode` refuses odd lengths and non-hex characters.
-
 ## 0.3.2
 
+- Proves that decoding gives back exactly the bytes that were encoded, and that `decode` refuses odd lengths and non-hex characters.
 - The README shows the full package name, `github.com/rattlery/hex`.
 
 ## 0.3.1

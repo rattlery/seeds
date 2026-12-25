@@ -1,11 +1,9 @@
 # Changelog
 
-## Unreleased
-
-- The build proves that `encode` and `encode_nopad` write the RFC 4648 text at its stated length, that decoding it returns the input, and that `decode` and `decode_nopad` accept a text only if the matching encoder writes it.
-
 ## 0.1.3
 
+- Proves that the encoders write exactly the RFC 4648 text and that decoding it gives back the bytes.
+- Proves that the decoders accept only what the matching encoder writes.
 - The README shows the full package name, `github.com/rattlery/base32`.
 
 ## 0.1.2

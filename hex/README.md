@@ -21,12 +21,12 @@ match decode(&text) {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-The build also proves that `decode` returns exactly the bytes given to `encode_lower` or `encode_upper`, that the text is twice as long as the input, and that `decode` refuses odd lengths and non-hex characters. The definitions behind these claims are in `specs/Hex.antt`.
+It also proves that `decode` returns exactly the bytes given to `encode_lower` or `encode_upper`, that the text is twice as long as the input, and that `decode` refuses odd lengths and non-hex characters. The definitions behind these claims are in `specs/Hex.antt`.
 
 Tested, not proved:
 
-- output matches the RFC 4648 base16 test vectors
-- lower and upper output differ only in letter case
-- which of the two errors `decode` returns
+- Output matches the RFC 4648 base16 test vectors.
+- Lower and upper output differ only in letter case.
+- Which of the two errors `decode` returns.
 
 Licence: Apache-2.0.

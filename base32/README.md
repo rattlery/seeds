@@ -23,11 +23,11 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-The build also proves that `encode` and `encode_nopad` write exactly the RFC 4648 text, at its stated length, and that `decode` and `decode_nopad` return the encoded bytes and accept nothing the matching encoder could not have written. The definitions behind these claims are in `specs/Base32.antt`.
+It also proves that `encode` and `encode_nopad` write exactly the RFC 4648 text, at its stated length, and that `decode` and `decode_nopad` return the encoded bytes and accept nothing the matching encoder could not have written. The definitions behind these claims are in `specs/Base32.antt`.
 
 Tested, not proved:
 
-- output matches the RFC 4648 base32 test vectors
-- which error a refused text gets
+- Output matches the RFC 4648 base32 test vectors.
+- Which error a refused text gets.
 
 Licence: Apache-2.0.

@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that `parse` accepts every URL of the documented shape and that `format` gives back the input.
 - The README shows the full package name, `github.com/rattlery/url-parts`.
 
 ## 0.1.2

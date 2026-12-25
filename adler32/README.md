@@ -20,8 +20,13 @@ fn main() {
 
 ## What is checked
 
-Proved: every checksum is the Adler-32 of RFC 1950, the two sums modulo 65521, for every input. Feeding the bytes to `Adler32` in pieces gives the same result as `checksum` in one go. The code is memory safe.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved: the known vectors, and that a changed byte in a sample changes the checksum.
+It also proves that every checksum is the Adler-32 of RFC 1950, the two sums modulo 65521, for every input, and that feeding the bytes to `Adler32` in pieces gives the same result as `checksum` in one go.
+
+Tested, not proved:
+
+- Output matches the known vectors.
+- A changed byte in a sample changes the checksum.
 
 Licence: Apache-2.0.

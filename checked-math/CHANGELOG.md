@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns the exact value, or `None` when there is none, in all three widths.
 - The README shows the full package name, `github.com/rattlery/checked-math`.
 
 ## 0.3.1
