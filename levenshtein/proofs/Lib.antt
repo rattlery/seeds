@@ -7,6 +7,12 @@ from Rattle.levenshtein.crate.needs use
     widen-loop-i-preserved-goal, widen-returns-goal,
     distance_codes-loop-j-2-init-goal, distance_codes-loop-j-2-preserved-goal,
     distance_codes-returns-goal,
+    distance_codes-check_bound-3-allowed-goal, distance_codes-add-del-allowed-goal,
+    distance_codes-check_bound-4-allowed-goal, distance_codes-add-ins-allowed-goal,
+    distance_codes-add-sub-allowed-goal, distance_codes-check_bound-6-allowed-goal,
+    distance_slices-loop-j-preserved-goal, distance_slices-add-del-allowed-goal,
+    distance_slices-add-ins-allowed-goal, distance_slices-add-sub-allowed-goal,
+    distance_slices-loop-j-2-preserved-goal,
     codes_of-loop-c-preserved-goal, codes_of-returns-goal,
     distance-returns-clause-mirrored-goal,
     distance-returns-clause-zero-goal,
@@ -24,6 +30,7 @@ from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌
 from Rattle.core.specs.Text.Characters use characters_of
 from native.List use drop, length, length-drop
 from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -223,3 +230,191 @@ distance_bytes-returns-clause-upper known =
           ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
           ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
     subst (λ n. n ≤ twin.longer x y) (sym value) (laws.at-most x y)
+
+pub distance_slices-loop-j-preserved {𝓁} : distance_slices-loop-j-preserved-goal {𝓁}
+distance_slices-loop-j-preserved generics known =
+    (omega only (known.loop-j-test.is, known.len-4.ensures.value, known.j.is),
+     ap length known.push.ensures.value
+       ∙ laws.length-snoc known.loop-j.prev known.loop-j.j
+       ∙ ap suc known.loop-j.invariant.1
+       ∙ (omega only known.j.is),
+     subst (rows.Bounded 0 0) (sym known.push.ensures.value)
+       (laws.bounded-snoc 0 0 known.loop-j.prev known.loop-j.j known.loop-j.invariant.2
+         (inr (omega only known.loop-j.invariant.1))))
+
+pub distance_slices-add-del-allowed {𝓁} : distance_slices-add-del-allowed-goal {𝓁}
+distance_slices-add-del-allowed generics known =
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    λ over.
+    let found = laws.bounded-get (i - 1) 0 known.deref.result.now j known.element-value.value
+      (subst (rows.Bounded (i - 1) 0) (sym known.deref.ensures.value) known.loop-j-2.invariant.6)
+      known.element-value.is in
+    elim found [
+      | inl low ↦ absurd (omega only (over, low, known.loop-j-2.invariant.0, known.loop-i-test.is, known.len-5.ensures.value, known.len-3.ensures.value, known.len-3.range, known.if-len-eq18446744073709551615.is, known.wide_words.address_space))
+      | inr near ↦ absurd (omega only (over, near, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
+    ]
+
+pub distance_slices-add-ins-allowed {𝓁} : distance_slices-add-ins-allowed-goal {𝓁}
+distance_slices-add-ins-allowed generics known =
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    λ over.
+    let found = laws.bounded-get i 0 known.deref-2.result.now (j - 1) known.element-value-2.value
+      (subst (rows.Bounded i 0) (sym known.deref-2.ensures.value) known.loop-j-2.invariant.7)
+      known.element-value-2.is in
+    elim found [
+      | inl low ↦ absurd (omega only (over, low, known.loop-i-test.is, known.len-5.ensures.value, known.len-3.ensures.value, known.len-3.range, known.if-len-eq18446744073709551615.is, known.wide_words.address_space))
+      | inr near ↦ absurd (omega only (over, near, known.loop-j-2.invariant.2, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
+    ]
+
+pub distance_slices-add-sub-allowed {𝓁} : distance_slices-add-sub-allowed-goal {𝓁}
+distance_slices-add-sub-allowed generics known =
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    λ over.
+    let cost-small : known.if-eq.cost ≤ 1 =
+      elim known.if-eq.branch [
+        | inl way ↦ omega only way.cost-is
+        | inr way ↦ omega only way.cost-is
+      ] in
+    let found = laws.bounded-get (i - 1) 0 known.deref-3.result.now (j - 1) known.element-value-3.value
+      (subst (rows.Bounded (i - 1) 0) (sym known.deref-3.ensures.value) known.loop-j-2.invariant.6)
+      known.element-value-3.is in
+    elim found [
+      | inl low ↦ absurd (omega only (over, low, cost-small, known.loop-j-2.invariant.0, known.loop-i-test.is, known.len-5.ensures.value, known.len-3.ensures.value, known.len-3.range, known.if-len-eq18446744073709551615.is, known.wide_words.address_space))
+      | inr near ↦ absurd (omega only (over, near, cost-small, known.loop-j-2.invariant.2, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
+    ]
+
+pub distance_slices-loop-j-2-preserved {𝓁} : distance_slices-loop-j-2-preserved-goal {𝓁}
+distance_slices-loop-j-2-preserved generics known =
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    let cost-small : known.if-eq.cost ≤ 1 =
+      elim known.if-eq.branch [
+        | inl way ↦ omega only way.cost-is
+        | inr way ↦ omega only way.cost-is
+      ] in
+    let found = laws.bounded-get (i - 1) 0 known.deref-3.result.now (j - 1) known.element-value-3.value
+      (subst (rows.Bounded (i - 1) 0) (sym known.deref-3.ensures.value) known.loop-j-2.invariant.6)
+      known.element-value-3.is in
+    let first : known.if-ins-best.best ≤ known.del.result =
+      elim known.if-ins-best.branch [
+        | inl way ↦ omega only (way.if-ins-best.is, way.best-is)
+        | inr way ↦ omega only way.best-is
+      ] in
+    let second : known.if-sub-best.best ≤ known.sub-5.result =
+      elim known.if-sub-best.branch [
+        | inl way ↦ omega only way.best-is
+        | inr way ↦ omega only (way.if-sub-best.is, way.best-is)
+      ] in
+    let new : (known.if-sub-best.best ≤ i) ⊎ (known.if-sub-best.best ≤ 0 + length known.loop-j-2.cur) =
+      elim found [
+        | inl low ↦ inl (omega only (low, second, cost-small, known.sub-5.is, known.loop-j-2.invariant.0))
+        | inr near ↦ inr (omega only (near, second, cost-small, known.sub-5.is, known.loop-j-2.invariant.2, known.loop-j-2.invariant.5))
+      ] in
+    (known.loop-j-2.invariant.0, known.loop-j-2.invariant.1, omega only known.j.is,
+     omega only (known.loop-j-2-test.is, known.len-6.ensures.value, known.j.is),
+     known.loop-j-2.invariant.4,
+     ap length known.push-3.ensures.value
+       ∙ laws.length-snoc known.loop-j-2.cur known.if-sub-best.best
+       ∙ ap suc known.loop-j-2.invariant.5
+       ∙ (omega only known.j.is),
+     known.loop-j-2.invariant.6,
+     subst (rows.Bounded i 0) (sym known.push-3.ensures.value)
+       (laws.bounded-snoc i 0 known.loop-j-2.cur known.if-sub-best.best known.loop-j-2.invariant.7 new))
+
+pub distance_codes-check_bound-3-allowed {𝓁} : distance_codes-check_bound-3-allowed-goal {𝓁}
+distance_codes-check_bound-3-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    let xs = drop (length a - (i - 1)) a in
+    let j-within : j ≤ length b = omega only (known.loop-j-2-test.is, known.len-5.ensures.value) in
+    let size : length known.deref.result.now ≡ length b + 1 =
+      ap length (known.deref.ensures.value ∙ known.loop-j-2.invariant.4) ∙ laws.length-row xs b (length b + 1) in
+    λ over. absurd (omega only (over, size, j-within))
+
+pub distance_codes-check_bound-4-allowed {𝓁} : distance_codes-check_bound-4-allowed-goal {𝓁}
+distance_codes-check_bound-4-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let j = known.loop-j-2.j in
+    let left = drop (length a - known.loop-i.i) a in
+    let size : length known.deref-2.result.now ≡ j =
+      ap length (known.deref-2.ensures.value ∙ known.loop-j-2.invariant.5) ∙ laws.length-row left b j in
+    λ over. absurd (omega only (over, size, known.loop-j-2.invariant.2))
+
+pub distance_codes-check_bound-6-allowed {𝓁} : distance_codes-check_bound-6-allowed-goal {𝓁}
+distance_codes-check_bound-6-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let xs = drop (length a - (known.loop-i.i - 1)) a in
+    let size : length known.deref-4.result.now ≡ length b + 1 =
+      ap length (known.deref-4.ensures.value ∙ known.loop-i.invariant.2) ∙ laws.length-row xs b (length b + 1) in
+    λ over. absurd (omega only (over, size, known.len-8.ensures.value))
+
+pub distance_codes-add-del-allowed {𝓁} : distance_codes-add-del-allowed-goal {𝓁}
+distance_codes-add-del-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    let xs = drop (length a - (i - 1)) a in
+    let j-within : j ≤ length b = omega only (known.loop-j-2-test.is, known.len-5.ensures.value) in
+    let i-within : i ≤ length a = known.loop-j-2.invariant.1 in
+    let one-i : 1 ≤ i = known.loop-j-2.invariant.0 in
+    let right = drop (length b - j) b in
+    let is-p = laws.row-at xs b known.deref.result.now (length b + 1) j known.element-value.value
+      (known.deref.ensures.value ∙ known.loop-j-2.invariant.4) (omega only j-within) known.element-value.is in
+    let p-xs = length-drop (length a - (i - 1)) a in
+    let p-ys = length-drop (length b - j) b in
+    λ over. elim (laws.one-side xs right) [
+      | inl low ↦ absurd (omega only (over, low, is-p, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+      | inr near ↦ absurd (omega only (over, near, is-p, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+    ]
+
+pub distance_codes-add-ins-allowed {𝓁} : distance_codes-add-ins-allowed-goal {𝓁}
+distance_codes-add-ins-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    let xs = drop (length a - (i - 1)) a in
+    let j-within : j ≤ length b = omega only (known.loop-j-2-test.is, known.len-5.ensures.value) in
+    let i-within : i ≤ length a = known.loop-j-2.invariant.1 in
+    let one-i : 1 ≤ i = known.loop-j-2.invariant.0 in
+    let left = drop (length a - i) a in
+    let is-q = laws.row-at left b known.deref-2.result.now j (j - 1) known.element-value-2.value
+      (known.deref-2.ensures.value ∙ known.loop-j-2.invariant.5) (omega only known.loop-j-2.invariant.2) known.element-value-2.is in
+    let p-xs = length-drop (length a - i) a in
+    let p-ys = length-drop (length b - (j - 1)) b in
+    λ over. elim (laws.one-side left (drop (length b - (j - 1)) b)) [
+      | inl low ↦ absurd (omega only (over, low, is-q, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+      | inr near ↦ absurd (omega only (over, near, is-q, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+    ]
+
+pub distance_codes-add-sub-allowed {𝓁} : distance_codes-add-sub-allowed-goal {𝓁}
+distance_codes-add-sub-allowed known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let j = known.loop-j-2.j in
+    let xs = drop (length a - (i - 1)) a in
+    let j-within : j ≤ length b = omega only (known.loop-j-2-test.is, known.len-5.ensures.value) in
+    let i-within : i ≤ length a = known.loop-j-2.invariant.1 in
+    let one-i : 1 ≤ i = known.loop-j-2.invariant.0 in
+    let is-r = laws.row-at xs b known.deref-3.result.now (length b + 1) (j - 1) known.element-value-3.value
+      (known.deref-3.ensures.value ∙ known.loop-j-2.invariant.4) (omega only (known.loop-j-2.invariant.2, j-within)) known.element-value-3.is in
+    let cost-small : known.if-a-b.cost ≤ 1 =
+      elim known.if-a-b.branch [
+        | inl way ↦ omega only way.cost-is
+        | inr way ↦ omega only way.cost-is
+      ] in
+    let p-xs = length-drop (length a - (i - 1)) a in
+    let p-ys = length-drop (length b - (j - 1)) b in
+    λ over. elim (laws.one-side xs (drop (length b - (j - 1)) b)) [
+      | inl low ↦ absurd (omega only (over, low, is-r, p-xs, p-ys, cost-small, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+      | inr near ↦ absurd (omega only (over, near, is-r, p-xs, p-ys, cost-small, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
+    ]

@@ -1,6 +1,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.levenshtein.specs.Levenshtein use cost, distance, longer, min2, min3
-from Rattle.levenshtein.crate.proofs.Row use row
+from Rattle.levenshtein.crate.proofs.Row use Bounded, row
+from std.Logic use inl, inr, ◌⊎◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from Rattle.core.specs.Lemmas.Text.Characters use characters_back, has_its_characters
 from Rattle.core.specs.Text.Characters use characters_of
@@ -44,11 +45,11 @@ get-end : (front : List ℕ) (x : ℕ) → get_elem? (front ++ [ x ]) (length fr
 get-end [] x = refl
 get-end (y ∷ front) x = get-end front x
 
-length-snoc : (front : List ℕ) (x : ℕ) → length (front ++ [ x ]) ≡ suc (length front)
+pub length-snoc : (front : List ℕ) (x : ℕ) → length (front ++ [ x ]) ≡ suc (length front)
 length-snoc [] x = refl
 length-snoc (y ∷ front) x = ap suc (length-snoc front x)
 
-length-row : (xs ys : List ℕ) (k : ℕ) → length (row xs ys k) ≡ k
+pub length-row : (xs ys : List ℕ) (k : ℕ) → length (row xs ys k) ≡ k
 length-row xs ys zero = refl
 length-row xs ys (suc k) =
     length-snoc (row xs ys k) (distance xs (drop (length ys - k) ys)) ∙ ap suc (length-row xs ys k)
@@ -191,7 +192,7 @@ at-least (x ∷ xs) (y ∷ ys) =
      min3-least (distance xs (y ∷ ys) + 1) (distance (x ∷ xs) ys + 1) (distance xs ys + cost (eqb x y))
         (length (y ∷ ys) - length (x ∷ xs)) (omega only one.1) (omega only two.1) (omega only three.1))
 
-at-most-both : (a b : List ℕ) (most : ℕ) → length a ≤ most → length b ≤ most → distance a b ≤ most
+pub at-most-both : (a b : List ℕ) (most : ℕ) → length a ≤ most → length b ≤ most → distance a b ≤ most
 at-most-both [] b most one two = two
 at-most-both (x ∷ xs) [] most one two = one
 at-most-both (x ∷ xs) (y ∷ ys) most one two = go most one two (λ m p q. at-most-both xs ys m p q)
@@ -255,3 +256,43 @@ text-back a b ua ub is =
     (has_its_characters a ua).1
     ∙ ap encode_all is
     ∙ sym (has_its_characters b ub).1
+
+pub bounded-snoc : (h k : ℕ) (xs : List ℕ) (x : ℕ) → Bounded h k xs → (x ≤ h) ⊎ (x ≤ k + length xs)
+    → Bounded h k (xs ++ [ x ])
+bounded-snoc h k [] x all new =
+    (elim new [
+      | inl low ↦ inl low
+      | inr near ↦ inr (omega only near)
+    ], tt)
+bounded-snoc h k (y ∷ ys) x all new =
+    (all.0, bounded-snoc h (suc k) ys x all.1 (elim new [
+      | inl low ↦ inl low
+      | inr near ↦ inr (omega only near)
+    ]))
+
+pub bounded-get : (h k : ℕ) (xs : List ℕ) (t y : ℕ) → Bounded h k xs → get_elem? xs t ≡ some y
+    → (y ≤ h) ⊎ (y ≤ k + t)
+bounded-get h k [] t y all found = absurd (cc only found)
+bounded-get h k (x ∷ xs) zero y all found =
+    let same : x ≡ y = cc only found in
+    elim all.0 [
+      | inl low ↦ inl (omega only (low, same))
+      | inr near ↦ inr (omega only (near, same))
+    ]
+bounded-get h k (x ∷ xs) (suc t) y all found =
+    elim (bounded-get h (suc k) xs t y all.1 found) [
+      | inl low ↦ inl low
+      | inr near ↦ inr (omega only near)
+    ]
+
+pub one-side : (a b : List ℕ) → (distance a b ≤ length a) ⊎ (distance a b ≤ length b)
+one-side a b = go (ltb (length a) (length b)) refl
+  where
+    go : (less : Bool) → ltb (length a) (length b) ≡ less
+        → (distance a b ≤ length a) ⊎ (distance a b ≤ length b)
+    go true is =
+        let order : length a ≤ length b = grind in
+        inr (at-most-both a b (length b) order (omega))
+    go false is =
+        let order : length b ≤ length a = grind in
+        inl (at-most-both a b (length a) (omega) order)

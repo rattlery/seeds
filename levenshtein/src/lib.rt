@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.levenshtein.specs.Levenshtein as twin };
 ghost { from Rattle.core.specs.Text.Characters use characters_of };
@@ -13,6 +14,9 @@ pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
     }
     if b.len() == 0 {
         return a.len();
+    }
+    if a.len() == usize::MAX || b.len() == usize::MAX {
+        return usize::MAX;
     }
     let mut prev: Vec<usize> = Vec::new();
     let mut j: usize = 0;
@@ -140,6 +144,7 @@ pub fn within(a: &str, b: &str, max: usize) -> bool
 mod tests {
     use super::*;
 
+    #[partial]
     fn words() -> Vec<&'static str> {
         vec![
             "", "a", "ab", "abc", "kitten", "sitting", "saturday", "sunday", "flaw", "lawn",
@@ -148,6 +153,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_distances() {
         assert!(distance("kitten", "sitting") == 3);
         assert!(distance("saturday", "sunday") == 3);
@@ -161,6 +167,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn identity_and_symmetry() {
         let w = words();
         let mut i = 0;
@@ -177,6 +184,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn triangle_and_bounds() {
         let w = words();
         let mut i = 0;
@@ -201,12 +209,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn counts_characters_not_bytes() {
         assert!(distance("caf\u{e9}", "cafe") == 1);
         assert!(distance("\u{20AC}", "e") == 1);
         assert!(distance_bytes("caf\u{e9}".as_bytes(), b"cafe") == 2);
     }
 
+    #[partial]
     fn chars(s: &str) -> Vec<char> {
         let mut v: Vec<char> = Vec::new();
         for c in s.chars() {
@@ -215,11 +225,13 @@ mod tests {
         v
     }
 
+    #[partial]
     fn of_slices(a: &str, b: &str) -> usize {
         distance_slices(chars(a).as_slice(), chars(b).as_slice())
     }
 
     #[test]
+    #[partial]
     fn slices_known_distances() {
         assert!(of_slices("kitten", "sitting") == 3);
         assert!(of_slices("saturday", "sunday") == 3);
@@ -232,6 +244,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn slices_symmetry_and_bounds() {
         let w = words();
         let mut i = 0;
@@ -252,6 +265,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn slices_and_within() {
         assert!(distance_slices(&[1, 2, 3], &[1, 3]) == 1);
         assert!(within("kitten", "sitting", 3));
