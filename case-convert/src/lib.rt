@@ -3,38 +3,58 @@
 
 #![dialect(Rust)]
 
-fn is_upper(c: u8) -> bool {
+ghost { use Rattle.case_convert.specs.Cases as twin };
+
+fn is_upper(c: u8) -> bool
+    ensures value { result ≡ twin.is_upper c }
+{
     c >= b'A' && c <= b'Z'
 }
 
-fn is_lower(c: u8) -> bool {
+fn is_lower(c: u8) -> bool
+    ensures value { result ≡ twin.is_lower c }
+{
     c >= b'a' && c <= b'z'
 }
 
-fn is_digit(c: u8) -> bool {
+fn is_digit(c: u8) -> bool
+    ensures value { result ≡ twin.is_digit c }
+{
     c >= b'0' && c <= b'9'
 }
 
-fn is_word(c: u8) -> bool {
+fn is_word(c: u8) -> bool
+    ensures value { result ≡ twin.is_word c }
+{
     is_upper(c) || is_lower(c) || is_digit(c) || c >= 0x80
 }
 
-fn lower(c: u8) -> u8 {
+fn lower(c: u8) -> u8
+    ensures value { result ≡ twin.to_lower c }
+{
     if is_upper(c) { c + 32 } else { c }
 }
 
-fn upper(c: u8) -> u8 {
+fn upper(c: u8) -> u8
+    ensures value { result ≡ twin.to_upper c }
+{
     if is_lower(c) { c - 32 } else { c }
 }
 
-fn to_text(v: Vec<u8>) -> String {
+fn to_text(v: Vec<u8>) -> String
+    requires { twin.IsText v }
+    ensures value { result ≡ v }
+{
     match String::from_utf8(v) {
         Ok(s) => s,
         Err(_) => String::new(),
     }
 }
 
-fn split(input: &str) -> Vec<Vec<u8>> {
+fn split(input: &str) -> Vec<Vec<u8>>
+    ensures value { result ≡ twin.words input.now }
+    ensures text { twin.AllText result }
+{
     let b = input.as_bytes();
     let mut words: Vec<Vec<u8>> = Vec::new();
     let mut cur: Vec<u8> = Vec::new();
@@ -66,18 +86,55 @@ fn split(input: &str) -> Vec<Vec<u8>> {
     words
 }
 
-pub fn words(input: &str) -> Vec<String> {
-    let parts = split(input);
-    let mut out: Vec<String> = Vec::new();
+fn copy(word: &Vec<u8>) -> Vec<u8>
+    ensures value { result ≡ word.now }
+{
+    let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
-    while i < parts.len() {
-        out.push(to_text(parts[i].clone()));
+    while i < word.len() {
+        out.push(word[i]);
         i += 1;
     }
     out
 }
 
-fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper: bool) -> String {
+pub fn words(input: &str) -> Vec<String>
+    ensures value { result ≡ twin.words input.now }
+    ensures shape { twin.all_words twin.is_word result ≡ true }
+{
+    let parts = split(input);
+    let mut out: Vec<String> = Vec::new();
+    let mut i: usize = 0;
+    while i < parts.len() {
+        out.push(to_text(copy(&parts[i])));
+        i += 1;
+    }
+    out
+}
+
+fn styled(word: &Vec<u8>, cap: bool, all_upper: bool, mut out: Vec<u8>) -> Vec<u8>
+    ensures value { result ≡ out ++ twin.styled all_upper cap word.now }
+{
+    let mut k: usize = 0;
+    while k < word.len() {
+        let c = word[k];
+        let o = if all_upper {
+            upper(c)
+        } else if k == 0 && cap {
+            upper(c)
+        } else {
+            lower(c)
+        };
+        out.push(o);
+        k += 1;
+    }
+    out
+}
+
+fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper: bool) -> String
+    requires { twin.IsText (twin.separator sep) }
+    ensures value { result ≡ twin.converted sep cap_first cap_rest all_upper input.now }
+{
     let parts = split(input);
     let mut out: Vec<u8> = Vec::new();
     let mut w: usize = 0;
@@ -88,41 +145,46 @@ fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper
             }
         }
         let cap = if w == 0 { cap_first } else { cap_rest };
-        let mut k: usize = 0;
-        while k < parts[w].len() {
-            let c = parts[w][k];
-            let o = if all_upper {
-                upper(c)
-            } else if k == 0 && cap {
-                upper(c)
-            } else {
-                lower(c)
-            };
-            out.push(o);
-            k += 1;
-        }
+        out = styled(&parts[w], cap, all_upper, out);
         w += 1;
     }
     to_text(out)
 }
 
-pub fn to_snake(input: &str) -> String {
+pub fn to_snake(input: &str) -> String
+    ensures value { result ≡ twin.snake input.now }
+    ensures twice { twin.snake result ≡ result }
+    ensures shape { twin.IsJoined twin.snake_sep twin.small result }
+{
     join(input, Some(b'_'), false, false, false)
 }
 
-pub fn to_kebab(input: &str) -> String {
+pub fn to_kebab(input: &str) -> String
+    ensures value { result ≡ twin.kebab input.now }
+    ensures twice { twin.kebab result ≡ result }
+    ensures shape { twin.IsJoined twin.kebab_sep twin.small result }
+{
     join(input, Some(b'-'), false, false, false)
 }
 
-pub fn to_screaming_snake(input: &str) -> String {
+pub fn to_screaming_snake(input: &str) -> String
+    ensures value { result ≡ twin.screaming input.now }
+    ensures shape { twin.IsJoined twin.screaming_sep twin.big result }
+{
     join(input, Some(b'_'), false, false, true)
 }
 
-pub fn to_camel(input: &str) -> String {
+pub fn to_camel(input: &str) -> String
+    ensures value { result ≡ twin.camel input.now }
+    ensures shape { twin.IsJoined twin.camel_sep twin.is_word result }
+{
     join(input, None, false, true, false)
 }
 
-pub fn to_pascal(input: &str) -> String {
+pub fn to_pascal(input: &str) -> String
+    ensures value { result ≡ twin.pascal input.now }
+    ensures shape { twin.IsJoined twin.pascal_sep twin.is_word result }
+{
     join(input, None, true, true, false)
 }
 
@@ -223,13 +285,15 @@ mod tests {
 }
 
 pub fn is_word_sep(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 95 }
+    ensures value { result ≡ twin.is_word_sep b }
+    ensures small { result ≡ true → b ≤ 95 }
 {
     b == 45 || b == 95 || b == 32
 }
 
 pub fn is_underscore(b: u8) -> bool
-    ensures { result ≡ true → b ≡ 95 }
+    ensures value { result ≡ twin.is_underscore b }
+    ensures only { result ≡ true → b ≡ 95 }
 {
     b == 95
 }

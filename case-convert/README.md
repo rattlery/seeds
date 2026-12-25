@@ -19,11 +19,10 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves what `words` and every conversion return for every input, as written out in `specs/Cases.antt`. Each result is words of letters, digits and non-ASCII bytes, in the case the format asks for in ASCII, with the separator only between two words. Converting to snake or kebab case twice is the same as once.
+
 Tested, not proved:
 
-- `words` splits on separators, lower-to-upper changes and acronym ends, so `HTTPServer` is `http` and `server`.
-- Each conversion is idempotent, and converting snake to camel and back returns the snake form for plain words.
-- Output contains only the expected letters, digits and separator, with none leading, trailing or doubled.
-- Non-ASCII letters pass through unchanged, and empty or separator-only input gives an empty result.
+- Converting snake to camel or Pascal case and back returns the snake form when every word is two or more lowercase ASCII letters.
 
 Licence: Apache-2.0.

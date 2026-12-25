@@ -1,0 +1,732 @@
+from RattleGenerated.Prelude use ThisTarget
+mod CaseLaws ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌/◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from native.List use drop, get_elem?, length
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌, append_assoc, append-nil
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Text.Utf8 use IsUtf8, AreScalars, encode, encode_all
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii, utf8_append, utf8_empty, utf8_encode
+use Rattle.case_convert.specs.Cases as twin
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub either : (t : Bool) → t ≡ true ⊎ t ≡ false
+either true = inl refl
+either false = inr refl
+
+pub side : (a b : ℕ) → a ≤ b ⊎ b < a
+side zero _ = inl omega
+side (suc _) zero = inr omega
+side (suc a) (suc b) = elim (side a b) [ inl low ↦ inl (omega only low) | inr high ↦ inr (omega only high) ]
+
+pub both : (a b : Bool) → (a && b) ≡ true → a ≡ true × b ≡ true
+both true b is = (refl, is)
+both false b is = absurd (grind only is)
+
+pub and-true : (a b : Bool) → a ≡ true → b ≡ true → (a && b) ≡ true
+and-true a b one two = grind
+
+pub short : (text : List (ℕ)) (n : ℕ) → length text ≤ n → drop n text ≡ []
+short [] zero _ = refl
+short [] (suc _) _ = refl
+short (_ ∷ _) zero fits = absurd (omega only fits)
+short (_ ∷ rest) (suc n) fits = short rest n (omega only fits)
+
+pub short-words : (ws : List (List ℕ)) (n : ℕ) → length ws ≤ n → drop n ws ≡ []
+short-words [] zero _ = refl
+short-words [] (suc _) _ = refl
+short-words (_ ∷ _) zero fits = absurd (omega only fits)
+short-words (_ ∷ rest) (suc n) fits = short-words rest n (omega only fits)
+
+abbrev pub final : (fallback : ℕ) → List ℕ → ℕ
+final fallback [] = fallback
+final _ (c ∷ rest) = final c rest
+
+abbrev pub prepend : (cur : List ℕ) → List (List ℕ) → List (List ℕ)
+prepend cur [] = [ cur ]
+prepend cur (word ∷ rest) = (cur ++ word) ∷ rest
+
+abbrev pub pending : (cur rest : List ℕ) → List (List ℕ)
+pending [] rest = twin.words rest
+pending (x ∷ xs) rest =
+    cond (twin.joins (final x xs) rest)
+        (prepend (x ∷ xs) (twin.words rest))
+        ((x ∷ xs) ∷ twin.words rest)
+
+abbrev pub close : List ℕ → List (List ℕ)
+close [] = []
+close (x ∷ xs) = [ x ∷ xs ]
+
+pub at-end : (cur : List ℕ) → pending cur [] ≡ close cur
+at-end [] = refl
+at-end (_ ∷ _) = refl
+
+stop-empty : (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ false
+    → twin.words (c ∷ rest) ≡ twin.words rest
+stop-empty c rest is = ap (λ t. cond t
+    (cond (twin.joins c rest) (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest))
+    (twin.words rest)) is
+
+pub stop : (cur : List ℕ) (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ false
+    → pending cur (c ∷ rest) ≡ close cur ++ twin.words rest
+stop [] c rest is = stop-empty c rest is
+stop (x ∷ xs) c rest is =
+    let apart : twin.joins (final x xs) (c ∷ rest) ≡ false =
+      ap (λ t. t && not (twin.boundary (final x xs) c (twin.head rest))) is in
+    let skipped : twin.words (c ∷ rest) ≡ twin.words rest = stop-empty c rest is in
+    ap (λ t. cond t (prepend (x ∷ xs) (twin.words (c ∷ rest))) ((x ∷ xs) ∷ twin.words (c ∷ rest))) apart
+    ∙ ap (λ ws. (x ∷ xs) ∷ ws) skipped
+
+glue-prepend : (c : ℕ) (ws : List (List ℕ)) → prepend [ c ] ws ≡ twin.glue c ws
+glue-prepend _ [] = refl
+glue-prepend _ (_ ∷ _) = refl
+
+pub start : (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ true
+    → twin.words (c ∷ rest) ≡ pending [ c ] rest
+start c rest is =
+    ap (λ t. cond t
+        (cond (twin.joins c rest) (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest))
+        (twin.words rest)) is
+    ∙ ap (λ glued. cond (twin.joins c rest) glued ([ c ] ∷ twin.words rest))
+        (sym (glue-prepend c (twin.words rest)))
+
+pub cut : (x : ℕ) (xs : List ℕ) (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ true
+    → twin.boundary (final x xs) c (twin.head rest) ≡ true
+    → pending (x ∷ xs) (c ∷ rest) ≡ (x ∷ xs) ∷ pending [ c ] rest
+cut x xs c rest is split =
+    let apart : twin.joins (final x xs) (c ∷ rest) ≡ false =
+      ap (λ t. twin.is_word c && not t) split ∙ ap (λ t. t && false) is in
+    ap (λ t. cond t (prepend (x ∷ xs) (twin.words (c ∷ rest))) ((x ∷ xs) ∷ twin.words (c ∷ rest))) apart
+    ∙ ap (λ ws. (x ∷ xs) ∷ ws) (start c rest is)
+
+prepend-glue : (cur : List ℕ) (c : ℕ) (ws : List (List ℕ))
+    → prepend cur (twin.glue c ws) ≡ prepend (cur ++ [ c ]) ws
+prepend-glue cur c [] = refl
+prepend-glue cur c (word ∷ rest) = ap (λ w. w ∷ rest) (sym (append_assoc cur [ c ] word))
+
+prepend-one : (cur : List ℕ) (c : ℕ) (ws : List (List ℕ))
+    → prepend cur ([ c ] ∷ ws) ≡ (cur ++ [ c ]) ∷ ws
+prepend-one _ _ _ = refl
+
+final-end : (fallback : ℕ) (xs : List ℕ) (c : ℕ) → final fallback (xs ++ [ c ]) ≡ c
+final-end _ [] _ = refl
+final-end _ (y ∷ ys) c = final-end y ys c
+
+pub keep : (x : ℕ) (xs : List ℕ) (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ true
+    → twin.boundary (final x xs) c (twin.head rest) ≡ false
+    → pending (x ∷ xs) (c ∷ rest) ≡ pending ((x ∷ xs) ++ [ c ]) rest
+keep x xs c rest is whole =
+    let cur = x ∷ xs in
+    let ws = twin.words rest in
+    let together : twin.joins (final x xs) (c ∷ rest) ≡ true =
+      ap (λ t. twin.is_word c && not t) whole ∙ ap (λ t. t && true) is in
+    let spelt : twin.words (c ∷ rest)
+          ≡ cond (twin.joins c rest) (twin.glue c ws) ([ c ] ∷ ws) =
+      ap (λ t. cond t (cond (twin.joins c rest) (twin.glue c ws) ([ c ] ∷ ws)) ws) is in
+    let merged : prepend cur (cond (twin.joins c rest) (twin.glue c ws) ([ c ] ∷ ws))
+          ≡ cond (twin.joins c rest) (prepend (cur ++ [ c ]) ws) ((cur ++ [ c ]) ∷ ws) =
+      elim (either (twin.joins c rest)) [
+        | inl yes-joins ↦
+            ap (λ t. prepend cur (cond t (twin.glue c ws) ([ c ] ∷ ws))) yes-joins
+            ∙ prepend-glue cur c ws
+            ∙ sym (ap (λ t. cond t (prepend (cur ++ [ c ]) ws) ((cur ++ [ c ]) ∷ ws)) yes-joins)
+        | inr no-joins ↦
+            ap (λ t. prepend cur (cond t (twin.glue c ws) ([ c ] ∷ ws))) no-joins
+            ∙ prepend-one cur c ws
+            ∙ sym (ap (λ t. cond t (prepend (cur ++ [ c ]) ws) ((cur ++ [ c ]) ∷ ws)) no-joins)
+      ] in
+    let ended : pending (cur ++ [ c ]) rest
+          ≡ cond (twin.joins c rest) (prepend (cur ++ [ c ]) ws) ((cur ++ [ c ]) ∷ ws) =
+      ap (λ last. cond (twin.joins last rest) (prepend (cur ++ [ c ]) ws) ((cur ++ [ c ]) ∷ ws))
+        (final-end x xs c) in
+    ap (λ t. cond t (prepend cur (twin.words (c ∷ rest))) (cur ∷ twin.words (c ∷ rest))) together
+    ∙ ap (prepend cur) spelt ∙ merged ∙ sym ended
+
+word-nonempty : (good : ℕ → Bool) (x : ℕ) (xs : List ℕ) (ws : List (List ℕ))
+    → good x ≡ true → twin.all_of good xs ≡ true → twin.all_words good ws ≡ true
+    → twin.all_words good ((x ∷ xs) ∷ ws) ≡ true
+word-nonempty good x xs ws one two three =
+    and-true (good x && twin.all_of good xs) (twin.all_words good ws)
+      (and-true (good x) (twin.all_of good xs) one two) three
+
+parts : (good : ℕ → Bool) (word : List ℕ) (ws : List (List ℕ))
+    → twin.all_words good (word ∷ ws) ≡ true
+    → twin.nonempty word ≡ true × twin.all_of good word ≡ true × twin.all_words good ws ≡ true
+parts good word ws is =
+    let outer = both (twin.nonempty word && twin.all_of good word) (twin.all_words good ws) is in
+    let inner = both (twin.nonempty word) (twin.all_of good word) outer.0 in
+    (inner.0, inner.1, outer.1)
+
+glue-good : (c : ℕ) (ws : List (List ℕ)) → twin.is_word c ≡ true
+    → twin.all_words twin.is_word ws ≡ true
+    → twin.all_words twin.is_word (twin.glue c ws) ≡ true
+glue-good c [] is _ = word-nonempty twin.is_word c [] [] is refl refl
+glue-good c (word ∷ rest) is good =
+    let p = parts twin.is_word word rest good in
+    word-nonempty twin.is_word c word rest is p.1 p.2
+
+pub words-good : (text : List ℕ) → twin.all_words twin.is_word (twin.words text) ≡ true
+words-good [] = refl
+words-good (c ∷ rest) =
+    let later = words-good rest in
+    elim (either (twin.is_word c)) [
+      | inl is ↦
+          let spelt : twin.words (c ∷ rest)
+                ≡ cond (twin.joins c rest) (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest) =
+            ap (λ t. cond t
+              (cond (twin.joins c rest) (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest))
+              (twin.words rest)) is in
+          subst (λ ws. twin.all_words twin.is_word ws ≡ true) (sym spelt)
+            (elim (either (twin.joins c rest)) [
+              | inl yes-joins ↦
+                  subst (λ t. twin.all_words twin.is_word
+                      (cond t (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest)) ≡ true)
+                    (sym yes-joins) (glue-good c (twin.words rest) is later)
+              | inr no-joins ↦
+                  subst (λ t. twin.all_words twin.is_word
+                      (cond t (twin.glue c (twin.words rest)) ([ c ] ∷ twin.words rest)) ≡ true)
+                    (sym no-joins) (word-nonempty twin.is_word c [] (twin.words rest) is refl later)
+            ])
+      | inr not-word ↦
+          subst (λ ws. twin.all_words twin.is_word ws ≡ true) (sym (stop [] c rest not-word)) later
+    ]
+
+
+lower-small : (c : ℕ) → twin.is_word c ≡ true → twin.small (twin.to_lower c) ≡ true
+lower-small c is = grind
+upper-big : (c : ℕ) → twin.is_word c ≡ true → twin.big (twin.to_upper c) ≡ true
+upper-big c is = grind
+small-word : (c : ℕ) → twin.small c ≡ true → twin.is_word c ≡ true
+small-word c is = grind
+upper-word : (c : ℕ) → twin.is_word c ≡ true → twin.is_word (twin.to_upper c) ≡ true
+upper-word c is = grind
+
+small-joins : (c d : ℕ) (after : List ℕ) → twin.small d ≡ true → twin.joins c (d ∷ after) ≡ true
+small-joins c d after is = grind
+small-still : (c : ℕ) → twin.small c ≡ true → twin.to_lower c ≡ c
+small-still c is = grind
+
+lowered-small : (w : List ℕ) → twin.all_of twin.is_word w ≡ true
+    → twin.all_of twin.small (twin.lowered w) ≡ true
+lowered-small [] _ = refl
+lowered-small (c ∷ rest) is =
+    let p = both (twin.is_word c) (twin.all_of twin.is_word rest) is in
+    and-true (twin.small (twin.to_lower c)) (twin.all_of twin.small (twin.lowered rest))
+      (lower-small c p.0) (lowered-small rest p.1)
+
+uppered-big : (w : List ℕ) → twin.all_of twin.is_word w ≡ true
+    → twin.all_of twin.big (twin.uppered w) ≡ true
+uppered-big [] _ = refl
+uppered-big (c ∷ rest) is =
+    let p = both (twin.is_word c) (twin.all_of twin.is_word rest) is in
+    and-true (twin.big (twin.to_upper c)) (twin.all_of twin.big (twin.uppered rest))
+      (upper-big c p.0) (uppered-big rest p.1)
+
+widen : (w : List ℕ) → twin.all_of twin.small w ≡ true → twin.all_of twin.is_word w ≡ true
+widen [] _ = refl
+widen (c ∷ rest) is =
+    let p = both (twin.small c) (twin.all_of twin.small rest) is in
+    and-true (twin.is_word c) (twin.all_of twin.is_word rest) (small-word c p.0) (widen rest p.1)
+
+abbrev Styles : (good : ℕ → Bool) (all_upper cap : Bool) → Type 0
+Styles good all_upper cap = (c : ℕ) (rest : List ℕ) → twin.all_of twin.is_word (c ∷ rest) ≡ true
+    → (x : ℕ) × (xs : List ℕ) × (twin.styled all_upper cap (c ∷ rest) ≡ x ∷ xs)
+      × (good x ≡ true) × (twin.all_of good xs ≡ true)
+
+pub snake-style : (cap : Bool) → cap ≡ false → Styles twin.small false cap
+snake-style cap off c rest is =
+    let p = both (twin.is_word c) (twin.all_of twin.is_word rest) is in
+    (twin.to_lower c, twin.lowered rest,
+      ap (λ t. twin.styled false t (c ∷ rest)) off,
+      lower-small c p.0, lowered-small rest p.1)
+
+pub scream-style : (cap : Bool) → Styles twin.big true cap
+scream-style cap c rest is =
+    let p = both (twin.is_word c) (twin.all_of twin.is_word rest) is in
+    (twin.to_upper c, twin.uppered rest, refl, upper-big c p.0, uppered-big rest p.1)
+
+pub hump-style : (cap : Bool) → Styles twin.is_word false cap
+hump-style cap c rest is =
+    let p = both (twin.is_word c) (twin.all_of twin.is_word rest) is in
+    let tail = widen (twin.lowered rest) (lowered-small rest p.1) in
+    elim (either cap) [
+      | inl on ↦
+          (twin.to_upper c, twin.lowered rest,
+            ap (λ t. twin.styled false t (c ∷ rest)) on, upper-word c p.0, tail)
+      | inr off ↦
+          (twin.to_lower c, twin.lowered rest,
+            ap (λ t. twin.styled false t (c ∷ rest)) off,
+            small-word (twin.to_lower c) (lower-small c p.0), tail)
+    ]
+
+styled-word : (good : ℕ → Bool) (au cap : Bool) → Styles good au cap
+    → (word : List ℕ) (done : List (List ℕ))
+    → twin.nonempty word ≡ true → twin.all_of twin.is_word word ≡ true
+    → twin.all_words good done ≡ true
+    → twin.all_words good (twin.styled au cap word ∷ done) ≡ true
+styled-word good au cap _ [] done full _ _ = absurd (grind only full)
+styled-word good au cap style (c ∷ rest) done _ inside later =
+    let s = style c rest inside in
+    subst (λ w. twin.all_words good (w ∷ done) ≡ true) (sym s.2)
+      (word-nonempty good s.0 s.1 done s.3 s.4 later)
+
+each-good : (good : ℕ → Bool) (au cap : Bool) → Styles good au cap → (ws : List (List ℕ))
+    → twin.all_words twin.is_word ws ≡ true → twin.all_words good (twin.each au cap ws) ≡ true
+each-good good au cap style [] _ = refl
+each-good good au cap style (word ∷ rest) is =
+    let p = parts twin.is_word word rest is in
+    styled-word good au cap style word (twin.each au cap rest) p.0 p.1
+      (each-good good au cap style rest p.2)
+
+pub cased-good : (good : ℕ → Bool) (cf cr au : Bool) → Styles good au cf → Styles good au cr
+    → (ws : List (List ℕ)) → twin.all_words twin.is_word ws ≡ true
+    → twin.all_words good (twin.cased cf cr au ws) ≡ true
+cased-good good cf cr au _ _ [] _ = refl
+cased-good good cf cr au first later (word ∷ rest) is =
+    let p = parts twin.is_word word rest is in
+    styled-word good au cf first word (twin.each au cr rest) p.0 p.1
+      (each-good good au cr later rest p.2)
+
+
+run-words : (c : ℕ) (word tail : List ℕ) → twin.all_of twin.small (c ∷ word) ≡ true
+    → ((d : ℕ) → twin.joins d tail ≡ false)
+    → twin.words (c ∷ word ++ tail) ≡ (c ∷ word) ∷ twin.words tail
+run-words c [] tail is apart =
+    let p = both (twin.small c) true is in
+    ap (λ t. cond t
+        (cond (twin.joins c tail) (twin.glue c (twin.words tail)) ([ c ] ∷ twin.words tail))
+        (twin.words tail)) (small-word c p.0)
+    ∙ ap (λ t. cond t (twin.glue c (twin.words tail)) ([ c ] ∷ twin.words tail)) (apart c)
+run-words c (d ∷ word) tail is apart =
+    let p = both (twin.small c) (twin.all_of twin.small (d ∷ word)) is in
+    let q = both (twin.small d) (twin.all_of twin.small word) p.1 in
+    let together : twin.joins c (d ∷ word ++ tail) ≡ true = small-joins c d (word ++ tail) q.0 in
+    ap (λ t. cond t
+        (cond (twin.joins c (d ∷ word ++ tail)) (twin.glue c (twin.words (d ∷ word ++ tail)))
+          ([ c ] ∷ twin.words (d ∷ word ++ tail)))
+        (twin.words (d ∷ word ++ tail))) (small-word c p.0)
+    ∙ ap (λ t. cond t (twin.glue c (twin.words (d ∷ word ++ tail)))
+        ([ c ] ∷ twin.words (d ∷ word ++ tail))) together
+    ∙ ap (twin.glue c) (run-words d word tail p.1 apart)
+
+join-words : (s : ℕ) → twin.is_word s ≡ false → (ws : List (List ℕ))
+    → twin.all_words twin.small ws ≡ true → twin.words (twin.join [ s ] ws) ≡ ws
+join-words _ _ [] _ = refl
+join-words s _ ([] ∷ []) is = absurd (grind only is)
+join-words s _ ((c ∷ word) ∷ []) is =
+    let p = parts twin.small (c ∷ word) [] is in
+    ap twin.words (sym (append-nil (c ∷ word)))
+    ∙ run-words c word [] p.1 (λ _. refl)
+join-words s _ ([] ∷ next ∷ rest) is = absurd (grind only is)
+join-words s stops ((c ∷ word) ∷ next ∷ rest) is =
+    let p = parts twin.small (c ∷ word) (next ∷ rest) is in
+    let after = twin.join [ s ] (next ∷ rest) in
+    run-words c word (s ∷ after) p.1
+      (λ d. ap (λ t. t && not (twin.boundary d s (twin.head after))) stops)
+    ∙ ap (λ ws. (c ∷ word) ∷ ws) (stop-empty s after stops ∙ join-words s stops (next ∷ rest) p.2)
+
+lowered-still : (w : List ℕ) → twin.all_of twin.small w ≡ true → twin.lowered w ≡ w
+lowered-still [] _ = refl
+lowered-still (c ∷ rest) is =
+    let p = both (twin.small c) (twin.all_of twin.small rest) is in
+    ap (λ x. x ∷ twin.lowered rest) (small-still c p.0)
+    ∙ ap (λ r. c ∷ r) (lowered-still rest p.1)
+
+each-still : (ws : List (List ℕ)) → twin.all_words twin.small ws ≡ true
+    → twin.each false false ws ≡ ws
+each-still [] _ = refl
+each-still (word ∷ rest) is =
+    let p = parts twin.small word rest is in
+    ap (λ x. x ∷ twin.each false false rest) (lowered-still word p.1)
+    ∙ ap (λ r. word ∷ r) (each-still rest p.2)
+
+cased-still : (ws : List (List ℕ)) → twin.all_words twin.small ws ≡ true
+    → twin.cased false false false ws ≡ ws
+cased-still [] _ = refl
+cased-still (word ∷ rest) is =
+    let p = parts twin.small word rest is in
+    ap (λ x. x ∷ twin.each false false rest) (lowered-still word p.1)
+    ∙ ap (λ r. word ∷ r) (each-still rest p.2)
+
+pub again : (s : ℕ) → twin.is_word s ≡ false → (text : List ℕ)
+    → twin.converted (some s) false false false (twin.converted (some s) false false false text)
+      ≡ twin.converted (some s) false false false text
+again s stops text =
+    let ws = twin.cased false false false (twin.words text) in
+    let good : twin.all_words twin.small ws ≡ true =
+      cased-good twin.small false false false (snake-style false refl) (snake-style false refl)
+        (twin.words text) (words-good text) in
+    ap (λ w. twin.join [ s ] (twin.cased false false false w)) (join-words s stops ws good)
+    ∙ ap (twin.join [ s ]) (cased-still ws good)
+
+abbrev pub Run : List ℕ → Type 0
+Run [] = 1 ≤ 0
+Run (b ∷ []) = 128 ≤ b
+Run (b ∷ d ∷ rest) = 128 ≤ b × Run (d ∷ rest)
+
+cond-run : (t : Bool) (a b : List ℕ) → Run a → Run b → Run (cond t a b)
+cond-run true _ _ one _ = one
+cond-run false _ _ _ two = two
+
+encode-run : (c : ℕ) → 128 ≤ c → Run (encode c)
+encode-run c high =
+    let not-ascii : ltb c 0x80 ≡ false = grind in
+    let two : Run [ 0xc0 + c / 0x40, 0x80 + c % 0x40 ] = (omega, omega) in
+    let three : Run [ 0xe0 + c / 0x1000, 0x80 + c / 0x40 % 0x40, 0x80 + c % 0x40 ] =
+      (omega, (omega, omega)) in
+    let four : Run
+          [ 0xf0 + c / 0x4_0000, 0x80 + c / 0x1000 % 0x40, 0x80 + c / 0x40 % 0x40, 0x80 + c % 0x40 ] =
+      (omega, (omega, (omega, omega))) in
+    let rest = cond-run (ltb c 0x800) [ 0xc0 + c / 0x40, 0x80 + c % 0x40 ] _ two
+        (cond-run (ltb c 0x1_0000) _ _ three four) in
+    subst (λ t. Run (cond t [ c ] (
+        cond (ltb c 0x800) [ 0xc0 + c / 0x40, 0x80 + c % 0x40 ] (
+          cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, 0x80 + c / 0x40 % 0x40, 0x80 + c % 0x40 ]
+            [ 0xf0 + c / 0x4_0000, 0x80 + c / 0x1000 % 0x40, 0x80 + c / 0x40 % 0x40, 0x80 + c % 0x40 ]))))
+      (sym not-ascii) rest
+
+high-word : (b : ℕ) → 128 ≤ b → twin.is_word b ≡ true
+high-word b high = grind
+high-still : (b : ℕ) → 128 ≤ b → twin.to_lower b ≡ b × twin.to_upper b ≡ b
+high-still b high = (grind, grind)
+high-joins : (b d : ℕ) (after : List ℕ) → 128 ≤ b → 128 ≤ d → twin.joins b (d ∷ after) ≡ true
+high-joins b d after one two = grind
+glue-onto : (b : ℕ) (x : List ℕ) (ws : List (List ℕ))
+    → twin.glue b (prepend x ws) ≡ prepend (b ∷ x) ws
+glue-onto _ _ [] = refl
+glue-onto _ _ (_ ∷ _) = refl
+
+glue-pending : (b d : ℕ) (rest tail : List ℕ)
+    → twin.glue b (pending (d ∷ rest) tail) ≡ pending (b ∷ d ∷ rest) tail
+glue-pending b d rest tail =
+    let ws = twin.words tail in
+    let x = d ∷ rest in
+    let same : twin.glue b (cond (twin.joins (final d rest) tail) (prepend x ws) (x ∷ ws))
+          ≡ cond (twin.joins (final d rest) tail) (prepend (b ∷ x) ws) ((b ∷ x) ∷ ws) =
+      elim (either (twin.joins (final d rest) tail)) [
+        | inl on ↦
+            ap (λ t. twin.glue b (cond t (prepend x ws) (x ∷ ws))) on
+            ∙ glue-onto b x ws
+            ∙ sym (ap (λ t. cond t (prepend (b ∷ x) ws) ((b ∷ x) ∷ ws)) on)
+        | inr off ↦
+            ap (λ t. twin.glue b (cond t (prepend x ws) (x ∷ ws))) off
+            ∙ sym (ap (λ t. cond t (prepend (b ∷ x) ws) ((b ∷ x) ∷ ws)) off)
+      ] in
+    same
+
+run-first : (b : ℕ) (rest : List ℕ) → Run (b ∷ rest) → 128 ≤ b
+run-first _ [] run = run
+run-first _ (_ ∷ _) run = run.0
+
+high-run : (bytes tail : List ℕ) → Run bytes → twin.words (bytes ++ tail) ≡ pending bytes tail
+high-run [] tail run = absurd (omega only run)
+high-run (b ∷ []) tail run = start b tail (high-word b run)
+high-run (b ∷ d ∷ rest) tail run =
+    let second : 128 ≤ d = run-first d rest run.1 in
+    let spelt : twin.words (b ∷ d ∷ rest ++ tail)
+          ≡ twin.glue b (twin.words (d ∷ rest ++ tail)) =
+      ap (λ t. cond t
+          (cond (twin.joins b (d ∷ rest ++ tail)) (twin.glue b (twin.words (d ∷ rest ++ tail)))
+            ([ b ] ∷ twin.words (d ∷ rest ++ tail)))
+          (twin.words (d ∷ rest ++ tail))) (high-word b run.0)
+      ∙ ap (λ t. cond t (twin.glue b (twin.words (d ∷ rest ++ tail)))
+          ([ b ] ∷ twin.words (d ∷ rest ++ tail))) (high-joins b d (rest ++ tail) run.0 second) in
+    spelt ∙ ap (twin.glue b) (high-run (d ∷ rest) tail run.1) ∙ glue-pending b d rest tail
+
+
+one-utf8 : (c : ℕ) → c < 128 → IsUtf8 [ c ]
+one-utf8 c low =
+    subst IsUtf8 (encode_ascii low) (utf8_encode c (inl (omega only low)))
+
+front-utf8 : (front : List ℕ) (ws : List (List ℕ)) → IsUtf8 front → twin.AllText ws
+    → twin.AllText (prepend front ws)
+front-utf8 _ [] one _ = (one, tt)
+front-utf8 _ (_ ∷ _) one all = (utf8_append one all.0, all.1)
+
+pending-utf8 : (bytes tail : List ℕ) → Run bytes → IsUtf8 bytes → twin.AllText (twin.words tail)
+    → twin.AllText (pending bytes tail)
+pending-utf8 [] tail run _ _ = absurd (omega only run)
+pending-utf8 (x ∷ xs) tail _ one all =
+    elim (either (twin.joins (final x xs) tail)) [
+      | inl on ↦
+          subst (λ t. twin.AllText (cond t (prepend (x ∷ xs) (twin.words tail))
+              ((x ∷ xs) ∷ twin.words tail))) (sym on) (front-utf8 (x ∷ xs) (twin.words tail) one all)
+      | inr off ↦
+          subst (λ t. twin.AllText (cond t (prepend (x ∷ xs) (twin.words tail))
+              ((x ∷ xs) ∷ twin.words tail))) (sym off) (one, all)
+    ]
+
+char-words : (c : ℕ) (tail : List ℕ) → c < 0xd800 ⊎ (0xe000 ≤ c × c < 0x11_0000)
+    → twin.AllText (twin.words tail) → twin.AllText (twin.words (encode c ++ tail))
+char-words c tail scalar all =
+    elim (side 128 c) [
+      | inl high ↦
+          let run = encode-run c high in
+          subst twin.AllText (sym (high-run (encode c) tail run))
+            (pending-utf8 (encode c) tail run (utf8_encode c scalar) all)
+      | inr low ↦
+          subst (λ bytes. twin.AllText (twin.words (bytes ++ tail))) (sym (encode_ascii low))
+            (elim (either (twin.is_word c)) [
+              | inl is ↦
+                  subst twin.AllText (sym (start c tail is))
+                    (elim (either (twin.joins c tail)) [
+                      | inl on ↦
+                          subst (λ t. twin.AllText (cond t (prepend [ c ] (twin.words tail))
+                              ([ c ] ∷ twin.words tail))) (sym on)
+                            (front-utf8 [ c ] (twin.words tail) (one-utf8 c low) all)
+                      | inr off ↦
+                          subst (λ t. twin.AllText (cond t (prepend [ c ] (twin.words tail))
+                              ([ c ] ∷ twin.words tail))) (sym off) (one-utf8 c low, all)
+                    ])
+              | inr isnt ↦ subst twin.AllText (sym (stop [] c tail isnt)) all
+            ])
+    ]
+
+chars-words : (cs : List ℕ) → AreScalars cs → twin.AllText (twin.words (encode_all cs))
+chars-words [] _ = tt
+chars-words (c ∷ rest) scalars =
+    char-words c (encode_all rest) scalars.0 (chars-words rest scalars.1)
+
+pub words-utf8 : (text : List ℕ) → IsUtf8 text → twin.AllText (twin.words text)
+words-utf8 text is =
+    subst (λ t. twin.AllText (twin.words t)) (sym is.2) (chars-words is.0 is.1)
+
+lowered-append : (a b : List ℕ) → twin.lowered (a ++ b) ≡ twin.lowered a ++ twin.lowered b
+lowered-append [] _ = refl
+lowered-append (c ∷ a) b = ap (λ t. twin.to_lower c ∷ t) (lowered-append a b)
+
+uppered-append : (a b : List ℕ) → twin.uppered (a ++ b) ≡ twin.uppered a ++ twin.uppered b
+uppered-append [] _ = refl
+uppered-append (c ∷ a) b = ap (λ t. twin.to_upper c ∷ t) (uppered-append a b)
+
+run-still : (bytes : List ℕ) → Run bytes
+    → twin.lowered bytes ≡ bytes × twin.uppered bytes ≡ bytes
+run-still [] run = absurd (omega only run)
+run-still (b ∷ []) run =
+    let s = high-still b run in
+    (ap (λ x. [ x ]) s.0, ap (λ x. [ x ]) s.1)
+run-still (b ∷ d ∷ rest) run =
+    let s = high-still b run.0 in
+    let t = run-still (d ∷ rest) run.1 in
+    (ap (λ x. x ∷ twin.lowered (d ∷ rest)) s.0 ∙ ap (λ r. b ∷ r) t.0,
+     ap (λ x. x ∷ twin.uppered (d ∷ rest)) s.1 ∙ ap (λ r. b ∷ r) t.1)
+lower-low : (c : ℕ) → c < 128 → twin.to_lower c < 128
+lower-low c low = grind
+upper-low : (c : ℕ) → c < 128 → twin.to_upper c < 128
+upper-low c low = grind
+
+char-cased : (c : ℕ) → c < 0xd800 ⊎ (0xe000 ≤ c × c < 0x11_0000)
+    → IsUtf8 (twin.lowered (encode c)) × IsUtf8 (twin.uppered (encode c))
+char-cased c scalar =
+    elim (side 128 c) [
+      | inl high ↦
+          let s = run-still (encode c) (encode-run c high) in
+          (subst IsUtf8 (sym s.0) (utf8_encode c scalar), subst IsUtf8 (sym s.1) (utf8_encode c scalar))
+      | inr low ↦
+          let lo : twin.to_lower c < 128 = lower-low c low in
+          let hi : twin.to_upper c < 128 = upper-low c low in
+          (subst (λ b. IsUtf8 (twin.lowered b)) (sym (encode_ascii low)) (one-utf8 (twin.to_lower c) lo),
+           subst (λ b. IsUtf8 (twin.uppered b)) (sym (encode_ascii low)) (one-utf8 (twin.to_upper c) hi))
+    ]
+
+
+chars-cased : (cs : List ℕ) → AreScalars cs
+    → IsUtf8 (twin.lowered (encode_all cs)) × IsUtf8 (twin.uppered (encode_all cs))
+chars-cased [] _ = (utf8_empty, utf8_empty)
+chars-cased (c ∷ rest) scalars =
+    let one = char-cased c scalars.0 in
+    let more = chars-cased rest scalars.1 in
+    (subst IsUtf8 (sym (lowered-append (encode c) (encode_all rest))) (utf8_append one.0 more.0),
+     subst IsUtf8 (sym (uppered-append (encode c) (encode_all rest))) (utf8_append one.1 more.1))
+
+capital-run : (bytes tail : List ℕ) → Run bytes
+    → twin.capital (bytes ++ tail) ≡ bytes ++ twin.lowered tail
+capital-run [] tail run = absurd (omega only run)
+capital-run (b ∷ []) tail run =
+    ap (λ x. x ∷ twin.lowered tail) (high-still b run).1
+capital-run (b ∷ d ∷ rest) tail run =
+    ap (λ x. x ∷ twin.lowered (d ∷ rest ++ tail)) (high-still b run.0).1
+    ∙ ap (λ r. b ∷ r)
+        (lowered-append (d ∷ rest) tail
+         ∙ ap (λ f. f ++ twin.lowered tail) (run-still (d ∷ rest) run.1).0)
+
+chars-capital : (cs : List ℕ) → AreScalars cs → IsUtf8 (twin.capital (encode_all cs))
+chars-capital [] _ = utf8_empty
+chars-capital (c ∷ rest) scalars =
+    let more = (chars-cased rest scalars.1).0 in
+    elim (side 128 c) [
+      | inl high ↦
+          subst IsUtf8 (sym (capital-run (encode c) (encode_all rest) (encode-run c high)))
+            (utf8_append (utf8_encode c scalars.0) more)
+      | inr low ↦
+          subst (λ b. IsUtf8 (twin.capital (b ++ encode_all rest))) (sym (encode_ascii low))
+            (utf8_append (one-utf8 (twin.to_upper c) (upper-low c low)) more)
+    ]
+pick-style : (au cap : Bool) (word : List ℕ) → IsUtf8 (twin.lowered word) → IsUtf8 (twin.uppered word)
+    → IsUtf8 (twin.capital word) → IsUtf8 (twin.styled au cap word)
+pick-style true _ _ _ up _ = up
+pick-style false true _ _ _ first = first
+pick-style false false _ low _ _ = low
+
+styled-utf8 : (au cap : Bool) (word : List ℕ) → IsUtf8 word → IsUtf8 (twin.styled au cap word)
+styled-utf8 au cap word is =
+    let both-ways : IsUtf8 (twin.lowered word) × IsUtf8 (twin.uppered word) × IsUtf8 (twin.capital word) =
+      subst (λ t. IsUtf8 (twin.lowered t) × IsUtf8 (twin.uppered t) × IsUtf8 (twin.capital t))
+        (sym is.2)
+        ((chars-cased is.0 is.1).0, (chars-cased is.0 is.1).1, chars-capital is.0 is.1) in
+    pick-style au cap word both-ways.0 both-ways.1 both-ways.2
+
+
+each-utf8 : (au cap : Bool) (ws : List (List ℕ)) → twin.AllText ws → twin.AllText (twin.each au cap ws)
+each-utf8 _ _ [] _ = tt
+each-utf8 au cap (word ∷ rest) all =
+    (styled-utf8 au cap word all.0, each-utf8 au cap rest all.1)
+
+cased-utf8 : (cf cr au : Bool) (ws : List (List ℕ)) → twin.AllText ws
+    → twin.AllText (twin.cased cf cr au ws)
+cased-utf8 _ _ _ [] _ = tt
+cased-utf8 cf cr au (word ∷ rest) all =
+    (styled-utf8 au cf word all.0, each-utf8 au cr rest all.1)
+
+join-utf8 : (sep : List ℕ) (ws : List (List ℕ)) → IsUtf8 sep → twin.AllText ws
+    → IsUtf8 (twin.join sep ws)
+join-utf8 _ [] _ _ = utf8_empty
+join-utf8 _ (_ ∷ []) _ all = all.0
+join-utf8 sep (word ∷ next ∷ rest) one all =
+    utf8_append all.0 (utf8_append one (join-utf8 sep (next ∷ rest) one all.1))
+
+pub converted-utf8 : (sep : Option ℕ) (cf cr au : Bool) (ws : List (List ℕ))
+    → IsUtf8 (twin.separator sep) → twin.AllText ws
+    → IsUtf8 (twin.join (twin.separator sep) (twin.cased cf cr au ws))
+converted-utf8 sep cf cr au ws one all =
+    join-utf8 (twin.separator sep) (twin.cased cf cr au ws) one (cased-utf8 cf cr au ws all)
+
+pub sep-utf8 : (b : ℕ) → b < 128 → IsUtf8 [ b ]
+sep-utf8 b low = one-utf8 b low
+
+abbrev pub trail : (sep : List ℕ) → List (List ℕ) → List ℕ
+trail _ [] = []
+trail sep (word ∷ rest) = sep ++ (word ++ trail sep rest)
+
+pub join-trail : (sep word : List ℕ) (rest : List (List ℕ))
+    → twin.join sep (word ∷ rest) ≡ word ++ trail sep rest
+join-trail sep word [] = sym (append-nil word)
+join-trail sep word (next ∷ rest) = ap (λ t. word ++ (sep ++ t)) (join-trail sep next rest)
+
+abbrev pub left : (sep : List ℕ) (cf cr au : Bool) (w : ℕ) → List (List ℕ) → List ℕ
+left sep cf cr au zero ws = twin.join sep (twin.cased cf cr au ws)
+left sep cf cr au (suc _) ws = trail sep (twin.each au cr ws)
+
+pub left-pos : (sep : List ℕ) (cf cr au : Bool) (w : ℕ) (ws : List (List ℕ)) → 0 < w
+    → left sep cf cr au w ws ≡ trail sep (twin.each au cr ws)
+left-pos sep cf cr au zero ws positive = absurd (omega only positive)
+left-pos sep cf cr au (suc _) ws _ = refl
+
+pub closed : (cur : List ℕ) → eqb (length cur) 0 ≡ false → close cur ≡ [ cur ]
+closed [] is = absurd (grind only is)
+closed (_ ∷ _) _ = refl
+
+pub emptied : (cur : List ℕ) → eqb (length cur) 0 ≡ true → cur ≡ []
+emptied [] _ = refl
+emptied (_ ∷ _) is = absurd (grind only is)
+
+pub cut-any : (cur : List ℕ) (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ true
+    → eqb (length cur) 0 ≡ false → twin.boundary (final 0 cur) c (twin.head rest) ≡ true
+    → pending cur (c ∷ rest) ≡ cur ∷ pending [ c ] rest
+cut-any [] c rest _ full _ = absurd (grind only full)
+cut-any (x ∷ xs) c rest is _ split = cut x xs c rest is split
+
+pub keep-any : (cur : List ℕ) (c : ℕ) (rest : List ℕ) → twin.is_word c ≡ true
+    → eqb (length cur) 0 ≡ true ⊎ twin.boundary (final 0 cur) c (twin.head rest) ≡ false
+    → pending cur (c ∷ rest) ≡ pending (cur ++ [ c ]) rest
+keep-any [] c rest is _ = start c rest is
+keep-any (x ∷ xs) c rest is why =
+    elim why [
+      | inl empty ↦ absurd (grind only empty)
+      | inr whole ↦ keep x xs c rest is whole
+    ]
+
+pub final-at : (l : List ℕ) (i v fallback : ℕ) → get_elem? l i ≡ some v → length l ≡ i + 1
+    → final fallback l ≡ v
+final-at [] _ _ _ _ size = absurd (omega only size)
+final-at (x ∷ []) zero v _ found _ = grind only found
+final-at (x ∷ []) (suc _) _ _ _ size = absurd (grind only size)
+final-at (x ∷ y ∷ rest) zero _ _ _ size = absurd (grind only size)
+final-at (x ∷ y ∷ rest) (suc i) v _ found size =
+    final-at (y ∷ rest) i v x found (omega only size)
+
+pub head-at : (l : List ℕ) (i v : ℕ) → get_elem? l i ≡ some v → twin.head (drop i l) ≡ v
+head-at l i v found = ap twin.head (drop_next l i found)
+
+pub head-past : (l : List ℕ) (i : ℕ) → length l ≤ i → twin.head (drop i l) ≡ 0
+head-past l i past = ap twin.head (short l i past)
+
+pub text-at : (ws : List (List ℕ)) (i : ℕ) (w : List ℕ) → twin.AllText ws
+    → get_elem? ws i ≡ some w → IsUtf8 w
+text-at [] zero _ _ found = absurd (grind only found)
+text-at [] (suc _) _ _ found = absurd (grind only found)
+text-at (x ∷ _) zero w all found =
+    let same : x ≡ w = grind only found in
+    subst IsUtf8 same all.0
+text-at (_ ∷ rest) (suc i) w all found = text-at rest i w all.1 found
+
+pub styled-cons : (au cap : Bool) (c : ℕ) (rest : List ℕ)
+    → twin.styled au cap (c ∷ rest)
+      ≡ cond au (twin.to_upper c) (cond cap (twin.to_upper c) (twin.to_lower c))
+          ∷ twin.styled au false rest
+styled-cons true _ _ _ = refl
+styled-cons false true _ _ = refl
+styled-cons false false _ _ = refl
+
+abbrev pub nil : List ℕ
+nil = []
+
+pub styled-nil : (au cap : Bool) → twin.styled au cap nil ≡ nil
+styled-nil true _ = refl
+styled-nil false true = refl
+styled-nil false false = refl
+
+pub left-done : (sep : List ℕ) (cf cr au : Bool) (w : ℕ) → left sep cf cr au w [] ≡ []
+left-done sep cf cr au zero = refl
+left-done sep cf cr au (suc _) = refl
+
+pub first3 : (a b c : Bool) → a ≡ true → (a || b || c) ≡ true
+first3 true _ _ _ = refl
+first3 false _ _ is = absurd (grind only is)
+
+pub second3 : (a b c : Bool) → b ≡ true → (a || b || c) ≡ true
+second3 true _ _ _ = refl
+second3 false true _ _ = refl
+second3 false false _ is = absurd (grind only is)
+
+pub third3 : (a b c d : Bool) → c ≡ true → d ≡ true → (a || b || (c && d)) ≡ true
+third3 true _ _ _ _ _ = refl
+third3 false true _ _ _ _ = refl
+third3 false false true true _ _ = refl
+third3 false false false _ is _ = absurd (grind only is)
+third3 false false true false _ is = absurd (grind only is)
+
+pub none3 : (a b c d : Bool) → a ≡ false → b ≡ false → (c && d) ≡ false
+    → (a || b || (c && d)) ≡ false
+none3 false false false _ _ _ _ = refl
+none3 false false true false _ _ _ = refl
+none3 false false true true _ _ is = absurd (grind only is)
+none3 true _ _ _ is _ _ = absurd (grind only is)
+none3 false true _ _ _ is _ = absurd (grind only is)
+
+pub and-left : (a b : Bool) → a ≡ false → (a && b) ≡ false
+and-left false _ _ = refl
+and-left true _ is = absurd (grind only is)
+
+pub and-right : (a b : Bool) → b ≡ false → (a && b) ≡ false
+and-right false _ _ = refl
+and-right true false _ = refl
+and-right true true is = absurd (grind only is)
+
+pub later : (cap : Bool) (k : ℕ) → 0 < k → (cap && eqb k 0) ≡ false
+later cap zero positive = absurd (omega only positive)
+later cap (suc n) _ = and-right cap (eqb (suc n) 0) (grind)
