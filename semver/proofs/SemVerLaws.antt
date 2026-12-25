@@ -1,0 +1,100 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from native.List use drop, drop_of_length-le, get_elem?, length
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, Less, Ordering, and_then, list_cmp, nat_cmp
+from Rattle.semver.specs.SemVer use all_digits, is_digit, pre_cmp
+use Rattle.semver.specs.SemVer as semver
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+decided : (first next : Ordering) → first ≢ Equal → and_then first next ≡ first
+decided Less next differs = refl
+decided Equal next differs = absurd (differs refl)
+decided Greater next differs = refl
+
+pub numbers_differ : (x y : ℕ) → x ≢ y → nat_cmp x y ≢ Equal
+numbers_differ x y differs = grind
+
+shift : (n m : ℕ) → nat_cmp n m ≡ nat_cmp (suc n) (suc m)
+shift n m = grind
+
+mod _ {A : Type 0} where
+  pub step : (order : A → A → Ordering) (xs ys : List A) (i : ℕ) (x y : A)
+      → get_elem? xs i ≡ some x
+      → get_elem? ys i ≡ some y
+      → order x y ≡ Equal
+      → list_cmp order (drop i xs) (drop i ys)
+        ≡ list_cmp order (drop (i + 1) xs) (drop (i + 1) ys)
+  step order xs ys i x y found-x found-y same =
+      ap (λ left. list_cmp order left (drop i ys)) (drop_next xs i found-x)
+      ∙ ap (λ right. list_cmp order (x ∷ drop (i + 1) xs) right) (drop_next ys i found-y)
+      ∙ ap (λ first. and_then first (list_cmp order (drop (i + 1) xs) (drop (i + 1) ys))) same
+
+  pub decides : (order : A → A → Ordering) (xs ys : List A) (i : ℕ) (x y : A)
+      → get_elem? xs i ≡ some x
+      → get_elem? ys i ≡ some y
+      → order x y ≢ Equal
+      → order x y ≡ list_cmp order (drop i xs) (drop i ys)
+  decides order xs ys i x y found-x found-y differs =
+      sym (ap (λ left. list_cmp order left (drop i ys)) (drop_next xs i found-x)
+        ∙ ap (λ right. list_cmp order (x ∷ drop (i + 1) xs) right) (drop_next ys i found-y)
+        ∙ decided (order x y) (list_cmp order (drop (i + 1) xs) (drop (i + 1) ys)) differs)
+
+  pub ended : (order : A → A → Ordering) (i : ℕ) (xs ys : List A)
+      → i ≤ length xs
+      → i ≤ length ys
+      → (length xs ≤ i) ⊎ (length ys ≤ i)
+      → list_cmp order (drop i xs) (drop i ys) ≡ nat_cmp (length xs) (length ys)
+  ended order zero [] [] _ _ _ = grind
+  ended order zero [] (_ ∷ _) _ _ _ = grind
+  ended order zero (_ ∷ _) [] _ _ _ = grind
+  ended order zero (_ ∷ _) (_ ∷ _) _ _ either =
+      elim either [
+        | inl long ↦ absurd (omega only long)
+        | inr long ↦ absurd (omega only long)
+      ]
+  ended order (suc i) [] _ within _ _ = absurd (omega only within)
+  ended order (suc i) (_ ∷ _) [] _ within _ = absurd (omega only within)
+  ended order (suc i) (_ ∷ xs) (_ ∷ ys) first second either =
+      ended order i xs ys (omega only first) (omega only second)
+        (elim either [
+          | inl short ↦ inl (omega only short)
+          | inr short ↦ inr (omega only short)
+        ])
+      ∙ shift (length xs) (length ys)
+
+pub digit-yes : (c : ℕ) → 48 ≤ c → c ≤ 57 → is_digit c ≡ true
+digit-yes c low high = grind
+
+pub digit-low : (c : ℕ) → c + 1 ≤ 48 → is_digit c ≡ false
+digit-low c low = grind
+
+pub digit-high : (c : ℕ) → 58 ≤ c → is_digit c ≡ false
+digit-high c high = grind
+
+pub digits-step : (text : List ℕ) (i c : ℕ) → get_elem? text i ≡ some c → is_digit c ≡ true
+    → all_digits (drop i text) ≡ all_digits (drop (i + 1) text)
+digits-step text i c found holds =
+    ap all_digits (drop_next text i found)
+    ∙ ap (λ it. std.Bool.cond it (all_digits (drop (i + 1) text)) false) holds
+
+pub digits-stop : (text : List ℕ) (i c : ℕ) → get_elem? text i ≡ some c → is_digit c ≡ false
+    → all_digits (drop i text) ≡ false
+digits-stop text i c found fails =
+    ap all_digits (drop_next text i found)
+    ∙ ap (λ it. std.Bool.cond it (all_digits (drop (i + 1) text)) false) fails
+
+pub digits-end : (text : List ℕ) (i : ℕ) → length text ≤ i → all_digits (drop i text) ≡ true
+digits-end text i past = ap all_digits (drop_of_length-le text past)
+
+pub both_named : (x y : List (List ℕ)) → length x ≢ 0 → length y ≢ 0
+    → pre_cmp x y ≡ list_cmp semver.identifier_cmp x y
+both_named [] _ first _ = absurd (first refl)
+both_named (_ ∷ _) [] _ second = absurd (second refl)
+both_named (_ ∷ _) (_ ∷ _) _ _ = refl
+
+pub tie : (x y : ℕ) → x ≡ y → nat_cmp x y ≡ Equal
+tie x y same = grind

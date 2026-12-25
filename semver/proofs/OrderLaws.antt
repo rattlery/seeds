@@ -1,0 +1,74 @@
+from Rattle.core.specs.Lemmas.Traits.Cmp use list_total, nat_total, text_total, then_total, total_on
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, IsTotalOrder, Less, Ordering, and_then, list_cmp, nat_cmp
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+use Rattle.semver.specs.SemVer as semver
+use Rattle.semver.crate.proofs.NumberLaws as numbers
+
+identifiers : IsTotalOrder semver.identifier_cmp
+identifiers =
+    then_total (total_on semver.kind nat_total)
+      (then_total (total_on semver.digit_count nat_total) text_total)
+
+pre-releases : IsTotalOrder semver.pre_cmp
+pre-releases = then_total (total_on semver.release nat_total) (list_total identifiers)
+
+pub versions : IsTotalOrder semver.precedence
+versions =
+    then_total (total_on (λ it. it.major) nat_total)
+      (then_total (total_on (λ it. it.minor) nat_total)
+        (then_total (total_on (λ it. it.patch) nat_total)
+          (total_on (λ it. it.pre) pre-releases)))
+
+pub by-pre-release : (x y : semver.Key) (result : Ordering)
+    → nat_cmp x.major y.major ≡ Equal
+    → nat_cmp x.minor y.minor ≡ Equal
+    → nat_cmp x.patch y.patch ≡ Equal
+    → result ≡ semver.pre_cmp x.pre y.pre
+    → semver.precedence x y ≡ result
+by-pre-release x y result major minor patch pre =
+    ap (λ head. and_then head (and_then (nat_cmp x.minor y.minor)
+        (and_then (nat_cmp x.patch y.patch) (semver.pre_cmp x.pre y.pre)))) major
+    ∙ ap (λ head. and_then head (and_then (nat_cmp x.patch y.patch) (semver.pre_cmp x.pre y.pre))) minor
+    ∙ ap (λ head. and_then head (semver.pre_cmp x.pre y.pre)) patch
+    ∙ sym pre
+
+heads : (first next : Ordering) → and_then first next ≡ Equal
+    → (first ≡ Equal) × (next ≡ Equal)
+heads Less next tied = absurd (cc only tied)
+heads Equal next tied = (refl, tied)
+heads Greater next tied = absurd (cc only tied)
+
+mod _ {A : Type 0} where
+  lists : (order : A → A → Ordering) → ((x y : A) → order x y ≡ Equal → x ≡ y)
+      → (xs ys : List A) → list_cmp order xs ys ≡ Equal → xs ≡ ys
+  lists order each [] [] tied = refl
+  lists order each [] (_ ∷ _) tied = absurd (cc only tied)
+  lists order each (_ ∷ _) [] tied = absurd (cc only tied)
+  lists order each (x ∷ xs) (y ∷ ys) tied =
+      let both = heads (order x y) (list_cmp order xs ys) tied in
+      let head : x ≡ y = each x y both.0 in
+      let tail : xs ≡ ys = lists order each xs ys both.1 in
+      λ i. head i ∷ tail i
+
+same-identifier : (x y : List ℕ) → semver.identifier_cmp x y ≡ Equal → x ≡ y
+same-identifier x y tied =
+    let kinds = heads (nat_cmp (semver.kind x) (semver.kind y))
+        (and_then (nat_cmp (semver.digit_count x) (semver.digit_count y)) (semver.byte_cmp x y)) tied in
+    let counts = heads (nat_cmp (semver.digit_count x) (semver.digit_count y)) (semver.byte_cmp x y) kinds.1 in
+    lists nat_cmp numbers.equal-means x y counts.1
+
+pub only-equal-keys-tie : (x y : semver.Key) (result : Ordering)
+    → semver.precedence x y ≡ result → semver.Ties result x y
+only-equal-keys-tie x y result is tied =
+    let whole : semver.precedence x y ≡ Equal = is ∙ tied in
+    let major = heads (nat_cmp x.major y.major) _ whole in
+    let minor = heads (nat_cmp x.minor y.minor) _ major.1 in
+    let patch = heads (nat_cmp x.patch y.patch) _ minor.1 in
+    let pre = heads (nat_cmp (semver.release x.pre) (semver.release y.pre)) _ patch.1 in
+    let a : x.major ≡ y.major = numbers.equal-means x.major y.major major.0 in
+    let b : x.minor ≡ y.minor = numbers.equal-means x.minor y.minor minor.0 in
+    let c : x.patch ≡ y.patch = numbers.equal-means x.patch y.patch patch.0 in
+    let d : x.pre ≡ y.pre = lists semver.identifier_cmp same-identifier x.pre y.pre pre.1 in
+    λ i. record { major = a i; minor = b i; patch = c i; pre = d i }

@@ -1,0 +1,71 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌<◌
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+pub from Rattle.core.specs.Traits.Cmp use Equal, IsTotalOrder, Ordering, and_then, list_cmp, nat_cmp, reversed
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (ltb c 48) false (ltb c 58)
+
+abbrev pub all_digits : List ℕ → Bool
+all_digits [] = true
+all_digits (c ∷ rest) = cond (is_digit c) (all_digits rest) false
+
+abbrev pub byte_cmp : List ℕ → List ℕ → Ordering
+byte_cmp = list_cmp nat_cmp
+
+abbrev pub kind : List ℕ → ℕ
+kind identifier = cond (all_digits identifier) 0 1
+
+abbrev pub digit_count : List ℕ → ℕ
+digit_count identifier = cond (all_digits identifier) (length identifier) 0
+
+abbrev pub identifier_cmp : List ℕ → List ℕ → Ordering
+identifier_cmp x y =
+    and_then (nat_cmp (kind x) (kind y))
+      (and_then (nat_cmp (digit_count x) (digit_count y)) (byte_cmp x y))
+
+abbrev pub release : List (List ℕ) → ℕ
+release [] = 1
+release (_ ∷ _) = 0
+
+abbrev pub pre_cmp : List (List ℕ) → List (List ℕ) → Ordering
+pre_cmp x y = and_then (nat_cmp (release x) (release y)) (list_cmp identifier_cmp x y)
+
+pub record Key : Type 0 where
+  pub major : ℕ
+  pub minor : ℕ
+  pub patch : ℕ
+  pub pre : List (List ℕ)
+
+abbrev pub key : ℕ → ℕ → ℕ → List (List ℕ) → Key
+key major minor patch pre = record { major = major; minor = minor; patch = patch; pre = pre }
+
+abbrev pub precedence : Key → Key → Ordering
+precedence x y =
+    and_then (nat_cmp x.major y.major)
+      (and_then (nat_cmp x.minor y.minor)
+        (and_then (nat_cmp x.patch y.patch) (pre_cmp x.pre y.pre)))
+
+abbrev pub value : List ℕ → ℕ
+value [] = 0
+value (digit ∷ rest) = (digit - 48) * 10 ^ length rest + value rest
+
+abbrev pub no_leading_zero : ℕ → List ℕ → Bool
+no_leading_zero first [] = true
+no_leading_zero first (_ ∷ _) = ltb 48 first
+
+abbrev pub is_number : List ℕ → Bool
+is_number [] = false
+is_number (first ∷ rest) =
+    cond (all_digits (first ∷ rest)) (no_leading_zero first rest) false
+
+abbrev pub NumbersByValue : Type 0
+NumbersByValue =
+    (x y : List ℕ) → is_number x ≡ true → is_number y ≡ true
+    → identifier_cmp x y ≡ nat_cmp (value x) (value y)
+
+abbrev pub Ties : Ordering → Key → Key → Type 0
+Ties result x y = result ≡ Equal → x ≡ y

@@ -5,6 +5,8 @@
 
 use core::cmp::Ordering;
 
+ghost { use Rattle.semver.specs.SemVer as twin };
+
 pub enum ParseError {
     Empty,
     Number,
@@ -173,7 +175,9 @@ fn push_ids(out: &mut String, sep: char, ids: &[String]) {
     }
 }
 
-fn cmp_u64(a: u64, b: u64) -> Ordering {
+fn cmp_u64(a: u64, b: u64) -> Ordering
+    ensures { result ≡ twin.nat_cmp a b }
+{
     if a < b {
         Ordering::Less
     } else if a > b {
@@ -183,7 +187,9 @@ fn cmp_u64(a: u64, b: u64) -> Ordering {
     }
 }
 
-fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering {
+fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering
+    ensures { result ≡ twin.byte_cmp a.now b.now }
+{
     let mut i = 0;
     while i < a.len() && i < b.len() {
         if a[i] != b[i] {
@@ -194,7 +200,9 @@ fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering {
     cmp_u64(a.len() as u64, b.len() as u64)
 }
 
-fn all_digits(s: &str) -> bool {
+fn all_digits(s: &str) -> bool
+    ensures { result ≡ twin.all_digits s.now }
+{
     let b = s.as_bytes();
     let mut i = 0;
     while i < b.len() {
@@ -206,7 +214,9 @@ fn all_digits(s: &str) -> bool {
     true
 }
 
-fn cmp_ident(a: &str, b: &str) -> Ordering {
+fn cmp_ident(a: &str, b: &str) -> Ordering
+    ensures { result ≡ twin.identifier_cmp a.now b.now }
+{
     let an = all_digits(a);
     let bn = all_digits(b);
     if an && bn {
@@ -224,7 +234,9 @@ fn cmp_ident(a: &str, b: &str) -> Ordering {
     cmp_bytes(a.as_bytes(), b.as_bytes())
 }
 
-fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
+fn cmp_pre(a: &[String], b: &[String]) -> Ordering
+    ensures { result ≡ twin.pre_cmp a.now b.now }
+{
     if a.len() == 0 && b.len() == 0 {
         return Ordering::Equal;
     }
@@ -245,7 +257,13 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
     cmp_u64(a.len() as u64, b.len() as u64)
 }
 
-pub fn compare(a: &Version, b: &Version) -> Ordering {
+pub fn compare(a: &Version, b: &Version) -> Ordering
+    ensures value { result ≡ twin.precedence (twin.key a.now.major a.now.minor a.now.patch a.now.pre) (twin.key b.now.major b.now.minor b.now.patch b.now.pre) }
+    ensures swapped { twin.precedence (twin.key b.now.major b.now.minor b.now.patch b.now.pre) (twin.key a.now.major a.now.minor a.now.patch a.now.pre) ≡ twin.reversed result }
+    ensures order { twin.IsTotalOrder twin.precedence }
+    ensures numbers { twin.NumbersByValue }
+    ensures ties { twin.Ties result (twin.key a.now.major a.now.minor a.now.patch a.now.pre) (twin.key b.now.major b.now.minor b.now.patch b.now.pre) }
+{
     match cmp_u64(a.major, b.major) {
         Ordering::Equal => {}
         other => return other,

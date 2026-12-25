@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+from native.List use drop, length
+from std.Path use ◌≡◌
+use Rattle.semver.crate.given {𝓁} as given
+use Rattle.semver.specs.SemVer as semver
+
+abbrev pub cmp_bytes : given.cmp_bytes-given
+cmp_bytes = record {
+  loop-i = λ now.
+      (now.i ≤ length now.a.now)
+      × (now.i ≤ length now.b.now)
+      × (semver.byte_cmp (drop now.i now.a.now) (drop now.i now.b.now) ≡ semver.byte_cmp now.a.now now.b.now);
+}
+
+abbrev pub all_digits : given.all_digits-given
+all_digits = record {
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (semver.all_digits (drop now.i now.b.now) ≡ semver.all_digits now.s.now);
+}
+
+abbrev pub cmp_pre : given.cmp_pre-given
+cmp_pre = record {
+  loop-i = λ now.
+      (now.i ≤ length now.a.now)
+      × (now.i ≤ length now.b.now)
+      × (semver.list_cmp semver.identifier_cmp (drop now.i now.a.now) (drop now.i now.b.now)
+          ≡ semver.list_cmp semver.identifier_cmp now.a.now now.b.now);
+}

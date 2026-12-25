@@ -1,3 +1,192 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod NumberLaws
+mod OrderLaws
+mod SemVerLaws
+from Rattle.semver.crate.needs use
+    all_digits-loop-i-preserved-goal, all_digits-returns-then-b-gt57-goal,
+    cmp_bytes-loop-i-preserved-goal, cmp_bytes-returns-goal, cmp_bytes-returns-then-a-b-goal,
+    cmp_pre-loop-i-preserved-goal, cmp_pre-returns-goal, cmp_pre-returns-in_default-goal,
+    compare-returns-clause-numbers-goal, compare-returns-clause-order-goal,
+    compare-returns-clause-swapped-goal, compare-returns-clause-ties-goal,
+    compare-returns-in_default-clause-numbers-goal, compare-returns-in_default-clause-order-goal,
+    compare-returns-in_default-2-clause-numbers-goal, compare-returns-in_default-2-clause-order-goal,
+    compare-returns-in_default-3-clause-numbers-goal, compare-returns-in_default-3-clause-order-goal
+use Rattle.semver.crate.proofs.SemVerLaws as laws
+use Rattle.semver.crate.proofs.NumberLaws as numbers
+use Rattle.semver.crate.proofs.OrderLaws as orders
+use Rattle.semver.specs.SemVer as semver
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from native.List use drop, length
+from Rattle.core.specs.Traits.Cmp use Equal, nat_cmp, reversed
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub cmp_bytes-loop-i-preserved {𝓁} : cmp_bytes-loop-i-preserved-goal {𝓁}
+cmp_bytes-loop-i-preserved known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let here = known.loop-i.i in
+    (omega only (known.i.is, known.if-i-len.is, known.len.ensures.value),
+     omega only (known.i.is, known.if-i-len-then-i-len.is, known.len-then-i-len.ensures.value),
+     ap (λ n. semver.byte_cmp (drop n a) (drop n b)) known.i.is
+     ∙ sym (laws.step nat_cmp a b here known.element-a.value known.element-b.value
+         known.element-a.is known.element-b.is
+         (laws.tie known.element-a.value known.element-b.value known.if-a-b.is))
+     ∙ known.loop-i.invariant.2)
+
+pub cmp_bytes-returns-then-a-b {𝓁} : cmp_bytes-returns-then-a-b-goal {𝓁}
+cmp_bytes-returns-then-a-b known =
+    known.cmp_u64.ensures.value
+    ∙ laws.decides nat_cmp known.args.a.now known.args.b.now known.loop-i.i known.element-a.value
+        known.element-b.value known.element-a.is known.element-b.is
+        (laws.numbers_differ known.element-a.value known.element-b.value known.if-a-b.is)
+    ∙ known.loop-i.invariant.2
+
+pub cmp_bytes-returns {𝓁} : cmp_bytes-returns-goal {𝓁}
+cmp_bytes-returns known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let over : (length a ≤ known.loop-i.i) ⊎ (length b ≤ known.loop-i.i) =
+      elim known.not-then-i-len.branch [
+        | inl way ↦ inl (omega only (way.if-i-len.is, known.len.ensures.value))
+        | inr way ↦ inr (omega only (way.if-i-len-then-i-len.is, way.len-then-i-len.ensures.value))
+      ] in
+    known.cmp_u64-2.ensures.value
+    ∙ (λ j. nat_cmp (known.len-2.ensures.value j) (known.len-3.ensures.value j))
+    ∙ sym (laws.ended nat_cmp known.loop-i.i a b known.loop-i.invariant.0 known.loop-i.invariant.1 over)
+    ∙ known.loop-i.invariant.2
+
+pub all_digits-loop-i-preserved {𝓁} : all_digits-loop-i-preserved-goal {𝓁}
+all_digits-loop-i-preserved known =
+    let b = known.as_bytes-b.result.now in
+    (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value),
+     ap (λ n. semver.all_digits (drop n b)) known.i.is
+     ∙ sym (laws.digits-step b known.loop-i.i known.element-b.value known.element-b.is
+         (laws.digit-yes known.element-b.value known.if-b-lt48.is known.if-b-gt57.is))
+     ∙ known.loop-i.invariant.1)
+
+pub all_digits-returns-then-b-gt57 {𝓁} : all_digits-returns-then-b-gt57-goal {𝓁}
+all_digits-returns-then-b-gt57 known =
+    let value = known.element-b.value in
+    let other : semver.is_digit value ≡ std.Bool.false =
+      elim known.after-if-b-lt48-2.branch [
+        | inl way ↦ laws.digit-low value (omega only way.if-b-lt48.is)
+        | inr way ↦ laws.digit-high value (omega only way.if-b-gt57.is)
+      ] in
+    sym (laws.digits-stop known.as_bytes-b.result.now known.loop-i.i value known.element-b.is other)
+    ∙ known.loop-i.invariant.1
+
+pub cmp_pre-loop-i-preserved {𝓁} : cmp_pre-loop-i-preserved-goal {𝓁}
+cmp_pre-loop-i-preserved known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let first = known.element-a.value in
+    let second = known.element-b.value in
+    let same =
+      (λ j. semver.identifier_cmp (sym known.deref.ensures.value j)
+          (sym known.deref-then-i-len.ensures.value j))
+      ∙ sym known.cmp_ident.ensures.value
+      ∙ known.in-Equal.is in
+    (omega only (known.i.is, known.if-i-len.is, known.len-4.ensures.value),
+     omega only (known.i.is, known.if-i-len-then-i-len.is, known.len-then-i-len.ensures.value),
+     ap (λ n. semver.list_cmp semver.identifier_cmp (drop n a) (drop n b)) known.i.is
+     ∙ sym (laws.step semver.identifier_cmp a b known.loop-i.i first second
+         known.element-a.is known.element-b.is same)
+     ∙ known.loop-i.invariant.2)
+
+pub cmp_pre-returns-in_default {𝓁} : cmp_pre-returns-in_default-goal {𝓁}
+cmp_pre-returns-in_default known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let first = known.element-a.value in
+    let second = known.element-b.value in
+    let taken : known.cmp_ident.result ≡ semver.identifier_cmp first second =
+      known.cmp_ident.ensures.value
+      ∙ (λ j. semver.identifier_cmp (known.deref.ensures.value j)
+          (known.deref-then-i-len.ensures.value j)) in
+    let differs : semver.identifier_cmp first second ≢ Equal =
+      λ e. elim known.in_default.is [
+        | inl way ↦ absurd (cc only (way.is, taken, e))
+        | inr way ↦ absurd (cc only (way.is, taken, e))
+      ] in
+    taken
+    ∙ laws.decides semver.identifier_cmp a b known.loop-i.i first second known.element-a.is
+        known.element-b.is differs
+    ∙ known.loop-i.invariant.2
+    ∙ sym (laws.both_named a b
+        (omega only (known.if-len-eq0-2.is, known.len-2.ensures.value))
+        (omega only (known.if-len-eq0-3.is, known.len-3.ensures.value)))
+
+pub cmp_pre-returns {𝓁} : cmp_pre-returns-goal {𝓁}
+cmp_pre-returns known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let over : (length a ≤ known.loop-i.i) ⊎ (length b ≤ known.loop-i.i) =
+      elim known.not-then-i-len.branch [
+        | inl way ↦ inl (omega only (way.if-i-len.is, known.len-4.ensures.value))
+        | inr way ↦ inr (omega only (way.if-i-len-then-i-len.is, way.len-then-i-len.ensures.value))
+      ] in
+    known.cmp_u64.ensures.value
+    ∙ (λ j. nat_cmp (known.len-5.ensures.value j) (known.len-6.ensures.value j))
+    ∙ sym (laws.ended semver.identifier_cmp known.loop-i.i a b known.loop-i.invariant.0
+        known.loop-i.invariant.1 over)
+    ∙ known.loop-i.invariant.2
+    ∙ sym (laws.both_named a b
+        (omega only (known.if-len-eq0-2.is, known.len-2.ensures.value))
+        (omega only (known.if-len-eq0-3.is, known.len-3.ensures.value)))
+
+pub compare-returns-in_default-clause-order {𝓁} : compare-returns-in_default-clause-order-goal {𝓁}
+compare-returns-in_default-clause-order known = orders.versions
+
+pub compare-returns-in_default-clause-numbers {𝓁} : compare-returns-in_default-clause-numbers-goal {𝓁}
+compare-returns-in_default-clause-numbers known = numbers.numbers-by-value
+
+pub compare-returns-in_default-2-clause-order {𝓁} : compare-returns-in_default-2-clause-order-goal {𝓁}
+compare-returns-in_default-2-clause-order known = orders.versions
+
+pub compare-returns-in_default-2-clause-numbers {𝓁} : compare-returns-in_default-2-clause-numbers-goal {𝓁}
+compare-returns-in_default-2-clause-numbers known = numbers.numbers-by-value
+
+pub compare-returns-in_default-3-clause-order {𝓁} : compare-returns-in_default-3-clause-order-goal {𝓁}
+compare-returns-in_default-3-clause-order known = orders.versions
+
+pub compare-returns-in_default-3-clause-numbers {𝓁} : compare-returns-in_default-3-clause-numbers-goal {𝓁}
+compare-returns-in_default-3-clause-numbers known = numbers.numbers-by-value
+
+pub compare-returns-clause-numbers {𝓁} : compare-returns-clause-numbers-goal {𝓁}
+compare-returns-clause-numbers known = numbers.numbers-by-value
+
+pub compare-returns-clause-order {𝓁} : compare-returns-clause-order-goal {𝓁}
+compare-returns-clause-order known = orders.versions
+
+pub compare-returns-clause-swapped {𝓁} : compare-returns-clause-swapped-goal {𝓁}
+compare-returns-clause-swapped known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let left = semver.key a.major a.minor a.patch a.pre in
+    let right = semver.key b.major b.minor b.patch b.pre in
+    let forward : semver.precedence left right ≡ known.cmp_pre.result =
+      orders.by-pre-release left right known.cmp_pre.result
+        (sym known.cmp_u64.ensures.value ∙ known.in-Equal.is)
+        (sym known.cmp_u64-2.ensures.value ∙ known.in-Equal-cmp_u64.is)
+        (sym known.cmp_u64-3.ensures.value ∙ known.in-Equal-cmp_u64-2.is)
+        (known.cmp_pre.ensures.value
+          ∙ (λ j. semver.pre_cmp (known.deref.ensures.value j) (known.deref-2.ensures.value j))) in
+    orders.versions.antisymm right left ∙ ap reversed forward
+
+pub compare-returns-clause-ties {𝓁} : compare-returns-clause-ties-goal {𝓁}
+compare-returns-clause-ties known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let left = semver.key a.major a.minor a.patch a.pre in
+    let right = semver.key b.major b.minor b.patch b.pre in
+    let forward : semver.precedence left right ≡ known.cmp_pre.result =
+      orders.by-pre-release left right known.cmp_pre.result
+        (sym known.cmp_u64.ensures.value ∙ known.in-Equal.is)
+        (sym known.cmp_u64-2.ensures.value ∙ known.in-Equal-cmp_u64.is)
+        (sym known.cmp_u64-3.ensures.value ∙ known.in-Equal-cmp_u64-2.is)
+        (known.cmp_pre.ensures.value
+          ∙ (λ j. semver.pre_cmp (known.deref.ensures.value j) (known.deref-2.ensures.value j))) in
+    orders.only-equal-keys-tie left right known.cmp_pre.result forward

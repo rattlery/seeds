@@ -19,12 +19,12 @@ let order = compare(&v, &v);
 
 The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
+It also proves that `compare` gives the precedence of SemVer 2.0.0 section 11 for valid versions, ignoring build metadata, that this precedence is a total order and that only equal numbers and pre-release parts tie.
+
 Tested, not proved:
 
 - Strict parse accepts exactly the SemVer 2.0.0 grammar.
 - To_string round trips parse.
-- Ordering follows spec section 11.
-- Build metadata is ignored in ordering.
 - Bumps reset lower parts and never overflow.
 - Caret, tilde and exact requirement matching.
 
