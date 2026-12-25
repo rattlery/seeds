@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌, ◌^◌
+from native.List use length
+use Rattle.ipv4.crate.given {𝓁} as given
+
+abbrev pub parse_cidr : given.parse_cidr-given
+parse_cidr = record {
+  loop-slash-measure = λ now. length now.b - now.slash;
+  loop-slash = λ now. now.slash ≤ length now.b.now;
+  loop-i-measure = λ now. length now.rest - now.i;
+  loop-i = λ now. (now.i ≤ length now.rest.now) × (now.prefix < 10 ^ now.i) × (length now.rest.now ≤ 2);
+}

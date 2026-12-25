@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.ipv4.specs.Ipv4 as twin };
-ghost { from native.List use drop, get_elem? };
+ghost { from native.List use drop, get_elem?, length };
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 
 pub enum ParseError {
@@ -21,6 +22,7 @@ fn is_digit(c: u8) -> bool
 
 fn octet(b: &[u8]) -> Result<(u8, usize), ParseError>
     ensures spelled { (v n : ℕ) → result ≡ Ok((v, n)) → b.now ≡ of_natural v ++ drop n b.now }
+    ensures within { (v n : ℕ) → result ≡ Ok((v, n)) → n ≤ length b.now }
     ensures one { (x : ℕ) → x < 10 → get_elem? b.now 0 ≡ Some(48 + x) → twin.Ends b.now 1 → result ≡ Ok((x, 1)) }
     ensures two { (x y : ℕ) → 0 < x → x < 10 → y < 10 → get_elem? b.now 0 ≡ Some(48 + x) → get_elem? b.now 1 ≡ Some(48 + y) → twin.Ends b.now 2 → result ≡ Ok((x * 10 + y, 2)) }
     ensures three { (x y z : ℕ) → 0 < x → x < 10 → y < 10 → z < 10 → x * 100 + y * 10 + z < 256 → get_elem? b.now 0 ≡ Some(48 + x) → get_elem? b.now 1 ≡ Some(48 + y) → get_elem? b.now 2 ≡ Some(48 + z) → twin.Ends b.now 3 → result ≡ Ok((x * 100 + y * 10 + z, 3)) }
@@ -159,6 +161,7 @@ pub fn cidr_contains(net: [u8; 4], prefix: u8, addr: [u8; 4]) -> Option<bool>
 mod tests {
     use super::*;
 
+    #[partial]
     fn ok(s: &str) -> Option<[u8; 4]> {
         match parse(s) {
             Ok(a) => Some(a),
@@ -167,6 +170,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn format_returns_input() {
         let inputs = ["0.0.0.0", "255.255.255.255", "10.0.0.1", "192.168.1.254", "1.2.3.4", "100.64.0.10"];
         let mut i = 0;
@@ -180,6 +184,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn u32_round_trip() {
         let mut v: u32 = 0;
         while v < 4000000000 {
@@ -192,6 +197,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_malformed() {
         let bad = [
             "", "1.2.3", "1.2.3.4.5", "256.0.0.1", "1.2.3.256", "01.2.3.4", "1.2.3.04", "1..3.4",
@@ -206,6 +212,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn cidr_parse() {
         match parse_cidr("10.0.0.0/8") {
             Ok((a, p)) => assert!(a == [10, 0, 0, 0] && p == 8),
@@ -222,6 +229,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn containment_matches_bit_reference() {
         let net = [172, 16, 5, 9];
         let addrs = [[172, 16, 5, 9], [172, 16, 5, 200], [172, 16, 6, 9], [172, 17, 5, 9], [173, 16, 5, 9], [44, 16, 5, 9], [0, 0, 0, 0], [255, 255, 255, 255]];
