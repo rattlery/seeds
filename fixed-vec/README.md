@@ -24,4 +24,6 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves every operation against a plain sequence with a capacity: `push` and `insert` add exactly where asked or, when full or out of range, hand the item back and change nothing, and `pop`, `remove`, `get`, `len` and `as_slice` agree with that sequence.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Licence: Apache-2.0.

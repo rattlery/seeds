@@ -21,6 +21,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that all four variants return the CRC of bit by bit polynomial division for every input, as defined in `specs/Crc.antt`, with the polynomial and initial value of each variant. The empty input returns that initial value.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Each variant returns its standard check value for `123456789`.

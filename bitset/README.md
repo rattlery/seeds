@@ -26,4 +26,6 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves every operation against a plain set of numbers below the length. `set`, `clear` and `toggle` change only that number, and return `false` and change nothing when it is out of range. `union`, `intersection` and `difference` are those of the two sets, cut to the length of the set they are called on. `ones` lists the members in ascending order and `count_ones` counts them.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Licence: Apache-2.0.

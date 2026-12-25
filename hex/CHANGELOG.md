@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that decoding gives back exactly the bytes that were encoded, and that `decode` refuses odd lengths and non-hex characters.
 - The README shows the full package name, `github.com/rattlery/hex`.
 

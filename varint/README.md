@@ -26,6 +26,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that `encode_u64` writes the shortest LEB128 form of a number, in at most ten bytes, that `decode_u64` returns that number and its length even with bytes following, that the decoders refuse cut-off, over-long and too large input, and that `i64` values round-trip through zigzag the same way. `decode_u64` accepts only the bytes `encode_u64` writes, so every number has one accepted form. `zigzag` and `unzigzag` undo each other. The definitions behind these claims are in `specs/Varint.antt`.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Output matches the LEB128 test vectors.

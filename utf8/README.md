@@ -31,4 +31,6 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves what every public function returns: exactly the well-formed text of RFC 3629 is accepted (no overlong form, no surrogate, nothing above U+10FFFF), an error gives the position of the first bad sequence and its length, or length 0 when the text ends inside a character, decoding undoes encoding for every char, and encoding what `decode` returned gives back the same bytes. Counting follows the same definition, and `is_char_boundary` is true at the end of the input and at every byte outside 0x80 to 0xBF, which includes every place between two characters of well-formed text.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Licence: Apache-2.0.

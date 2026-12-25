@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that parsing a formatted duration gives back the same milliseconds.
 - Proves that `parse` accepts only units in falling order, with exactly their sum, and refuses a total that does not fit in `u64`.
 - The README shows the full package name, `github.com/rattlery/duration`.

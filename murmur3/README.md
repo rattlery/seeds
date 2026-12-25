@@ -20,6 +20,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that, for every input and seed, `murmur3_32` returns MurmurHash3 x86 32-bit as published: the four-byte little-endian blocks, the tail, the length (modulo 2^32) and the final mix. It proves too that `tail_len` and `body_len` return how many bytes are left over and how many are in whole blocks.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Output matches published MurmurHash3 x86 32-bit test vectors for several seeds and lengths.

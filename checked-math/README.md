@@ -25,4 +25,6 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves what every function returns, for all inputs and all three widths. `gcd` is the greatest common divisor, `lcm` the least common multiple, `isqrt` the square root rounded down and `checked_pow` the power. `mul_div` is `a * b / c` rounded down, `ceil_div` is the quotient rounded up, and `align_up` and `align_down` give the nearest multiple of the alignment above or below. Those that return `Option` give `None` exactly when the result does not fit, the divisor is zero or the alignment is not a power of two. The `u64` helpers for saturating add and subtract, minimum, maximum, difference and clamp return their exact value, `clamp_u64` for `lo` at most `hi`.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Licence: Apache-2.0.

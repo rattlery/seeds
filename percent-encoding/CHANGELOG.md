@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that decoding gives back exactly the bytes that were encoded.
 - Proves that the output holds only allowed characters, and that `decode_string` refuses only bad escapes and invalid UTF-8.
 - The README shows the full package name, `github.com/rattlery/percent-encoding`.

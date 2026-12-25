@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out, given a key `cmp` that does the same.
 - Proves that `insert`, `remove`, `get` and `iter` lose, add or mix up no entry, whatever the key comparison answers.
 - Fixes `upper_mid` overflowing on the widest range.
 - The README shows the full package name, `github.com/rattlery/sorted-map`.

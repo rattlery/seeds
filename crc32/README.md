@@ -24,6 +24,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that every checksum, whole, continued or fed through `Crc32`, is the value of bit by bit polynomial division with the reflected IEEE or Castagnoli polynomial, for every input, including the table lookups. Feeding the bytes in pieces gives the same result as one go. The empty input gives zero.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - CRC-32 of "123456789" is 0xCBF43926 and CRC-32C is 0xE3069283.

@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves that CRC-32 and CRC-32C match bit by bit division, fed in one go or in pieces.
 - The README shows the full package name, `github.com/rattlery/crc32`.
 

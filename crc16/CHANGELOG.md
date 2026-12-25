@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that all four variants give the CRC of bit by bit division for every input.
 - The README shows the full package name, `github.com/rattlery/crc16`.
 

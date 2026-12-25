@@ -28,4 +28,6 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves what every public function returns, for all inputs: add, subtract, multiply, divide and the constructors give the exact value, with multiply rounding to the nearest step (ties up), and divide and `from_ratio` toward zero, or `None` exactly on overflow or division by zero. `floor`, `ceil` and `round` (ties up) are the right integers for the number `raw / 2^16`.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Licence: Apache-2.0.

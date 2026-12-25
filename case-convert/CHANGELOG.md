@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves what `words` and every conversion return, with separators only between words.
 - Corrects the README: only snake and kebab case are proved to stay the same when converted twice.
 - The README shows the full package name, `github.com/rattlery/case-convert`.

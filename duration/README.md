@@ -27,6 +27,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 It also proves that `format` writes weeks, days, hours, minutes, seconds and milliseconds with zero parts left out, `0s` for zero, and that `parse` of that text returns the input for every `u64`.
 `parse` returns `Ok` only for numbers with units in strictly falling order, with exactly their sum, and an error for every other input, overflow included.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved: which error `parse` returns.
 
 Licence: Apache-2.0.

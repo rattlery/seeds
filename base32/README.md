@@ -25,6 +25,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that `encode` and `encode_nopad` write exactly the RFC 4648 text, at its stated length, and that `decode` and `decode_nopad` return the encoded bytes and accept nothing the matching encoder could not have written. The definitions behind these claims are in `specs/Base32.antt`.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Output matches the RFC 4648 base32 test vectors.

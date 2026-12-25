@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that the encoders write exactly the RFC 4648 text and that decoding it gives back the bytes.
 - Proves that the decoders accept only what the matching encoder writes.
 - The README shows the full package name, `github.com/rattlery/base32`.

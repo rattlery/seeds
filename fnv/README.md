@@ -24,6 +24,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that `fnv1_32`, `fnv1_64`, `fnv1a_32` and `fnv1a_64` return the published FNV recurrence (written in `specs/Fnv.antt`) for every input, and that feeding the bytes to `update` of `Fnv1a32` or `Fnv1a64` in pieces gives the same result as one go. For each of those four functions, the hash of two joined parts is the hash of the first part carried on over the second.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Output matches the published FNV test vectors for the empty input, `a` and `foobar`.

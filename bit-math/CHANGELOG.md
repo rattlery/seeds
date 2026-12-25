@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that field reads and writes, sign extension, powers of two and logs are exact, with `None` exactly when there is no answer.
 - The README shows the full package name, `github.com/rattlery/bit-math`.
 

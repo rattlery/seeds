@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that `parse` accepts exactly the 8-4-4-4-12 form and reads back what `to_string` prints.
 - Proves that version, variant, v4 and v7 follow the bit layout of RFC 9562.
 - The README shows the full package name, `github.com/rattlery/uuid`.

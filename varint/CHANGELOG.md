@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 - Proves that decoding gives back the number and its byte count.
 - Proves that encoding is shortest and that decoding refuses cut-off, padded and too-large input.
 - The README shows the full package name, `github.com/rattlery/varint`.

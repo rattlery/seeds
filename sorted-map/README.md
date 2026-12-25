@@ -31,6 +31,8 @@ It also proves, for every key type and whatever its comparison answers:
 - `remove` takes out exactly one entry and returns its value, or returns `None` and changes nothing.
 - `get` returns `None` or a value that the map holds. A change through `get_mut` reaches one entry only, and `None` from it changes nothing.
 
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out. This assumes that the key's `cmp` returns and never panics.
+
 Nothing above says which key was found. In the Rust dialect `Ord` carries no laws a proof can use, so what depends on the order is tested, not proved:
 
 - Iteration is in strictly ascending key order.
