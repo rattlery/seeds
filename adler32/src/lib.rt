@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.adler32.specs.Adler32 as twin };
 
@@ -10,6 +11,8 @@ const MOD: u32 = 65521;
 pub struct Adler32 {
     a: u32,
     b: u32,
+
+    ghost small: { a < 65521 × b < 65521 },
 }
 
 impl Adler32 {
@@ -52,6 +55,7 @@ pub fn checksum(data: &[u8]) -> u32
 mod tests {
     use super::*;
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -62,6 +66,7 @@ mod tests {
         v
     }
 
+    #[partial]
     fn reference(data: &[u8]) -> u32 {
         let mut a: u64 = 1;
         let mut b: u64 = 0;
@@ -75,6 +80,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(checksum(b"") == 1);
         assert!(checksum(b"a") == 0x00620062);
@@ -84,6 +90,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_split_matches_one_shot() {
         let data = sample(300);
         let want = checksum(&data);
@@ -98,6 +105,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn matches_reference_on_long_input() {
         let mut n: usize = 0;
         while n < 20000 {
@@ -108,6 +116,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn single_byte_change_is_detected() {
         let data = sample(64);
         let want = checksum(&data);

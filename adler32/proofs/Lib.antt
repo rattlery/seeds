@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod AdlerLaws
 from Rattle.adler32.crate.needs use
-    impl-Adler32-update-loop-i-preserved-goal, impl-Adler32-update-returns-clause-stream-goal, impl-Adler32-finish-returns-clause-stream-goal
+    impl-Adler32-update-loop-i-preserved-goal, impl-Adler32-update-add-allowed-goal, impl-Adler32-update-add-2-allowed-goal, impl-Adler32-update-returns-clause-stream-goal, impl-Adler32-finish-returns-clause-stream-goal
 use Rattle.adler32.crate.proofs.AdlerLaws as laws
 use Rattle.adler32.specs.Adler32 as twin
 from Prim.Native.Nat use ◌%◌, ◌+◌, ◌<◌
@@ -32,8 +32,12 @@ impl-Adler32-update-loop-i-preserved known = let octet = known.element-data.valu
     subst (λ i.
       (twin.after_a ((a + octet) % 65521) (drop i bytes) ≡ twin.after_a known.args.self.old.a bytes)
       × (twin.after_b ((b + (a + octet) % 65521) % 65521) ((a + octet) % 65521) (drop i bytes)
-          ≡ twin.after_b known.args.self.old.b known.args.self.old.a bytes))
-      next (first, second)
+          ≡ twin.after_b known.args.self.old.b known.args.self.old.a bytes)
+      × ((a + octet) % 65521 < 65521)
+      × ((b + (a + octet) % 65521) % 65521 < 65521))
+      next (first, second,
+        let small : (a + octet) % 65521 < 65521 = omega in small,
+        let small : (b + (a + octet) % 65521) % 65521 < 65521 = omega in small)
 
 pub impl-Adler32-update-returns-clause-stream {𝓁} : impl-Adler32-update-returns-clause-stream-goal {𝓁}
 impl-Adler32-update-returns-clause-stream known = λ seen is.
@@ -66,3 +70,12 @@ impl-Adler32-finish-returns-clause-stream known = λ seen is.
     ap (λ sum. twin.join known.args.self.now.b sum) low
     ∙ ap (λ sum. twin.join sum (twin.s1 seen)) high
     ∙ laws.joined (twin.s2 seen) (twin.s1 seen) high-small low-small
+
+pub impl-Adler32-update-add-allowed {𝓁} : impl-Adler32-update-add-allowed-goal {𝓁}
+impl-Adler32-update-add-allowed known = λ over.
+    absurd (omega only (over, known.loop-i.invariant.2, known.ranges-data.value))
+
+pub impl-Adler32-update-add-2-allowed {𝓁} : impl-Adler32-update-add-2-allowed-goal {𝓁}
+impl-Adler32-update-add-2-allowed known = λ over.
+    let small : (known.loop-i.self-a + known.element-data.value) % 65521 < 65521 = omega in
+    absurd (omega only (over, small, known.loop-i.invariant.3))
