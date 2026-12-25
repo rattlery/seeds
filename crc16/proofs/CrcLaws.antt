@@ -1,159 +1,183 @@
-from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
-from native.Bits use bit_xor-zero, bit_xor_self, bit_xor_comm, bit_xor_assoc, bit_xor_cancel_left, bit_xor_step, bit_xor-div-two-pow, bit_xor-mod-two-pow
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
-use Rattle.crc16.specs.Crc16 as twin
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from Rattle.crc16.specs.Crc use
+    divide, reflected_divide, reflected_remainder, reflected_shift, reflected_steps, remainder, shift, steps
+from native.Bits use
+    bit_xor-div-two-pow, bit_xor-mod-two-pow,
+    bit_xor-mul-two-pow, bit_xor-zero, bit_xor_assoc, bit_xor_comm, bit_xor_step, mul-two-pow-bit_xor
+from native.Bool use eqb
+from native.List use drop, drop_of_length-le, get_elem?, length
+from native.Nat use mod-eq_of_lt
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
 
-ap2 : {A B C : Type 0} (f : A → B → C) {a a2 : A} {b b2 : B} → a ≡ a2 → b ≡ b2 → f a b ≡ f a2 b2
-ap2 f {a2 = a2} {b = b} left right = ap (λ it. f it b) left ∙ ap (f a2) right
+pick : (odd : Bool) (high carry poly : ℕ)
+    → cond odd (bit_xor (bit_xor high carry) poly) (bit_xor high carry)
+      ≡ bit_xor (cond odd (bit_xor high poly) high) carry
+pick true high carry poly =
+    bit_xor_assoc high carry poly
+    ∙ ap (bit_xor high) (bit_xor_comm carry poly)
+    ∙ sym (bit_xor_assoc high poly carry)
+pick false high carry poly = refl
 
-parity : (a b : ℕ) → bit_xor a b % 2 ≡ (a % 2 + b % 2) % 2
-parity a b =
-    let step = bit_xor_step a b in
-    omega only (step)
+shift-carry : (poly a carry : ℕ) → carry < 32768
+    → shift poly (bit_xor a carry) ≡ bit_xor (shift poly a) (carry * 2)
+shift-carry poly a carry small =
+    let top : bit_xor a carry / 32768 ≡ a / 32768 =
+      let none : carry / 2 ^ 15 ≡ 0 = omega in
+      bit_xor-div-two-pow 15 a carry ∙ ap (bit_xor (a / 2 ^ 15)) none ∙ bit_xor-zero (a / 2 ^ 15) in
+    let low : bit_xor a carry * 2 % 65536 ≡ bit_xor (a * 2 % 65536) (carry * 2) =
+      let fits : carry * 2 ^ 1 % 2 ^ 16 ≡ carry * 2 = mod-eq_of_lt (omega only (small)) in
+      ap (λ v. v % 2 ^ 16) (bit_xor-mul-two-pow 1 a carry)
+      ∙ bit_xor-mod-two-pow 16 (a * 2 ^ 1) (carry * 2 ^ 1)
+      ∙ ap (bit_xor (a * 2 ^ 1 % 2 ^ 16)) fits in
+    ap₂ (λ t l. cond (eqb t 1) (bit_xor l poly) l) top low
+    ∙ pick (eqb (a / 32768) 1) (a * 2 % 65536) (carry * 2) poly
 
-halves : (a b : ℕ) → bit_xor a b / 2 ≡ bit_xor (a / 2) (b / 2)
-halves a b =
-    let step = bit_xor_step a b in
-    omega only (step)
+pub Spent : ℕ → ℕ → Type 0
+Spent zero byte = byte ≡ 0
+Spent (suc n) byte = Spent n (byte * 2 % 256)
 
-swap-last : (x y p : ℕ) → bit_xor (bit_xor x p) y ≡ bit_xor (bit_xor x y) p
-swap-last x y p =
-    bit_xor_assoc x p y
-    ∙ ap (bit_xor x) (bit_xor_comm p y)
-    ∙ sym (bit_xor_assoc x y p)
+steps-divide : (poly n r byte : ℕ) → byte < 256 → Spent n byte
+    → steps poly n (bit_xor r (byte * 256)) ≡ divide poly n r byte
+unfolding Spent
+steps-divide poly zero r byte small spent =
+    let none : byte * 256 ≡ 0 = omega in
+    ap (bit_xor r) none ∙ bit_xor-zero r
+steps-divide poly (suc n) r byte small spent =
+    let top = byte / 128 * 32768 in
+    let rest = byte % 128 * 256 in
+    let apart : byte * 256 ≡ bit_xor top rest =
+      let joined : bit_xor (byte / 128 * 2 ^ 15) rest ≡ byte / 128 * 2 ^ 15 + rest =
+        mul-two-pow-bit_xor 15 (byte / 128) rest (omega only) in
+      let back : byte * 256 ≡ byte / 128 * 2 ^ 15 + rest = omega in
+      back ∙ sym joined in
+    let moved : bit_xor r (byte * 256) ≡ bit_xor (bit_xor r top) rest =
+      ap (bit_xor r) apart ∙ sym (bit_xor_assoc r top rest) in
+    let doubled : rest * 2 ≡ byte * 2 % 256 * 256 = omega in
+    ap (λ v. steps poly n (shift poly v)) moved
+    ∙ ap (steps poly n) (shift-carry poly (bit_xor r top) rest omega)
+    ∙ ap (λ v. steps poly n (bit_xor (shift poly (bit_xor r top)) v)) doubled
+    ∙ steps-divide poly n (shift poly (bit_xor r top)) (byte * 2 % 256) omega spent
 
-cancel-both : (x y p : ℕ) → bit_xor (bit_xor x p) (bit_xor y p) ≡ bit_xor x y
-cancel-both x y p =
-    bit_xor_assoc x p (bit_xor y p)
-    ∙ ap (λ it. bit_xor x (bit_xor p it)) (bit_xor_comm y p)
-    ∙ ap (bit_xor x) (bit_xor_cancel_left p y)
+pub byte-step : (poly r byte : ℕ) → byte < 256
+    → steps poly 8 (bit_xor r (byte * 256)) ≡ divide poly 8 r byte
+unfolding Spent
+byte-step poly r byte small =
+    let spent : Spent 8 byte = omega in
+    steps-divide poly 8 r byte small spent
 
-reduce-linear : (poly x y left right : ℕ) → left < 2 → right < 2
-    → twin.reduce ((left + right) % 2) poly (bit_xor x y)
-      ≡ bit_xor (twin.reduce left poly x) (twin.reduce right poly y)
-reduce-linear poly x y zero zero l r = refl
-reduce-linear poly x y zero (suc zero) l r = bit_xor_assoc x y poly
-reduce-linear poly x y (suc zero) zero l r = sym (swap-last x y poly)
-reduce-linear poly x y (suc zero) (suc zero) l r = sym (cancel-both x y poly)
-reduce-linear poly x y (suc (suc n)) right l r = absurd omega
-reduce-linear poly x y zero (suc (suc n)) l r = absurd omega
-reduce-linear poly x y (suc zero) (suc (suc n)) l r = absurd omega
+reflected-carry : (poly a carry : ℕ)
+    → reflected_shift poly (bit_xor a (carry * 2)) ≡ bit_xor (reflected_shift poly a) carry
+reflected-carry poly a carry =
+    let step = bit_xor_step a (carry * 2) in
+    let halved : carry * 2 / 2 ≡ carry = omega in
+    let same : bit_xor (a / 2) (carry * 2 / 2) ≡ bit_xor (a / 2) carry =
+      ap (bit_xor (a / 2)) halved in
+    let parity : bit_xor a (carry * 2) % 2 ≡ a % 2 = omega only (step) in
+    let high : bit_xor a (carry * 2) / 2 ≡ bit_xor (a / 2) carry =
+      omega only (step, ap (λ x. x) same) in
+    ap₂ (λ p h. cond (eqb p 1) (bit_xor h poly) h) parity high
+    ∙ pick (eqb (a % 2) 1) (a / 2) carry poly
 
-lsb-linear : (poly a b : ℕ)
-    → twin.lsb_shift poly (bit_xor a b) ≡ bit_xor (twin.lsb_shift poly a) (twin.lsb_shift poly b)
-lsb-linear poly a b =
-    ap2 (λ bit half. twin.reduce bit poly half) (parity a b) (halves a b)
-    ∙ reduce-linear poly (a / 2) (b / 2) (a % 2) (b % 2) (omega) (omega)
+split : (m : ℕ) → m ≡ bit_xor (m % 2) (m / 2 * 2)
+split m =
+    let joined : bit_xor (m / 2 * 2) (m % 2) ≡ m / 2 * 2 + m % 2 =
+      mul-two-pow-bit_xor 1 (m / 2) (m % 2) omega in
+    let back : m ≡ m / 2 * 2 + m % 2 = omega in
+    back ∙ sym joined ∙ bit_xor_comm (m / 2 * 2) (m % 2)
 
-lsb-even : (poly x : ℕ) → twin.lsb_shift poly (x * 2) ≡ x
-lsb-even poly x =
-    let low : x * 2 % 2 ≡ 0 = omega in
-    let high : x * 2 / 2 ≡ x = omega in
-    ap2 (λ bit half. twin.reduce bit poly half) low high
+pub reflected-divide : (poly n r m : ℕ) → m < 2 ^ n
+    → reflected_steps poly n (bit_xor r m) ≡ reflected_divide poly n r m
+reflected-divide poly zero r m small =
+    let none : m ≡ 0 = omega in
+    ap (bit_xor r) none ∙ bit_xor-zero r
+reflected-divide poly (suc n) r m small =
+    let apart : bit_xor r m ≡ bit_xor (bit_xor r (m % 2)) (m / 2 * 2) =
+      ap (bit_xor r) (split m) ∙ sym (bit_xor_assoc r (m % 2) (m / 2 * 2)) in
+    ap (λ x. reflected_steps poly n (reflected_shift poly x)) apart
+    ∙ ap (reflected_steps poly n) (reflected-carry poly (bit_xor r (m % 2)) (m / 2))
+    ∙ reflected-divide poly n (reflected_shift poly (bit_xor r (m % 2))) (m / 2) omega
 
-split-low : (x : ℕ) → x ≡ bit_xor (x % 2) (x / 2 * 2)
-split-low x =
-    let step = bit_xor_step (x % 2) (x / 2 * 2) in
-    let nothing : x % 2 / 2 ≡ 0 = omega in
-    let high : x / 2 * 2 / 2 ≡ x / 2 = omega in
-    let zeroed : bit_xor (x % 2 / 2) (x / 2 * 2 / 2) ≡ x / 2 =
-      ap2 bit_xor nothing high ∙ bit_xor_comm 0 (x / 2) ∙ bit_xor-zero (x / 2) in
-    omega only (step, zeroed)
+pub msb-set : (poly c : ℕ) → c < 65536 → 32768 ≤ c → bit_xor (c * 2 % 65536) poly ≡ shift poly c
+msb-set poly c small high =
+    let top : c / 32768 ≡ 1 = omega in
+    sym (ap (λ t. cond (eqb t 1) (bit_xor (c * 2 % 65536) poly) (c * 2 % 65536)) top)
 
-pub lsb-byte : (count poly register octet : ℕ) → octet < 2 ^ count
-    → twin.lsb_feed count poly register octet ≡ twin.lsb_shifts count poly (bit_xor register octet)
-lsb-byte zero poly register octet small =
-    let none-left : octet ≡ 0 = omega in
-    sym (ap (bit_xor register) none-left ∙ bit_xor-zero register)
-lsb-byte (suc count) poly register octet small =
-    let low = bit_xor register (octet % 2) in
-    let even = octet / 2 * 2 in
-    let smaller : octet / 2 < 2 ^ count = grind in
-    let whole : bit_xor low even ≡ bit_xor register octet =
-      bit_xor_assoc register (octet % 2) even ∙ ap (bit_xor register) (sym (split-low octet)) in
-    let step : twin.lsb_shift poly (bit_xor register octet)
-        ≡ bit_xor (twin.lsb_shift poly low) (octet / 2) =
-      ap (twin.lsb_shift poly) (sym whole)
-      ∙ lsb-linear poly low even
-      ∙ ap (bit_xor (twin.lsb_shift poly low)) (lsb-even poly (octet / 2)) in
-    lsb-byte count poly (twin.lsb_shift poly low) (octet / 2) smaller
-    ∙ sym (ap (twin.lsb_shifts count poly) step)
+pub msb-clear : (poly c : ℕ) → c < 32768 → c * 2 % 65536 ≡ shift poly c
+msb-clear poly c low =
+    let top : c / 32768 ≡ 0 = omega in
+    sym (ap (λ t. cond (eqb t 1) (bit_xor (c * 2 % 65536) poly) (c * 2 % 65536)) top)
 
-msb-linear : (poly a b : ℕ)
-    → twin.msb_shift poly (bit_xor a b) ≡ bit_xor (twin.msb_shift poly a) (twin.msb_shift poly b)
-msb-linear poly a b =
-    let top : bit_xor a b / 32768 % 2 ≡ (a / 32768 % 2 + b / 32768 % 2) % 2 =
-      ap (λ it. it % 2) (bit_xor-div-two-pow 15 a b) ∙ parity (a / 32768) (b / 32768) in
-    let kept : bit_xor a b % 32768 ≡ bit_xor (a % 32768) (b % 32768) = bit_xor-mod-two-pow 15 a b in
-    let doubled : (x y : ℕ) → bit_xor x y * 2 ≡ bit_xor (x * 2) (y * 2) =
-      λ x y.
-        let step = bit_xor_step (x * 2) (y * 2) in
-        let left : x * 2 / 2 ≡ x = omega in
-        let right : y * 2 / 2 ≡ y = omega in
-        let halved : bit_xor (x * 2 / 2) (y * 2 / 2) ≡ bit_xor x y = ap2 bit_xor left right in
-        omega only (step, halved) in
-    ap2 (λ bit low. twin.reduce bit poly low) top
-      (ap (λ it. it * 2) kept ∙ doubled (a % 32768) (b % 32768))
-    ∙ reduce-linear poly (a % 32768 * 2) (b % 32768 * 2) (a / 32768 % 2) (b / 32768 % 2) (omega) (omega)
+pub lsb-set : (poly c : ℕ) → c % 2 ≡ 1 → bit_xor (c / 2) poly ≡ reflected_shift poly c
+lsb-set poly c odd =
+    sym (ap (λ p. cond (eqb p 1) (bit_xor (c / 2) poly) (c / 2)) odd)
 
-msb-clear : (poly low : ℕ) → low < 32768 → twin.msb_shift poly low ≡ low * 2
-msb-clear poly low small =
-    let top : low / 32768 % 2 ≡ 0 = omega in
-    let kept : low % 32768 * 2 ≡ low * 2 = omega in
-    ap2 (λ bit it. twin.reduce bit poly it) top kept
+pub lsb-clear : (poly c : ℕ) → c % 2 ≡ 0 → c / 2 ≡ reflected_shift poly c
+lsb-clear poly c even =
+    sym (ap (λ p. cond (eqb p 1) (bit_xor (c / 2) poly) (c / 2)) even)
 
-join : (bit low : ℕ) → low < 32768 → bit * 32768 + low ≡ bit_xor (bit * 32768) low
-join bit low small =
-    let under : bit_xor (bit * 32768) low % 32768 ≡ low =
-      bit_xor-mod-two-pow 15 (bit * 32768) low
-      ∙ ap2 bit_xor (let a : bit * 32768 % 32768 ≡ 0 = omega in a)
-          (let b : low % 32768 ≡ low = omega in b)
-      ∙ bit_xor_comm 0 low ∙ bit_xor-zero low in
-    let over : bit_xor (bit * 32768) low / 32768 ≡ bit =
-      bit_xor-div-two-pow 15 (bit * 32768) low
-      ∙ ap2 bit_xor (let a : bit * 32768 / 32768 ≡ bit = omega in a)
-          (let b : low / 32768 ≡ 0 = omega in b)
-      ∙ bit_xor-zero bit in
-    omega only (under, over)
+pub msb-enter : (poly : ℕ) (message : List ℕ) (i r byte target : ℕ)
+    → byte < 256 → get_elem? message i ≡ some byte
+    → remainder poly r (drop i message) ≡ target
+    → remainder poly (steps poly 8 (bit_xor r (byte * 256))) (drop (i + 1) message) ≡ target
+msb-enter poly message i r byte target small found so-far =
+    let next : drop i message ≡ byte ∷ drop (i + 1) message = drop_next message i found in
+    ap (λ v. remainder poly v (drop (i + 1) message)) (byte-step poly r byte small)
+    ∙ sym (ap (remainder poly r) next)
+    ∙ so-far
 
-abbrev below : ℕ → ℕ → ℕ
-below zero octet = 0
-below (suc count) octet = octet / 2 ^ count % 2 * 2 ^ count + below count octet
+pub lsb-enter : (poly : ℕ) (message : List ℕ) (i r byte target : ℕ)
+    → byte < 256 → get_elem? message i ≡ some byte
+    → reflected_remainder poly r (drop i message) ≡ target
+    → reflected_remainder poly (reflected_steps poly 8 (bit_xor r byte)) (drop (i + 1) message) ≡ target
+lsb-enter poly message i r byte target small found so-far =
+    let next : drop i message ≡ byte ∷ drop (i + 1) message = drop_next message i found in
+    let fits : byte < 2 ^ 8 = omega in
+    ap (λ v. reflected_remainder poly v (drop (i + 1) message))
+        (reflected-divide poly 8 r byte fits)
+    ∙ sym (ap (reflected_remainder poly r) next)
+    ∙ so-far
 
-below-bounded : (count octet : ℕ) → below count octet < 2 ^ count
-below-bounded zero octet = omega
-below-bounded (suc count) octet =
-    let smaller = below-bounded count octet in
-    let bit : octet / 2 ^ count % 2 < 2 = omega in
-    grind
+pub msb-round : (poly k c next target : ℕ) (tail : List ℕ) → k < 8 → next ≡ shift poly c
+    → remainder poly (steps poly (8 - k) c) tail ≡ target
+    → remainder poly (steps poly (8 - (k + 1)) next) tail ≡ target
+msb-round poly k c next target tail small is so-far =
+    let more : suc (8 - (k + 1)) ≡ 8 - k = omega in
+    ap (λ v. remainder poly (steps poly (8 - (k + 1)) v) tail) is
+    ∙ ap (λ m. remainder poly (steps poly m c) tail) more
+    ∙ so-far
 
-msb-bits : (count weight poly register octet : ℕ) → 2 ^ count * weight ≡ 65536
-    → twin.msb_feed count poly register octet
-      ≡ twin.msb_shifts count poly (bit_xor register (below count octet * weight))
-msb-bits zero weight poly register octet whole =
-    let nothing : below zero octet * weight ≡ 0 = grind in
-    sym (ap (bit_xor register) nothing ∙ bit_xor-zero register)
-msb-bits (suc count) weight poly register octet whole =
-    let bit = octet / 2 ^ count % 2 in
-    let low = below count octet in
-    let doubled : 2 ^ count * (weight * 2) ≡ 65536 = grind in
-    let half : 2 ^ count * weight ≡ 32768 = grind in
-    let fits : low * weight < 32768 = grind (below-bounded count octet) in
-    let split : below (suc count) octet * weight ≡ bit * 32768 + low * weight = grind (below) in
-    let wider : low * weight * 2 ≡ low * (weight * 2) = grind in
-    let top = bit_xor register (bit * 32768) in
-    let step : twin.msb_shift poly (bit_xor register (below (suc count) octet * weight))
-        ≡ bit_xor (twin.msb_shift poly top) (low * (weight * 2)) =
-      ap (λ it. twin.msb_shift poly (bit_xor register it)) (split ∙ join bit (low * weight) fits)
-      ∙ ap (twin.msb_shift poly) (sym (bit_xor_assoc register (bit * 32768) (low * weight)))
-      ∙ msb-linear poly top (low * weight)
-      ∙ ap (bit_xor (twin.msb_shift poly top)) (msb-clear poly (low * weight) fits ∙ wider) in
-    msb-bits count (weight * 2) poly (twin.msb_shift poly top) octet doubled
-    ∙ sym (ap (twin.msb_shifts count poly) step)
+pub lsb-round : (poly k c next target : ℕ) (tail : List ℕ) → k < 8 → next ≡ reflected_shift poly c
+    → reflected_remainder poly (reflected_steps poly (8 - k) c) tail ≡ target
+    → reflected_remainder poly (reflected_steps poly (8 - (k + 1)) next) tail ≡ target
+lsb-round poly k c next target tail small is so-far =
+    let more : suc (8 - (k + 1)) ≡ 8 - k = omega in
+    ap (λ v. reflected_remainder poly (reflected_steps poly (8 - (k + 1)) v) tail) is
+    ∙ ap (λ m. reflected_remainder poly (reflected_steps poly m c) tail) more
+    ∙ so-far
 
-pub msb-byte : (poly register octet : ℕ) → octet < 256
-    → twin.msb_feed 8 poly register octet ≡ twin.msb_shifts 8 poly (bit_xor register (octet * 256))
-msb-byte poly register octet small =
-    let all : below 8 octet ≡ octet = grind (below) in
-    msb-bits 8 256 poly register octet refl
-    ∙ ap (λ it. twin.msb_shifts 8 poly (bit_xor register (it * 256))) all
+pub msb-done : (poly k c target : ℕ) (tail : List ℕ) → 8 ≤ k
+    → remainder poly (steps poly (8 - k) c) tail ≡ target → remainder poly c tail ≡ target
+msb-done poly k c target tail done so-far =
+    let none : 0 ≡ 8 - k = omega in
+    ap (λ m. remainder poly (steps poly m c) tail) none ∙ so-far
+
+pub lsb-done : (poly k c target : ℕ) (tail : List ℕ) → 8 ≤ k
+    → reflected_remainder poly (reflected_steps poly (8 - k) c) tail ≡ target
+    → reflected_remainder poly c tail ≡ target
+lsb-done poly k c target tail done so-far =
+    let none : 0 ≡ 8 - k = omega in
+    ap (λ m. reflected_remainder poly (reflected_steps poly m c) tail) none ∙ so-far
+
+pub msb-end : (poly : ℕ) (message : List ℕ) (i r target : ℕ) → length message ≤ i
+    → remainder poly r (drop i message) ≡ target → r ≡ target
+msb-end poly message i r target done so-far =
+    ap (remainder poly r) (sym (drop_of_length-le message done)) ∙ so-far
+
+pub lsb-end : (poly : ℕ) (message : List ℕ) (i r target : ℕ) → length message ≤ i
+    → reflected_remainder poly r (drop i message) ≡ target → r ≡ target
+lsb-end poly message i r target done so-far =
+    ap (reflected_remainder poly r) (sym (drop_of_length-le message done)) ∙ so-far

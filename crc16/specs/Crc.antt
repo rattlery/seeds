@@ -1,0 +1,35 @@
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌/◌, suc, zero
+from native.Bool use eqb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+
+abbrev pub shift : ℕ → ℕ → ℕ
+shift poly r = cond (eqb (r / 32768) 1) (bit_xor (r * 2 % 65536) poly) (r * 2 % 65536)
+
+abbrev pub divide : ℕ → ℕ → ℕ → ℕ → ℕ
+divide poly zero r byte = r
+divide poly (suc n) r byte = divide poly n (shift poly (bit_xor r (byte / 128 * 32768))) (byte * 2 % 256)
+
+abbrev pub remainder : ℕ → ℕ → List ℕ → ℕ
+remainder poly r [] = r
+remainder poly r (byte ∷ rest) = remainder poly (divide poly 8 r byte) rest
+
+abbrev pub reflected_shift : ℕ → ℕ → ℕ
+reflected_shift poly r = cond (eqb (r % 2) 1) (bit_xor (r / 2) poly) (r / 2)
+
+abbrev pub reflected_divide : ℕ → ℕ → ℕ → ℕ → ℕ
+reflected_divide poly zero r byte = r
+reflected_divide poly (suc n) r byte =
+    reflected_divide poly n (reflected_shift poly (bit_xor r (byte % 2))) (byte / 2)
+
+abbrev pub reflected_remainder : ℕ → ℕ → List ℕ → ℕ
+reflected_remainder poly r [] = r
+reflected_remainder poly r (byte ∷ rest) = reflected_remainder poly (reflected_divide poly 8 r byte) rest
+
+abbrev pub steps : ℕ → ℕ → ℕ → ℕ
+steps poly zero r = r
+steps poly (suc n) r = steps poly n (shift poly r)
+
+abbrev pub reflected_steps : ℕ → ℕ → ℕ → ℕ
+reflected_steps poly zero r = r
+reflected_steps poly (suc n) r = reflected_steps poly n (reflected_shift poly r)

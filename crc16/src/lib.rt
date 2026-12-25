@@ -3,84 +3,70 @@
 
 #![dialect(Rust)]
 
-ghost { use Rattle.crc16.specs.Crc16 as twin };
-
-fn msb_byte(start: u16) -> u16
-    ensures value { result ≡ twin.msb_shifts 8 4129 start }
-{
-    let mut crc = start;
-    let mut bit: usize = 0;
-    while bit < 8 {
-        if crc >= 0x8000 {
-            crc = (crc << 1) ^ 0x1021;
-        } else {
-            crc <<= 1;
-        }
-        bit += 1;
-    }
-    crc
-}
-
-fn lsb_byte(start: u16) -> u16
-    ensures value { result ≡ twin.lsb_shifts 8 40961 start }
-{
-    let mut crc = start;
-    let mut bit: usize = 0;
-    while bit < 8 {
-        if crc & 1 != 0 {
-            crc = (crc >> 1) ^ 0xA001;
-        } else {
-            crc >>= 1;
-        }
-        bit += 1;
-    }
-    crc
-}
+ghost { use Rattle.crc16.specs.Crc as twin };
 
 fn msb(data: &[u8], init: u16) -> u16
-    ensures value { result ≡ twin.msb_remainder 4129 init data.now }
+    ensures value { result ≡ twin.remainder 0x1021 init data.now }
 {
     let mut crc = init;
     let mut i: usize = 0;
     while i < data.len() {
-        crc = msb_byte(crc ^ ((data[i] as u16) << 8));
+        crc ^= (data[i] as u16) << 8;
+        let mut bit: u32 = 0;
+        while bit < 8 {
+            if crc >= 0x8000 {
+                crc = (crc << 1) ^ 0x1021;
+            } else {
+                crc <<= 1;
+            }
+            bit += 1;
+        }
         i += 1;
     }
     crc
 }
 
 fn lsb(data: &[u8], init: u16) -> u16
-    ensures value { result ≡ twin.lsb_remainder 40961 init data.now }
+    ensures value { result ≡ twin.reflected_remainder 0xA001 init data.now }
 {
     let mut crc = init;
     let mut i: usize = 0;
     while i < data.len() {
-        crc = lsb_byte(crc ^ data[i] as u16);
+        crc ^= data[i] as u16;
+        let mut bit: u32 = 0;
+        while bit < 8 {
+            if crc % 2 != 0 {
+                crc = (crc >> 1) ^ 0xA001;
+            } else {
+                crc >>= 1;
+            }
+            bit += 1;
+        }
         i += 1;
     }
     crc
 }
 
 pub fn ccitt_false(data: &[u8]) -> u16
-    ensures value { result ≡ twin.msb_remainder 4129 65535 data.now }
+    ensures value { result ≡ twin.remainder 0x1021 0xFFFF data.now }
 {
     msb(data, 0xFFFF)
 }
 
 pub fn xmodem(data: &[u8]) -> u16
-    ensures value { result ≡ twin.msb_remainder 4129 0 data.now }
+    ensures value { result ≡ twin.remainder 0x1021 0 data.now }
 {
     msb(data, 0x0000)
 }
 
 pub fn arc(data: &[u8]) -> u16
-    ensures value { result ≡ twin.lsb_remainder 40961 0 data.now }
+    ensures value { result ≡ twin.reflected_remainder 0xA001 0 data.now }
 {
     lsb(data, 0x0000)
 }
 
 pub fn modbus(data: &[u8]) -> u16
-    ensures value { result ≡ twin.lsb_remainder 40961 65535 data.now }
+    ensures value { result ≡ twin.reflected_remainder 0xA001 0xFFFF data.now }
 {
     lsb(data, 0xFFFF)
 }
@@ -166,7 +152,7 @@ mod tests {
 
 pub fn low_byte(x: u32) -> u32
     ensures value { result ≡ x % 256 }
-    ensures { result ≤ 255 }
+    ensures small { result ≤ 255 }
 {
     x % 256
 }
@@ -174,7 +160,7 @@ pub fn low_byte(x: u32) -> u32
 pub fn high_byte(x: u32) -> u32
     requires { x ≤ 65535 }
     ensures value { result ≡ x / 256 }
-    ensures { result ≤ 255 }
+    ensures small { result ≤ 255 }
 {
     x / 256
 }

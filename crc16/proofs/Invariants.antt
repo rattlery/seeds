@@ -1,35 +1,32 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌-◌, ◌≤◌
-from native.List use drop
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ℕ
+from native.List use drop, length
 from std.Path use ◌≡◌
 use Rattle.crc16.crate.given {𝓁} as given
-use Rattle.crc16.specs.Crc16 as twin
-
-abbrev pub msb_byte : given.msb_byte-given
-msb_byte = record {
-  loop-bit = λ now.
-      (now.bit ≤ 8)
-      × (twin.msb_shifts (8 - now.bit) 4129 now.crc ≡ twin.msb_shifts 8 4129 now.start);
-}
-
-abbrev pub lsb_byte : given.lsb_byte-given
-lsb_byte = record {
-  loop-bit = λ now.
-      (now.bit ≤ 8)
-      × (twin.lsb_shifts (8 - now.bit) 40961 now.crc ≡ twin.lsb_shifts 8 40961 now.start);
-}
+use Rattle.crc16.specs.Crc as twin
 
 abbrev pub msb : given.msb-given
 msb = record {
   loop-i = λ now.
-      (twin.msb_remainder 4129 now.crc (drop now.i now.data.now)
-        ≡ twin.msb_remainder 4129 now.init now.data.now);
+      (now.i ≤ length now.data.now)
+      × (twin.remainder 4129 now.crc (drop now.i now.data.now)
+          ≡ twin.remainder 4129 now.init now.data.now);
+  loop-bit = λ now.
+      (now.bit ≤ 8) × (now.i < length now.data.now)
+      × (twin.remainder 4129 (twin.steps 4129 (8 - now.bit) now.crc) (drop (now.i + 1) now.data.now)
+          ≡ twin.remainder 4129 now.init now.data.now);
 }
 
 abbrev pub lsb : given.lsb-given
 lsb = record {
   loop-i = λ now.
-      (twin.lsb_remainder 40961 now.crc (drop now.i now.data.now)
-        ≡ twin.lsb_remainder 40961 now.init now.data.now);
+      (now.i ≤ length now.data.now)
+      × (twin.reflected_remainder 40961 now.crc (drop now.i now.data.now)
+          ≡ twin.reflected_remainder 40961 now.init now.data.now);
+  loop-bit = λ now.
+      (now.bit ≤ 8) × (now.i < length now.data.now)
+      × (twin.reflected_remainder 40961 (twin.reflected_steps 40961 (8 - now.bit) now.crc)
+            (drop (now.i + 1) now.data.now)
+          ≡ twin.reflected_remainder 40961 now.init now.data.now);
 }
