@@ -13,6 +13,7 @@ pub enum ParseError {
 
 ghost { use Rattle.duration.specs.Duration as twin };
 ghost { from native.List use drop, length };
+ghost { from std.List use ◌++◌ };
 ghost { from Rattle.core.specs.Numbers.Decimal use value_after };
 
 fn read_number(b: &[u8], from: usize) -> Option<(u128, usize)>
@@ -93,15 +94,13 @@ pub fn parse(input: &str) -> Result<u64, ParseError>
     Ok(total as u64)
 }
 
-fn piece(count: u64, name: &str) -> String
-    ensures value { result ≡ twin.piece count name.now }
+fn piece(out: &mut String, count: u64, name: &str)
+    ensures value { out.new ≡ out.old ++ twin.piece count name.now }
 {
-    let mut out = String::new();
     if count > 0 {
         out.push_str(count.to_string().as_str());
         out.push_str(name);
     }
-    out
 }
 
 pub fn format(ms: u64) -> String
@@ -110,12 +109,13 @@ pub fn format(ms: u64) -> String
     if ms == 0 {
         return String::from("0s");
     }
-    let mut out = piece(ms / 604_800_000, "w");
-    out.push_str(piece(ms % 604_800_000 / 86_400_000, "d").as_str());
-    out.push_str(piece(ms % 86_400_000 / 3_600_000, "h").as_str());
-    out.push_str(piece(ms % 3_600_000 / 60_000, "m").as_str());
-    out.push_str(piece(ms % 60_000 / 1_000, "s").as_str());
-    out.push_str(piece(ms % 1_000, "ms").as_str());
+    let mut out = String::new();
+    piece(&mut out, ms / 604_800_000, "w");
+    piece(&mut out, ms % 604_800_000 / 86_400_000, "d");
+    piece(&mut out, ms % 86_400_000 / 3_600_000, "h");
+    piece(&mut out, ms % 3_600_000 / 60_000, "m");
+    piece(&mut out, ms % 60_000 / 1_000, "s");
+    piece(&mut out, ms % 1_000, "ms");
     out
 }
 
@@ -215,7 +215,7 @@ pub fn secs_to_ms(s: u64) -> u64
 }
 
 pub fn minute_part(s: u64) -> u64
-    ensures { result ≤ 59 }
+    ensures { result ≡ s / 60 % 60 }
 {
     s / 60 % 60
 }

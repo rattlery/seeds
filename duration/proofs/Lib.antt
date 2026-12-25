@@ -6,16 +6,16 @@ mod DurationLaws
 from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌<◌, ◌≤◌
 from native.Bool use eqb, ltb
 from native.List use drop, length
-from Rattle.core.specs.Numbers.Decimal use value_after
+from Rattle.core.specs.Numbers.Decimal use value_after, of_natural
 from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
 from std.Bool use cond, false, true
 from std.Logic use inl, inr, ◌⊎◌
-from std.List use List, [], ◌∷◌
+from std.List use List, [], ◌∷◌, append-nil, append_assoc, ◌++◌
 from std.Option use none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 use Rattle.duration.specs.Duration as twin
 use Rattle.duration.crate.proofs.DurationLaws as laws
-from Rattle.duration.crate.needs use
+from Rattle.duration.crate.needs use piece-returns-goal,
     parse-returns-in-None-clause-complete-goal,
     parse-returns-in-None-clause-undoes-goal,
     parse-returns-then-end-i-clause-complete-goal,
@@ -466,3 +466,23 @@ parse-returns-clause-undoes known ms small text =
     let back : twin.parsed known.args.input.now ≡ some ms = ap twin.parsed text ∙ laws.round-trip ms small in
     let same : total % 18446744073709551616 ≡ ms = ap laws.number-of (sym value ∙ back) in
     grind only (same)
+
+pub piece-returns {𝓁} : piece-returns-goal {𝓁}
+piece-returns known =
+    let n = known.args.count in
+    let old = known.args.out.old in
+    let name = known.args.name.now in
+    elim known.if-count-gt0.branch [
+      | inl way ↦
+          let written : eqb n 0 ≡ false = grind only (way.if-count-gt0.is) in
+          let shown : way.as_str.result.now ≡ of_natural n = way.as_str.ensures.value ∙ way.to_string.ensures.value in
+          way.push_str-then-count-gt0.ensures.value
+          ∙ ap (λ l. l ++ name) (way.push_str.ensures.value ∙ ap (λ l. old ++ l) shown)
+          ∙ append_assoc old (of_natural n) name
+          ∙ ap (λ b. old ++ cond b [] (of_natural n ++ name)) (sym written)
+      | inr way ↦
+          let skipped : eqb n 0 ≡ true = grind only (way.if-count-gt0.is) in
+          way.end-out
+          ∙ sym (append-nil old)
+          ∙ ap (λ b. old ++ cond b [] (of_natural n ++ name)) (sym skipped)
+    ]
