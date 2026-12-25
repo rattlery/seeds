@@ -1,0 +1,73 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleOwnership.References use RefValue
+from native.Bool use ltb
+from native.List use drop, get_elem?, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+pub record State (A : Type 0) : Type 0 where
+  pub cap : ℕ
+  pub items : List A
+
+mod _ {A : Type 0} where
+  abbrev pub empty : ℕ → State A
+  empty cap = record { cap = cap; items = [] }
+
+  abbrev pub is_full : State A → Bool
+  is_full s = cond (ltb (length s.items) s.cap) false true
+
+  abbrev pub with_items : State A → List A → State A
+  with_items s items = record { cap = s.cap; items = items }
+
+  abbrev pub push : State A → A → State A
+  push s x = cond (is_full s) s (with_items s (s.items ++ [ x ]))
+
+  abbrev pub refusal : Bool → A → Result Unit A
+  refusal true x = Err x
+  refusal false _ = Ok tt
+
+  abbrev pub push_result : State A → A → Result Unit A
+  push_result s x = refusal (is_full s) x
+
+  abbrev pub init : List A → List A
+  init [] = []
+  init [ _ ] = []
+  init (x ∷ y ∷ rest) = x ∷ init (y ∷ rest)
+
+  abbrev pub last : List A → Option A
+  last [] = none
+  last [ x ] = some x
+  last (_ ∷ y ∷ rest) = last (y ∷ rest)
+
+  abbrev pub pop : State A → State A
+  pop s = with_items s (init s.items)
+
+  abbrev pub refuses_at : State A → ℕ → Bool
+  refuses_at s index = cond (is_full s) true (ltb (length s.items) index)
+
+  abbrev pub insert : State A → ℕ → A → State A
+  insert s index x =
+    cond (refuses_at s index) s (with_items s (take index s.items ++ x ∷ drop index s.items))
+
+  abbrev pub insert_result : State A → ℕ → A → Result Unit A
+  insert_result s index x = refusal (refuses_at s index) x
+
+  abbrev pub without : List A → ℕ → List A
+  without [] _ = []
+  without (_ ∷ rest) zero = rest
+  without (x ∷ rest) (suc index) = x ∷ without rest index
+
+  abbrev pub remove : State A → ℕ → State A
+  remove s index = with_items s (without s.items index)
+
+  abbrev pub lend : Option A → Option (RefValue A)
+  lend none = none
+  lend (some x) = some (record { now = x })
+
+  abbrev pub get : State A → ℕ → Option (RefValue A)
+  get s index = lend (get_elem? s.items index)
+
+  abbrev pub nth : State A → ℕ → Option A
+  nth s index = get_elem? s.items index

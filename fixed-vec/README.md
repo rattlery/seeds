@@ -22,11 +22,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
-
-- The length never exceeds the capacity, and a full push or insert returns the item.
-- `push`, `pop`, `insert` and `remove` match a plain `Vec` model on a mixed sequence of operations.
-- `get` and `as_slice` agree with the model, and bad indexes return `None` or hand the item back.
-- Capacity zero is allowed and rejects every push.
+It also proves every operation against a plain sequence with a capacity: `push` and `insert` add exactly where asked or, when full or out of range, hand the item back and change nothing, and `pop`, `remove`, `get`, `len` and `as_slice` agree with that sequence.
 
 Licence: Apache-2.0.

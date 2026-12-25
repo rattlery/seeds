@@ -3,33 +3,56 @@
 
 #![dialect(Rust)]
 
+use core::marker::Model;
+
+ghost { use Rattle.fixed_vec.specs.FixedVec as twin };
+ghost { from native.Bool use ltb };
+
 pub struct FixedVec<T> {
     items: Vec<T>,
     cap: usize,
 }
 
+impl<T> Model for FixedVec<T> {
+    ghost Value = { twin.State T };
+    ghost FixedVec = { λ items cap. record { cap = cap; items = items } };
+}
+
 impl<T> FixedVec<T> {
-    pub fn new(cap: usize) -> FixedVec<T> {
+    pub fn new(cap: usize) -> FixedVec<T>
+        ensures { result ≡ twin.empty cap }
+    {
         FixedVec { items: Vec::new(), cap }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now.items }
+    {
         self.items.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool
+        ensures { result ≡ eqb (length self.now.items) 0 }
+    {
         self.items.len() == 0
     }
 
-    pub fn capacity(&self) -> usize {
+    pub fn capacity(&self) -> usize
+        ensures { result ≡ self.now.cap }
+    {
         self.cap
     }
 
-    pub fn is_full(&self) -> bool {
+    pub fn is_full(&self) -> bool
+        ensures { result ≡ twin.is_full self.now }
+    {
         self.items.len() >= self.cap
     }
 
-    pub fn push(&mut self, item: T) -> Result<(), T> {
+    pub fn push(&mut self, item: T) -> Result<(), T>
+        ensures value { result ≡ twin.push_result self.old item }
+        ensures contents { self.new ≡ twin.push self.old item }
+    {
         if self.is_full() {
             return Err(item);
         }
@@ -37,11 +60,17 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
-    pub fn pop(&mut self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<T>
+        ensures value { result ≡ twin.last self.old.items }
+        ensures contents { self.new ≡ twin.pop self.old }
+    {
         self.items.pop()
     }
 
-    pub fn insert(&mut self, index: usize, item: T) -> Result<(), T> {
+    pub fn insert(&mut self, index: usize, item: T) -> Result<(), T>
+        ensures value { result ≡ twin.insert_result self.old index item }
+        ensures contents { self.new ≡ twin.insert self.old index item }
+    {
         if self.is_full() || index > self.items.len() {
             return Err(item);
         }
@@ -49,22 +78,31 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
-    pub fn remove(&mut self, index: usize) -> Option<T> {
+    pub fn remove(&mut self, index: usize) -> Option<T>
+        ensures value { result ≡ twin.nth self.old index }
+        ensures contents { self.new ≡ twin.remove self.old index }
+    {
         if index >= self.items.len() {
             return None;
         }
         Some(self.items.remove(index))
     }
 
-    pub fn get(&self, index: usize) -> Option<&T> {
+    pub fn get(&self, index: usize) -> Option<&T>
+        ensures { result ≡ twin.get self.now index }
+    {
         self.items.get(index)
     }
 
-    pub fn as_slice(&self) -> &[T] {
+    pub fn as_slice(&self) -> &[T]
+        ensures { result.now ≡ self.now.items }
+    {
         self.items.as_slice()
     }
 
-    pub fn clear(&mut self) {
+    pub fn clear(&mut self)
+        ensures { self.new ≡ twin.empty self.old.cap }
+    {
         self.items.clear();
     }
 }
@@ -142,7 +180,7 @@ mod tests {
 }
 
 pub fn has_room(len: usize, cap: usize) -> bool
-    ensures { result ≡ true → len < cap }
+    ensures { result ≡ ltb len cap }
 {
     len < cap
 }
@@ -151,6 +189,7 @@ pub fn room_left(len: usize, cap: usize) -> usize
     requires { len ≤ cap }
     ensures room_left_1 { result ≤ cap }
     ensures room_left_2 { len + result ≡ cap }
+    ensures room_left_value { result ≡ cap - len }
 {
     cap - len
 }

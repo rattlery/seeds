@@ -1,0 +1,67 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Sequences.Slice use Gets
+from Rattle.fixed_vec.specs.FixedVec use init, last, lend, without
+from RattleOwnership.References use RefValue
+from native.List use drop, get_elem?, length, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} where
+  last-at : (x : A) (rest : List A) → last (x ∷ rest) ≡ get_elem? (x ∷ rest) (length rest)
+  last-at _ [] = refl
+  last-at _ (y ∷ rest) = last-at y rest
+
+  pub last-get : (list : List A) → last list ≡ get_elem? list (length list - 1)
+  last-get [] = refl
+  last-get (x ∷ rest) =
+      let same : length rest ≡ length (x ∷ rest) - 1 = omega in
+      last-at x rest ∙ ap (get_elem? (x ∷ rest)) same
+
+  init-at : (x : A) (rest : List A) → init (x ∷ rest) ≡ take (length rest) (x ∷ rest)
+  init-at _ [] = refl
+  init-at x (y ∷ rest) = ap (λ left. x ∷ left) (init-at y rest)
+
+  pub init-take : (list : List A) → init list ≡ take (length list - 1) list
+  init-take [] = refl
+  init-take (x ∷ rest) =
+      let same : length rest ≡ length (x ∷ rest) - 1 = omega in
+      init-at x rest ∙ ap (λ count. take count (x ∷ rest)) same
+
+  pub nth-past : (list : List A) (index : ℕ) → length list ≤ index → get_elem? list index ≡ none
+  nth-past [] _ _ = refl
+  nth-past (_ ∷ rest) zero past = absurd omega
+  nth-past (_ ∷ rest) (suc index) past = nth-past rest index (omega only past)
+
+  pub without-past : (list : List A) (index : ℕ) → length list ≤ index → without list index ≡ list
+  without-past [] _ _ = refl
+  without-past (_ ∷ rest) zero past = absurd omega
+  without-past (x ∷ rest) (suc index) past =
+      ap (λ left. x ∷ left) (without-past rest index (omega only past))
+
+  splice-at : (list : List A) (index : ℕ) → index < length list
+      → without list index ≡ take index list ++ drop (suc index) list
+  splice-at [] _ within = absurd omega
+  splice-at (_ ∷ rest) zero _ = refl
+  splice-at (x ∷ rest) (suc index) within =
+      ap (λ left. x ∷ left) (splice-at rest index (omega only within))
+
+  pub without-splice : (list : List A) (index : ℕ) → index < length list
+      → without list index ≡ take index list ++ drop (index + 1) list
+  without-splice list index within =
+      splice-at list index within
+      ∙ ap (λ count. take index list ++ drop count list) next
+    where
+      next : suc index ≡ index + 1
+      next = omega
+
+  pub found : (items shown : List A) (index : ℕ) (result : Option (RefValue A)) → shown ≡ items
+      → Gets (index < length shown) (λ it. get_elem? shown index ≡ some it.now) result
+      → result ≡ lend (get_elem? items index)
+  found items shown index none same outside =
+      let sized : length shown ≡ length items = ap length same in
+      let no : index < length items → ⊥ = λ within. outside (omega only (within, sized)) in
+      let beyond : length items ≤ index = omega only (no) in
+      sym (ap lend (nth-past items index beyond))
+  found items shown index (some it) same inside =
+      sym (ap lend (ap (λ list. get_elem? list index) (sym same) ∙ inside.1))
