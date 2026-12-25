@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.csv.specs.Csv as twin };
+
 pub enum CsvError {
     UnterminatedQuote,
     StrayQuote,
@@ -17,6 +19,59 @@ fn field_text(f: Vec<u8>) -> Result<String, CsvError> {
     }
 }
 
+fn quoted(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
+    ensures value { result ≡ twin.unquoted (drop start b.now) start }
+    ensures back {
+        (field : _) → (rest : _) → drop start b.now ≡ twin.escaped field ++ 34 ∷ rest
+            → twin.head_is 34 rest ≡ false
+            → result ≡ twin.closed field (start + length (twin.escaped field))
+    }
+{
+    let n = b.len();
+    let mut i = start;
+    let mut field: Vec<u8> = Vec::new();
+    while i < n {
+        if b[i] == b'"' {
+            if i + 1 < n && b[i + 1] == b'"' {
+                field.push(b'"');
+                i += 2;
+            } else {
+                return Some((field, i + 1));
+            }
+        } else {
+            field.push(b[i]);
+            i += 1;
+        }
+    }
+    None
+}
+
+fn plain(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
+    ensures value { result ≡ twin.plain (drop start b.now) start }
+    ensures back {
+        (field : _) → (rest : _) → drop start b.now ≡ field ++ rest
+            → twin.has_special field ≡ false
+            → twin.ends_field rest ≡ true
+            → result ≡ twin.taken field (start + length field)
+    }
+{
+    let n = b.len();
+    let mut i = start;
+    let mut field: Vec<u8> = Vec::new();
+    while i < n {
+        let c = b[i];
+        if c == b',' || c == b'\n' || c == b'\r' {
+            return Some((field, i));
+        }
+        if c == b'"' {
+            return None;
+        }
+        field.push(c);
+        i += 1;
+    }
+    Some((field, i))
+}
+
 pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
     let b = input.as_bytes();
     let n = b.len();
@@ -25,38 +80,25 @@ pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
     while i < n {
         let mut row: Vec<String> = Vec::new();
         loop {
-            let mut field: Vec<u8> = Vec::new();
+            let field: Vec<u8>;
             if i < n && b[i] == b'"' {
-                i += 1;
-                let mut closed = false;
-                while i < n {
-                    if b[i] == b'"' {
-                        if i + 1 < n && b[i + 1] == b'"' {
-                            field.push(b'"');
-                            i += 2;
-                        } else {
-                            i += 1;
-                            closed = true;
-                            break;
-                        }
-                    } else {
-                        field.push(b[i]);
-                        i += 1;
+                match quoted(b, i + 1) {
+                    Some((read, end)) => {
+                        field = read;
+                        i = end;
                     }
-                }
-                if !closed {
-                    return Err(CsvError::UnterminatedQuote);
+                    None => return Err(CsvError::UnterminatedQuote),
                 }
                 if i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
                     return Err(CsvError::StrayQuote);
                 }
             } else {
-                while i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
-                    if b[i] == b'"' {
-                        return Err(CsvError::StrayQuote);
+                match plain(b, i) {
+                    Some((read, end)) => {
+                        field = read;
+                        i = end;
                     }
-                    field.push(b[i]);
-                    i += 1;
+                    None => return Err(CsvError::StrayQuote),
                 }
             }
             row.push(field_text(field)?);
@@ -85,7 +127,9 @@ pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
     Ok(rows)
 }
 
-fn needs_quotes(f: &str, lone: bool) -> bool {
+fn needs_quotes(f: &str, lone: bool) -> bool
+    ensures value { result ≡ twin.needs f.now lone }
+{
     if f.is_empty() {
         return lone;
     }
@@ -101,7 +145,9 @@ fn needs_quotes(f: &str, lone: bool) -> bool {
     false
 }
 
-pub fn write(rows: &[Vec<String>]) -> String {
+pub fn write(rows: &[Vec<String>]) -> String
+    ensures value { result ≡ twin.written rows.now }
+{
     let mut out = String::new();
     let mut r: usize = 0;
     while r < rows.len() {
@@ -114,19 +160,11 @@ pub fn write(rows: &[Vec<String>]) -> String {
             let f = row[c].as_str();
             if needs_quotes(f, row.len() == 1) {
                 out.push('"');
-                let b = f.as_bytes();
-                let mut raw: Vec<u8> = Vec::new();
-                let mut i: usize = 0;
-                while i < b.len() {
-                    if b[i] == b'"' {
-                        raw.push(b'"');
+                for ch in f.chars() {
+                    if ch == '"' {
+                        out.push('"');
                     }
-                    raw.push(b[i]);
-                    i += 1;
-                }
-                match String::from_utf8(raw) {
-                    Ok(s) => out.push_str(s.as_str()),
-                    Err(_) => {}
+                    out.push(ch);
                 }
                 out.push('"');
             } else {

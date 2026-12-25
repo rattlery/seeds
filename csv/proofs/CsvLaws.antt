@@ -1,0 +1,317 @@
+mod CsvLaws where
+
+use Rattle.csv.specs.Csv as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Text.Utf8 use IsFirst, IsUtf8, encode, last_bits
+from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
+from native.Bool use eqb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub prefix : List ℕ → Option (List ℕ × ℕ) → Option (List ℕ × ℕ)
+prefix front none = none
+prefix front (some (text, end)) = some (front ++ text, end)
+
+abbrev pub remaining : Bool → ℕ → List (List ℕ) → List ℕ
+remaining lone zero row = twin.fields lone row
+remaining lone (suc c) row = twin.separated lone row
+
+pub no-more : (l : List ℕ) → l ++ [] ≡ l
+no-more l = append-nil l
+
+pub same : (a b : ℕ) → twin.equals a b ≡ true → a ≡ b
+same zero zero is = refl
+same zero (suc b) is = absurd (cc only is)
+same (suc a) zero is = absurd (cc only is)
+same (suc a) (suc b) is = ap suc (same a b is)
+
+pub unlike : (a b : ℕ) → ¬ (a ≡ b) → twin.equals a b ≡ false
+unlike a b differ = go (twin.equals a b) refl
+  where
+    go : (seen : Bool) → twin.equals a b ≡ seen → twin.equals a b ≡ false
+    go true is = absurd (differ (same a b is))
+    go false is = is
+
+pub prefix-nil : (x : Option (List ℕ × ℕ)) → x ≡ prefix [] x
+prefix-nil none = refl
+prefix-nil (some (text, end)) = refl
+
+pub prefix-keep : (front : List ℕ) (c : ℕ) (x : Option (List ℕ × ℕ))
+    → prefix front (twin.keep c x) ≡ prefix (front ++ [ c ]) x
+prefix-keep front c none = refl
+prefix-keep front c (some (text, end)) = ap (λ l. some (l, end)) (sym (append_assoc front [ c ] text))
+
+pub closes : (rest : List ℕ) (at : ℕ) → twin.head_is 34 rest ≡ false
+    → twin.unquoted (34 ∷ rest) at ≡ twin.closed [] at
+closes [] at apart = refl
+closes (d ∷ rest) at apart = ap (λ b. cond b (twin.keep 34 (twin.unquoted rest (at + 2))) (twin.closed [] at)) apart
+
+pub goes-on : (c : ℕ) (rest : List ℕ) (at : ℕ) → twin.equals c 34 ≡ false
+    → twin.unquoted (c ∷ rest) at ≡ twin.keep c (twin.unquoted rest (at + 1))
+goes-on c [] at apart = ap (λ b. cond b (twin.closed [] at) none) apart
+goes-on c (d ∷ rest) at apart =
+    ap (λ b. cond b (cond (twin.equals d 34) (twin.keep 34 (twin.unquoted rest (at + 2))) (twin.closed [] at))
+      (twin.keep c (twin.unquoted (d ∷ rest) (at + 1)))) apart
+
+pub done : (l field : List ℕ) (at start : ℕ) (x : Option (List ℕ × ℕ))
+    → x ≡ prefix field (twin.closed [] at) → x ≡ some (field, suc at)
+done l field at start x is = is ∙ ap (λ f. some (f, suc at)) (append-nil field)
+
+pub reread : (text rest : List ℕ) (at : ℕ) → twin.head_is 34 rest ≡ false
+    → twin.unquoted (twin.escaped text ++ 34 ∷ rest) at ≡ twin.closed text (at + length (twin.escaped text))
+reread [] rest at apart =
+    let zero-more : at ≡ at + 0 = omega in
+    closes rest at apart ∙ ap (λ n. some ([], suc n)) zero-more
+reread (c ∷ text) rest at apart = go (λ a. reread text rest a apart) (twin.equals c 34) refl
+  where
+    goal : Type 0
+    goal = twin.unquoted (twin.escaped (c ∷ text) ++ 34 ∷ rest) at
+      ≡ twin.closed (c ∷ text) (at + length (twin.escaped (c ∷ text)))
+    go : ((a : ℕ) → twin.unquoted (twin.escaped text ++ 34 ∷ rest) a ≡ twin.closed text (a + length (twin.escaped text)))
+       → (seen : Bool) → twin.equals c 34 ≡ seen → goal
+    go ih true is =
+      let quote : c ≡ 34 = same c 34 is in
+      let twice : twin.escaped (c ∷ text) ≡ 34 ∷ 34 ∷ twin.escaped text =
+        ap (λ b. cond b (34 ∷ 34 ∷ twin.escaped text) (c ∷ twin.escaped text)) is in
+      let count : at + 2 + length (twin.escaped text) ≡ at + suc (suc (length (twin.escaped text))) = omega in
+      ap (λ l. twin.unquoted (l ++ 34 ∷ rest) at) twice
+      ∙ ap (λ x. twin.keep 34 x) (ih (at + 2))
+      ∙ ap (λ n. some (34 ∷ text, suc n))
+          count
+      ∙ sym (ap (λ d. twin.closed (d ∷ text) (at + suc (suc (length (twin.escaped text))))) quote
+             ∙ refl)
+      ∙ ap (λ l. twin.closed (c ∷ text) (at + length l)) (sym twice)
+    go ih false is =
+      let once : twin.escaped (c ∷ text) ≡ c ∷ twin.escaped text =
+        ap (λ b. cond b (34 ∷ 34 ∷ twin.escaped text) (c ∷ twin.escaped text)) is in
+      let count : at + 1 + length (twin.escaped text) ≡ at + suc (length (twin.escaped text)) = omega in
+      ap (λ l. twin.unquoted (l ++ 34 ∷ rest) at) once
+      ∙ goes-on c (twin.escaped text ++ 34 ∷ rest) at is
+      ∙ ap (λ x. twin.keep c x) (ih (at + 1))
+      ∙ ap (λ n. some (c ∷ text, suc n))
+          count
+      ∙ ap (λ l. twin.closed (c ∷ text) (at + length l)) (sym once)
+
+pub ends : (rest : List ℕ) (at : ℕ) → twin.ends_field rest ≡ true → twin.plain rest at ≡ twin.taken [] at
+ends [] at stop = refl
+ends (c ∷ rest) at stop =
+    ap (λ b. cond b (twin.taken [] at) (cond (twin.equals c 34) none (twin.keep c (twin.plain rest (at + 1))))) stop
+
+pub plain-on : (c : ℕ) (rest : List ℕ) (at : ℕ) → twin.is_end c ≡ false → twin.equals c 34 ≡ false
+    → twin.plain (c ∷ rest) at ≡ twin.keep c (twin.plain rest (at + 1))
+plain-on c rest at going apart =
+    ap (λ b. cond b (twin.taken [] at) (cond (twin.equals c 34) none (twin.keep c (twin.plain rest (at + 1))))) going
+    ∙ ap (λ b. cond b none (twin.keep c (twin.plain rest (at + 1)))) apart
+
+pub neither : (a b : Bool) → twin.either a b ≡ false → (a ≡ false) × (b ≡ false)
+neither true b is = absurd (cc is)
+neither false b is = (refl, is)
+
+pub replain : (field rest : List ℕ) (at : ℕ) → twin.has_special field ≡ false → twin.ends_field rest ≡ true
+    → twin.plain (field ++ rest) at ≡ twin.taken field (at + length field)
+replain [] rest at clean stop =
+    let zero-more : at ≡ at + 0 = omega in
+    ends rest at stop ∙ ap (λ n. some ([], n)) zero-more
+replain (c ∷ field) rest at clean stop =
+    let first = neither (twin.is_special c) (twin.has_special field) clean in
+    let kinds = neither (twin.is_end c) (twin.equals c 34) first.0 in
+    let count : at + 1 + length field ≡ at + suc (length field) = omega in
+    plain-on c (field ++ rest) at kinds.0 kinds.1
+    ∙ ap (λ x. twin.keep c x) (replain field rest (at + 1) first.1 stop)
+    ∙ ap (λ n. some (c ∷ field, n)) count
+
+pub at-special : (f : List ℕ) (i c : ℕ) → get_elem? f i ≡ some c → twin.is_special c ≡ true
+    → twin.has_special (drop i f) ≡ true
+at-special f i c found special =
+    ap twin.has_special (drop_next f i found)
+    ∙ ap (λ b. twin.either b (twin.has_special (drop (i + 1) f))) special
+
+pub past-plain : (f : List ℕ) (i c : ℕ) → get_elem? f i ≡ some c → twin.is_special c ≡ false
+    → twin.has_special (drop (i + 1) f) ≡ twin.has_special (drop i f)
+past-plain f i c found plain =
+    sym (ap twin.has_special (drop_next f i found)
+      ∙ ap (λ b. twin.either b (twin.has_special (drop (i + 1) f))) plain)
+
+pub nonempty : (f : List ℕ) (lone : Bool) → eqb (length f) 0 ≡ false → twin.needs f lone ≡ twin.has_special f
+nonempty [] lone is = absurd (cc is)
+nonempty (c ∷ rest) lone is = refl
+
+pub none-left : (f : List ℕ) (i : ℕ) → length f ≤ i → twin.has_special (drop i f) ≡ false
+none-left f i over = ap twin.has_special (drop_of_length-le f over)
+
+pub plain-byte : (a : ℕ) (rest : List ℕ) → twin.equals a 34 ≡ false → twin.escaped (a ∷ rest) ≡ a ∷ twin.escaped rest
+plain-byte a rest apart = ap (λ b. cond b (34 ∷ 34 ∷ twin.escaped rest) (a ∷ twin.escaped rest)) apart
+
+pub escaped-char : (c : ℕ) (rest : List ℕ)
+    → twin.escaped (encode c ++ rest) ≡ cond (twin.equals c 34) (34 ∷ 34 ∷ []) (encode c) ++ twin.escaped rest
+escaped-char c rest = go (twin.equals c 34) refl
+  where
+    goal : Type 0
+    goal = twin.escaped (encode c ++ rest) ≡ cond (twin.equals c 34) (34 ∷ 34 ∷ []) (encode c) ++ twin.escaped rest
+    wide : (a b : ℕ) → twin.equals a 34 ≡ false → twin.equals b 34 ≡ false → twin.escaped (a ∷ b ∷ rest) ≡ a ∷ b ∷ twin.escaped rest
+    wide a b one two = plain-byte a (b ∷ rest) one ∙ ap (λ l. a ∷ l) (plain-byte b rest two)
+    high : (n : ℕ) → twin.equals (last_bits n) 34 ≡ false
+    high n = unlike (last_bits n) 34 (λ is. let value : 0x80 + n % 0x40 ≡ 34 = is in absurd (omega only value))
+    lead : (base n : ℕ) → 35 ≤ base → twin.equals (base + n) 34 ≡ false
+    lead base n over = unlike (base + n) 34 (λ is. absurd (omega only (is, over)))
+    other : twin.equals c 34 ≡ false → twin.escaped (encode c ++ rest) ≡ encode c ++ twin.escaped rest
+    other apart = one (ltb c 0x80)
+      where
+        four : List ℕ
+        four = [ 0xf0 + c / 0x4_0000, last_bits (c / 0x1000), last_bits (c / 0x40), last_bits c ]
+        three : (seen : Bool) → twin.escaped (cond seen [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four ++ rest)
+            ≡ cond seen [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four ++ twin.escaped rest
+        three true =
+          plain-byte (0xe0 + c / 0x1000) (last_bits (c / 0x40) ∷ last_bits c ∷ rest) (lead 0xe0 (c / 0x1000) omega)
+          ∙ ap (λ l. (0xe0 + c / 0x1000) ∷ l) (wide (last_bits (c / 0x40)) (last_bits c) (high (c / 0x40)) (high c))
+        three false =
+          plain-byte (0xf0 + c / 0x4_0000) (last_bits (c / 0x1000) ∷ last_bits (c / 0x40) ∷ last_bits c ∷ rest)
+            (lead 0xf0 (c / 0x4_0000) omega)
+          ∙ ap (λ l. (0xf0 + c / 0x4_0000) ∷ l)
+              (plain-byte (last_bits (c / 0x1000)) (last_bits (c / 0x40) ∷ last_bits c ∷ rest) (high (c / 0x1000))
+               ∙ ap (λ l. last_bits (c / 0x1000) ∷ l) (wide (last_bits (c / 0x40)) (last_bits c) (high (c / 0x40)) (high c)))
+        two : (seen : Bool) → twin.escaped (cond seen [ 0xc0 + c / 0x40, last_bits c ]
+              (cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four) ++ rest)
+            ≡ cond seen [ 0xc0 + c / 0x40, last_bits c ]
+              (cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four) ++ twin.escaped rest
+        two true = wide (0xc0 + c / 0x40) (last_bits c) (lead 0xc0 (c / 0x40) omega) (high c)
+        two false = three (ltb c 0x1_0000)
+        one : (seen : Bool) → twin.escaped (cond seen [ c ]
+              (cond (ltb c 0x800) [ 0xc0 + c / 0x40, last_bits c ]
+                (cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four)) ++ rest)
+            ≡ cond seen [ c ]
+              (cond (ltb c 0x800) [ 0xc0 + c / 0x40, last_bits c ]
+                (cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, last_bits (c / 0x40), last_bits c ] four)) ++ twin.escaped rest
+        one true = plain-byte c rest apart
+        one false = two (ltb c 0x800)
+    go : (seen : Bool) → twin.equals c 34 ≡ seen → goal
+    go true is =
+      let quote : c ≡ 34 = same c 34 is in
+      ap (λ d. twin.escaped (encode d ++ rest)) quote
+      ∙ sym (ap (λ b. cond b (34 ∷ 34 ∷ []) (encode c) ++ twin.escaped rest) is)
+    go false is = other is ∙ sym (ap (λ b. cond b (34 ∷ 34 ∷ []) (encode c) ++ twin.escaped rest) is)
+
+pub not-end : (c : ℕ) → ¬ (c ≡ 44) → ¬ (c ≡ 10) → ¬ (c ≡ 13) → twin.is_end c ≡ false
+not-end c comma feed back =
+    ap (λ b. twin.either b (twin.either (twin.equals c 10) (twin.equals c 13))) (unlike c 44 comma)
+    ∙ ap (λ b. twin.either b (twin.equals c 13)) (unlike c 10 feed)
+    ∙ unlike c 13 back
+
+pub not-special : (c : ℕ) → ¬ (c ≡ 44) → ¬ (c ≡ 34) → ¬ (c ≡ 10) → ¬ (c ≡ 13) → twin.is_special c ≡ false
+not-special c comma quote feed back =
+    ap (λ b. twin.either b (twin.equals c 34)) (not-end c comma feed back) ∙ unlike c 34 quote
+
+pub drop-zero : (l : List ℕ) → drop 0 l ≡ l
+drop-zero [] = refl
+drop-zero (c ∷ rest) = refl
+
+pub drop-zero-rows : (l : List (List ℕ)) → drop 0 l ≡ l
+drop-zero-rows [] = refl
+drop-zero-rows (c ∷ rest) = refl
+
+pub row-split : (rows : List (List (List ℕ))) (r : ℕ) (row : List (List ℕ)) → get_elem? rows r ≡ some row
+    → twin.written (drop r rows)
+      ≡ twin.fields (eqb (length row) 1) row ++ (13 ∷ 10 ∷ twin.written (drop (r + 1) rows))
+row-split rows r row found =
+    ap twin.written (drop_next rows r found)
+    ∙ append_assoc (twin.fields (eqb (length row) 1) row) (13 ∷ 10 ∷ []) (twin.written (drop (r + 1) rows))
+
+pub opened-first : (out tail whole : List ℕ) (lone : Bool) (row : List (List ℕ)) (c : ℕ) (text : List ℕ)
+    → get_elem? row c ≡ some text → c ≡ 0
+    → out ++ (remaining lone c (drop c row) ++ tail) ≡ whole
+    → out ++ (twin.field text lone ++ (twin.separated lone (drop (c + 1) row) ++ tail)) ≡ whole
+opened-first out tail whole lone row c text found first so-far =
+    let after = twin.separated lone (drop (c + 1) row) in
+    let start : drop 0 row ≡ text ∷ drop (c + 1) row =
+      ap (λ n. drop n row) (sym first) ∙ drop_next row c found in
+    let as-fields : remaining lone c (drop c row) ≡ twin.field text lone ++ after =
+      ap (λ n. remaining lone n (drop n row)) first ∙ ap (twin.fields lone) start in
+    ap (λ l. out ++ l) (sym (append_assoc (twin.field text lone) after tail))
+    ∙ ap (λ l. out ++ (l ++ tail)) (sym as-fields) ∙ so-far
+
+pub opened-more : (out tail whole : List ℕ) (lone : Bool) (row : List (List ℕ)) (c : ℕ) (text : List ℕ)
+    → get_elem? row c ≡ some text → 0 < c
+    → out ++ (remaining lone c (drop c row) ++ tail) ≡ whole
+    → (out ++ [ 44 ]) ++ (twin.field text lone ++ (twin.separated lone (drop (c + 1) row) ++ tail)) ≡ whole
+opened-more out tail whole lone row zero text found later so-far = absurd (omega only later)
+opened-more out tail whole lone row (suc c) text found later so-far =
+    let next = twin.separated lone (drop (suc c + 1) row) in
+    let as-separated : twin.separated lone (drop (suc c) row) ≡ 44 ∷ (twin.field text lone ++ next) =
+      ap (twin.separated lone) (drop_next row (suc c) found) in
+    append_assoc out [ 44 ] (twin.field text lone ++ (next ++ tail))
+    ∙ ap (λ l. out ++ (44 ∷ l)) (sym (append_assoc (twin.field text lone) next tail))
+    ∙ ap (λ l. out ++ (l ++ tail)) (sym as-separated) ∙ so-far
+
+pub quoted-field : (text : List ℕ) (lone : Bool) → twin.needs text lone ≡ true
+    → twin.field text lone ≡ 34 ∷ (twin.escaped text ++ [ 34 ])
+quoted-field text lone needed = ap (λ b. cond b (34 ∷ (twin.escaped text ++ [ 34 ])) text) needed
+
+pub bare-field : (text : List ℕ) (lone : Bool) → twin.needs text lone ≡ false → twin.field text lone ≡ text
+bare-field text lone needed = ap (λ b. cond b (34 ∷ (twin.escaped text ++ [ 34 ])) text) needed
+
+pub enter : (out text after tail whole : List ℕ) (lone : Bool) → twin.needs text lone ≡ true
+    → out ++ (twin.field text lone ++ (after ++ tail)) ≡ whole
+    → (out ++ [ 34 ]) ++ (twin.escaped text ++ (34 ∷ (after ++ tail))) ≡ whole
+enter out text after tail whole lone needed so-far =
+    append_assoc out [ 34 ] (twin.escaped text ++ (34 ∷ (after ++ tail)))
+    ∙ ap (λ l. out ++ (34 ∷ l)) (sym (append_assoc (twin.escaped text) [ 34 ] (after ++ tail)))
+    ∙ ap (λ l. out ++ (l ++ (after ++ tail))) (sym (quoted-field text lone needed))
+    ∙ so-far
+
+pub keep-byte : (out old new tail whole : List ℕ) (c : ℕ) → old ≡ encode c ++ new → twin.equals c 34 ≡ false
+    → out ++ (twin.escaped old ++ tail) ≡ whole
+    → (out ++ encode c) ++ (twin.escaped new ++ tail) ≡ whole
+keep-byte out old new tail whole c split apart so-far =
+    let once : twin.escaped old ≡ encode c ++ twin.escaped new =
+      ap twin.escaped split ∙ escaped-char c new
+      ∙ ap (λ b. cond b (34 ∷ 34 ∷ []) (encode c) ++ twin.escaped new) apart in
+    append_assoc out (encode c) (twin.escaped new ++ tail)
+    ∙ ap (λ l. out ++ l) (sym (append_assoc (encode c) (twin.escaped new) tail))
+    ∙ ap (λ l. out ++ (l ++ tail)) (sym once) ∙ so-far
+
+pub double-quote : (out old new tail whole : List ℕ) (c : ℕ) → old ≡ encode c ++ new → c ≡ 34
+    → out ++ (twin.escaped old ++ tail) ≡ whole
+    → ((out ++ [ 34 ]) ++ encode c) ++ (twin.escaped new ++ tail) ≡ whole
+double-quote out old new tail whole c split quote so-far =
+    let twice : twin.escaped old ≡ 34 ∷ 34 ∷ twin.escaped new =
+      ap twin.escaped split ∙ ap (λ d. twin.escaped (encode d ++ new)) quote in
+    ap (λ d. ((out ++ [ 34 ]) ++ encode d) ++ (twin.escaped new ++ tail)) quote
+    ∙ ap (λ l. l ++ (twin.escaped new ++ tail)) (append_assoc out [ 34 ] [ 34 ])
+    ∙ append_assoc out (34 ∷ 34 ∷ []) (twin.escaped new ++ tail)
+    ∙ ap (λ l. out ++ (l ++ tail)) (sym twice) ∙ so-far
+
+pub leave : (out old after tail whole : List ℕ) → old ≡ []
+    → out ++ (twin.escaped old ++ (34 ∷ (after ++ tail))) ≡ whole
+    → (out ++ [ 34 ]) ++ (after ++ tail) ≡ whole
+leave out old after tail whole ended so-far =
+    append_assoc out [ 34 ] (after ++ tail)
+    ∙ ap (λ t. out ++ (twin.escaped t ++ (34 ∷ (after ++ tail)))) (sym ended) ∙ so-far
+
+pub bare : (out text after tail whole : List ℕ) (lone : Bool) → twin.needs text lone ≡ false
+    → out ++ (twin.field text lone ++ (after ++ tail)) ≡ whole
+    → (out ++ text) ++ (after ++ tail) ≡ whole
+bare out text after tail whole lone needed so-far =
+    append_assoc out text (after ++ tail)
+    ∙ ap (λ l. out ++ (l ++ (after ++ tail))) (sym (bare-field text lone needed)) ∙ so-far
+
+pub line-end : (out : List ℕ) (lone : Bool) (row : List (List ℕ)) (c : ℕ) (after whole : List ℕ) → length row ≤ c
+    → out ++ (remaining lone c (drop c row) ++ (13 ∷ 10 ∷ after)) ≡ whole
+    → (out ++ (13 ∷ 10 ∷ [])) ++ after ≡ whole
+line-end out lone row c after whole over so-far =
+    let nothing : remaining lone c (drop c row) ≡ [] =
+      ap (remaining lone c) (drop_of_length-le row over) ∙ spent c in
+    append_assoc out (13 ∷ 10 ∷ []) after
+    ∙ ap (λ l. out ++ (l ++ (13 ∷ 10 ∷ after))) (sym nothing) ∙ so-far
+  where
+    spent : (n : ℕ) → remaining lone n [] ≡ []
+    spent zero = refl
+    spent (suc n) = refl
+
+pub rows-end : (out : List ℕ) (rows : List (List (List ℕ))) (r : ℕ) (whole : List ℕ) → length rows ≤ r
+    → out ++ twin.written (drop r rows) ≡ whole → out ≡ whole
+rows-end out rows r whole over so-far =
+    sym (append-nil out) ∙ ap (λ l. out ++ twin.written l) (sym (drop_of_length-le rows over)) ∙ so-far
