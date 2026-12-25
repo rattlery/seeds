@@ -19,12 +19,13 @@ from Rattle.bitset.crate.needs use
     impl-BitSet-combine-loop-w-init-goal,
     impl-BitSet-combine-loop-w-preserved-goal,
     impl-BitSet-combine-invariant_of-result-goal,
-    impl-BitSet-combine-returns-goal
+    impl-BitSet-combine-returns-goal,
+    impl-BitSet-combine-sub-then-rem-ne0-allowed-goal
 from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌, ℕ
 from native.Bits use test_bit, zero-test_bit
 from native.Bool use ltb
 from native.List use length, length-append, set
-from native.Nat use mod-eq_of_lt
+from native.Nat use mod-eq_of_lt, one-le-pow
 from RattleGenerated.Prelude use inl, inr, eqb
 from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use [], ◌++◌, ◌∷◌
@@ -389,3 +390,10 @@ impl-BitSet-combine-returns known =
     laws.states len (laws.size_of (sets.combined left right op)) (sets.bit words)
       (laws.has_at (sets.combined left right op)) (laws.combined_size left right op) all
     ∙ sym (ap (λ c. c op) both)
+
+pub impl-BitSet-combine-sub-then-rem-ne0-allowed {𝓁} : impl-BitSet-combine-sub-then-rem-ne0-allowed-goal {𝓁}
+impl-BitSet-combine-sub-then-rem-ne0-allowed known = λ h.
+    let len = known.fields_of-self.len in
+    let shifted : (1 * 2 ^ (known.rem.result % (2 ^ 32))) % (2 ^ 64) ≡ 2 ^ (len % 64) =
+      ap (λ r. (1 * 2 ^ (r % (2 ^ 32))) % (2 ^ 64)) known.rem.is ∙ laws.one_shifted len in
+    absurd (omega only (h, shifted, one-le-pow (len % 64) 2 omega))
