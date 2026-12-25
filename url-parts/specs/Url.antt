@@ -1,117 +1,135 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
-from native.Bool use eqb, leb, ltb
-from native.List use drop, get_elem?, take
-from Rattle.core.specs.Numbers.Decimal use of_natural
-from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use eqb, leb
+from native.List use drop, take
+from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
-from std.Logic use ◌⊎◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
 
-abbrev pub between : List ℕ → ℕ → ℕ → List ℕ
-between xs lo hi = drop lo (take hi xs)
-
-abbrev pub Every : (ℕ → Bool) → List ℕ → ℕ → ℕ → Type 0
-Every p xs lo hi = (k c : ℕ) → lo ≤ k → k < hi → get_elem? xs k ≡ some c → p c ≡ true
+abbrev pub between : (text : List ℕ) (start end : ℕ) → List ℕ
+between text start end = drop start (take end text)
 
 abbrev pub every : (ℕ → Bool) → List ℕ → Bool
-every p [] = true
-every p (c ∷ rest) = p c && every p rest
+every good [] = true
+every good (c ∷ rest) = cond (good c) (every good rest) false
 
-abbrev pub is_alpha : ℕ → Bool
-is_alpha c = (leb 97 c && leb c 122) || (leb 65 c && leb c 90)
+abbrev pub within : (low high c : ℕ) → Bool
+within low high c = cond (leb low c) (leb c high) false
 
-abbrev pub is_scheme_byte : ℕ → Bool
-is_scheme_byte c = is_alpha c || (leb 48 c && leb c 57) || eqb c 43 || eqb c 45 || eqb c 46
+abbrev pub is_digit : ℕ → Bool
+is_digit c = within 48 57 c
 
-abbrev pub is_clean : ℕ → Bool
-is_clean c = not (leb c 32) && not (eqb c 127)
+abbrev pub is_letter : ℕ → Bool
+is_letter c = cond (within 97 122 c) true (within 65 90 c)
 
-abbrev pub other : ℕ → ℕ → Bool
-other want c = not (eqb c want)
+abbrev pub visible : ℕ → Bool
+visible c = cond (leb c 32) false (cond (eqb c 127) false true)
 
-abbrev pub in_path : ℕ → Bool
-in_path c = not (eqb c 63) && not (eqb c 35)
+abbrev pub scheme_byte : ℕ → Bool
+scheme_byte c = cond (is_letter c) true (cond (is_digit c) true (cond (eqb c 43) true (cond (eqb c 45) true (eqb c 46))))
+
+abbrev pub other_than : (byte c : ℕ) → Bool
+other_than byte c = cond (eqb c byte) false true
 
 abbrev pub in_authority : ℕ → Bool
-in_authority c = not (eqb c 47) && in_path c
+in_authority c = cond (eqb c 47) false (cond (eqb c 63) false (other_than 35 c))
+
+abbrev pub host_byte : ℕ → Bool
+host_byte c = cond (in_authority c) (other_than 64 c) false
+
+abbrev pub name_byte : ℕ → Bool
+name_byte c = cond (host_byte c) (other_than 58 c) false
+
+abbrev pub before_query : ℕ → Bool
+before_query c = cond (eqb c 63) false (other_than 35 c)
+
+abbrev pub is_scheme : List ℕ → Bool
+is_scheme [] = false
+is_scheme (c ∷ rest) = cond (is_letter c) (every scheme_byte (c ∷ rest)) false
+
+abbrev pub closes : List ℕ → Bool
+closes [] = false
+closes (c ∷ []) = eqb c 93
+closes (c ∷ d ∷ rest) = cond (eqb c 93) false (closes (d ∷ rest))
+
+abbrev pub is_host : List ℕ → Bool
+is_host [] = true
+is_host (c ∷ rest) =
+    cond (eqb c 91)
+      (cond (every host_byte rest) (closes rest) false)
+      (every name_byte (c ∷ rest))
+
+abbrev pub is_userinfo : Option (List ℕ) → Bool
+is_userinfo none = true
+is_userinfo (some text) = every in_authority text
+
+abbrev pub is_port : Option ℕ → Bool
+is_port none = true
+is_port (some port) = leb port 65535
+
+abbrev pub is_path : List ℕ → Bool
+is_path [] = true
+is_path (c ∷ rest) = cond (eqb c 47) (every before_query (c ∷ rest)) false
+
+abbrev pub is_query : Option (List ℕ) → Bool
+is_query none = true
+is_query (some text) = every (other_than 35) text
 
 abbrev pub user_part : Option (List ℕ) → List ℕ
 user_part none = []
-user_part (some u) = u ++ (64 ∷ [])
+user_part (some text) = text ++ (64 ∷ [])
 
 abbrev pub port_part : Option ℕ → List ℕ
 port_part none = []
-port_part (some p) = 58 ∷ of_natural p
+port_part (some port) = 58 ∷ of_natural port
 
-abbrev pub query_part : Option (List ℕ) → List ℕ
-query_part none = []
-query_part (some q) = 63 ∷ q
+abbrev pub marked : (mark : ℕ) → Option (List ℕ) → List ℕ
+marked mark none = []
+marked mark (some text) = mark ∷ text
 
-abbrev pub fragment_part : Option (List ℕ) → List ℕ
-fragment_part none = []
-fragment_part (some f) = 35 ∷ f
+abbrev pub written :
+    (scheme : List ℕ) (userinfo : Option (List ℕ)) (host : List ℕ) (port : Option ℕ)
+    (path : List ℕ) (query fragment : Option (List ℕ)) → List ℕ
+written scheme userinfo host port path query fragment =
+    scheme ++ (58 ∷ 47 ∷ 47 ∷ (user_part userinfo ++ (host ++ (port_part port
+      ++ (path ++ (marked 63 query ++ marked 35 fragment))))))
 
-abbrev pub recompose : List ℕ → Option (List ℕ) → List ℕ → Option ℕ → List ℕ → Option (List ℕ) → Option (List ℕ) → List ℕ
-recompose scheme userinfo host port path query fragment =
-    scheme ++ (58 ∷ 47 ∷ 47 ∷ []) ++ user_part userinfo ++ host ++ port_part port ++ path ++ query_part query
-      ++ fragment_part fragment
+abbrev pub Splits :
+    (input scheme : List ℕ) (userinfo : Option (List ℕ)) (host : List ℕ) (port : Option ℕ)
+    (path : List ℕ) (query fragment : Option (List ℕ)) → Type 0
+Splits input scheme userinfo host port path query fragment =
+    (input ≡ written scheme userinfo host port path query fragment)
+    × (every visible input ≡ true)
+    × (is_scheme scheme ≡ true)
+    × (is_userinfo userinfo ≡ true)
+    × (is_host host ≡ true)
+    × (is_port port ≡ true)
+    × (is_path path ≡ true)
+    × (is_query query ≡ true)
 
-abbrev pub starts : (ℕ → Bool) → List ℕ → Bool
-starts p [] = false
-starts p (c ∷ _) = p c
+abbrev pub NoSplit : (input : List ℕ) → Type 0
+NoSplit input =
+    (scheme : List ℕ) → (userinfo : Option (List ℕ)) → (host : List ℕ) → (port : Option ℕ)
+    → (path : List ℕ) → (query : Option (List ℕ)) → (fragment : Option (List ℕ))
+    → Splits input scheme userinfo host port path query fragment → ⊥
 
-abbrev pub IsScheme : List ℕ → Type 0
-IsScheme s = (starts is_alpha s ≡ true) × (every is_scheme_byte s ≡ true)
+abbrev pub before : (byte : ℕ) → List ℕ → List ℕ
+before byte [] = []
+before byte (c ∷ rest) = cond (eqb c byte) [] (c ∷ before byte rest)
 
-abbrev pub IsUserinfo : Option (List ℕ) → Type 0
-IsUserinfo none = Unit
-IsUserinfo (some u) = every in_authority u ≡ true
+abbrev pub after : (byte : ℕ) → List ℕ → List ℕ
+after byte [] = []
+after byte (c ∷ rest) = cond (eqb c byte) rest (after byte rest)
 
-abbrev pub IsBracketed : List ℕ → Type 0
-IsBracketed h = (inner : List ℕ) × (h ≡ 91 ∷ (inner ++ (93 ∷ []))) × (every (other 93) inner ≡ true)
+abbrev pub emit : List ℕ → List (List ℕ × List ℕ)
+emit [] = []
+emit (c ∷ rest) = (before 61 (c ∷ rest), after 61 (c ∷ rest)) ∷ []
 
-abbrev pub IsHost : List ℕ → Type 0
-IsHost h = IsBracketed h ⊎ ((starts (λ c. eqb c 91) h ≡ false) × (every (other 58) h ≡ true))
-
-abbrev pub IsPath : List ℕ → Type 0
-IsPath p = (every in_path p ≡ true) × ((p ≡ []) ⊎ (starts (λ c. eqb c 47) p ≡ true))
-
-abbrev pub IsQuery : Option (List ℕ) → Type 0
-IsQuery none = Unit
-IsQuery (some q) = every (other 35) q ≡ true
-
-abbrev pub IsSplit : List ℕ → List ℕ → Option (List ℕ) → List ℕ → Option ℕ → List ℕ → Option (List ℕ) → Option (List ℕ) → Type 0
-IsSplit input scheme userinfo host port path query fragment =
-    (input ≡ recompose scheme userinfo host port path query fragment)
-    × (every is_clean input ≡ true)
-    × IsScheme scheme
-    × IsUserinfo userinfo
-    × (every in_authority host ≡ true)
-    × (every (other 64) host ≡ true)
-    × IsHost host
-    × IsPath path
-    × IsQuery query
-
-abbrev pub fields : List ℕ → List (List ℕ)
-fields [] = [] ∷ []
-fields (c ∷ rest) = cond (eqb c 38) ([] ∷ fields rest) (glue c (fields rest))
-  where
-    glue : ℕ → List (List ℕ) → List (List ℕ)
-    glue c [] = (c ∷ []) ∷ []
-    glue c (first ∷ more) = (c ∷ first) ∷ more
-
-abbrev pub entry : List ℕ → List ℕ × List ℕ
-entry [] = ([], [])
-entry (c ∷ rest) = cond (eqb c 61) ([], rest) (keyed c (entry rest))
-  where
-    keyed : ℕ → List ℕ × List ℕ → List ℕ × List ℕ
-    keyed c found = (c ∷ found.0, found.1)
-
-abbrev pub entries : List (List ℕ) → List (List ℕ × List ℕ)
-entries [] = []
-entries ([] ∷ rest) = entries rest
-entries ((c ∷ more) ∷ rest) = entry (c ∷ more) ∷ entries rest
+abbrev pub gather : (piece : List ℕ) → List ℕ → List (List ℕ × List ℕ)
+gather piece [] = emit piece
+gather piece (c ∷ rest) =
+    cond (eqb c 38) (emit piece ++ gather [] rest) (gather (piece ++ (c ∷ [])) rest)
 
 abbrev pub pairs : List ℕ → List (List ℕ × List ℕ)
-pairs query = entries (fields query)
+pairs query = gather [] query

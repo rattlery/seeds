@@ -27,6 +27,16 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves that the parts `parse` returns rebuild the input exactly with `format`, each cut at its own delimiter, and that `query_pairs` splits on `&` and the first `=`. Which inputs are rejected, and with which error, is only tested.
+It also proves what the functions return:
+
+- When `parse` returns `Ok`, the input is exactly the parts written in order: scheme, `://`, userinfo and `@`, host, `:` and port, path, `?` and query, `#` and fragment.
+- The input of such a parse has no space or control byte. The scheme starts with a letter, followed by letters, digits, `+`, `-` and `.`. Userinfo has no `/`, `?` or `#`. The host is in brackets that close once at its end, or has no `@` or `:`, and either way no `/`, `?` or `#`. The path is empty or starts with `/` and has no `?` or `#`. The query has no `#`.
+- A port is at most 65535 and its digits in the input are the number's own, with no leading zeros.
+- `format` writes the parts in that order, so `format` of what `parse` returns is the input.
+- `query_pairs` splits on every `&`, skips empty pieces and splits each piece at its first `=`.
+
+- `parse` returns `Err` only when the input cannot be written that way, so it accepts every URL of that shape. The shape is written down in `specs/Url.antt`.
+
+Tested, not proved: which error `parse` returns.
 
 Licence: Apache-2.0.
