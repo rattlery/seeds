@@ -3,7 +3,7 @@ from Rattle.binary_heap.specs.MinHeap use Gains, LosesTop, Same, top
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set_same, drop_at, swap_permutes, with_last
 from Rattle.core.specs.Sequences.Slice use Swaps, set
 from RattleOwnership.References use MutValue
-from native.List use drop, get_elem?, length, lengths, take
+from native.List use Perm-length-eq, drop, get_elem?, length, lengths, take
 from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
 use std.List.Perm
 from std.Option use Option, none, some
@@ -83,6 +83,13 @@ mod _ {A : Type 0} where
   pub emptied : (out heap : List A) {all : List A} → top heap ≡ none → Same (out ++ heap) all → Same out all
   emptied out heap {all} is =
       subst (λ list. Same list all) (ap (λ list. out ++ list) (no-top heap is) ∙ append-nil out)
+
+  pub shorter : (heap rest : List A) {x : A} → top heap ≡ some x → LosesTop heap rest
+      → length rest < length heap
+  shorter [] _ is _ = absurd (grind only is)
+  shorter (x ∷ tail) rest _ loses =
+      let same : length rest ≡ length tail = Perm-length-eq loses in
+      omega only (same)
 
   pub taken : (out heap rest : List A) {all : List A} {x : A}
       → top heap ≡ some x

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use core::marker::Model;
 
@@ -104,6 +105,7 @@ impl<T: Ord> MinHeap<T> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn pseudo(n: usize, modulus: u32) -> Vec<u32> {
         let mut v: Vec<u32> = Vec::new();
         let mut x: u32 = 12345;
@@ -116,6 +118,7 @@ mod tests {
         v
     }
 
+    #[partial]
     fn insertion_sorted(v: &Vec<u32>) -> Vec<u32> {
         let mut out: Vec<u32> = Vec::new();
         let mut i = 0;
@@ -131,6 +134,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn drains_in_order_and_complete() {
         let mods: Vec<u32> = vec![2, 10, 1000, 1000000];
         let mut k = 0;
@@ -149,6 +153,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn interleaved_matches_model() {
         let input = pseudo(500, 100);
         let mut h: MinHeap<u32> = MinHeap::new();
@@ -173,6 +178,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_heap() {
         let mut h: MinHeap<u32> = MinHeap::new();
         assert!(h.is_empty() && h.peek().is_none() && h.pop().is_none());
@@ -182,6 +188,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn strings_and_tuples() {
         let mut h: MinHeap<(u32, String)> = MinHeap::new();
         h.push((2, String::from("b")));
@@ -200,6 +207,7 @@ pub fn parent_index(i: usize) -> usize
     (i - 1) / 2
 }
 
+#[partial]
 pub fn left_child(i: usize) -> usize
     requires { i ≤ 1152921504606846975 }
     ensures { i < result }
