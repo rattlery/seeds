@@ -1,6 +1,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
 use Rattle.glob.specs.Glob as twin
-from Rattle.glob.specs.Glob use Items, Segment, Token, accepts, carried, contains, differs, items, items_of, next_token, one, parsed, seen, tokens, verdict
+from Rattle.glob.specs.Glob use Items, Token, accepts, contains, differs, items, next_token, one, parsed, tokens, verdict
+from Rattle.glob.crate.proofs.Scan use Segment, carried, items_of, seen
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from native.Bool use eqb, leb
 from native.List use drop, length

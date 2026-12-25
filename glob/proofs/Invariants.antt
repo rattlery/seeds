@@ -8,6 +8,7 @@ from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ◌≡◌
 use Rattle.glob.crate.given {𝓁} as given
 use Rattle.glob.specs.Glob as twin
+use Rattle.glob.crate.proofs.Scan as scan
 from Rattle.core.specs.Text.Characters use characters_of
 from Rattle.core.specs.Text.Utf8 use IsUtf8
 
@@ -23,9 +24,9 @@ class_match = record {
       (now.first ≤ now.i)
       × (now.negate ≡ twin.negated (drop (now.at + 1) now.p.now))
       × (drop now.first now.p.now ≡ twin.body (drop (now.at + 1) now.p.now))
-      × (twin.seen now.c (twin.items_of true (drop now.first now.p.now))
-          ≡ twin.carried now.hit
-              (twin.seen now.c (twin.items_of (eqb now.i now.first) (drop now.i now.p.now))));
+      × (scan.seen now.c (scan.items_of true (drop now.first now.p.now))
+          ≡ scan.carried now.hit
+              (scan.seen now.c (scan.items_of (eqb now.i now.first) (drop now.i now.p.now))));
 }
 
 abbrev pub matches : given.matches-given
@@ -44,7 +45,7 @@ matches = record {
             × (now.star_p + 1 ≤ length now.p)
             × (s : List twin.Token)
             × (twin.parsed (drop (now.star_p + 1) now.p) ≡ s ++ twin.parsed (drop now.pi now.p))
-            × twin.Segment s (drop now.star_t now.t) (drop now.ti now.t));
+            × scan.Segment s (drop now.star_t now.t) (drop now.ti now.t));
   loop-pi = λ now.
       (now.pi ≤ length now.p)
       × (twin.glob (characters_of now.pattern.now) (characters_of now.text.now)

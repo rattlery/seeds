@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Scan
 mod GlobLaws
 from Rattle.glob.crate.needs use
     collect-loop-c-preserved-goal, collect-returns-goal,
@@ -14,7 +15,7 @@ from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
 from Rattle.core.specs.Lemmas.Text.Characters use characters_back
 from Rattle.core.specs.Text.Characters use characters_of
 from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
-from Rattle.glob.specs.Glob use carried, items_of, seen
+from Rattle.glob.crate.proofs.Scan use carried, items_of, seen
 from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
 from native.Bool use eqb, leb
 from native.List use drop, get_elem?, length

@@ -1,0 +1,24 @@
+from Prim.Native.Nat use ℕ
+use Rattle.glob.specs.Glob as twin
+from Rattle.glob.specs.Glob use Items, Token, contains, is_star, items, one
+from native.List use length
+from std.Bool use Bool, false, true, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub seen : ℕ → Items → Option (Bool × List ℕ)
+seen c none = none
+seen c (some found) = some (contains c found.0, found.1)
+
+abbrev pub carried : Bool → Option (Bool × List ℕ) → Option (Bool × List ℕ)
+carried hit none = none
+carried hit (some found) = some (hit || found.0, found.1)
+
+abbrev pub items_of : Bool → List ℕ → Items
+items_of first l = items (length l) first l
+
+abbrev pub Segment : List Token → List ℕ → List ℕ → Type 0
+Segment [] u v = (u ≡ v)
+Segment (tk ∷ s) [] v = (true ≡ false)
+Segment (tk ∷ s) (c ∷ u) v = (is_star tk ≡ false) × (one tk c ≡ true) × Segment s u v

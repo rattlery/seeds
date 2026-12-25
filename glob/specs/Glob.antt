@@ -131,19 +131,3 @@ abbrev pub class_at : List ℕ → ℕ → ℕ → Option (Bool × ℕ)
 class_at p at c =
     verdict (negated (drop (at + 1) p)) c (length p)
       (items (length (body (drop (at + 1) p))) true (body (drop (at + 1) p)))
-
-abbrev pub seen : ℕ → Items → Option (Bool × List ℕ)
-seen c none = none
-seen c (some found) = some (contains c found.0, found.1)
-
-abbrev pub carried : Bool → Option (Bool × List ℕ) → Option (Bool × List ℕ)
-carried hit none = none
-carried hit (some found) = some (hit || found.0, found.1)
-
-abbrev pub items_of : Bool → List ℕ → Items
-items_of first l = items (length l) first l
-
-abbrev pub Segment : List Token → List ℕ → List ℕ → Type 0
-Segment [] u v = (u ≡ v)
-Segment (tk ∷ s) [] v = (true ≡ false)
-Segment (tk ∷ s) (c ∷ u) v = (is_star tk ≡ false) × (one tk c ≡ true) × Segment s u v
