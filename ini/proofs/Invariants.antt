@@ -5,7 +5,7 @@ use Rattle.ini.specs.Ini as twin
 use Rattle.ini.crate.proofs.IniLaws as laws
 from Rattle.ini.specs.Ini use window
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
-from native.List use drop, length
+from native.List use drop, length, take
 from std.List use ◌++◌
 from std.Path use ◌≡◌
 from std.List use List
@@ -75,8 +75,9 @@ abbrev pub same : given.same-given
 same = record {
   loop-i = λ now.
       (length now.x.now ≡ length now.y.now)
+      × (now.i ≤ length now.x.now)
       × (twin.same now.args.a.now now.args.b.now
-          ≡ twin.same (drop now.i now.x.now) (drop now.i now.y.now));
+          ≡ twin.same (take now.i now.x.now) (take now.i now.y.now));
 }
 
 abbrev pub impl-Ini-section_index : given.impl-Ini-section_index-given
@@ -101,7 +102,11 @@ parse = record {
           ≡ twin.walk s k sec (twin.get now.doc.names now.doc.entries s k) (laws.left now.b.now now.start))
       × (twin.fault now.args.input.now ≡ twin.fault_from now.line_no (laws.left now.b.now now.start))
       × (now.b.now ≡ now.args.input.now)
-      × (is_utf8 (drop now.start now.b.now) ≡ std.Bool.true);
+      × (is_utf8 (drop now.start now.b.now) ≡ std.Bool.true)
+      × laws.Unique now.doc.names
+      × (twin.declared now.args.input.now ≡ twin.declare_all now.doc.names (laws.left now.b.now now.start))
+      × ((s : List ℕ) → twin.listed s now.args.input.now
+          ≡ twin.list_walk s sec (twin.keys now.doc.names now.doc.entries s) (laws.left now.b.now now.start));
   loop-end = λ now.
       (now.start ≤ now.end)
       × (now.end ≤ length now.b.now)

@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use Err, Ok, ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod IniLaws
 from Rattle.ini.crate.needs use
+    same-loop-i-init-goal,
     same-loop-i-preserved-goal,
     same-returns-then-len-len-goal,
     same-returns-then-x-y-goal,
@@ -57,17 +58,40 @@ either-of (inr b) f g = g b
 pub same-loop-i-preserved {𝓁} : same-loop-i-preserved-goal {𝓁}
 same-loop-i-preserved known =
     let i = known.loop-i.i in
-    let x = known.loop-i-test.is in
-    let fx : get_elem? known.as_bytes-x.result.now i ≡ some known.element-x.value = grind (known.element-x.is) in
-    let fy : get_elem? known.as_bytes-y.result.now i ≡ some known.element-y.value = grind (known.element-y.is) in
-    let eq : known.element-x.value ≡ known.element-y.value = known.if-x-y.is in
-    (known.loop-i.invariant.0,
-      known.loop-i.invariant.1
-      ∙ (λ k. twin.same (laws.head-of known.as_bytes-x.result.now i known.element-x.value fx k)
-            (laws.head-of known.as_bytes-y.result.now i known.element-y.value fy k))
-      ∙ laws.same-step known.element-x.value known.element-y.value
-          (drop (i + 1) known.as_bytes-x.result.now) (drop (i + 1) known.as_bytes-y.result.now) eq
-      ∙ (λ k. twin.same (drop ((sym known.i.is) k) known.as_bytes-x.result.now) (drop ((sym known.i.is) k) known.as_bytes-y.result.now)))
+    let n = known.i.result in
+    let xs = known.as_bytes-x.result.now in
+    let ys = known.as_bytes-y.result.now in
+    let c = known.element-x.value in
+    let d = known.element-y.value in
+    let down : n ≡ i - 1 = known.i.is in
+    let more : 0 < i = known.loop-i-test.is in
+    let size : length xs ≡ length ys = known.loop-i.invariant.0 in
+    let held : i ≤ length xs = known.loop-i.invariant.1 in
+    let fx : get_elem? xs n ≡ some c = grind (known.element-x.is) in
+    let fy : get_elem? ys n ≡ some d = grind (known.element-y.is) in
+    let eq : c ≡ d = known.if-x-y.is in
+    let up : i ≡ suc n = omega only (down, more) in
+    (size,
+      omega only (down, held),
+      known.loop-i.invariant.2
+      ∙ ap (λ m. twin.same (take m xs) (take m ys)) up
+      ∙ (λ k. twin.same (laws.take-snoc xs n c fx k) (laws.take-snoc ys n d fy k))
+      ∙ laws.same-snoc (take n xs) (take n ys) c d (laws.take-sizes xs ys n size) eq)
+
+pub same-loop-i-init {𝓁} : same-loop-i-init-goal {𝓁}
+same-loop-i-init known =
+    let xs = known.as_bytes-x.result.now in
+    let ys = known.as_bytes-y.result.now in
+    let xa : xs ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
+    let yb : ys ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
+    let size : length xs ≡ length ys =
+      sym known.len.ensures.value ∙ known.if-len-len.is ∙ known.len-2.ensures.value in
+    let whole : known.len-i.result ≡ length xs = known.len-i.ensures.value in
+    (size,
+      omega only (whole),
+      (λ k. twin.same ((sym xa) k) ((sym yb) k))
+      ∙ (λ k. twin.same ((sym (laws.take-all xs known.len-i.result whole)) k)
+            ((sym (laws.take-all ys known.len-i.result (whole ∙ size))) k)))
 
 pub same-returns-then-len-len {𝓁} : same-returns-then-len-len-goal {𝓁}
 same-returns-then-len-len known =
@@ -81,27 +105,29 @@ same-returns-then-len-len known =
 pub same-returns-then-x-y {𝓁} : same-returns-then-x-y-goal {𝓁}
 same-returns-then-x-y known =
     let i = known.loop-i.i in
-    let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
-    let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
-    let fx : get_elem? known.as_bytes-x.result.now i ≡ some known.element-x.value = grind (known.element-x.is) in
-    let fy : get_elem? known.as_bytes-y.result.now i ≡ some known.element-y.value = grind (known.element-y.is) in
-    let no : twin.same (drop i known.as_bytes-x.result.now) (drop i known.as_bytes-y.result.now) ≡ false =
-      (λ k. twin.same (laws.head-of known.as_bytes-x.result.now i known.element-x.value fx k)
-            (laws.head-of known.as_bytes-y.result.now i known.element-y.value fy k))
-      ∙ laws.same-differ known.element-x.value known.element-y.value
-          (drop (i + 1) known.as_bytes-x.result.now) (drop (i + 1) known.as_bytes-y.result.now) known.if-x-y.is in
-    sym (known.loop-i.invariant.1 ∙ no)
+    let n = known.i.result in
+    let xs = known.as_bytes-x.result.now in
+    let ys = known.as_bytes-y.result.now in
+    let c = known.element-x.value in
+    let d = known.element-y.value in
+    let down : n ≡ i - 1 = known.i.is in
+    let more : 0 < i = known.loop-i-test.is in
+    let size : length xs ≡ length ys = known.loop-i.invariant.0 in
+    let fx : get_elem? xs n ≡ some c = grind (known.element-x.is) in
+    let fy : get_elem? ys n ≡ some d = grind (known.element-y.is) in
+    let up : i ≡ suc n = omega only (down, more) in
+    let no : twin.same (take i xs) (take i ys) ≡ false =
+      ap (λ m. twin.same (take m xs) (take m ys)) up
+      ∙ (λ k. twin.same (laws.take-snoc xs n c fx k) (laws.take-snoc ys n d fy k))
+      ∙ laws.same-snoc-differ (take n xs) (take n ys) c d (laws.take-sizes xs ys n size) known.if-x-y.is in
+    sym (known.loop-i.invariant.2 ∙ no)
 
 pub same-returns {𝓁} : same-returns-goal {𝓁}
 same-returns known =
     let i = known.loop-i.i in
-    let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
-    let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
-    let xover : length known.as_bytes-x.result.now ≤ i =
-      omega only (known.loop-i-test.is, known.len-3.ensures.value) in
-    let yover : length known.as_bytes-y.result.now ≤ i = omega only (xover, known.loop-i.invariant.0) in
-    sym (known.loop-i.invariant.1
-      ∙ (λ k. twin.same (laws.past-end known.as_bytes-x.result.now i xover k) (laws.past-end known.as_bytes-y.result.now i yover k)))
+    let done : i ≡ 0 = omega only (known.loop-i-test.is) in
+    sym (known.loop-i.invariant.2
+      ∙ ap (λ m. twin.same (take m known.as_bytes-x.result.now) (take m known.as_bytes-y.result.now)) done)
 
 pub bounds-loop-a-preserved {𝓁} : bounds-loop-a-preserved-goal {𝓁}
 bounds-loop-a-preserved known = λ le.
@@ -605,7 +631,11 @@ parse-loop-start-init known =
       (λ s k. (λ i. twin.walk s k [] ((sym (nothing s k)) i) (whole i))),
       ap (twin.fault_from 1) whole,
       bytes,
-      ap is_utf8 bytes ∙ test_in known.as_bytes-b.ensures.is_utf8)
+      ap is_utf8 bytes ∙ test_in known.as_bytes-b.ensures.is_utf8,
+      subst laws.Unique (sym names-is) (laws.unique-add [] [] tt),
+      ap (twin.declare_all ([] ∷ [])) whole ∙ (λ i. twin.declare_all ((sym names-is) i) (laws.left b 0)),
+      (λ s. (λ i. twin.list_walk s []
+          ((sym ((λ j. twin.keys (names-is j) (tables-is j) s) ∙ laws.keys-add [] [] [] s refl)) i) (whole i))))
 
 pub parse-loop-end-preserved {𝓁} : parse-loop-end-preserved-goal {𝓁}
 parse-loop-end-preserved known =
@@ -775,7 +805,13 @@ parse-loop-start-preserved known =
                        ap length all-names in
                      omega only (size, here, grown))
                     (ap length all-names ∙ add.1 ∙ sym (ap length all-tables))
-                    more)
+                    more
+                    (subst laws.Unique (sym all-names) (laws.unique-add title names inv.8))
+                    inv.9
+                    (sym all-names)
+                    inv.10
+                    (λ s. sym (laws.keys-add title names tables s inv.3)
+                        ∙ (λ i. twin.keys ((sym all-names) i) ((sym all-tables) i) s)))
               (λ plain.
                   let sep = plain.separator-eq.result in
                   let comment : twin.comment c ≡ false = grind only (way.if-b-ne59.is, way.if-b-ne35.is) in
@@ -820,7 +856,13 @@ parse-loop-start-preserved known =
                      omega only (inv.2, stays, size))
                     (ap length all-names ∙ inv.3 ∙ sym (laws.set-length tables current (e ++ ((name, value) ∷ [])))
                       ∙ sym (ap length all-tables))
-                    more))
+                    more
+                    (subst laws.Unique (sym all-names) inv.8)
+                    inv.9
+                    (sym all-names)
+                    inv.10
+                    (λ s. sym (laws.keys-push sec names tables current e (name, value) s inv.8 inv.3 inv.1 found)
+                        ∙ (λ i. twin.keys ((sym all-names) i) ((sym all-tables) i) s))))
         (λ way.
             let is : twin.read (window b start end) ≡ twin.blank_line =
               cut.2 ∙ either-of way.not-then-lo-hi.branch
@@ -840,5 +882,10 @@ parse-loop-start-preserved known =
               (let size : length known.after-if-lo-hi.doc-names ≡ length names = ap length way.doc-names-is in
                omega only (inv.2, way.current-is, size))
               (ap length way.doc-names-is ∙ inv.3 ∙ sym (ap length way.doc-entries-is))
-              more) in
-    (kept.0, kept.1, kept.2, kept.3, kept.4, kept.5, inv.6, line.2)
+              more
+              (subst laws.Unique (sym way.doc-names-is) inv.8)
+              inv.9
+              (sym way.doc-names-is)
+              inv.10
+              (λ s. (λ i. twin.keys ((sym way.doc-names-is) i) ((sym way.doc-entries-is) i) s))) in
+    (kept.0, kept.1, kept.2, kept.3, kept.4, kept.5, inv.6, line.2, kept.6, kept.7, kept.8)

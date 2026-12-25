@@ -33,10 +33,9 @@ It also proves what `parse` reads, for every input on which it returns:
 - The first `=` splits key from value, so values may contain `=`.
 - `parse` fails exactly on an unclosed header, a line without `=` or an empty key. The error names the first such line and its number.
 
-The specification is `specs/Ini.antt`: `lookup` says which value wins and `fault` says which line is wrong.
+The specification is `specs/Ini.antt`: `lookup` says which value wins, `declared` and `listed` say which sections and keys there are, and `fault` says which line is wrong.
 
-It also proves that `sections` lists the non-empty section names the document holds and `keys` the keys it holds for a section.
-
-Tested, not proved: which names and keys a document holds for a given input, and in what order, as `sections` and `keys` list them.
+- `sections` lists each non-empty section named by a header once, in the order of first appearance. A section without keys is listed too.
+- `keys` lists the key of every line of that section in input order, repeats included.
 
 Licence: Apache-2.0.

@@ -36,12 +36,12 @@ fn same(a: &str, b: &str) -> bool
     if x.len() != y.len() {
         return false;
     }
-    let mut i: usize = 0;
-    while i < x.len() {
+    let mut i = x.len();
+    while i > 0 {
+        i -= 1;
         if x[i] != y[i] {
             return false;
         }
-        i += 1;
     }
     true
 }
@@ -159,6 +159,18 @@ pub fn parse(input: &str) -> Result<Ini, ParseError>
     ensures value {
         elim result [
             | Ok doc ↦ (s k : List ℕ) → twin.get doc.names doc.entries s k ≡ twin.lookup s k input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures declared {
+        elim result [
+            | Ok doc ↦ doc.names ≡ twin.declared input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures listed {
+        elim result [
+            | Ok doc ↦ (s : List ℕ) → twin.keys doc.names doc.entries s ≡ twin.listed s input.now
             | Err _ ↦ Unit
         ]
     }

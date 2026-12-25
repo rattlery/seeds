@@ -193,3 +193,33 @@ add_names name names = cond (ltb (position name names) (length names)) names (na
 
 abbrev pub add_tables : List ℕ → List (List ℕ) → List (List (List ℕ × List ℕ)) → List (List (List ℕ × List ℕ))
 add_tables name names tables = cond (ltb (position name names) (length names)) tables (tables ++ ([] ∷ []))
+
+abbrev pub declare : List (List ℕ) → Line → List (List ℕ)
+declare names (header name) = add_names name names
+declare names blank_line = names
+declare names (pair key value) = names
+declare names unclosed = names
+declare names no_equals = names
+declare names no_key = names
+
+abbrev pub declare_all : List (List ℕ) → List (List ℕ) → List (List ℕ)
+declare_all names [] = names
+declare_all names (line ∷ rest) = declare_all (declare names (read line)) rest
+
+abbrev pub declared : List ℕ → List (List ℕ)
+declared input = declare_all ([] ∷ []) (lines input)
+
+abbrev pub collect : List ℕ → List ℕ → Line → List (List ℕ) → List (List ℕ)
+collect s section (pair key value) before = cond (same section s) (before ++ (key ∷ [])) before
+collect s section (header name) before = before
+collect s section blank_line before = before
+collect s section unclosed before = before
+collect s section no_equals before = before
+collect s section no_key before = before
+
+abbrev pub list_walk : List ℕ → List ℕ → List (List ℕ) → List (List ℕ) → List (List ℕ)
+list_walk s section before [] = before
+list_walk s section before (line ∷ rest) = list_walk s (enter (read line) section) (collect s section (read line) before) rest
+
+abbrev pub listed : List ℕ → List ℕ → List (List ℕ)
+listed s input = list_walk s [] [] (lines input)

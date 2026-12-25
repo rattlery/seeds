@@ -44,6 +44,25 @@ same-differ x y a b other = ap (λ t. t && twin.same a b) (eqb-no x y other)
 pub same-step : (x y : ℕ) (a b : List ℕ) → x ≡ y → twin.same (x ∷ a) (y ∷ b) ≡ twin.same a b
 same-step x y a b is = ap (λ t. t && twin.same a b) (eqb-yes x y is)
 
+pub same-snoc : (a b : List ℕ) (x y : ℕ) → length a ≡ length b → x ≡ y
+    → twin.same (a ++ (x ∷ [])) (b ++ (y ∷ [])) ≡ twin.same a b
+same-snoc [] [] x y sizes is = same-step x y [] [] is
+same-snoc [] (h ∷ b) x y sizes is = absurd (cc only sizes)
+same-snoc (g ∷ a) [] x y sizes is = absurd (cc only sizes)
+same-snoc (g ∷ a) (h ∷ b) x y sizes is = ap (λ t. eqb g h && t) (same-snoc a b x y (cc only sizes) is)
+
+pub same-snoc-differ : (a b : List ℕ) (x y : ℕ) → length a ≡ length b → ¬ (x ≡ y)
+    → twin.same (a ++ (x ∷ [])) (b ++ (y ∷ [])) ≡ false
+same-snoc-differ [] [] x y sizes other = same-differ x y [] [] other
+same-snoc-differ [] (h ∷ b) x y sizes other = absurd (cc only sizes)
+same-snoc-differ (g ∷ a) [] x y sizes other = absurd (cc only sizes)
+same-snoc-differ (g ∷ a) (h ∷ b) x y sizes other =
+    ap (λ t. eqb g h && t) (same-snoc-differ a b x y (cc only sizes) other) ∙ gone (eqb g h)
+  where
+    gone : (t : Bool) → t && false ≡ false
+    gone false = refl
+    gone true = refl
+
 pub head-of : {A : Type 0} (l : List A) (i : ℕ) (x : A) → get_elem? l i ≡ some x
     → drop i l ≡ x ∷ drop (i + 1) l
 head-of l i x found = drop_next l i found
@@ -352,6 +371,20 @@ pub first-is-take : (n : ℕ) (l : List ℕ) → twin.first n l ≡ take n l
 first-is-take zero l = refl
 first-is-take (suc n) [] = refl
 first-is-take (suc n) (x ∷ l) = ap (λ t. x ∷ t) (first-is-take n l)
+
+pub take-snoc : (l : List ℕ) (n x : ℕ) → get_elem? l n ≡ some x → take (suc n) l ≡ take n l ++ (x ∷ [])
+take-snoc l n x found =
+    sym (first-is-take (suc n) l) ∙ first-snoc l n x found ∙ ap (λ t. t ++ (x ∷ [])) (first-is-take n l)
+
+pub take-sizes : (a b : List ℕ) (n : ℕ) → length a ≡ length b → length (take n a) ≡ length (take n b)
+take-sizes a b zero sizes = refl
+take-sizes [] [] (suc n) sizes = refl
+take-sizes [] (y ∷ b) (suc n) sizes = absurd (cc only sizes)
+take-sizes (x ∷ a) [] (suc n) sizes = absurd (cc only sizes)
+take-sizes (x ∷ a) (y ∷ b) (suc n) sizes = ap suc (take-sizes a b n (cc only sizes))
+
+pub take-all : (l : List ℕ) (n : ℕ) → n ≡ length l → take n l ≡ l
+take-all l n is = ap (λ m. take m l) is ∙ sym (first-is-take (length l) l) ∙ first-all l
 
 pub utf8-first : (text : List ℕ) (i c : ℕ) → is_utf8 text ≡ true → get_elem? text i ≡ some c → c < 128
     → is_utf8 (twin.first i text) ≡ true
@@ -917,6 +950,159 @@ set-length [] i x = refl
 set-length (y ∷ l) zero x = refl
 set-length (y ∷ l) (suc i) x = ap suc (set-length l i x)
 
+abbrev pub Unique : List (List ℕ) → Type 0
+Unique [] = Unit
+Unique (n ∷ names) = (twin.position n names ≡ length names) × Unique names
+
+absent-snoc : (n name : List ℕ) (names : List (List ℕ)) → twin.position n names ≡ length names
+    → twin.same name n ≡ false → twin.position n (names ++ (name ∷ [])) ≡ length (names ++ (name ∷ []))
+absent-snoc n name [] absent other = ap (λ t. cond t 0 (suc 0)) other
+absent-snoc n name (m ∷ names) absent other =
+    elim (either (twin.same m n)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit n m names hit) ∙ absent))
+      | inr miss ↦
+          position-miss n m (names ++ (name ∷ [])) miss
+          ∙ ap suc (absent-snoc n name names (cc only (sym (position-miss n m names miss) ∙ absent)) other)
+    ]
+
+unique-snoc : (name : List ℕ) (names : List (List ℕ)) → Unique names
+    → twin.position name names ≡ length names → Unique (names ++ (name ∷ []))
+unique-snoc name [] unique absent = (refl, unique)
+unique-snoc name (n ∷ names) unique absent =
+    elim (either (twin.same n name)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit name n names hit) ∙ absent))
+      | inr miss ↦
+          let other : twin.same name n ≡ false =
+            same-other name n (λ is. absurd (cc only
+              (sym (same-self n) ∙ ap (twin.same n) (sym is) ∙ miss))) in
+          (absent-snoc n name names unique.0 other,
+            unique-snoc name names unique.1 (cc only (sym (position-miss name n names miss) ∙ absent)))
+    ]
+
+pub unique-add : (name : List ℕ) (names : List (List ℕ)) → Unique names → Unique (twin.add_names name names)
+unique-add name names unique =
+    let held = position-fits name names in
+    let ways : (twin.position name names < length names) ⊎ (twin.position name names ≡ length names) =
+      omega in
+    elim ways [
+      | inl found ↦ subst Unique (sym (add-found name names found)) unique
+      | inr all ↦ subst Unique (sym (add-missing name names all)) (unique-snoc name names unique all)
+    ]
+
+keys-absent : (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → twin.position s names ≡ length names → twin.keys names tables s ≡ []
+keys-absent [] tables s absent = refl
+keys-absent (n ∷ names) tables s absent =
+    elim (either (twin.same n s)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit s n names hit) ∙ absent))
+      | inr miss ↦
+          ap (λ b. cond b (twin.keys_of (twin.head_entries tables)) [] ++ twin.keys names (twin.tail_entries tables) s) miss
+          ∙ keys-absent names (twin.tail_entries tables) s (cc only (sym (position-miss s n names miss) ∙ absent))
+    ]
+
+keys-new : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → length names ≡ length tables
+    → twin.keys (names ++ (name ∷ [])) (tables ++ ([] ∷ [])) s ≡ twin.keys names tables s
+keys-new name [] [] s sizes =
+    elim (either (twin.same name s)) [
+      | inl hit ↦ ap (λ b. cond b [] [] ++ []) hit
+      | inr miss ↦ ap (λ b. cond b [] [] ++ []) miss
+    ]
+keys-new name [] (t ∷ tables) s sizes = absurd (cc only sizes)
+keys-new name (n ∷ names) [] s sizes = absurd (cc only sizes)
+keys-new name (n ∷ names) (t ∷ tables) s sizes =
+    ap (λ l. cond (twin.same n s) (twin.keys_of t) [] ++ l) (keys-new name names tables s (cc only sizes))
+
+pub keys-add : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → length names ≡ length tables
+    → twin.keys (twin.add_names name names) (twin.add_tables name names tables) s ≡ twin.keys names tables s
+keys-add name names tables s sizes =
+    let held = position-fits name names in
+    let ways : (twin.position name names < length names) ⊎ (twin.position name names ≡ length names) =
+      omega in
+    elim ways [
+      | inl found ↦
+          let n = add-found name names found in
+          let t = tables-found name names tables found in
+          (λ i. twin.keys (n i) (t i) s)
+      | inr all ↦
+          let n = add-missing name names all in
+          let t = tables-missing name names tables all in
+          (λ i. twin.keys (n i) (t i) s) ∙ keys-new name names tables s sizes
+    ]
+
+keys-of-snoc : (e : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ)
+    → twin.keys_of (e ++ (x ∷ [])) ≡ twin.keys_of e ++ (x.0 ∷ [])
+keys-of-snoc [] x = refl
+keys-of-snoc (y ∷ e) x = ap (λ l. y.0 ∷ l) (keys-of-snoc e x)
+
+abbrev pub collected : Bool → List ℕ → List (List ℕ) → List (List ℕ)
+collected here key before = cond here (before ++ (key ∷ [])) before
+
+pub keys-push : (sec : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    (i : ℕ) (e : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ) (s : List ℕ)
+    → Unique names → length names ≡ length tables → i ≡ twin.position sec names → get_elem? tables i ≡ some e
+    → twin.keys names (set tables i (e ++ (x ∷ []))) s
+        ≡ collected (twin.same sec s) x.0 (twin.keys names tables s)
+keys-push sec [] [] i e x s unique sizes at found = absurd (cc only found)
+keys-push sec [] (t ∷ tables) i e x s unique sizes at found = absurd (cc only sizes)
+keys-push sec (n ∷ names) [] i e x s unique sizes at found = absurd (cc only sizes)
+keys-push sec (n ∷ names) (t ∷ tables) i e x s unique sizes at found =
+    elim (either (twin.same n sec)) [
+      | inl hit ↦
+          let zeroth : i ≡ 0 = at ∙ position-hit sec n names hit in
+          let is-e : t ≡ e = cc only (ap (λ j. get_elem? (t ∷ tables) j) (sym zeroth) ∙ found) in
+          let named : n ≡ sec = same-eq n sec hit in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ (e ++ (x ∷ [])) ∷ tables =
+            ap (λ j. set (t ∷ tables) j (e ++ (x ∷ []))) zeroth in
+          let asked : twin.same n s ≡ twin.same sec s = ap (λ m. twin.same m s) named in
+          ap (λ u. twin.keys (n ∷ names) u s) pushed
+          ∙ elim (either (twin.same n s)) [
+              | inl same-s ↦
+                  let is-s : n ≡ s = same-eq n s same-s in
+                  let none-later : twin.keys names tables s ≡ [] =
+                    keys-absent names tables s (subst (λ m. twin.position m names ≡ length names) is-s unique.0) in
+                  let before : twin.keys (n ∷ names) (t ∷ tables) s ≡ twin.keys_of e =
+                    ap (λ b. cond b (twin.keys_of t) [] ++ twin.keys names tables s) same-s
+                    ∙ ap (λ l. twin.keys_of t ++ l) none-later
+                    ∙ append-nil (twin.keys_of t)
+                    ∙ ap twin.keys_of is-e in
+                  ap (λ b. cond b (twin.keys_of (e ++ (x ∷ []))) [] ++ twin.keys names tables s) same-s
+                  ∙ ap (λ l. twin.keys_of (e ++ (x ∷ [])) ++ l) none-later
+                  ∙ append-nil (twin.keys_of (e ++ (x ∷ [])))
+                  ∙ keys-of-snoc e x
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) (sym asked ∙ same-s)
+                        ∙ ap (λ l. l ++ (x.0 ∷ [])) before)
+              | inr other-s ↦
+                  ap (λ b. cond b (twin.keys_of (e ++ (x ∷ []))) [] ++ twin.keys names tables s) other-s
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) (sym asked ∙ other-s)
+                        ∙ ap (λ b. cond b (twin.keys_of t) [] ++ twin.keys names tables s) other-s)
+            ]
+      | inr miss ↦
+          let j = twin.position sec names in
+          let next : i ≡ suc j = at ∙ position-miss sec n names miss in
+          let found-later : get_elem? tables j ≡ some e =
+            ap (λ m. get_elem? (t ∷ tables) m) (sym next) ∙ found in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ t ∷ set tables j (e ++ (x ∷ [])) =
+            ap (λ m. set (t ∷ tables) m (e ++ (x ∷ []))) next in
+          let later = keys-push sec names tables j e x s unique.1 (cc only sizes) refl found-later in
+          ap (λ u. twin.keys (n ∷ names) u s) pushed
+          ∙ ap (λ l. cond (twin.same n s) (twin.keys_of t) [] ++ l) later
+          ∙ elim (either (twin.same sec s)) [
+              | inl same-s ↦
+                  let elsewhere : twin.same n s ≡ false =
+                    same-other n s (λ is. absurd (cc only
+                      (sym (same-self n) ∙ ap (twin.same n) (is ∙ sym (same-eq sec s same-s)) ∙ miss))) in
+                  ap (λ b. cond (twin.same n s) (twin.keys_of t) [] ++ collected b x.0 (twin.keys names tables s)) same-s
+                  ∙ ap (λ b. cond b (twin.keys_of t) [] ++ (twin.keys names tables s ++ (x.0 ∷ []))) elsewhere
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) same-s
+                        ∙ ap (λ b. (cond b (twin.keys_of t) [] ++ twin.keys names tables s) ++ (x.0 ∷ [])) elsewhere)
+              | inr other-s ↦
+                  ap (λ b. cond (twin.same n s) (twin.keys_of t) [] ++ collected b x.0 (twin.keys names tables s)) other-s
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) other-s)
+            ]
+    ]
+
 abbrev pub Kept : (input b : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
     (current n next : ℕ) → Type 0
 Kept input b names tables current n next =
@@ -926,6 +1112,9 @@ Kept input b names tables current n next =
     × (length names ≡ length tables)
     × ((s k : List ℕ) → twin.lookup s k input ≡ twin.walk s k sec (twin.get names tables s k) (left b next))
     × (twin.fault input ≡ twin.fault_from n (left b next))
+    × Unique names
+    × (twin.declared input ≡ twin.declare_all names (left b next))
+    × ((s : List ℕ) → twin.listed s input ≡ twin.list_walk s sec (twin.keys names tables s) (left b next))
 
 pub advance : (input b w sec sec' : List ℕ) (start next n m : ℕ)
     (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
@@ -942,8 +1131,14 @@ pub advance : (input b w sec sec' : List ℕ) (start next n m : ℕ)
     → current < length names'
     → length names' ≡ length tables'
     → m ≡ n + 1
+    → Unique names'
+    → twin.declared input ≡ twin.declare_all names (left b start)
+    → twin.declare names line ≡ names'
+    → ((s : List ℕ) → twin.listed s input ≡ twin.list_walk s sec (twin.keys names tables s) (left b start))
+    → ((s : List ℕ) → twin.collect s sec line (twin.keys names tables s) ≡ twin.keys names' tables' s)
     → Kept input b names' tables' current m next
-advance input b w sec sec' start next n m names tables names' tables' current line looked faulted split is fine entered noted-is at below sizes more =
+advance input b w sec sec' start next n m names tables names' tables' current line looked faulted split is fine entered noted-is at below sizes more
+    unique declared grown listed collected-is =
     (sec',
       at,
       below,
@@ -956,7 +1151,16 @@ advance input b w sec sec' start next n m names tables names' tables' current li
         ∙ ap (twin.fault_from n) split
         ∙ ap (λ l. twin.stop (twin.complaint l) n (twin.fault_from (n + 1) (left b next))) is
         ∙ ap (λ c. twin.stop c n (twin.fault_from (n + 1) (left b next))) fine
-        ∙ ap (λ j. twin.fault_from j (left b next)) (sym more))
+        ∙ ap (λ j. twin.fault_from j (left b next)) (sym more),
+      unique,
+      declared
+        ∙ ap (twin.declare_all names) split
+        ∙ ap (λ l. twin.declare_all (twin.declare names l) (left b next)) is
+        ∙ ap (λ l. twin.declare_all l (left b next)) grown,
+      (λ s. listed s
+          ∙ ap (twin.list_walk s sec (twin.keys names tables s)) split
+          ∙ ap (λ l. twin.list_walk s (twin.enter l sec) (twin.collect s sec l (twin.keys names tables s)) (left b next)) is
+          ∙ (λ i. twin.list_walk s (entered i) (collected-is s i) (left b next))))
 
 pub refused : (input b w : List ℕ) (start next n kind : ℕ) (line : twin.Line)
     → twin.fault input ≡ twin.fault_from n (left b start)
