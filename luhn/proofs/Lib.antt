@@ -7,10 +7,10 @@ from native.List use length, take
 from std.List use [], ◌++◌, ◌∷◌
 from std.Bool use false, not, true
 from RattleGenerated.Prelude use inl, inr
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst⁻¹, sym, ◌∙◌, ◌≡◌
 from Rattle.luhn.crate.needs use
     check_digit-returns-clause-only-goal, check_digit-returns-clause-works-goal,
-    sum_from_right-loop-i-init-goal, sum_from_right-loop-i-preserved-goal,
+    sum_from_right-loop-i-init-goal, sum_from_right-loop-i-preserved-goal, sum_from_right-add-sum-allowed-goal,
     sum_from_right-returns-in_err-d-goal
 use Rattle.luhn.crate.proofs.LuhnLaws as laws
 use Rattle.luhn.specs.Luhn as twin
@@ -20,8 +20,12 @@ pub sum_from_right-loop-i-init {𝓁} : sum_from_right-loop-i-init-goal {𝓁}
 sum_from_right-loop-i-init known =
     let started = laws.start known.args.b.now known.len-i.result known.len-i.ensures.value in
     let bound : known.len-i.result ≤ length known.args.b.now = omega only (known.len-i.ensures.value) in
+    let space = laws.space_bound known.target in
+    let room : 9 * known.len-i.result ≤ 9 * 18446744073709551616 =
+      omega only (space, known.len-i.range) in
     (bound, started.0,
-      sym (ap (twin.total known.args.double_first) started.1) ∙ sym omega)
+      sym (ap (twin.total known.args.double_first) started.1) ∙ sym omega,
+      omega only (room))
 
 pub sum_from_right-returns-in_err-d {𝓁} : sum_from_right-returns-in_err-d-goal {𝓁}
 sum_from_right-returns-in_err-d known =
@@ -58,11 +62,18 @@ sum_from_right-loop-i-preserved known =
           known.loop-i.sum (twin.total known.args.double_first (twin.backwards known.args.b.now))
           known.loop-i.dbl known.element-b.is step read added
           known.loop-i.invariant.1 known.loop-i.invariant.2 in
+    let weight : known.if-dbl.d ≤ 9 =
+      subst⁻¹ (λ n. n ≤ 9) added (laws.weigh-small known.loop-i.dbl v small) in
+    let summed : known.add-sum.result ≡ known.loop-i.sum + known.if-dbl.d =
+      grind only (known.add-sum.ensures.value) in
+    let room : known.add-sum.result + 9 * known.i.result ≤ 9 * 18446744073709551616 =
+      omega only (step, weight, known.loop-i.invariant.3, summed) in
     let bound : known.i.result ≤ length known.args.b.now =
       omega only (step, known.loop-i.invariant.0) in
     (bound, next.0,
       next.1 ∙ ap (λ s. s + twin.total (not known.loop-i.dbl)
-          (twin.backwards (take known.i.result known.args.b.now))) (sym known.sum.is))
+          (twin.backwards (take known.i.result known.args.b.now))) (sym summed),
+      room)
 
 pub check_digit-returns-clause-works {𝓁} : check_digit-returns-clause-works-goal {𝓁}
 check_digit-returns-clause-works known = λ d is.
@@ -88,3 +99,7 @@ check_digit-returns-clause-only known = λ d e is small accepted.
     let accepted-bytes : twin.valid (bytes ++ ((48 + e) ∷ [])) ≡ true =
       ap (λ p. twin.valid (p ++ ((48 + e) ∷ []))) known.as_bytes-b.ensures.same ∙ accepted in
     laws.only-one bytes s d e some-byte read.0 read.1 chosen small accepted-bytes
+
+pub sum_from_right-add-sum-allowed {𝓁} : sum_from_right-add-sum-allowed-goal {𝓁}
+sum_from_right-add-sum-allowed known = λ over.
+    absurd (omega only (over, known.ranges-if-dbl.d, known.loop-i.invariant.3))

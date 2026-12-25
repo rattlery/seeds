@@ -4,6 +4,7 @@ from native.List use drop, get_elem?, length, take
 from std.Bool use Bool, false, true, cond, not
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
+from RattleLanguage.Target use PointerSize, Target, address_space, bits32, bits64
 from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
 from Rattle.luhn.specs.Luhn use backwards, checked, digits, is_digit, other, total, valid, weigh
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
@@ -181,3 +182,17 @@ digit-range c shown = split (leb 48 c) refl
     split false low =
       let wrong : false ≡ true = sym (ap (λ q. cond q (leb c 57) false) low) ∙ shown in
       grind
+
+pub space_bound : (target : Target) → address_space target ≤ 18446744073709551616
+space_bound target =
+    let sized = λ (size : PointerSize). record target { pointer_size = size } in
+    elim target.pointer_size as (λ size. address_space (sized size) ≤ 18446744073709551616) [
+      | bits32 ↦ omega
+      | bits64 ↦ omega
+    ]
+
+pub weigh-small : (double : Bool) (v : ℕ) → v ≤ 9 → weigh double v ≤ 9
+weigh-small true v small =
+    let shape : weigh true v ≡ v * 2 / 10 + v * 2 % 10 = refl in
+    omega only (shape, small)
+weigh-small false v small = small
