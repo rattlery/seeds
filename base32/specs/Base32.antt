@@ -13,34 +13,34 @@ abbrev pub digit : ℕ → ℕ
 digit v = cond (ltb v 26) (v + 65) (v + 24)
 
 abbrev pub chars2 : ℕ → List ℕ
-chars2 n = digit (n / 32 % 32) ∷ digit (n / 1 % 32) ∷ []
+chars2 n = digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
 
 abbrev pub chars4 : ℕ → List ℕ
-chars4 n = digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n / 1 % 32) ∷ []
+chars4 n = digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
 
 abbrev pub chars5 : ℕ → List ℕ
 chars5 n = digit (n / 1048576 % 32) ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32)
-    ∷ digit (n / 32 % 32) ∷ digit (n / 1 % 32) ∷ []
+    ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
 
 abbrev pub chars7 : ℕ → List ℕ
 chars7 n = digit (n / 1073741824 % 32) ∷ digit (n / 33554432 % 32) ∷ digit (n / 1048576 % 32)
-    ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n / 1 % 32) ∷ []
+    ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
 
 abbrev pub chars8 : ℕ → List ℕ
 chars8 n = digit (n / 34359738368 % 32) ∷ digit (n / 1073741824 % 32) ∷ digit (n / 33554432 % 32)
     ∷ digit (n / 1048576 % 32) ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32)
-    ∷ digit (n / 1 % 32) ∷ []
+    ∷ digit (n % 32) ∷ []
 
 abbrev pub padding : Bool → List ℕ → List ℕ
 padding pad text = cond pad text []
 
 abbrev pub encode : Bool → List ℕ → List ℕ
 encode pad [] = []
-encode pad (a ∷ []) = chars2 (a * 4) ++ cond pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ []) []
-encode pad (a ∷ b ∷ []) = chars4 ((a * 256 + b) * 16) ++ cond pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ []) []
-encode pad (a ∷ b ∷ c ∷ []) = chars5 ((a * 65536 + b * 256 + c) * 2) ++ cond pad (61 ∷ 61 ∷ 61 ∷ []) []
+encode pad (a ∷ []) = chars2 (a * 4) ++ padding pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ [])
+encode pad (a ∷ b ∷ []) = chars4 ((a * 256 + b) * 16) ++ padding pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ [])
+encode pad (a ∷ b ∷ c ∷ []) = chars5 ((a * 65536 + b * 256 + c) * 2) ++ padding pad (61 ∷ 61 ∷ 61 ∷ [])
 encode pad (a ∷ b ∷ c ∷ d ∷ []) =
-    chars7 ((a * 16777216 + b * 65536 + c * 256 + d) * 8) ++ cond pad (61 ∷ []) []
+    chars7 ((a * 16777216 + b * 65536 + c * 256 + d) * 8) ++ padding pad (61 ∷ [])
 encode pad (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
     chars8 (a * 4294967296 + b * 16777216 + c * 65536 + d * 256 + e) ++ encode pad rest
 
@@ -76,20 +76,20 @@ eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ _) =
 eight _ = none
 
 abbrev pub bytes1 : ℕ → List ℕ
-bytes1 n = n / 1 % 256 ∷ []
+bytes1 n = n % 256 ∷ []
 
 abbrev pub bytes2 : ℕ → List ℕ
-bytes2 n = n / 256 % 256 ∷ n / 1 % 256 ∷ []
+bytes2 n = n / 256 % 256 ∷ n % 256 ∷ []
 
 abbrev pub bytes3 : ℕ → List ℕ
-bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n / 1 % 256 ∷ []
+bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
 
 abbrev pub bytes4 : ℕ → List ℕ
-bytes4 n = n / 16777216 % 256 ∷ n / 65536 % 256 ∷ n / 256 % 256 ∷ n / 1 % 256 ∷ []
+bytes4 n = n / 16777216 % 256 ∷ n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
 
 abbrev pub bytes5 : ℕ → List ℕ
 bytes5 n = n / 4294967296 % 256 ∷ n / 16777216 % 256 ∷ n / 65536 % 256 ∷ n / 256 % 256
-    ∷ n / 1 % 256 ∷ []
+    ∷ n % 256 ∷ []
 
 abbrev pub last : ℕ → (ℕ → List ℕ) → Option ℕ → Option (List ℕ)
 last _ _ none = none

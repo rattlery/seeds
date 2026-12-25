@@ -21,11 +21,10 @@ fn symbol(v: u8) -> char
     b as char
 }
 
-fn push_symbol(out: &mut String, n: u64, unit: u64)
-    requires { 0 < unit }
-    ensures { out.new ≡ out.old ++ [ twin.digit (n / unit % 32) ] }
+fn push_symbol(out: &mut String, n: u64)
+    ensures { out.new ≡ out.old ++ [ twin.digit (n % 32) ] }
 {
-    out.push(symbol(((n / unit) % 32) as u8));
+    out.push(symbol((n % 32) as u8));
 }
 
 fn pad_with(out: &mut String, pad: bool, text: &str)
@@ -49,38 +48,38 @@ fn encode_with(data: &[u8], pad: bool) -> String
             + (data[i + 2] as u64) * 65536
             + (data[i + 3] as u64) * 256
             + (data[i + 4] as u64);
-        push_symbol(&mut out, n, 34359738368);
-        push_symbol(&mut out, n, 1073741824);
-        push_symbol(&mut out, n, 33554432);
-        push_symbol(&mut out, n, 1048576);
-        push_symbol(&mut out, n, 32768);
-        push_symbol(&mut out, n, 1024);
-        push_symbol(&mut out, n, 32);
-        push_symbol(&mut out, n, 1);
+        push_symbol(&mut out, n / 34359738368);
+        push_symbol(&mut out, n / 1073741824);
+        push_symbol(&mut out, n / 33554432);
+        push_symbol(&mut out, n / 1048576);
+        push_symbol(&mut out, n / 32768);
+        push_symbol(&mut out, n / 1024);
+        push_symbol(&mut out, n / 32);
+        push_symbol(&mut out, n);
         i += 5;
     }
     let rest = len - i;
     if rest == 1 {
         let n = (data[i] as u64) * 4;
-        push_symbol(&mut out, n, 32);
-        push_symbol(&mut out, n, 1);
+        push_symbol(&mut out, n / 32);
+        push_symbol(&mut out, n);
         pad_with(&mut out, pad, "======");
         return out;
     } else if rest == 2 {
         let n = ((data[i] as u64) * 256 + (data[i + 1] as u64)) * 16;
-        push_symbol(&mut out, n, 32768);
-        push_symbol(&mut out, n, 1024);
-        push_symbol(&mut out, n, 32);
-        push_symbol(&mut out, n, 1);
+        push_symbol(&mut out, n / 32768);
+        push_symbol(&mut out, n / 1024);
+        push_symbol(&mut out, n / 32);
+        push_symbol(&mut out, n);
         pad_with(&mut out, pad, "====");
         return out;
     } else if rest == 3 {
         let n = ((data[i] as u64) * 65536 + (data[i + 1] as u64) * 256 + (data[i + 2] as u64)) * 2;
-        push_symbol(&mut out, n, 1048576);
-        push_symbol(&mut out, n, 32768);
-        push_symbol(&mut out, n, 1024);
-        push_symbol(&mut out, n, 32);
-        push_symbol(&mut out, n, 1);
+        push_symbol(&mut out, n / 1048576);
+        push_symbol(&mut out, n / 32768);
+        push_symbol(&mut out, n / 1024);
+        push_symbol(&mut out, n / 32);
+        push_symbol(&mut out, n);
         pad_with(&mut out, pad, "===");
         return out;
     } else if rest == 4 {
@@ -89,13 +88,13 @@ fn encode_with(data: &[u8], pad: bool) -> String
             + (data[i + 2] as u64) * 256
             + (data[i + 3] as u64))
             * 8;
-        push_symbol(&mut out, n, 1073741824);
-        push_symbol(&mut out, n, 33554432);
-        push_symbol(&mut out, n, 1048576);
-        push_symbol(&mut out, n, 32768);
-        push_symbol(&mut out, n, 1024);
-        push_symbol(&mut out, n, 32);
-        push_symbol(&mut out, n, 1);
+        push_symbol(&mut out, n / 1073741824);
+        push_symbol(&mut out, n / 33554432);
+        push_symbol(&mut out, n / 1048576);
+        push_symbol(&mut out, n / 32768);
+        push_symbol(&mut out, n / 1024);
+        push_symbol(&mut out, n / 32);
+        push_symbol(&mut out, n);
         pad_with(&mut out, pad, "=");
         return out;
     }
@@ -184,11 +183,10 @@ fn eight(b: &[u8], i: usize) -> Option<u64>
     join(four(b, i), 1048576, four(b, i + 4))
 }
 
-fn push_byte(out: &mut Vec<u8>, n: u64, unit: u64)
-    requires { 0 < unit }
-    ensures { out.new ≡ out.old ++ [ n / unit % 256 ] }
+fn push_byte(out: &mut Vec<u8>, n: u64)
+    ensures { out.new ≡ out.old ++ [ n % 256 ] }
 {
-    out.push(((n / unit) % 256) as u8);
+    out.push((n % 256) as u8);
 }
 
 fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
@@ -212,11 +210,11 @@ fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
             Some(n) => n,
             None => return Err(DecodeError::InvalidByte),
         };
-        push_byte(&mut out, n, 4294967296);
-        push_byte(&mut out, n, 16777216);
-        push_byte(&mut out, n, 65536);
-        push_byte(&mut out, n, 256);
-        push_byte(&mut out, n, 1);
+        push_byte(&mut out, n / 4294967296);
+        push_byte(&mut out, n / 16777216);
+        push_byte(&mut out, n / 65536);
+        push_byte(&mut out, n / 256);
+        push_byte(&mut out, n);
         i += 8;
     }
     let rest = len - i;
@@ -228,7 +226,7 @@ fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
         if n % 4 != 0 {
             return Err(DecodeError::TrailingBits);
         }
-        push_byte(&mut out, n / 4, 1);
+        push_byte(&mut out, n / 4);
         return Ok(out);
     } else if rest == 4 {
         let n = match four(b, i) {
@@ -238,8 +236,8 @@ fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
         if n % 16 != 0 {
             return Err(DecodeError::TrailingBits);
         }
-        push_byte(&mut out, n / 16, 256);
-        push_byte(&mut out, n / 16, 1);
+        push_byte(&mut out, n / 16 / 256);
+        push_byte(&mut out, n / 16);
         return Ok(out);
     } else if rest == 5 {
         let n = match five(b, i) {
@@ -249,9 +247,9 @@ fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
         if n % 2 != 0 {
             return Err(DecodeError::TrailingBits);
         }
-        push_byte(&mut out, n / 2, 65536);
-        push_byte(&mut out, n / 2, 256);
-        push_byte(&mut out, n / 2, 1);
+        push_byte(&mut out, n / 2 / 65536);
+        push_byte(&mut out, n / 2 / 256);
+        push_byte(&mut out, n / 2);
         return Ok(out);
     } else if rest == 7 {
         let n = match seven(b, i) {
@@ -261,10 +259,10 @@ fn decode_chars(b: &[u8]) -> Result<Vec<u8>, DecodeError>
         if n % 8 != 0 {
             return Err(DecodeError::TrailingBits);
         }
-        push_byte(&mut out, n / 8, 16777216);
-        push_byte(&mut out, n / 8, 65536);
-        push_byte(&mut out, n / 8, 256);
-        push_byte(&mut out, n / 8, 1);
+        push_byte(&mut out, n / 8 / 16777216);
+        push_byte(&mut out, n / 8 / 65536);
+        push_byte(&mut out, n / 8 / 256);
+        push_byte(&mut out, n / 8);
         return Ok(out);
     }
     Ok(out)
