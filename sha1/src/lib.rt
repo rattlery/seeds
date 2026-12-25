@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.sha1.specs.Sha1 as twin };
+
 const HEX: [u8; 16] = *b"0123456789abcdef";
 
 pub struct Sha1 {
@@ -12,15 +14,14 @@ pub struct Sha1 {
     total: u64,
 }
 
-fn compress(state: &mut [u32; 5], block: &[u8; 64]) {
+fn compress(state: &mut [u32; 5], block: &[u8; 64])
+    ensures value { state.new ≡ twin.compress state.old block.now }
+{
     let mut w = [0u32; 80];
     let mut t: usize = 0;
     while t < 16 {
         let j = t * 4;
-        w[t] = ((block[j] as u32) << 24)
-            | ((block[j + 1] as u32) << 16)
-            | ((block[j + 2] as u32) << 8)
-            | (block[j + 3] as u32);
+        w[t] = u32::from_be_bytes([block[j], block[j + 1], block[j + 2], block[j + 3]]);
         t += 1;
     }
     while t < 80 {
@@ -35,11 +36,11 @@ fn compress(state: &mut [u32; 5], block: &[u8; 64]) {
     t = 0;
     while t < 80 {
         let (f, k) = if t < 20 {
-            ((b & c) | (!b & d), 0x5a827999u32)
+            ((b & c) ^ (!b & d), 0x5a827999u32)
         } else if t < 40 {
             (b ^ c ^ d, 0x6ed9eba1u32)
         } else if t < 60 {
-            ((b & c) | (b & d) | (c & d), 0x8f1bbcdcu32)
+            ((b & c) ^ (b & d) ^ (c & d), 0x8f1bbcdcu32)
         } else {
             (b ^ c ^ d, 0xca62c1d6u32)
         };
@@ -59,7 +60,10 @@ fn compress(state: &mut [u32; 5], block: &[u8; 64]) {
 }
 
 impl Sha1 {
-    pub fn new() -> Sha1 {
+    pub fn new() -> Sha1
+        ensures value { result ≡ twin.fresh }
+        ensures stream { twin.Holds [] result.state result.buf result.buf_len result.total }
+    {
         Sha1 {
             state: [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0],
             buf: [0u8; 64],
@@ -68,7 +72,10 @@ impl Sha1 {
         }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ twin.update self.old data.now }
+        ensures stream { (seen : _) → twin.Holds seen self.old.state self.old.buf self.old.buf_len self.old.total → twin.Holds (seen ++ data.now) self.new.state self.new.buf self.new.buf_len self.new.total }
+    {
         self.total = self.total.wrapping_add(data.len() as u64);
         let mut i: usize = 0;
         while i < data.len() {
@@ -84,7 +91,10 @@ impl Sha1 {
         }
     }
 
-    pub fn finalize(mut self) -> [u8; 20] {
+    pub fn finalize(mut self) -> [u8; 20]
+        ensures value { result ≡ twin.finish (self.state, self.buf, self.buf_len) self.total }
+        ensures stream { (seen : _) → twin.Holds seen self.state self.buf self.buf_len self.total → result ≡ twin.sha1 seen }
+    {
         let bit_len = self.total.wrapping_mul(8);
         self.update(&[0x80u8]);
         while self.buf_len != 56 {
@@ -94,32 +104,33 @@ impl Sha1 {
         self.update(&len_bytes);
         let mut out = [0u8; 20];
         let mut i: usize = 0;
-        while i < 5 {
-            let word = self.state[i].to_be_bytes();
-            let mut k: usize = 0;
-            while k < 4 {
-                out[i * 4 + k] = word[k];
-                k += 1;
-            }
+        while i < 20 {
+            let word = self.state[i / 4].to_be_bytes();
+            out[i] = word[i % 4];
             i += 1;
         }
         out
     }
 }
 
-pub fn sha1(data: &[u8]) -> [u8; 20] {
+pub fn sha1(data: &[u8]) -> [u8; 20]
+    ensures value { result ≡ twin.sha1 data.now }
+{
     let mut hasher = Sha1::new();
     hasher.update(data);
     hasher.finalize()
 }
 
-pub fn to_hex(bytes: &[u8]) -> String {
+pub fn to_hex(bytes: &[u8]) -> String
+    ensures value { result ≡ twin.to_hex bytes.now }
+    ensures size { length result ≡ 2 * length bytes.now }
+{
     let mut s = String::new();
     let mut i: usize = 0;
     while i < bytes.len() {
         let b = bytes[i];
-        s.push(HEX[(b >> 4) as usize] as char);
-        s.push(HEX[(b & 15) as usize] as char);
+        s.push(HEX[(b / 16) as usize] as char);
+        s.push(HEX[(b % 16) as usize] as char);
         i += 1;
     }
     s
@@ -208,14 +219,16 @@ mod tests {
 
 pub fn blocks_for(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
-    ensures { n + 9 ≤ result * 64 }
+    ensures value { result ≡ (n + 72) / 64 }
+    ensures fits { n + 9 ≤ result * 64 }
 {
     (n + 72) / 64
 }
 
 pub fn pad_zeros(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
-    ensures { result ≤ 63 }
+    ensures value { result ≡ (64 - (n + 9) % 64) % 64 }
+    ensures small { result ≤ 63 }
 {
     (64 - (n + 9) % 64) % 64
 }

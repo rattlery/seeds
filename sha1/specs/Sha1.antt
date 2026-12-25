@@ -1,0 +1,149 @@
+from Prim.Native.Nat use bit_and, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌
+from native.Bool use ltb
+from native.List use drop, get_elem?, length, set, take
+from Rattle.core.specs.Numbers.Bits use big_endian
+from std.Bool use Bool, cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.sha1.types use Sha1
+
+abbrev pub add : ℕ → ℕ → ℕ
+add x y = (x + y) % 4294967296
+
+abbrev pub rotl : ℕ → ℕ → ℕ
+rotl n x = (x * 2 ^ n + x / 2 ^ (32 - n)) % 4294967296
+
+abbrev pub ch : ℕ → ℕ → ℕ → ℕ
+ch x y z = bit_xor (bit_and x y) (bit_and (4294967295 - x) z)
+
+abbrev pub maj : ℕ → ℕ → ℕ → ℕ
+maj x y z = bit_xor (bit_xor (bit_and x y) (bit_and x z)) (bit_and y z)
+
+abbrev pub parity : ℕ → ℕ → ℕ → ℕ
+parity x y z = bit_xor (bit_xor x y) z
+
+abbrev pub mix : ℕ → ℕ → ℕ → ℕ → ℕ
+mix t b c d =
+    cond (ltb t 20) (ch b c d) (cond (ltb t 40) (parity b c d) (cond (ltb t 60) (maj b c d) (parity b c d)))
+
+abbrev pub constant : ℕ → ℕ
+constant t =
+    cond (ltb t 20) 0x5a827999 (cond (ltb t 40) 0x6ed9eba1 (cond (ltb t 60) 0x8f1bbcdc 0xca62c1d6))
+
+abbrev pub initial : List ℕ
+initial = [ 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0 ]
+
+abbrev pub or_zero : Option ℕ → ℕ
+or_zero none = 0
+or_zero (some value) = value
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at list index = or_zero (get_elem? list index)
+
+abbrev pub word : List ℕ → ℕ → ℕ
+word block t =
+    at block (t * 4) * 16777216 + at block (t * 4 + 1) * 65536 + at block (t * 4 + 2) * 256
+      + at block (t * 4 + 3)
+
+abbrev pub words : ℕ → ℕ → List ℕ → List ℕ
+words zero t block = []
+words (suc count) t block = word block t ∷ words count (suc t) block
+
+abbrev pub following : List ℕ → ℕ
+following w =
+    rotl 1 (bit_xor (bit_xor (bit_xor (at w (length w - 3)) (at w (length w - 8))) (at w (length w - 14)))
+      (at w (length w - 16)))
+
+abbrev pub extend : ℕ → List ℕ → List ℕ
+extend zero w = w
+extend (suc count) w = extend count (w ++ [ following w ])
+
+abbrev pub schedule : List ℕ → List ℕ
+schedule block = extend 64 (words 16 0 block)
+
+abbrev pub turn : ℕ → List ℕ → ℕ → List ℕ
+turn t [ a, b, c, d, e ] w =
+    [ (rotl 5 a + mix t b c d + e + constant t + w) % 4294967296, a, rotl 30 b, c, d ]
+turn t other w = other
+
+abbrev pub rounds : ℕ → ℕ → List ℕ → List ℕ → List ℕ
+rounds zero t v w = v
+rounds (suc count) t v w = rounds count (suc t) (turn t v (at w t)) w
+
+abbrev pub sums : List ℕ → List ℕ → List ℕ
+sums (x ∷ xs) (y ∷ ys) = add x y ∷ sums xs ys
+sums xs ys = []
+
+abbrev pub compress : List ℕ → List ℕ → List ℕ
+compress h block = sums h (rounds 80 0 h (schedule block))
+
+abbrev pub blocks : ℕ → List ℕ → List ℕ → List ℕ
+blocks zero h message = h
+blocks (suc count) h message = blocks count (compress h (take 64 message)) (drop 64 message)
+
+abbrev pub zeros : ℕ → List ℕ
+zeros zero = []
+zeros (suc count) = 0 ∷ zeros count
+
+abbrev pub padding : ℕ → List ℕ
+padding size = 128 ∷ (zeros ((119 - size % 64) % 64) ++ big_endian 8 (8 * size))
+
+abbrev pub pad : List ℕ → List ℕ
+pad message = message ++ padding (length message)
+
+abbrev pub digest : List ℕ → List ℕ
+digest [] = []
+digest (x ∷ rest) = big_endian 4 x ++ digest rest
+
+abbrev pub sha1 : List ℕ → List ℕ
+sha1 message = digest (blocks (length (pad message) / 64) initial (pad message))
+
+abbrev pub Hasher : Type 0
+Hasher = List ℕ × List ℕ × ℕ
+
+abbrev pub stored : ℕ → List ℕ → List ℕ → ℕ → List ℕ
+stored byte state buf n = cond (ltb n 64) (set buf n byte) buf
+
+abbrev pub filled : ℕ → ℕ
+filled n = cond (ltb n 64) (n + 1) n
+
+abbrev pub flush : Bool → List ℕ → List ℕ → ℕ → Hasher
+flush keep state buf n = cond keep (state, buf, n) (compress state buf, buf, 0)
+
+abbrev pub push : ℕ → Hasher → Hasher
+push byte h =
+    flush (ltb (filled h.2) 64) h.0 (stored byte h.0 h.1 h.2) (filled h.2)
+
+abbrev pub feed : List ℕ → Hasher → Hasher
+feed [] h = h
+feed (byte ∷ rest) h = feed rest (push byte h)
+
+abbrev pub zero_fill : Hasher → Hasher
+zero_fill h = feed (zeros ((120 - h.2) % 64)) h
+
+abbrev pub finish : Hasher → ℕ → List ℕ
+finish h total =
+    digest (feed (big_endian 8 (total * 8 % 18446744073709551616)) (zero_fill (push 128 h))).0
+
+abbrev pub hex_digit : ℕ → ℕ
+hex_digit value = cond (ltb value 10) (value + 48) (value + 87)
+
+abbrev pub fresh : Sha1
+fresh = record { state = initial; buf = zeros 64; buf_len = 0; total = 0 }
+
+abbrev pub update : Sha1 → List ℕ → Sha1
+update hasher input =
+    let fed = feed input (hasher.state, hasher.buf, hasher.buf_len) in
+    record { state = fed.0; buf = fed.1; buf_len = fed.2; total = (hasher.total + length input) % 18446744073709551616 }
+
+pub record Holds (message state buf : List ℕ) (n total : ℕ) : Type 0 where
+  pub hashed : state ≡ blocks (length message / 64) initial message
+  pub rest : take n buf ≡ drop (length message / 64 * 64) message
+  pub count : n ≡ length message % 64
+  pub room : length buf ≡ 64
+  pub size : total ≡ length message % 18446744073709551616
+
+unfoldable pub to_hex : List ℕ → List ℕ
+to_hex [] = []
+to_hex (byte ∷ rest) = hex_digit (byte / 16) ∷ hex_digit (byte % 16) ∷ to_hex rest
