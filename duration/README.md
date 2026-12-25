@@ -24,11 +24,8 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves two things for every input. `format` writes weeks, days, hours, minutes, seconds and milliseconds from large to small and leaves out zero parts, and `parse` gives that text back as the same number. `parse` returns `Ok(ms)` exactly when the text fits the grammar in `specs/Duration.antt` and stands for ms milliseconds, at most `u64::MAX`.
 
-- `parse` of `format` returns the input for a sweep of values, including zero and `u64::MAX`.
-- `format` is canonical: units run from large to small, each at most once, and zero parts are left out.
-- `parse` accepts weeks, days, hours, minutes, seconds and milliseconds in strictly falling order.
-- Empty input, missing numbers or units, unknown units, repeated or out-of-order units and overflow are rejected.
+Tested, not proved: which error `parse` returns.
 
 Licence: Apache-2.0.
