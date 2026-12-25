@@ -1096,3 +1096,459 @@ pub both_ok : (V E : Type 0) (A C B : V → Type 0) (r : result-Result-Value V E
     → elim r [ Ok v ↦ A v | Err _ ↦ ⊤ ] → elim r [ Ok v ↦ C v | Err _ ↦ ⊤ ] → elim r [ Ok v ↦ B v | Err _ ↦ ⊤ ]
 both_ok V E A C B (Ok v) f a c = f v a c
 both_ok V E A C B (Err _) _ _ _ = tt
+
+pub head_of : (b : List ℕ) (i c : ℕ) (t : List ℕ) → drop i b ≡ c ∷ t → get_elem? b i ≡ some c
+head_of [] zero c t e = absurd (cc only e)
+head_of [] (suc _) c t e = absurd (cc only e)
+head_of (x ∷ r) zero c t e = ap some (cc only e)
+head_of (x ∷ r) (suc i) c t e = head_of r i c t e
+
+pub tail_of : (b : List ℕ) (i c : ℕ) (t : List ℕ) → drop i b ≡ c ∷ t → drop (suc i) b ≡ t
+tail_of [] zero c t e = absurd (cc only e)
+tail_of [] (suc _) c t e = absurd (cc only e)
+tail_of (x ∷ r) zero c t e = cc only e
+tail_of (x ∷ r) (suc i) c t e = tail_of r i c t e
+
+pub width : (b : List ℕ) (i j : ℕ) → i ≤ j → j ≤ length b → j ≡ i + length (twin.between b i j)
+width [] zero zero _ _ = refl
+width [] zero (suc _) _ h = absurd (omega only h)
+width [] (suc _) zero h _ = absurd (omega only h)
+width [] (suc _) (suc _) _ h = absurd (omega only h)
+width (_ ∷ _) zero zero _ _ = refl
+width (x ∷ r) zero (suc j) _ h = omega only (width r 0 j (omega only) (omega only h))
+width (_ ∷ _) (suc _) zero h _ = absurd (omega only h)
+width (_ ∷ r) (suc i) (suc j) h l = omega only (width r i j (omega only h) (omega only l))
+
+pub not_both : (x : Bool) → x ≡ true → x ≡ false → ⊥
+not_both true _ f = cc only f
+not_both false t _ = cc only t
+
+pub same_run : (p : ℕ → Bool) (x y a r : List ℕ) → x ++ y ≡ a ++ r → twin.every p x ≡ true → twin.every p a ≡ true
+    → ((c : ℕ) (t : List ℕ) → y ≡ c ∷ t → p c ≡ false) → ((c : ℕ) (t : List ℕ) → r ≡ c ∷ t → p c ≡ false)
+    → length x ≡ length a
+same_run p [] y [] r _ _ _ _ _ = refl
+same_run p [] y (c ∷ a) r e _ every_a stop _ =
+    absurd (not_both (p c) (both (p c) (twin.every p a) every_a).0 (stop c (a ++ r) e))
+same_run p (c ∷ x) y [] r e every_x _ _ stop =
+    absurd (not_both (p c) (both (p c) (twin.every p x) every_x).0 (stop c (x ++ y) (sym e)))
+same_run p (c ∷ x) y (d ∷ a) r e every_x every_a stop_y stop_r =
+    let heads : c ≡ d = cc only e in
+    let tails : x ++ y ≡ a ++ r = cc only e in
+    ap suc (same_run p x y a r tails (both (p c) (twin.every p x) every_x).1 (both (p d) (twin.every p a) every_a).1 stop_y stop_r)
+
+pub run_of : (p : ℕ → Bool) (b : List ℕ) (i j : ℕ) (a rest : List ℕ) → i ≤ j → j ≤ length b
+    → twin.every p (twin.between b i j) ≡ true → ((c : ℕ) (t : List ℕ) → drop j b ≡ c ∷ t → p c ≡ false)
+    → drop i b ≡ a ++ rest → twin.every p a ≡ true → ((c : ℕ) (t : List ℕ) → rest ≡ c ∷ t → p c ≡ false)
+    → j ≡ i + length a
+run_of p b i j a rest low under all stop there every_a stop_rest =
+    let e : twin.between b i j ++ drop j b ≡ a ++ rest = sym (split b i j low) ∙ there in
+    let same : length (twin.between b i j) ≡ length a =
+      same_run p (twin.between b i j) (drop j b) a rest e all every_a stop stop_rest in
+    width b i j low under ∙ ap (λ n. i + n) same
+
+pub not_space : (c : ℕ) → ¬ (c ≡ 32) → ¬ (c ≡ 9) → ¬ (c ≡ 10) → ¬ (c ≡ 13) → twin.is_space c ≡ false
+not_space c a b d e = grind only (a, b, d, e)
+
+pub below_digit : (c : ℕ) → c < 48 → twin.is_digit c ≡ false
+below_digit c h = grind only (h)
+
+pub above_digit : (c : ℕ) → 57 < c → twin.is_digit c ≡ false
+above_digit c h = grind only (h)
+
+pub element : (w : List ℕ) (k : ℕ) → k < length w → (c : ℕ) × (get_elem? w k ≡ some c)
+element [] k h = absurd (omega only h)
+element (x ∷ r) zero _ = (x, refl)
+element (x ∷ r) (suc k) h = element r k (omega only h)
+
+pub skipped : (b : List ℕ) (i j : ℕ) (a c : List ℕ) → drop i b ≡ a ++ c → j ≡ i + length a → drop j b ≡ c
+skipped b i j [] c e h = ap (λ n. drop n b) (omega only (h)) ∙ e
+skipped b i j (x ∷ a) c e h =
+    skipped b (suc i) j a c (tail_of b i x (a ++ c) e) (omega only (h))
+
+pub window : (b : List ℕ) (i j : ℕ) (w rest : List ℕ) → drop i b ≡ w ++ rest → j ≡ i + length w → twin.between b i j ≡ w
+window [] zero zero [] rest _ _ = refl
+window [] zero (suc _) [] rest _ h = absurd (omega only (h))
+window [] zero j (c ∷ w) rest e _ = absurd (cc only e)
+window [] (suc _) zero [] rest _ h = absurd (omega only (h))
+window [] (suc _) (suc _) [] rest _ _ = refl
+window [] (suc _) j (c ∷ w) rest e _ = absurd (cc only e)
+window (x ∷ r) zero zero [] rest _ _ = refl
+window (x ∷ r) zero (suc _) [] rest _ h = absurd (omega only (h))
+window (x ∷ r) zero zero (c ∷ w) rest _ h = absurd (omega only (h))
+window (x ∷ r) zero (suc j) (c ∷ w) rest e h =
+    let head : x ≡ c = cc only e in
+    let more : r ≡ w ++ rest = cc only e in
+    let next : twin.between r 0 j ≡ w = window r 0 j w rest more (omega only (h)) in
+    cc only (head, next)
+window (x ∷ r) (suc i) zero [] rest _ h = absurd (omega only (h))
+window (x ∷ r) (suc i) zero (c ∷ w) rest _ h = absurd (omega only (h))
+window (x ∷ r) (suc i) (suc j) w rest e h = window r i j w rest e (omega only (h))
+
+pub stop_digit : (c : ℕ) → twin.is_stop c ≡ true → twin.is_digit c ≡ false
+stop_digit c h = grind only (h)
+
+pub stop_is_not : (c d : ℕ) → twin.is_stop c ≡ true → twin.is_stop d ≡ false → ¬ (c ≡ d)
+stop_is_not c d h n e = absurd (cc only (h, n, e))
+
+pub digit_not_stop : (c : ℕ) → twin.within 48 57 c ≡ true → (¬ (c ≡ 45)) × (¬ (c ≡ 43)) × (¬ (c ≡ 46))
+digit_not_stop c h =
+    (λ e. absurd (cc only (subst (λ d. twin.within 48 57 d ≡ true) e h)),
+     λ e. absurd (cc only (subst (λ d. twin.within 48 57 d ≡ true) e h)),
+     λ e. absurd (cc only (subst (λ d. twin.within 48 57 d ≡ true) e h)))
+
+pub first_digit : (whole : List ℕ) → twin.Integer whole
+    → (d : ℕ) × (tl : List ℕ) × (whole ≡ d ∷ tl) × (twin.within 48 57 d ≡ true)
+first_digit whole h = elim h [
+  | inl zero_ ↦ (48, [], zero_, refl)
+  | inr more ↦
+      let c = more.0 in
+      let range : twin.within 49 57 c ≡ true = more.3 in
+      (c, more.1, more.2, grind only (range))
+]
+
+pub rest_head : (rest : List ℕ) → twin.Stops rest → (c : ℕ) (t : List ℕ) → rest ≡ c ∷ t
+    → (twin.is_digit c ≡ false) × (¬ (c ≡ 46)) × (¬ (c ≡ 101)) × (¬ (c ≡ 69))
+rest_head rest stops c t e =
+    let h = stops c t e in
+    (stop_digit c h, stop_is_not c 46 h refl, stop_is_not c 101 h refl, stop_is_not c 69 h refl)
+
+pub exp_head : (x rest : List ℕ) → twin.Exponent x → twin.Stops rest → (c : ℕ) (t : List ℕ) → x ++ rest ≡ c ∷ t
+    → (twin.is_digit c ≡ false) × (¬ (c ≡ 46))
+exp_head x rest h stops c t e = elim h [
+  | inl none_ ↦
+      let e2 : rest ≡ c ∷ t = subst (λ y. y ++ rest ≡ c ∷ t) none_ e in
+      let f = rest_head rest stops c t e2 in
+      (f.0, f.1)
+  | inr some_ ↦
+      let m = some_.0 in
+      let shape = some_.4 in
+      let e2 : m ∷ (some_.1 ++ (some_.2 ∷ some_.3)) ++ rest ≡ c ∷ t = subst (λ y. y ++ rest ≡ c ∷ t) shape e in
+      let same : m ≡ c = cc only e2 in
+      elim some_.5 [
+        | inl a ↦ (subst (λ d. twin.is_digit d ≡ false) (sym a ∙ same) refl, λ n. absurd (cc only (a, same, n)))
+        | inr a ↦ (subst (λ d. twin.is_digit d ≡ false) (sym a ∙ same) refl, λ n. absurd (cc only (a, same, n)))
+      ]
+]
+
+pub frac_head : (f x rest : List ℕ) → twin.Fraction f → twin.Exponent x → twin.Stops rest → (c : ℕ) (t : List ℕ)
+    → f ++ (x ++ rest) ≡ c ∷ t → twin.is_digit c ≡ false
+frac_head f x rest h hx stops c t e = elim h [
+  | inl none_ ↦
+      let e2 : x ++ rest ≡ c ∷ t = subst (λ y. y ++ (x ++ rest) ≡ c ∷ t) none_ e in
+      (exp_head x rest hx stops c t e2).0
+  | inr some_ ↦
+      let e2 : 46 ∷ (some_.0 ∷ some_.1) ++ (x ++ rest) ≡ c ∷ t = subst (λ y. y ++ (x ++ rest) ≡ c ∷ t) some_.2 e in
+      let same : 46 ≡ c = cc only e2 in
+      subst (λ d. twin.is_digit d ≡ false) same refl
+]
+
+pub minus_step : (b : List ℕ) (p : ℕ) (minus whole tail : List ℕ) → (minus ≡ []) ⊎ (minus ≡ 45 ∷ []) → twin.Integer whole
+    → drop p b ≡ minus ++ (whole ++ tail)
+    → (get_elem? b p ≡ some 45 → minus ≡ 45 ∷ []) × (¬ (get_elem? b p ≡ some 45) → minus ≡ [])
+minus_step b p minus whole tail shape int there = elim shape [
+  | inl none_ ↦
+      let d = first_digit whole int in
+      let e : drop p b ≡ d.0 ∷ (d.1 ++ tail) = subst (λ m. drop p b ≡ m ++ (whole ++ tail)) none_ there ∙ ap (λ y. y ++ tail) d.2 in
+      let at : get_elem? b p ≡ some d.0 = head_of b p d.0 (d.1 ++ tail) e in
+      (λ g. absurd ((digit_not_stop d.0 d.3).0 (cc only (at, g))), λ _. none_)
+  | inr one ↦
+      let e : drop p b ≡ 45 ∷ (whole ++ tail) = subst (λ m. drop p b ≡ m ++ (whole ++ tail)) one there in
+      (λ _. one, λ n. absurd (n (head_of b p 45 (whole ++ tail) e)))
+]
+
+pub joined4 : (a b c d r : List ℕ) → (((a ++ b) ++ c) ++ d) ++ r ≡ a ++ (b ++ (c ++ (d ++ r)))
+joined4 [] [] [] d r = refl
+joined4 [] [] (x ∷ c) d r = ap (λ t. x ∷ t) (joined4 [] [] c d r)
+joined4 [] (x ∷ b) c d r = ap (λ t. x ∷ t) (joined4 [] b c d r)
+joined4 (x ∷ a) b c d r = ap (λ t. x ∷ t) (joined4 a b c d r)
+
+pub size2 : (a b : List ℕ) → length (a ++ b) ≡ length a + length b
+size2 [] b = omega
+size2 (x ∷ a) b = omega only (size2 a b)
+
+pub size4 : (a b c d : List ℕ) → length (((a ++ b) ++ c) ++ d) ≡ length a + length b + length c + length d
+size4 a b c d = omega only (size2 ((a ++ b) ++ c) d, size2 (a ++ b) c, size2 a b)
+
+pub Ascii : ℕ → Bool
+Ascii c = ltb c 128
+
+pub ascii_join : (a b : List ℕ) → twin.every Ascii a ≡ true → twin.every Ascii b ≡ true → twin.every Ascii (a ++ b) ≡ true
+unfolding Ascii
+ascii_join [] b _ h = h
+ascii_join (x ∷ a) b e h =
+    let parts = both (Ascii x) (twin.every Ascii a) e in
+    ap (λ t. cond t (twin.every Ascii (a ++ b)) false) parts.0 ∙ ascii_join a b parts.1 h
+
+pub ascii_digit : (c : ℕ) → twin.is_digit c ≡ true → Ascii c ≡ true
+unfolding Ascii
+ascii_digit c h = grind only (h)
+
+pub ascii_digits : (w : List ℕ) → twin.every twin.is_digit w ≡ true → twin.every Ascii w ≡ true
+unfolding Ascii
+ascii_digits [] _ = refl
+ascii_digits (x ∷ w) e =
+    let parts = both (twin.is_digit x) (twin.every twin.is_digit w) e in
+    ap (λ t. cond t (twin.every Ascii w) false) (ascii_digit x parts.0) ∙ ascii_digits w parts.1
+
+pub ascii_number : (w : List ℕ) → twin.Number w → twin.every Ascii w ≡ true
+unfolding Ascii
+ascii_number w num =
+    let m : twin.every Ascii num.0 ≡ true = elim num.4 [
+      | inl e ↦ ap (twin.every Ascii) e
+      | inr e ↦ ap (twin.every Ascii) e
+    ] in
+    let i : twin.every Ascii num.1 ≡ true = elim num.5 [
+      | inl e ↦ ap (twin.every Ascii) e
+      | inr more ↦
+          let d = more.0 in
+          let range : twin.within 49 57 d ≡ true = more.3 in
+          let first : twin.is_digit d ≡ true = grind only (range) in
+          ap (twin.every Ascii) more.2
+          ∙ ascii_digits (d ∷ more.1) (ap (λ t. cond t (twin.every twin.is_digit more.1) false) first ∙ more.4)
+    ] in
+    let f : twin.every Ascii num.2 ≡ true = elim num.6 [
+      | inl e ↦ ap (twin.every Ascii) e
+      | inr more ↦ ap (twin.every Ascii) more.2 ∙ ascii_digits (more.0 ∷ more.1) more.3
+    ] in
+    let x : twin.every Ascii num.3 ≡ true = elim num.7 [
+      | inl e ↦ ap (twin.every Ascii) e
+      | inr more ↦
+          let mark = more.0 in
+          let sign = more.1 in
+          let letter : Ascii mark ≡ true = elim more.5 [ | inl e ↦ ap Ascii e | inr e ↦ ap Ascii e ] in
+          let signed : twin.every Ascii sign ≡ true = elim more.6 [
+            | inl e ↦ ap (twin.every Ascii) e
+            | inr two ↦ elim two [ | inl e ↦ ap (twin.every Ascii) e | inr e ↦ ap (twin.every Ascii) e ]
+          ] in
+          ap (twin.every Ascii) more.4
+          ∙ ap (λ t. cond t (twin.every Ascii (sign ++ (more.2 ∷ more.3))) false) letter
+          ∙ ascii_join sign (more.2 ∷ more.3) signed (ascii_digits (more.2 ∷ more.3) more.7)
+    ] in
+    ap (twin.every Ascii) num.8
+    ∙ ascii_join ((num.0 ++ num.1) ++ num.2) num.3 (ascii_join (num.0 ++ num.1) num.2 (ascii_join num.0 num.1 m i) f) x
+
+pub is_ascii : (w : List ℕ) → twin.every Ascii w ≡ true → (i c : ℕ) → i < length w → get_elem? w i ≡ some c → c < 128
+unfolding Ascii
+is_ascii [] _ i c h _ = absurd (omega only h)
+is_ascii (x ∷ w) e zero c _ g =
+    let small : Ascii x ≡ true = (both (Ascii x) (twin.every Ascii w) e).0 in
+    let same : x ≡ c = cc only g in
+    grind only (small, same)
+is_ascii (x ∷ w) e (suc i) c h g = is_ascii w (both (Ascii x) (twin.every Ascii w) e).1 i c (omega only h) g
+
+pub assoc3 : (a b c : List ℕ) → (a ++ b) ++ c ≡ a ++ (b ++ c)
+assoc3 [] b c = refl
+assoc3 (x ∷ a) b c = ap (λ t. x ∷ t) (assoc3 a b c)
+
+pub zero_whole : (whole : List ℕ) → twin.Integer whole → (tl : List ℕ) → whole ≡ 48 ∷ tl → whole ≡ 48 ∷ []
+zero_whole whole int tl e = elim int [
+  | inl zero_ ↦ zero_
+  | inr more ↦
+      let c = more.0 in
+      let same : c ≡ 48 = cc only (more.2, e) in
+      let range : twin.within 49 57 c ≡ true = more.3 in
+      absurd (cc only (subst (λ d. twin.within 49 57 d ≡ true) same range))
+]
+
+pub longer_whole : (whole : List ℕ) → twin.Integer whole → (d : ℕ) (tl : List ℕ) → whole ≡ d ∷ tl → (d ≡ 48 → ⊥)
+    → twin.every twin.is_digit tl ≡ true
+longer_whole whole int d tl e nope = elim int [
+  | inl zero_ ↦ absurd (nope (cc only (zero_, e)))
+  | inr more ↦
+      let same : more.1 ≡ tl = cc only (more.2, e) in
+      subst (λ t. twin.every twin.is_digit t ≡ true) same more.4
+]
+
+pub dotted_parts : (b : List ℕ) (s : ℕ) (frac expo rest : List ℕ) → twin.Fraction frac → twin.Exponent expo → twin.Stops rest
+    → drop s b ≡ frac ++ (expo ++ rest) → get_elem? b s ≡ some 46
+    → (d : ℕ) × (ds : List ℕ) × (frac ≡ 46 ∷ d ∷ ds) × (twin.every twin.is_digit (d ∷ ds) ≡ true)
+dotted_parts b s frac expo rest f x stops there found = elim f [
+  | inl none_ ↦
+      let e : drop s b ≡ expo ++ rest = subst (λ y. drop s b ≡ y ++ (expo ++ rest)) none_ there in
+      let at : expo ++ rest ≡ 46 ∷ drop (suc s) b = sym e ∙ from_here b s 46 found in
+      absurd ((exp_head expo rest x stops 46 (drop (suc s) b) at).1 refl)
+  | inr some_ ↦ (some_.0, some_.1, some_.2, some_.3)
+]
+
+pub no_dot : (b : List ℕ) (s : ℕ) (frac tail : List ℕ) → twin.Fraction frac → drop s b ≡ frac ++ tail
+    → ¬ (get_elem? b s ≡ some 46) → frac ≡ []
+no_dot b s frac tail f there nope = elim f [
+  | inl none_ ↦ none_
+  | inr some_ ↦
+      let e : drop s b ≡ 46 ∷ ((some_.0 ∷ some_.1) ++ tail) = subst (λ y. drop s b ≡ y ++ tail) some_.2 there in
+      absurd (nope (head_of b s 46 ((some_.0 ∷ some_.1) ++ tail) e))
+]
+
+pub raised_parts : (b : List ℕ) (t : ℕ) (expo rest : List ℕ) → twin.Exponent expo → twin.Stops rest
+    → drop t b ≡ expo ++ rest → (c : ℕ) → get_elem? b t ≡ some c → (c ≡ 101) ⊎ (c ≡ 69)
+    → (e : ℕ) × (sg : List ℕ) × (d : ℕ) × (ds : List ℕ) × (expo ≡ e ∷ sg ++ (d ∷ ds)) × twin.Sign sg
+        × (twin.every twin.is_digit (d ∷ ds) ≡ true)
+raised_parts b t expo rest x stops there c found letter = elim x [
+  | inl none_ ↦
+      let e : drop t b ≡ rest = subst (λ y. drop t b ≡ y ++ rest) none_ there in
+      let at : rest ≡ c ∷ drop (suc t) b = sym e ∙ from_here b t c found in
+      let h = rest_head rest stops c (drop (suc t) b) at in
+      absurd (elim letter [ | inl a ↦ h.2 a | inr a ↦ h.3 a ])
+  | inr some_ ↦ (some_.0, some_.1, some_.2, some_.3, some_.4, some_.6, some_.7)
+]
+
+pub no_exp : (b : List ℕ) (t : ℕ) (expo rest : List ℕ) → twin.Exponent expo → drop t b ≡ expo ++ rest
+    → ¬ (get_elem? b t ≡ some 101) → ¬ (get_elem? b t ≡ some 69) → expo ≡ []
+no_exp b t expo rest x there no_small no_big = elim x [
+  | inl none_ ↦ none_
+  | inr some_ ↦
+      let m = some_.0 in
+      let tail = (some_.1 ++ (some_.2 ∷ some_.3)) ++ rest in
+      let e : drop t b ≡ m ∷ tail = subst (λ y. drop t b ≡ y ++ rest) some_.4 there in
+      let at : get_elem? b t ≡ some m = head_of b t m tail e in
+      absurd (elim some_.5 [
+        | inl a ↦ no_small (at ∙ ap some a)
+        | inr a ↦ no_big (at ∙ ap some a)
+      ])
+]
+
+pub sign_step : (b : List ℕ) (a : ℕ) (sg : List ℕ) (d : ℕ) (tail : List ℕ) → twin.Sign sg → twin.is_digit d ≡ true
+    → drop a b ≡ sg ++ (d ∷ tail)
+    → ((sg ≡ []) × (get_elem? b a ≡ some d) × (¬ (d ≡ 43)) × (¬ (d ≡ 45)))
+      ⊎ ((c : ℕ) × (sg ≡ c ∷ []) × (get_elem? b a ≡ some c) × ((c ≡ 43) ⊎ (c ≡ 45)))
+sign_step b a sg d tail shape digit there =
+    let apart = digit_not_stop d digit in
+    elim shape [
+      | inl none_ ↦
+          let e : drop a b ≡ d ∷ tail = subst (λ y. drop a b ≡ y ++ (d ∷ tail)) none_ there in
+          inl (none_, head_of b a d tail e, apart.1, apart.0)
+      | inr two ↦ elim two [
+          | inl plus ↦
+              let e : drop a b ≡ 43 ∷ (d ∷ tail) = subst (λ y. drop a b ≡ y ++ (d ∷ tail)) plus there in
+              inr (43, plus, head_of b a 43 (d ∷ tail) e, inl refl)
+          | inr minus ↦
+              let e : drop a b ≡ 45 ∷ (d ∷ tail) = subst (λ y. drop a b ≡ y ++ (d ∷ tail)) minus there in
+              inr (45, minus, head_of b a 45 (d ∷ tail) e, inr refl)
+        ]
+    ]
+
+pub bounds49 : (c : ℕ) → twin.within 49 57 c ≡ true → (49 ≤ c) × (c ≤ 57)
+bounds49 c h = grind only (h)
+
+pub add_one : (n : ℕ) → n + 1 ≡ suc n
+add_one n = omega
+
+pub bounds48 : (c : ℕ) → twin.within 48 57 c ≡ true → (48 ≤ c) × (c ≤ 57)
+bounds48 c h = grind only (h)
+
+pub number_head : (w : List ℕ) → twin.Number w
+    → (c : ℕ) × (tl : List ℕ) × (w ≡ c ∷ tl) × ((c ≡ 45) ⊎ ((48 ≤ c) × (c ≤ 57)))
+number_head w num = elim num.4 [
+  | inl e ↦
+      let fd = first_digit num.1 num.5 in
+      (fd.0, (fd.1 ++ num.2) ++ num.3,
+       num.8 ∙ ap (λ m. ((m ++ num.1) ++ num.2) ++ num.3) e ∙ ap (λ i. (i ++ num.2) ++ num.3) fd.2,
+       inr (bounds48 fd.0 fd.3))
+  | inr e ↦ (45, (num.1 ++ num.2) ++ num.3, num.8 ∙ ap (λ m. ((m ++ num.1) ++ num.2) ++ num.3) e, inl refl)
+]
+
+abbrev pub Head : (w : List ℕ) (c : ℕ) → Type 0
+Head w c =
+    ((c ≡ 110) × (w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []))
+    ⊎ (((c ≡ 116) × (w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []))
+    ⊎ (((c ≡ 102) × (w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []))
+    ⊎ (twin.Number w × twin.Finite w × ((c ≡ 45) ⊎ ((48 ≤ c) × (c ≤ 57))))))
+
+pub accepted_head : (w : List ℕ) → twin.Accepted w → (c : ℕ) × (tl : List ℕ) × (w ≡ c ∷ tl) × Head w c
+accepted_head w acc = elim acc [
+  | inl n ↦ (110, 117 ∷ 108 ∷ 108 ∷ [], n, inl (refl, n))
+  | inr more ↦ elim more [
+      | inl t ↦ (116, 114 ∷ 117 ∷ 101 ∷ [], t, inr (inl (refl, t)))
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ (102, 97 ∷ 108 ∷ 115 ∷ 101 ∷ [], f, inr (inr (inl (refl, f))))
+          | inr num ↦
+              let h = number_head w num.0 in
+              (h.0, h.1, h.2, inr (inr (inr (num.0, num.1, h.3))))
+        ]
+    ]
+]
+
+pub head_n : (w : List ℕ) (c : ℕ) → Head w c → c ≡ 110 → w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []
+head_n w c h e = elim h [
+  | inl n ↦ n.1
+  | inr more ↦ elim more [
+      | inl t ↦ absurd (omega only (t.0, e))
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ absurd (omega only (f.0, e))
+          | inr num ↦ absurd (elim num.2 [ | inl m ↦ omega only (m, e) | inr d ↦ omega only (d.0, d.1, e) ])
+        ]
+    ]
+]
+
+pub head_t : (w : List ℕ) (c : ℕ) → Head w c → c ≡ 116 → w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []
+head_t w c h e = elim h [
+  | inl n ↦ absurd (omega only (n.0, e))
+  | inr more ↦ elim more [
+      | inl t ↦ t.1
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ absurd (omega only (f.0, e))
+          | inr num ↦ absurd (elim num.2 [ | inl m ↦ omega only (m, e) | inr d ↦ omega only (d.0, d.1, e) ])
+        ]
+    ]
+]
+
+pub head_f : (w : List ℕ) (c : ℕ) → Head w c → c ≡ 102 → w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []
+head_f w c h e = elim h [
+  | inl n ↦ absurd (omega only (n.0, e))
+  | inr more ↦ elim more [
+      | inl t ↦ absurd (omega only (t.0, e))
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ f.1
+          | inr num ↦ absurd (elim num.2 [ | inl m ↦ omega only (m, e) | inr d ↦ omega only (d.0, d.1, e) ])
+        ]
+    ]
+]
+
+pub head_number : (w : List ℕ) (c : ℕ) → Head w c → (c ≡ 45) ⊎ ((48 ≤ c) × (c ≤ 57)) → twin.Number w × twin.Finite w
+head_number w c h kind = elim h [
+  | inl n ↦ absurd (elim kind [ | inl m ↦ omega only (m, n.0) | inr d ↦ omega only (d.0, d.1, n.0) ])
+  | inr more ↦ elim more [
+      | inl t ↦ absurd (elim kind [ | inl m ↦ omega only (m, t.0) | inr d ↦ omega only (d.0, d.1, t.0) ])
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ absurd (elim kind [ | inl m ↦ omega only (m, f.0) | inr d ↦ omega only (d.0, d.1, f.0) ])
+          | inr num ↦ (num.0, num.1)
+        ]
+    ]
+]
+
+pub head_other : (w : List ℕ) (c : ℕ) → Head w c → (c ≡ 34) ⊎ ((c ≡ 91) ⊎ (c ≡ 123)) → ⊥
+head_other w c h o = elim h [
+  | inl n ↦ elim o [ | inl a ↦ omega only (a, n.0) | inr b ↦ elim b [ | inl x ↦ omega only (x, n.0) | inr y ↦ omega only (y, n.0) ] ]
+  | inr more ↦ elim more [
+      | inl t ↦ elim o [ | inl a ↦ omega only (a, t.0) | inr b ↦ elim b [ | inl x ↦ omega only (x, t.0) | inr y ↦ omega only (y, t.0) ] ]
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ elim o [ | inl a ↦ omega only (a, f.0) | inr b ↦ elim b [ | inl x ↦ omega only (x, f.0) | inr y ↦ omega only (y, f.0) ] ]
+          | inr num ↦ elim num.2 [
+              | inl m ↦ elim o [ | inl a ↦ omega only (a, m) | inr b ↦ elim b [ | inl x ↦ omega only (x, m) | inr y ↦ omega only (y, m) ] ]
+              | inr d ↦ elim o [ | inl a ↦ omega only (a, d.0, d.1) | inr b ↦ elim b [ | inl x ↦ omega only (x, d.0, d.1) | inr y ↦ omega only (y, d.0, d.1) ] ]
+            ]
+        ]
+    ]
+]
+
+pub head_solid : (w : List ℕ) (c : ℕ) → Head w c → twin.is_space c ≡ false
+head_solid w c h = elim h [
+  | inl n ↦ not_space c (λ e. omega only (e, n.0)) (λ e. omega only (e, n.0)) (λ e. omega only (e, n.0)) (λ e. omega only (e, n.0))
+  | inr more ↦ elim more [
+      | inl t ↦ not_space c (λ e. omega only (e, t.0)) (λ e. omega only (e, t.0)) (λ e. omega only (e, t.0)) (λ e. omega only (e, t.0))
+      | inr rest_ ↦ elim rest_ [
+          | inl f ↦ not_space c (λ e. omega only (e, f.0)) (λ e. omega only (e, f.0)) (λ e. omega only (e, f.0)) (λ e. omega only (e, f.0))
+          | inr num ↦ elim num.2 [
+              | inl m ↦ not_space c (λ e. omega only (e, m)) (λ e. omega only (e, m)) (λ e. omega only (e, m)) (λ e. omega only (e, m))
+              | inr d ↦ not_space c (λ e. omega only (e, d.0)) (λ e. omega only (e, d.0)) (λ e. omega only (e, d.0)) (λ e. omega only (e, d.0))
+            ]
+        ]
+    ]
+]
+
+pub space_stops : (tr : List ℕ) → twin.every twin.is_space tr ≡ true → twin.Stops tr
+unfolding twin.is_stop
+space_stops tr e c t same =
+    let h : twin.every twin.is_space (c ∷ t) ≡ true = subst (λ y. twin.every twin.is_space y ≡ true) same e in
+    let parts = both (twin.is_space c) (twin.every twin.is_space t) h in
+    ap (λ x. cond x true (cond (eqb c 44) true (cond (eqb c 93) true (eqb c 125)))) parts.0

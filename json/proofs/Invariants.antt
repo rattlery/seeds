@@ -19,7 +19,9 @@ abbrev pub impl-Parser-a-literal : given.impl-Parser-a-literal-given
 impl-Parser-a-literal = record {
   loop-i = λ now.
       (now.self.old.bytes.now ≡ now.self-initial.old.bytes.now) × (now.self-initial.old.pos ≤ now.self.old.pos) × (now.self.old.pos ≤ length now.self-initial.old.bytes.now)
-      × (now.i ≤ length now.word.now) × (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos ≡ take now.i now.word.now);
+      × (now.i ≤ length now.word.now) × (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos ≡ take now.i now.word.now)
+      × ((rest : List ℕ) → drop now.self-initial.old.pos now.self-initial.old.bytes.now ≡ now.word.now ++ rest
+          → (now.self.old.pos ≡ now.self-initial.old.pos + now.i) × (drop now.self.old.pos now.self-initial.old.bytes.now ≡ drop now.i now.word.now ++ rest));
 }
 
 abbrev pub impl-Parser-a-digits : given.impl-Parser-a-digits-given

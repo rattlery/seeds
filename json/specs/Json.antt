@@ -7,6 +7,10 @@ from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use ◌⊎◌
 from std.Path use ◌≡◌
 from RattleGenerated.Prelude use ⊤
+from std.Option use some
+from RattleIeee.Float use Float, binary64
+from Rattle.core.specs.Numbers.FloatText use float_of
+use Rattle.core.specs.Numbers.F64.Plain as plain_floats
 use Rattle.json.types as types
 
 abbrev pub between : (text : List ℕ) (start end : ℕ) → List ℕ
@@ -121,6 +125,22 @@ Value (suc room) w =
 
 abbrev pub Document : (w : List ℕ) → Type 0
 Document w = Padded (Value 128) w
+
+abbrev pub is_stop : ℕ → Bool
+is_stop c = cond (is_space c) true (cond (eqb c 44) true (cond (eqb c 93) true (eqb c 125)))
+
+abbrev pub Stops : (rest : List ℕ) → Type 0
+Stops rest = (c : ℕ) (t : List ℕ) → rest ≡ c ∷ t → is_stop c ≡ true
+
+abbrev pub Finite : (w : List ℕ) → Type 0
+Finite w = (x : Float) × (float_of binary64 w ≡ some x) × (plain_floats.is_finite x ≡ true)
+
+abbrev pub Accepted : (w : List ℕ) → Type 0
+Accepted w =
+    (w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [])
+    ⊎ (w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [])
+    ⊎ (w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [])
+    ⊎ (Number w × Finite w)
 
 abbrev pub Utf8 : (bytes : List ℕ) → Type 0
 Utf8 bytes = IsUtf8 bytes

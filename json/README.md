@@ -46,11 +46,13 @@ It also proves that the value `parse` returns is the one the text spells:
 - An object holds its members, key and value, in the order of the text. Repeated keys are all kept.
 - A number text gives a `Number`. Which `f64` it holds is not proved.
 
+It also proves that some texts are never rejected. `parse` returns `Ok` for `null`, `true`, `false` and every number that `f64` reads as a finite value, with any of the four space characters around it.
+
 `to_string` gives `null`, `true` and `false` for those values.
 
 Tested, not proved:
 
-- That every such text is accepted. Numbers too large for `f64` and unpaired surrogate escapes are rejected.
+- That every other such text is accepted, such as arrays and objects. Numbers too large for `f64` and unpaired surrogate escapes are rejected.
 - The `f64` value of a number.
 - Errors carry the byte offset of the fault.
 - Print then parse gives the same value for numbers, arrays and objects.

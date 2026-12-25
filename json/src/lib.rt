@@ -49,6 +49,7 @@ pub fn parse(input: &str) -> Result<Value, ParseError>
     ensures value { elim result [ Ok _ ↦ twin.Document input.now | Err _ ↦ ⊤ ] }
     ensures reads { (text : _) → twin.Utf8 text → input.now ≡ twin.quoted text → result ≡ Ok (types.Value.String text) }
     ensures means { elim result [ Ok v ↦ twin.Reads input.now v | Err _ ↦ ⊤ ] }
+    ensures complete { twin.Padded twin.Accepted input.now → elim result [ Ok _ ↦ ⊤ | Err _ ↦ ⊥ ] }
 {
     let mut p = Parser { bytes: input.as_bytes(), pos: 0 };
     p.skip_ws();
@@ -98,6 +99,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures spaces { (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (twin.every twin.is_space (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) }
+    ensures stops { (c : ℕ) (t : List ℕ) → drop self.new.pos self.old.bytes.now ≡ c ∷ t → twin.is_space c ≡ false }
     {
         while let Some(c) = self.peek() {
             if c == b' ' || c == b'\t' || c == b'\n' || c == b'\r' {
@@ -112,6 +114,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures spelled { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (twin.between self.old.bytes.now self.old.pos self.new.pos ≡ word.now) | Err _ ↦ ⊤ ] }
+    ensures whole { (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ word.now ++ rest → (result ≡ Ok tt) × (self.new.pos ≡ self.old.pos + length word.now) }
     {
         let mut i = 0;
         while i < word.len() {
@@ -131,6 +134,7 @@ impl<'a> Parser<'a> {
     ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok (types.Value.String text)) × (self.new.pos ≡ length self.old.bytes.now) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Value (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
     ensures means { elim result [ Ok v ↦ twin.Means (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) v | Err _ ↦ ⊤ ] }
+    ensures whole { (w rest : List ℕ) → twin.Accepted w → twin.Stops rest → drop self.old.pos self.old.bytes.now ≡ w ++ rest → elim result [ Ok _ ↦ self.new.pos ≡ self.old.pos + length w | Err _ ↦ ⊥ ] }
     {
         match self.peek() {
             Some(b'n') => {
@@ -364,6 +368,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures counted { (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (result ≡ self.new.pos - self.old.pos) × (twin.every twin.is_digit (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) }
+    ensures stops { (c : ℕ) (t : List ℕ) → drop self.new.pos self.old.bytes.now ≡ c ∷ t → twin.is_digit c ≡ false }
     {
         let mut n: usize = 0;
         while let Some(c) = self.peek() {
@@ -382,6 +387,7 @@ impl<'a> Parser<'a> {
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Number (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
     ensures number { elim result [ Ok v ↦ (f : _) × (v ≡ types.Value.Number f) | Err _ ↦ ⊤ ] }
+    ensures whole { (w rest : List ℕ) → twin.Number w → twin.Finite w → twin.Stops rest → drop self.old.pos self.old.bytes.now ≡ w ++ rest → elim result [ Ok _ ↦ self.new.pos ≡ self.old.pos + length w | Err _ ↦ ⊥ ] }
     {
         let start = self.pos;
         if let Some(b'-') = self.peek() {

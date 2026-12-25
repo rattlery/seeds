@@ -59,7 +59,27 @@ from Rattle.json.crate.needs use impl-Parser-a-object-returns-then-peek-eq125-cl
 from Rattle.json.crate.needs use impl-Parser-a-object-returns-in_125-clause-means-goal
 from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-means-goal
 from Rattle.json.crate.needs use parse-returns-clause-means-goal
+from Rattle.json.crate.needs use impl-Parser-a-skip_ws-returns-clause-stops-goal
+from Rattle.json.crate.needs use impl-Parser-a-digits-returns-clause-stops-goal
+from Rattle.json.crate.needs use impl-Parser-a-literal-returns-else-peek-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-number-returns-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-number-returns-in-Err-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-number-returns-2-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-s-clause-whole-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-whole-goal
+from Rattle.json.crate.needs use parse-returns-in_err-v-clause-complete-goal
+from Rattle.json.crate.needs use parse-returns-then-pos-len-clause-complete-goal
 use Rattle.json.crate.proofs.JsonLaws as laws
+use Rattle.core.specs.Lemmas.Text.Characters as characters
+use Rattle.core.specs.Sequences.Slice as specs_slice
+use Rattle.core.specs.Numbers.F64.Plain as plain_floats
+from Rattle.core.specs.Numbers.FloatText use float_of
+from RattleIeee.Float use binary64
 use Rattle.json.specs.Json as twin
 use Rattle.json.types as types
 use Rattle.core.specs.Text.Utf8 as utf8
@@ -152,7 +172,16 @@ impl-Parser-a-literal-loop-i-preserved known =
      omega only (known.loop-i.invariant.1, known.advance.ensures.step),
      omega only (under, known.advance.ensures.step),
      omega only (laws.below word k c there, known.i.is),
-     spelled)
+     spelled,
+     λ rest h.
+       let before = known.loop-i.invariant.5 rest h in
+       let up : suc k ≡ known.i.result = omega only (known.i.is) in
+       let next : known.borrow-advance.new.pos ≡ suc i = omega only (known.advance.ensures.step) in
+       let here : drop i b ≡ c ∷ (drop (suc k) word ++ rest) =
+         before.1 ∙ ap (λ t. t ++ rest) (laws.from_here word k c there) in
+       (omega only (before.0, next, known.i.is),
+        ap (λ n. drop n b) next ∙ laws.tail_of b i c (drop (suc k) word ++ rest) here
+        ∙ ap (λ n. drop n word ++ rest) up))
 
 pub impl-Parser-a-literal-returns-clause-spelled {𝓁} : impl-Parser-a-literal-returns-clause-spelled-goal {𝓁}
 impl-Parser-a-literal-returns-clause-spelled known =
@@ -2060,3 +2089,1075 @@ parse-returns-clause-means known =
     let entire : twin.between b 0 m ≡ b = laws.whole b m all trail.1 in
     let same : b ≡ known.args.input.now = known.as_bytes.ensures.same in
     subst (λ t. twin.Reads t known.in_ok-v.field-0) (entire ∙ same) made
+
+pub impl-Parser-a-skip_ws-returns-clause-stops {𝓁} : impl-Parser-a-skip_ws-returns-clause-stops-goal {𝓁}
+impl-Parser-a-skip_ws-returns-clause-stops known =
+    λ c t found.
+    let p = known.loop-self.self.pos in
+    let b = known.args.self.old.bytes.now in
+    let at_end : drop p known.loop-self.self.bytes.now ≡ c ∷ t =
+      ap (drop p) known.loop-self.invariant.0 ∙ ap (λ r. drop r.pos b) (sym known.end-self) ∙ found in
+    let there : known.peek.result ≡ Some c =
+      known.peek.ensures.exact ∙ laws.head_of known.loop-self.self.bytes.now p c t at_end in
+    elim known.after-loop-self.branch [
+      | inl w ↦
+          let same : w.in-Some.field-0 ≡ c = cc only (w.in-Some.is, there) in
+          laws.not_space c
+            (λ e. w.if-c-eq32.is (same ∙ e)) (λ e. w.if-c-eq9.is (same ∙ e))
+            (λ e. w.if-c-eq10.is (same ∙ e)) (λ e. w.if-c-eq13.is (same ∙ e))
+      | inr w ↦ absurd (cc only (w.in-None.is, there))
+    ]
+
+pub impl-Parser-a-digits-returns-clause-stops {𝓁} : impl-Parser-a-digits-returns-clause-stops-goal {𝓁}
+impl-Parser-a-digits-returns-clause-stops known =
+    λ c t found.
+    let p = known.loop-self.self.pos in
+    let b = known.args.self.old.bytes.now in
+    let at_end : drop p known.loop-self.self.bytes.now ≡ c ∷ t =
+      ap (drop p) known.loop-self.invariant.0 ∙ ap (λ r. drop r.pos b) (sym known.end-self) ∙ found in
+    let there : known.peek.result ≡ Some c =
+      known.peek.ensures.exact ∙ laws.head_of known.loop-self.self.bytes.now p c t at_end in
+    elim known.after-loop-self.branch [
+      | inl w ↦
+          let same : w.in-Some.field-0 ≡ c = cc only (w.in-Some.is, there) in
+          elim w.not-then-c-ge48.branch [
+            | inl v ↦ laws.below_digit c (omega only (v.if-c-ge48.is, same))
+            | inr v ↦ laws.above_digit c (omega only (v.if-c-le57.is, same))
+          ]
+      | inr w ↦ absurd (cc only (w.in-None.is, there))
+    ]
+
+pub impl-Parser-a-literal-returns-else-peek-clause-whole {𝓁} : impl-Parser-a-literal-returns-else-peek-clause-whole-goal {𝓁}
+impl-Parser-a-literal-returns-else-peek-clause-whole known =
+    λ rest h.
+    let b = known.args.self.old.bytes.now in
+    let i = known.loop-i.self.pos in
+    let k = known.loop-i.i in
+    let word = known.args.word.now in
+    let before = known.loop-i.invariant.5 rest h in
+    let under : k < length word = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let next = laws.element word k under in
+    let found : known.peek.result ≡ Some next.0 =
+      known.peek.ensures.exact ∙ ap (λ v. get_elem? v i) known.loop-i.invariant.0
+      ∙ laws.head_of b i next.0 (drop (suc k) word ++ rest) (before.1 ∙ ap (λ t. t ++ rest) (laws.from_here word k next.0 next.1)) in
+    absurd (elim known.not-in-Some.branch [
+      | inl w ↦ cc only (w.in-None.is, found)
+      | inr w ↦
+          let a : w.in-Some.field-0 ≡ next.0 = cc only (w.in-Some.is, found) in
+          let e : w.element-word.value ≡ next.0 = cc only (w.element-word.is, next.1) in
+          w.if-peek-word.is (a ∙ sym e)
+    ])
+
+pub impl-Parser-a-number-returns-clause-whole {𝓁} : impl-Parser-a-number-returns-clause-whole-goal {𝓁}
+impl-Parser-a-number-returns-clause-whole known =
+    λ w rest num fin stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let m = num.0 in
+    let whole = num.1 in
+    let frac = num.2 in
+    let expo = num.3 in
+    let there0 : drop p b ≡ m ++ (whole ++ (frac ++ (expo ++ rest))) =
+      there ∙ ap (λ t. t ++ rest) num.8 ∙ laws.joined4 m whole frac expo rest in
+    let r = known.after-match-peek.self-pos in
+    let minus = laws.minus_step b p m whole (frac ++ (expo ++ rest)) num.4 num.5 there0 in
+    let one : (known.after-match-peek.self-bytes.now ≡ b) × (r ≡ p + length m) =
+      elim known.after-match-peek.branch [
+        | inl w ↦
+            let same : w.borrow-advance.new.bytes.now ≡ b = ap (λ v. v.now) w.advance.ensures.same in
+            let found : get_elem? b p ≡ some 45 =
+              sym known.peek.ensures.exact ∙ w.in-Some.is ∙ ap some w.if-peek-eq45.is in
+            let shape : m ≡ 45 ∷ [] = minus.0 found in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance.ensures.step ∙ ap (λ t. p + length t) (sym shape))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b p ≡ some 45) = λ g.
+              elim w.not-in-Some.branch [
+                | inl v ↦ absurd (cc only (v.in-None.is, known.peek.ensures.exact, g))
+                | inr v ↦ v.if-peek-eq45.is (cc only (v.in-Some.is, known.peek.ensures.exact, g))
+              ] in
+            let shape : m ≡ [] = minus.1 none_ in
+            (ap (λ v. v.now) w.self-bytes-is,
+             w.self-pos-is ∙ omega only ∙ ap (λ t. p + length t) (sym shape))
+      ] in
+    let at_r : drop r b ≡ whole ++ (frac ++ (expo ++ rest)) =
+      laws.skipped b p r m (whole ++ (frac ++ (expo ++ rest))) there0 one.1 in
+    let head = laws.first_digit whole num.5 in
+    let at_head : drop r b ≡ head.0 ∷ (head.1 ++ (frac ++ (expo ++ rest))) =
+      at_r ∙ ap (λ t. t ++ (frac ++ (expo ++ rest))) head.2 in
+    let got_head : get_elem? b r ≡ some head.0 = laws.head_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+    let seen : known.peek-2.result ≡ Some head.0 =
+      known.peek-2.ensures.exact ∙ ap (λ v. get_elem? v r) one.0 ∙ got_head in
+    let lost : ⊥ =
+      elim known.match-peek-2.branch [
+        | inl v ↦
+            let which : v.in-Some-peek.field-0 ≡ head.0 = cc only (seen, v.in-Some-peek.is) in
+            elim num.5 [
+              | inl zero_ ↦ v.if-peek-eq48.is (which ∙ cc only (zero_, head.2))
+              | inr more ↦
+                  let same : more.0 ≡ head.0 = cc only (more.2, head.2) in
+                  let range : twin.within 49 57 v.in-Some-peek.field-0 ≡ true =
+                    subst (λ d. twin.within 49 57 d ≡ true) (same ∙ sym which) more.3 in
+                  let bounds : (49 ≤ v.in-Some-peek.field-0) × (v.in-Some-peek.field-0 ≤ 57) = laws.bounds49 v.in-Some-peek.field-0 range in
+                  elim v.not-then-peek-ge49.branch [
+                    | inl y ↦ omega only (y.if-peek-ge49.is, bounds.0)
+                    | inr y ↦ omega only (y.if-peek-le57.is, bounds.1)
+                  ]
+            ]
+        | inr v ↦ absurd (cc only (v.in-None-peek.is, seen))
+      ] in
+    absurd lost
+
+pub impl-Parser-a-number-returns-then-digits-eq0-clause-whole {𝓁} : impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal {𝓁}
+impl-Parser-a-number-returns-then-digits-eq0-clause-whole known =
+    λ w rest num fin stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let m = num.0 in
+    let whole = num.1 in
+    let frac = num.2 in
+    let expo = num.3 in
+    let there0 : drop p b ≡ m ++ (whole ++ (frac ++ (expo ++ rest))) =
+      there ∙ ap (λ t. t ++ rest) num.8 ∙ laws.joined4 m whole frac expo rest in
+    let r = known.after-match-peek.self-pos in
+    let minus = laws.minus_step b p m whole (frac ++ (expo ++ rest)) num.4 num.5 there0 in
+    let one : (known.after-match-peek.self-bytes.now ≡ b) × (r ≡ p + length m) =
+      elim known.after-match-peek.branch [
+        | inl w ↦
+            let same : w.borrow-advance.new.bytes.now ≡ b = ap (λ v. v.now) w.advance.ensures.same in
+            let found : get_elem? b p ≡ some 45 =
+              sym known.peek.ensures.exact ∙ w.in-Some.is ∙ ap some w.if-peek-eq45.is in
+            let shape : m ≡ 45 ∷ [] = minus.0 found in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance.ensures.step ∙ ap (λ t. p + length t) (sym shape))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b p ≡ some 45) = λ g.
+              elim w.not-in-Some.branch [
+                | inl v ↦ absurd (cc only (v.in-None.is, known.peek.ensures.exact, g))
+                | inr v ↦ v.if-peek-eq45.is (cc only (v.in-Some.is, known.peek.ensures.exact, g))
+              ] in
+            let shape : m ≡ [] = minus.1 none_ in
+            (ap (λ v. v.now) w.self-bytes-is,
+             w.self-pos-is ∙ omega only ∙ ap (λ t. p + length t) (sym shape))
+      ] in
+    let at_r : drop r b ≡ whole ++ (frac ++ (expo ++ rest)) =
+      laws.skipped b p r m (whole ++ (frac ++ (expo ++ rest))) there0 one.1 in
+    let head = laws.first_digit whole num.5 in
+    let at_head : drop r b ≡ head.0 ∷ (head.1 ++ (frac ++ (expo ++ rest))) =
+      at_r ∙ ap (λ t. t ++ (frac ++ (expo ++ rest))) head.2 in
+    let got_head : get_elem? b r ≡ some head.0 = laws.head_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+    let seen : known.peek-2.result ≡ Some head.0 =
+      known.peek-2.ensures.exact ∙ ap (λ v. get_elem? v r) one.0 ∙ got_head in
+    let s = known.after-match-peek-2.self-pos in
+    let two : (known.after-match-peek-2.self-bytes.now ≡ b) × (s ≡ r + length whole) =
+      elim known.after-match-peek-2.branch [
+        | inl w ↦
+            let same : w.borrow-advance-then-peek-eq48.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq48.ensures.same ∙ one.0 in
+            let zero_ : head.0 ≡ 48 = cc only (seen, known.in-Some-peek.is, w.if-peek-eq48.is) in
+            let shape : whole ≡ 48 ∷ [] = laws.zero_whole whole num.5 head.1 (head.2 ∙ ap (λ d. d ∷ head.1) zero_) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance-then-peek-eq48.ensures.step ∙ ap (λ t. r + length t) (sym shape))
+        | inr w ↦
+            let a = w.borrow-advance-then-peek-le57.new.pos in
+            let z = w.borrow-digits.new.pos in
+            let same : w.borrow-advance-then-peek-le57.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-le57.ensures.same ∙ one.0 in
+            let same2 : w.borrow-digits.new.bytes.now ≡ b = ap (λ v. v.now) w.digits.ensures.same ∙ same in
+            let which : known.in-Some-peek.field-0 ≡ head.0 = cc only (seen, known.in-Some-peek.is) in
+            let more = laws.longer_whole whole num.5 head.0 head.1 head.2
+                (λ e. omega only (e, which, w.if-peek-ge49.is)) in
+            let at_a : drop a b ≡ head.1 ++ (frac ++ (expo ++ rest)) =
+              ap (λ n. drop n b) w.advance-then-peek-le57.ensures.step ∙ ap (λ n. drop n b) (laws.add_one r)
+              ∙ laws.tail_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits.ensures.counted.0, w.digits.ensures.counted.1, w.digits.ensures.counted.3) in
+            let ends : z ≡ a + length head.1 =
+              laws.run_of twin.is_digit b a z head.1 (frac ++ (expo ++ rest)) counted.0 counted.1 counted.2
+                (λ c t e. w.digits.ensures.stops c t (ap (drop z) same ∙ e)) at_a more
+                (λ c t e. laws.frac_head frac expo rest num.6 num.7 stops c t e) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-le57.ensures.step, ap (λ t. length t) head.2))
+      ] in
+    let at_s : drop s b ≡ frac ++ (expo ++ rest) = laws.skipped b r s whole (frac ++ (expo ++ rest)) at_r two.1 in
+                let a = known.borrow-advance-then-peek-eq46.new.pos in
+            let z = known.borrow-digits-then-peek-eq46.new.pos in
+            let same : known.borrow-advance-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) known.advance-then-peek-eq46.ensures.same ∙ two.0 in
+            let same2 : known.borrow-digits-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) known.digits-then-peek-eq46.ensures.same ∙ same in
+            let found : get_elem? b s ≡ some 46 =
+              ap (λ v. get_elem? v s) (sym two.0) ∙ sym known.peek-3.ensures.exact ∙ known.in-Some-peek-2.is
+              ∙ ap some known.if-peek-eq46.is in
+            let parts = laws.dotted_parts b s frac expo rest num.6 num.7 stops at_s found in
+            let at_a : drop a b ≡ (parts.0 ∷ parts.1) ++ (expo ++ rest) =
+              ap (λ n. drop n b) known.advance-then-peek-eq46.ensures.step ∙ ap (λ n. drop n b) (laws.add_one s)
+              ∙ laws.tail_of b s 46 ((parts.0 ∷ parts.1) ++ (expo ++ rest))
+                  (at_s ∙ ap (λ t. t ++ (expo ++ rest)) parts.2) in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (known.digits-then-peek-eq46.ensures.counted.0, known.digits-then-peek-eq46.ensures.counted.1,
+                      known.digits-then-peek-eq46.ensures.counted.3) in
+            let ends : z ≡ a + length (parts.0 ∷ parts.1) =
+              laws.run_of twin.is_digit b a z (parts.0 ∷ parts.1) (expo ++ rest) counted.0 counted.1 counted.2
+                (λ c t e. known.digits-then-peek-eq46.ensures.stops c t (ap (drop z) same ∙ e)) at_a parts.3
+                (λ c t e. (laws.exp_head expo rest num.7 stops c t e).0) in
+            absurd (omega only (known.if-digits-eq0.is, known.digits-then-peek-eq46.ensures.counted.2, ends))
+
+pub impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole {𝓁} : impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal {𝓁}
+impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole known =
+    λ w rest num fin stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let m = num.0 in
+    let whole = num.1 in
+    let frac = num.2 in
+    let expo = num.3 in
+    let there0 : drop p b ≡ m ++ (whole ++ (frac ++ (expo ++ rest))) =
+      there ∙ ap (λ t. t ++ rest) num.8 ∙ laws.joined4 m whole frac expo rest in
+    let r = known.after-match-peek.self-pos in
+    let minus = laws.minus_step b p m whole (frac ++ (expo ++ rest)) num.4 num.5 there0 in
+    let one : (known.after-match-peek.self-bytes.now ≡ b) × (r ≡ p + length m) =
+      elim known.after-match-peek.branch [
+        | inl w ↦
+            let same : w.borrow-advance.new.bytes.now ≡ b = ap (λ v. v.now) w.advance.ensures.same in
+            let found : get_elem? b p ≡ some 45 =
+              sym known.peek.ensures.exact ∙ w.in-Some.is ∙ ap some w.if-peek-eq45.is in
+            let shape : m ≡ 45 ∷ [] = minus.0 found in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance.ensures.step ∙ ap (λ t. p + length t) (sym shape))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b p ≡ some 45) = λ g.
+              elim w.not-in-Some.branch [
+                | inl v ↦ absurd (cc only (v.in-None.is, known.peek.ensures.exact, g))
+                | inr v ↦ v.if-peek-eq45.is (cc only (v.in-Some.is, known.peek.ensures.exact, g))
+              ] in
+            let shape : m ≡ [] = minus.1 none_ in
+            (ap (λ v. v.now) w.self-bytes-is,
+             w.self-pos-is ∙ omega only ∙ ap (λ t. p + length t) (sym shape))
+      ] in
+    let at_r : drop r b ≡ whole ++ (frac ++ (expo ++ rest)) =
+      laws.skipped b p r m (whole ++ (frac ++ (expo ++ rest))) there0 one.1 in
+    let head = laws.first_digit whole num.5 in
+    let at_head : drop r b ≡ head.0 ∷ (head.1 ++ (frac ++ (expo ++ rest))) =
+      at_r ∙ ap (λ t. t ++ (frac ++ (expo ++ rest))) head.2 in
+    let got_head : get_elem? b r ≡ some head.0 = laws.head_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+    let seen : known.peek-2.result ≡ Some head.0 =
+      known.peek-2.ensures.exact ∙ ap (λ v. get_elem? v r) one.0 ∙ got_head in
+    let s = known.after-match-peek-2.self-pos in
+    let two : (known.after-match-peek-2.self-bytes.now ≡ b) × (s ≡ r + length whole) =
+      elim known.after-match-peek-2.branch [
+        | inl w ↦
+            let same : w.borrow-advance-then-peek-eq48.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq48.ensures.same ∙ one.0 in
+            let zero_ : head.0 ≡ 48 = cc only (seen, known.in-Some-peek.is, w.if-peek-eq48.is) in
+            let shape : whole ≡ 48 ∷ [] = laws.zero_whole whole num.5 head.1 (head.2 ∙ ap (λ d. d ∷ head.1) zero_) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance-then-peek-eq48.ensures.step ∙ ap (λ t. r + length t) (sym shape))
+        | inr w ↦
+            let a = w.borrow-advance-then-peek-le57.new.pos in
+            let z = w.borrow-digits.new.pos in
+            let same : w.borrow-advance-then-peek-le57.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-le57.ensures.same ∙ one.0 in
+            let same2 : w.borrow-digits.new.bytes.now ≡ b = ap (λ v. v.now) w.digits.ensures.same ∙ same in
+            let which : known.in-Some-peek.field-0 ≡ head.0 = cc only (seen, known.in-Some-peek.is) in
+            let more = laws.longer_whole whole num.5 head.0 head.1 head.2
+                (λ e. omega only (e, which, w.if-peek-ge49.is)) in
+            let at_a : drop a b ≡ head.1 ++ (frac ++ (expo ++ rest)) =
+              ap (λ n. drop n b) w.advance-then-peek-le57.ensures.step ∙ ap (λ n. drop n b) (laws.add_one r)
+              ∙ laws.tail_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits.ensures.counted.0, w.digits.ensures.counted.1, w.digits.ensures.counted.3) in
+            let ends : z ≡ a + length head.1 =
+              laws.run_of twin.is_digit b a z head.1 (frac ++ (expo ++ rest)) counted.0 counted.1 counted.2
+                (λ c t e. w.digits.ensures.stops c t (ap (drop z) same ∙ e)) at_a more
+                (λ c t e. laws.frac_head frac expo rest num.6 num.7 stops c t e) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-le57.ensures.step, ap (λ t. length t) head.2))
+      ] in
+    let at_s : drop s b ≡ frac ++ (expo ++ rest) = laws.skipped b r s whole (frac ++ (expo ++ rest)) at_r two.1 in
+    let t = known.after-match-peek-3.self-pos in
+    let three : (known.after-match-peek-3.self-bytes.now ≡ b) × (t ≡ s + length frac) =
+      elim known.after-match-peek-3.branch [
+        | inl w ↦
+            let a = w.borrow-advance-then-peek-eq46.new.pos in
+            let z = w.borrow-digits-then-peek-eq46.new.pos in
+            let same : w.borrow-advance-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq46.ensures.same ∙ two.0 in
+            let same2 : w.borrow-digits-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.digits-then-peek-eq46.ensures.same ∙ same in
+            let found : get_elem? b s ≡ some 46 =
+              ap (λ v. get_elem? v s) (sym two.0) ∙ sym known.peek-3.ensures.exact ∙ w.in-Some-peek-2.is
+              ∙ ap some w.if-peek-eq46.is in
+            let parts = laws.dotted_parts b s frac expo rest num.6 num.7 stops at_s found in
+            let at_a : drop a b ≡ (parts.0 ∷ parts.1) ++ (expo ++ rest) =
+              ap (λ n. drop n b) w.advance-then-peek-eq46.ensures.step ∙ ap (λ n. drop n b) (laws.add_one s)
+              ∙ laws.tail_of b s 46 ((parts.0 ∷ parts.1) ++ (expo ++ rest))
+                  (at_s ∙ ap (λ t. t ++ (expo ++ rest)) parts.2) in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits-then-peek-eq46.ensures.counted.0, w.digits-then-peek-eq46.ensures.counted.1,
+                      w.digits-then-peek-eq46.ensures.counted.3) in
+            let ends : z ≡ a + length (parts.0 ∷ parts.1) =
+              laws.run_of twin.is_digit b a z (parts.0 ∷ parts.1) (expo ++ rest) counted.0 counted.1 counted.2
+                (λ c t e. w.digits-then-peek-eq46.ensures.stops c t (ap (drop z) same ∙ e)) at_a parts.3
+                (λ c t e. (laws.exp_head expo rest num.7 stops c t e).0) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-eq46.ensures.step, ap (λ u. length u) parts.2))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b s ≡ some 46) = λ g.
+              elim w.not-in-Some-2.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+                | inr v ↦ v.if-peek-eq46.is (cc only (v.in-Some-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+              ] in
+            let shape : frac ≡ [] = laws.no_dot b s frac (expo ++ rest) num.6 at_s none_ in
+            (ap (λ v. v.now) w.self-bytes-is ∙ two.0,
+             w.self-pos-is ∙ omega only ∙ ap (λ u. s + length u) (sym shape))
+      ] in
+    let at_t : drop t b ≡ expo ++ rest = laws.skipped b s t frac (expo ++ rest) at_s three.1 in
+            let a = known.borrow-advance-then-peek-eq69.new.pos in
+            let u = known.after-match-peek-then-peek-eq69.self-pos in
+            let z = known.borrow-digits-then-peek-eq69.new.pos in
+            let same : known.borrow-advance-then-peek-eq69.new.bytes.now ≡ b =
+              ap (λ v. v.now) known.advance-then-peek-eq69.ensures.same ∙ three.0 in
+            let found : get_elem? b t ≡ some known.in-Some-peek-3.field-0 =
+              ap (λ v. get_elem? v t) (sym three.0) ∙ sym known.peek-4.ensures.exact ∙ known.in-Some-peek-3.is in
+            let letter : (known.in-Some-peek-3.field-0 ≡ 101) ⊎ (known.in-Some-peek-3.field-0 ≡ 69) =
+              elim known.after-if-peek-eq101.branch [
+                | inl v ↦ inl v.if-peek-eq101.is
+                | inr v ↦ inr v.if-peek-eq69.is
+              ] in
+            let parts = laws.raised_parts b t expo rest num.7 stops at_t known.in-Some-peek-3.field-0 found letter in
+            let sg = parts.1 in
+            let digits = parts.2 ∷ parts.3 in
+            let at_a : drop a b ≡ sg ++ (digits ++ rest) =
+              ap (λ n. drop n b) known.advance-then-peek-eq69.ensures.step ∙ ap (λ n. drop n b) (laws.add_one t)
+              ∙ laws.tail_of b t parts.0 (sg ++ (digits ++ rest))
+                  (at_t ∙ ap (λ y. y ++ rest) parts.4 ∙ ap (λ y. parts.0 ∷ y) (laws.assoc3 sg digits rest)) in
+            let marks = laws.sign_step b a sg parts.2 (parts.3 ++ rest) parts.5
+                (laws.both (twin.is_digit parts.2) (twin.every twin.is_digit parts.3) parts.6).0 at_a in
+            let sign : (known.after-match-peek-then-peek-eq69.self-bytes.now ≡ b) × (u ≡ a + length sg) =
+              elim known.after-match-peek-then-peek-eq69.branch [
+                | inl v ↦
+                    let kept : v.borrow-advance-then-peek-eq45.new.bytes.now ≡ b =
+                      ap (λ y. y.now) v.advance-then-peek-eq45.ensures.same ∙ same in
+                    let mark : get_elem? b a ≡ some v.in-Some-peek-4.field-0 =
+                      ap (λ y. get_elem? y a) (sym same) ∙ sym known.peek-then-peek-eq69.ensures.exact
+                      ∙ v.in-Some-peek-4.is in
+                    let which : (v.in-Some-peek-4.field-0 ≡ 43) ⊎ (v.in-Some-peek-4.field-0 ≡ 45) =
+                      elim v.after-if-peek-eq43.branch [
+                        | inl y ↦ inl y.if-peek-eq43.is
+                        | inr y ↦ inr y.if-peek-eq45-else-peek-eq43.is
+                      ] in
+                    let one_byte : length sg ≡ 1 = elim marks [
+                        | inl none_ ↦
+                            let e : v.in-Some-peek-4.field-0 ≡ parts.2 = cc only (mark, none_.1) in
+                            absurd (elim which [
+                              | inl q ↦ none_.2 (sym e ∙ q)
+                              | inr q ↦ none_.3 (sym e ∙ q)
+                            ])
+                        | inr some_ ↦ ap (λ y. length y) some_.1
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ kept,
+                     omega only (v.self-pos-is, v.advance-then-peek-eq45.ensures.step, one_byte))
+                | inr v ↦
+                    let unsigned : sg ≡ [] = elim marks [
+                        | inl none_ ↦ none_.0
+                        | inr some_ ↦
+                            absurd (elim v.not-in-Some-then-peek-eq69.branch [
+                              | inl y ↦ absurd (cc only (y.in-None-peek-4.is, known.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2))
+                              | inr y ↦
+                                  let e : y.in-Some-peek-4.field-0 ≡ some_.0 = cc only (y.in-Some-peek-4.is, known.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2) in
+                                  elim some_.3 [
+                                    | inl q ↦ y.if-peek-eq43.is (e ∙ q)
+                                    | inr q ↦ y.if-peek-eq45-else-peek-eq43.is (e ∙ q)
+                                  ]
+                            ])
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ same,
+                     omega only (v.self-pos-is, ap (λ y. length y) unsigned))
+              ] in
+    let same2 : known.borrow-digits-then-peek-eq69.new.bytes.now ≡ b =
+      ap (λ v. v.now) known.digits-then-peek-eq69.ensures.same ∙ sign.0 in
+    let counted : (u ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b u z) ≡ true) =
+      subst (λ x. (u ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x u z) ≡ true))
+        sign.0 (known.digits-then-peek-eq69.ensures.counted.0, known.digits-then-peek-eq69.ensures.counted.1,
+              known.digits-then-peek-eq69.ensures.counted.3) in
+    let at_u : drop u b ≡ digits ++ rest = laws.skipped b a u sg (digits ++ rest) at_a sign.1 in
+    let ends : z ≡ u + length digits =
+      laws.run_of twin.is_digit b u z digits rest counted.0 counted.1 counted.2
+        (λ c more e. known.digits-then-peek-eq69.ensures.stops c more (ap (drop z) sign.0 ∙ e)) at_u parts.6
+        (λ c more e. (laws.rest_head rest stops c more e).0) in
+    absurd (omega only (known.if-digits-eq0-then-peek-eq69.is, known.digits-then-peek-eq69.ensures.counted.2, ends))
+
+pub impl-Parser-a-number-returns-in-Err-clause-whole {𝓁} : impl-Parser-a-number-returns-in-Err-clause-whole-goal {𝓁}
+impl-Parser-a-number-returns-in-Err-clause-whole known =
+    λ w rest num fin stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let m = num.0 in
+    let whole = num.1 in
+    let frac = num.2 in
+    let expo = num.3 in
+    let there0 : drop p b ≡ m ++ (whole ++ (frac ++ (expo ++ rest))) =
+      there ∙ ap (λ t. t ++ rest) num.8 ∙ laws.joined4 m whole frac expo rest in
+    let r = known.after-match-peek.self-pos in
+    let minus = laws.minus_step b p m whole (frac ++ (expo ++ rest)) num.4 num.5 there0 in
+    let one : (known.after-match-peek.self-bytes.now ≡ b) × (r ≡ p + length m) =
+      elim known.after-match-peek.branch [
+        | inl w ↦
+            let same : w.borrow-advance.new.bytes.now ≡ b = ap (λ v. v.now) w.advance.ensures.same in
+            let found : get_elem? b p ≡ some 45 =
+              sym known.peek.ensures.exact ∙ w.in-Some.is ∙ ap some w.if-peek-eq45.is in
+            let shape : m ≡ 45 ∷ [] = minus.0 found in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance.ensures.step ∙ ap (λ t. p + length t) (sym shape))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b p ≡ some 45) = λ g.
+              elim w.not-in-Some.branch [
+                | inl v ↦ absurd (cc only (v.in-None.is, known.peek.ensures.exact, g))
+                | inr v ↦ v.if-peek-eq45.is (cc only (v.in-Some.is, known.peek.ensures.exact, g))
+              ] in
+            let shape : m ≡ [] = minus.1 none_ in
+            (ap (λ v. v.now) w.self-bytes-is,
+             w.self-pos-is ∙ omega only ∙ ap (λ t. p + length t) (sym shape))
+      ] in
+    let at_r : drop r b ≡ whole ++ (frac ++ (expo ++ rest)) =
+      laws.skipped b p r m (whole ++ (frac ++ (expo ++ rest))) there0 one.1 in
+    let head = laws.first_digit whole num.5 in
+    let at_head : drop r b ≡ head.0 ∷ (head.1 ++ (frac ++ (expo ++ rest))) =
+      at_r ∙ ap (λ t. t ++ (frac ++ (expo ++ rest))) head.2 in
+    let got_head : get_elem? b r ≡ some head.0 = laws.head_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+    let seen : known.peek-2.result ≡ Some head.0 =
+      known.peek-2.ensures.exact ∙ ap (λ v. get_elem? v r) one.0 ∙ got_head in
+    let s = known.after-match-peek-2.self-pos in
+    let two : (known.after-match-peek-2.self-bytes.now ≡ b) × (s ≡ r + length whole) =
+      elim known.after-match-peek-2.branch [
+        | inl w ↦
+            let same : w.borrow-advance-then-peek-eq48.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq48.ensures.same ∙ one.0 in
+            let zero_ : head.0 ≡ 48 = cc only (seen, known.in-Some-peek.is, w.if-peek-eq48.is) in
+            let shape : whole ≡ 48 ∷ [] = laws.zero_whole whole num.5 head.1 (head.2 ∙ ap (λ d. d ∷ head.1) zero_) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance-then-peek-eq48.ensures.step ∙ ap (λ t. r + length t) (sym shape))
+        | inr w ↦
+            let a = w.borrow-advance-then-peek-le57.new.pos in
+            let z = w.borrow-digits.new.pos in
+            let same : w.borrow-advance-then-peek-le57.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-le57.ensures.same ∙ one.0 in
+            let same2 : w.borrow-digits.new.bytes.now ≡ b = ap (λ v. v.now) w.digits.ensures.same ∙ same in
+            let which : known.in-Some-peek.field-0 ≡ head.0 = cc only (seen, known.in-Some-peek.is) in
+            let more = laws.longer_whole whole num.5 head.0 head.1 head.2
+                (λ e. omega only (e, which, w.if-peek-ge49.is)) in
+            let at_a : drop a b ≡ head.1 ++ (frac ++ (expo ++ rest)) =
+              ap (λ n. drop n b) w.advance-then-peek-le57.ensures.step ∙ ap (λ n. drop n b) (laws.add_one r)
+              ∙ laws.tail_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits.ensures.counted.0, w.digits.ensures.counted.1, w.digits.ensures.counted.3) in
+            let ends : z ≡ a + length head.1 =
+              laws.run_of twin.is_digit b a z head.1 (frac ++ (expo ++ rest)) counted.0 counted.1 counted.2
+                (λ c t e. w.digits.ensures.stops c t (ap (drop z) same ∙ e)) at_a more
+                (λ c t e. laws.frac_head frac expo rest num.6 num.7 stops c t e) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-le57.ensures.step, ap (λ t. length t) head.2))
+      ] in
+    let at_s : drop s b ≡ frac ++ (expo ++ rest) = laws.skipped b r s whole (frac ++ (expo ++ rest)) at_r two.1 in
+    let t = known.after-match-peek-3.self-pos in
+    let three : (known.after-match-peek-3.self-bytes.now ≡ b) × (t ≡ s + length frac) =
+      elim known.after-match-peek-3.branch [
+        | inl w ↦
+            let a = w.borrow-advance-then-peek-eq46.new.pos in
+            let z = w.borrow-digits-then-peek-eq46.new.pos in
+            let same : w.borrow-advance-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq46.ensures.same ∙ two.0 in
+            let same2 : w.borrow-digits-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.digits-then-peek-eq46.ensures.same ∙ same in
+            let found : get_elem? b s ≡ some 46 =
+              ap (λ v. get_elem? v s) (sym two.0) ∙ sym known.peek-3.ensures.exact ∙ w.in-Some-peek-2.is
+              ∙ ap some w.if-peek-eq46.is in
+            let parts = laws.dotted_parts b s frac expo rest num.6 num.7 stops at_s found in
+            let at_a : drop a b ≡ (parts.0 ∷ parts.1) ++ (expo ++ rest) =
+              ap (λ n. drop n b) w.advance-then-peek-eq46.ensures.step ∙ ap (λ n. drop n b) (laws.add_one s)
+              ∙ laws.tail_of b s 46 ((parts.0 ∷ parts.1) ++ (expo ++ rest))
+                  (at_s ∙ ap (λ t. t ++ (expo ++ rest)) parts.2) in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits-then-peek-eq46.ensures.counted.0, w.digits-then-peek-eq46.ensures.counted.1,
+                      w.digits-then-peek-eq46.ensures.counted.3) in
+            let ends : z ≡ a + length (parts.0 ∷ parts.1) =
+              laws.run_of twin.is_digit b a z (parts.0 ∷ parts.1) (expo ++ rest) counted.0 counted.1 counted.2
+                (λ c t e. w.digits-then-peek-eq46.ensures.stops c t (ap (drop z) same ∙ e)) at_a parts.3
+                (λ c t e. (laws.exp_head expo rest num.7 stops c t e).0) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-eq46.ensures.step, ap (λ u. length u) parts.2))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b s ≡ some 46) = λ g.
+              elim w.not-in-Some-2.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+                | inr v ↦ v.if-peek-eq46.is (cc only (v.in-Some-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+              ] in
+            let shape : frac ≡ [] = laws.no_dot b s frac (expo ++ rest) num.6 at_s none_ in
+            (ap (λ v. v.now) w.self-bytes-is ∙ two.0,
+             w.self-pos-is ∙ omega only ∙ ap (λ u. s + length u) (sym shape))
+      ] in
+    let at_t : drop t b ≡ expo ++ rest = laws.skipped b s t frac (expo ++ rest) at_s three.1 in
+    let q = known.after-match-peek-4.self-pos in
+    let four : (known.after-match-peek-4.self-bytes.now ≡ b) × (q ≡ t + length expo) =
+      elim known.after-match-peek-4.branch [
+        | inl w ↦
+            let a = w.borrow-advance-then-peek-eq69.new.pos in
+            let u = w.after-match-peek-then-peek-eq69.self-pos in
+            let z = w.borrow-digits-then-peek-eq69.new.pos in
+            let same : w.borrow-advance-then-peek-eq69.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq69.ensures.same ∙ three.0 in
+            let found : get_elem? b t ≡ some w.in-Some-peek-3.field-0 =
+              ap (λ v. get_elem? v t) (sym three.0) ∙ sym known.peek-4.ensures.exact ∙ w.in-Some-peek-3.is in
+            let letter : (w.in-Some-peek-3.field-0 ≡ 101) ⊎ (w.in-Some-peek-3.field-0 ≡ 69) =
+              elim w.after-if-peek-eq101.branch [
+                | inl v ↦ inl v.if-peek-eq101.is
+                | inr v ↦ inr v.if-peek-eq69.is
+              ] in
+            let parts = laws.raised_parts b t expo rest num.7 stops at_t w.in-Some-peek-3.field-0 found letter in
+            let sg = parts.1 in
+            let digits = parts.2 ∷ parts.3 in
+            let at_a : drop a b ≡ sg ++ (digits ++ rest) =
+              ap (λ n. drop n b) w.advance-then-peek-eq69.ensures.step ∙ ap (λ n. drop n b) (laws.add_one t)
+              ∙ laws.tail_of b t parts.0 (sg ++ (digits ++ rest))
+                  (at_t ∙ ap (λ y. y ++ rest) parts.4 ∙ ap (λ y. parts.0 ∷ y) (laws.assoc3 sg digits rest)) in
+            let marks = laws.sign_step b a sg parts.2 (parts.3 ++ rest) parts.5
+                (laws.both (twin.is_digit parts.2) (twin.every twin.is_digit parts.3) parts.6).0 at_a in
+            let sign : (w.after-match-peek-then-peek-eq69.self-bytes.now ≡ b) × (u ≡ a + length sg) =
+              elim w.after-match-peek-then-peek-eq69.branch [
+                | inl v ↦
+                    let kept : v.borrow-advance-then-peek-eq45.new.bytes.now ≡ b =
+                      ap (λ y. y.now) v.advance-then-peek-eq45.ensures.same ∙ same in
+                    let mark : get_elem? b a ≡ some v.in-Some-peek-4.field-0 =
+                      ap (λ y. get_elem? y a) (sym same) ∙ sym w.peek-then-peek-eq69.ensures.exact
+                      ∙ v.in-Some-peek-4.is in
+                    let which : (v.in-Some-peek-4.field-0 ≡ 43) ⊎ (v.in-Some-peek-4.field-0 ≡ 45) =
+                      elim v.after-if-peek-eq43.branch [
+                        | inl y ↦ inl y.if-peek-eq43.is
+                        | inr y ↦ inr y.if-peek-eq45-else-peek-eq43.is
+                      ] in
+                    let one_byte : length sg ≡ 1 = elim marks [
+                        | inl none_ ↦
+                            let e : v.in-Some-peek-4.field-0 ≡ parts.2 = cc only (mark, none_.1) in
+                            absurd (elim which [
+                              | inl q ↦ none_.2 (sym e ∙ q)
+                              | inr q ↦ none_.3 (sym e ∙ q)
+                            ])
+                        | inr some_ ↦ ap (λ y. length y) some_.1
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ kept,
+                     omega only (v.self-pos-is, v.advance-then-peek-eq45.ensures.step, one_byte))
+                | inr v ↦
+                    let unsigned : sg ≡ [] = elim marks [
+                        | inl none_ ↦ none_.0
+                        | inr some_ ↦
+                            absurd (elim v.not-in-Some-then-peek-eq69.branch [
+                              | inl y ↦ absurd (cc only (y.in-None-peek-4.is, w.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2))
+                              | inr y ↦
+                                  let e : y.in-Some-peek-4.field-0 ≡ some_.0 = cc only (y.in-Some-peek-4.is, w.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2) in
+                                  elim some_.3 [
+                                    | inl q ↦ y.if-peek-eq43.is (e ∙ q)
+                                    | inr q ↦ y.if-peek-eq45-else-peek-eq43.is (e ∙ q)
+                                  ]
+                            ])
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ same,
+                     omega only (v.self-pos-is, ap (λ y. length y) unsigned))
+              ] in
+            let same2 : w.borrow-digits-then-peek-eq69.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.digits-then-peek-eq69.ensures.same ∙ sign.0 in
+            let counted : (u ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b u z) ≡ true) =
+              subst (λ x. (u ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x u z) ≡ true))
+                sign.0 (w.digits-then-peek-eq69.ensures.counted.0, w.digits-then-peek-eq69.ensures.counted.1,
+                      w.digits-then-peek-eq69.ensures.counted.3) in
+            let at_u : drop u b ≡ digits ++ rest = laws.skipped b a u sg (digits ++ rest) at_a sign.1 in
+            let ends : z ≡ u + length digits =
+              laws.run_of twin.is_digit b u z digits rest counted.0 counted.1 counted.2
+                (λ c more e. w.digits-then-peek-eq69.ensures.stops c more (ap (drop z) sign.0 ∙ e)) at_u parts.6
+                (λ c more e. (laws.rest_head rest stops c more e).0) in
+            let total : length expo ≡ suc (length sg + length digits) =
+              ap (λ y. length y) parts.4 ∙ ap suc (laws.size2 sg digits) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             omega only (w.self-pos-is, ends, sign.1, w.advance-then-peek-eq69.ensures.step, total))
+        | inr w ↦
+            let no_small : ¬ (get_elem? b t ≡ some 101) = λ g.
+              elim w.not-in-Some-3.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+                | inr v ↦ v.if-peek-eq101.is (cc only (v.in-Some-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+              ] in
+            let no_big : ¬ (get_elem? b t ≡ some 69) = λ g.
+              elim w.not-in-Some-3.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+                | inr v ↦ v.if-peek-eq69.is (cc only (v.in-Some-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+              ] in
+            let shape : expo ≡ [] = laws.no_exp b t expo rest num.7 at_t no_small no_big in
+            (ap (λ v. v.now) w.self-bytes-is ∙ three.0,
+             omega only (w.self-pos-is, ap (λ y. length y) shape))
+      ] in
+    let total : length w ≡ length m + length whole + length frac + length expo =
+      ap (λ y. length y) num.8 ∙ laws.size4 m whole frac expo in
+    let ends_at : q ≡ p + length w = omega only (one.1, two.1, three.1, four.1, total) in
+    let part : specs_slice.Gets (specs_slice.IsRange known.after-match-peek-4.self-bytes.now p q) (λ s_. s_.now ≡ specs_slice.between known.after-match-peek-4.self-bytes.now p q) (some known.in-Some-get.field-0) =
+      subst (λ r2. specs_slice.Gets (specs_slice.IsRange known.after-match-peek-4.self-bytes.now p q) (λ s_. s_.now ≡ specs_slice.between known.after-match-peek-4.self-bytes.now p q) r2) known.in-Some-get.is known.get.ensures.value in
+    let spelled : known.in-Some-get.field-0.now ≡ w =
+      part.1 ∙ ap (λ x. twin.between x p q) four.0 ∙ laws.window b p q w rest there ends_at in
+    let plain : utf8.IsUtf8 known.in-Some-get.field-0.now =
+      subst (λ x. utf8.IsUtf8 x) (sym spelled)
+        (characters.utf8_of_ascii w (λ i c low found_. laws.is_ascii w (laws.ascii_number w num) i c low found_)) in
+    absurd (subst (λ r2. elim r2 [
+        | Ok text ↦ utf8.IsUtf8 known.in-Some-get.field-0.now × (text.now ≡ known.in-Some-get.field-0.now)
+        | Err _ ↦ ¬ (utf8.IsUtf8 known.in-Some-get.field-0.now)
+      ]) known.in-Err.is known.from_utf8.ensures.value plain)
+
+pub impl-Parser-a-number-returns-2-clause-whole {𝓁} : impl-Parser-a-number-returns-2-clause-whole-goal {𝓁}
+impl-Parser-a-number-returns-2-clause-whole known =
+    λ w rest num fin stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let m = num.0 in
+    let whole = num.1 in
+    let frac = num.2 in
+    let expo = num.3 in
+    let there0 : drop p b ≡ m ++ (whole ++ (frac ++ (expo ++ rest))) =
+      there ∙ ap (λ t. t ++ rest) num.8 ∙ laws.joined4 m whole frac expo rest in
+    let r = known.after-match-peek.self-pos in
+    let minus = laws.minus_step b p m whole (frac ++ (expo ++ rest)) num.4 num.5 there0 in
+    let one : (known.after-match-peek.self-bytes.now ≡ b) × (r ≡ p + length m) =
+      elim known.after-match-peek.branch [
+        | inl w ↦
+            let same : w.borrow-advance.new.bytes.now ≡ b = ap (λ v. v.now) w.advance.ensures.same in
+            let found : get_elem? b p ≡ some 45 =
+              sym known.peek.ensures.exact ∙ w.in-Some.is ∙ ap some w.if-peek-eq45.is in
+            let shape : m ≡ 45 ∷ [] = minus.0 found in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance.ensures.step ∙ ap (λ t. p + length t) (sym shape))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b p ≡ some 45) = λ g.
+              elim w.not-in-Some.branch [
+                | inl v ↦ absurd (cc only (v.in-None.is, known.peek.ensures.exact, g))
+                | inr v ↦ v.if-peek-eq45.is (cc only (v.in-Some.is, known.peek.ensures.exact, g))
+              ] in
+            let shape : m ≡ [] = minus.1 none_ in
+            (ap (λ v. v.now) w.self-bytes-is,
+             w.self-pos-is ∙ omega only ∙ ap (λ t. p + length t) (sym shape))
+      ] in
+    let at_r : drop r b ≡ whole ++ (frac ++ (expo ++ rest)) =
+      laws.skipped b p r m (whole ++ (frac ++ (expo ++ rest))) there0 one.1 in
+    let head = laws.first_digit whole num.5 in
+    let at_head : drop r b ≡ head.0 ∷ (head.1 ++ (frac ++ (expo ++ rest))) =
+      at_r ∙ ap (λ t. t ++ (frac ++ (expo ++ rest))) head.2 in
+    let got_head : get_elem? b r ≡ some head.0 = laws.head_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+    let seen : known.peek-2.result ≡ Some head.0 =
+      known.peek-2.ensures.exact ∙ ap (λ v. get_elem? v r) one.0 ∙ got_head in
+    let s = known.after-match-peek-2.self-pos in
+    let two : (known.after-match-peek-2.self-bytes.now ≡ b) × (s ≡ r + length whole) =
+      elim known.after-match-peek-2.branch [
+        | inl w ↦
+            let same : w.borrow-advance-then-peek-eq48.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq48.ensures.same ∙ one.0 in
+            let zero_ : head.0 ≡ 48 = cc only (seen, known.in-Some-peek.is, w.if-peek-eq48.is) in
+            let shape : whole ≡ 48 ∷ [] = laws.zero_whole whole num.5 head.1 (head.2 ∙ ap (λ d. d ∷ head.1) zero_) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same,
+             w.self-pos-is ∙ w.advance-then-peek-eq48.ensures.step ∙ ap (λ t. r + length t) (sym shape))
+        | inr w ↦
+            let a = w.borrow-advance-then-peek-le57.new.pos in
+            let z = w.borrow-digits.new.pos in
+            let same : w.borrow-advance-then-peek-le57.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-le57.ensures.same ∙ one.0 in
+            let same2 : w.borrow-digits.new.bytes.now ≡ b = ap (λ v. v.now) w.digits.ensures.same ∙ same in
+            let which : known.in-Some-peek.field-0 ≡ head.0 = cc only (seen, known.in-Some-peek.is) in
+            let more = laws.longer_whole whole num.5 head.0 head.1 head.2
+                (λ e. omega only (e, which, w.if-peek-ge49.is)) in
+            let at_a : drop a b ≡ head.1 ++ (frac ++ (expo ++ rest)) =
+              ap (λ n. drop n b) w.advance-then-peek-le57.ensures.step ∙ ap (λ n. drop n b) (laws.add_one r)
+              ∙ laws.tail_of b r head.0 (head.1 ++ (frac ++ (expo ++ rest))) at_head in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits.ensures.counted.0, w.digits.ensures.counted.1, w.digits.ensures.counted.3) in
+            let ends : z ≡ a + length head.1 =
+              laws.run_of twin.is_digit b a z head.1 (frac ++ (expo ++ rest)) counted.0 counted.1 counted.2
+                (λ c t e. w.digits.ensures.stops c t (ap (drop z) same ∙ e)) at_a more
+                (λ c t e. laws.frac_head frac expo rest num.6 num.7 stops c t e) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-le57.ensures.step, ap (λ t. length t) head.2))
+      ] in
+    let at_s : drop s b ≡ frac ++ (expo ++ rest) = laws.skipped b r s whole (frac ++ (expo ++ rest)) at_r two.1 in
+    let t = known.after-match-peek-3.self-pos in
+    let three : (known.after-match-peek-3.self-bytes.now ≡ b) × (t ≡ s + length frac) =
+      elim known.after-match-peek-3.branch [
+        | inl w ↦
+            let a = w.borrow-advance-then-peek-eq46.new.pos in
+            let z = w.borrow-digits-then-peek-eq46.new.pos in
+            let same : w.borrow-advance-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq46.ensures.same ∙ two.0 in
+            let same2 : w.borrow-digits-then-peek-eq46.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.digits-then-peek-eq46.ensures.same ∙ same in
+            let found : get_elem? b s ≡ some 46 =
+              ap (λ v. get_elem? v s) (sym two.0) ∙ sym known.peek-3.ensures.exact ∙ w.in-Some-peek-2.is
+              ∙ ap some w.if-peek-eq46.is in
+            let parts = laws.dotted_parts b s frac expo rest num.6 num.7 stops at_s found in
+            let at_a : drop a b ≡ (parts.0 ∷ parts.1) ++ (expo ++ rest) =
+              ap (λ n. drop n b) w.advance-then-peek-eq46.ensures.step ∙ ap (λ n. drop n b) (laws.add_one s)
+              ∙ laws.tail_of b s 46 ((parts.0 ∷ parts.1) ++ (expo ++ rest))
+                  (at_s ∙ ap (λ t. t ++ (expo ++ rest)) parts.2) in
+            let counted : (a ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b a z) ≡ true) =
+              subst (λ x. (a ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x a z) ≡ true))
+                same (w.digits-then-peek-eq46.ensures.counted.0, w.digits-then-peek-eq46.ensures.counted.1,
+                      w.digits-then-peek-eq46.ensures.counted.3) in
+            let ends : z ≡ a + length (parts.0 ∷ parts.1) =
+              laws.run_of twin.is_digit b a z (parts.0 ∷ parts.1) (expo ++ rest) counted.0 counted.1 counted.2
+                (λ c t e. w.digits-then-peek-eq46.ensures.stops c t (ap (drop z) same ∙ e)) at_a parts.3
+                (λ c t e. (laws.exp_head expo rest num.7 stops c t e).0) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             w.self-pos-is ∙ ends ∙ omega only (w.advance-then-peek-eq46.ensures.step, ap (λ u. length u) parts.2))
+        | inr w ↦
+            let none_ : ¬ (get_elem? b s ≡ some 46) = λ g.
+              elim w.not-in-Some-2.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+                | inr v ↦ v.if-peek-eq46.is (cc only (v.in-Some-peek-2.is, known.peek-3.ensures.exact, ap (λ y. get_elem? y s) two.0, g))
+              ] in
+            let shape : frac ≡ [] = laws.no_dot b s frac (expo ++ rest) num.6 at_s none_ in
+            (ap (λ v. v.now) w.self-bytes-is ∙ two.0,
+             w.self-pos-is ∙ omega only ∙ ap (λ u. s + length u) (sym shape))
+      ] in
+    let at_t : drop t b ≡ expo ++ rest = laws.skipped b s t frac (expo ++ rest) at_s three.1 in
+    let q = known.after-match-peek-4.self-pos in
+    let four : (known.after-match-peek-4.self-bytes.now ≡ b) × (q ≡ t + length expo) =
+      elim known.after-match-peek-4.branch [
+        | inl w ↦
+            let a = w.borrow-advance-then-peek-eq69.new.pos in
+            let u = w.after-match-peek-then-peek-eq69.self-pos in
+            let z = w.borrow-digits-then-peek-eq69.new.pos in
+            let same : w.borrow-advance-then-peek-eq69.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.advance-then-peek-eq69.ensures.same ∙ three.0 in
+            let found : get_elem? b t ≡ some w.in-Some-peek-3.field-0 =
+              ap (λ v. get_elem? v t) (sym three.0) ∙ sym known.peek-4.ensures.exact ∙ w.in-Some-peek-3.is in
+            let letter : (w.in-Some-peek-3.field-0 ≡ 101) ⊎ (w.in-Some-peek-3.field-0 ≡ 69) =
+              elim w.after-if-peek-eq101.branch [
+                | inl v ↦ inl v.if-peek-eq101.is
+                | inr v ↦ inr v.if-peek-eq69.is
+              ] in
+            let parts = laws.raised_parts b t expo rest num.7 stops at_t w.in-Some-peek-3.field-0 found letter in
+            let sg = parts.1 in
+            let digits = parts.2 ∷ parts.3 in
+            let at_a : drop a b ≡ sg ++ (digits ++ rest) =
+              ap (λ n. drop n b) w.advance-then-peek-eq69.ensures.step ∙ ap (λ n. drop n b) (laws.add_one t)
+              ∙ laws.tail_of b t parts.0 (sg ++ (digits ++ rest))
+                  (at_t ∙ ap (λ y. y ++ rest) parts.4 ∙ ap (λ y. parts.0 ∷ y) (laws.assoc3 sg digits rest)) in
+            let marks = laws.sign_step b a sg parts.2 (parts.3 ++ rest) parts.5
+                (laws.both (twin.is_digit parts.2) (twin.every twin.is_digit parts.3) parts.6).0 at_a in
+            let sign : (w.after-match-peek-then-peek-eq69.self-bytes.now ≡ b) × (u ≡ a + length sg) =
+              elim w.after-match-peek-then-peek-eq69.branch [
+                | inl v ↦
+                    let kept : v.borrow-advance-then-peek-eq45.new.bytes.now ≡ b =
+                      ap (λ y. y.now) v.advance-then-peek-eq45.ensures.same ∙ same in
+                    let mark : get_elem? b a ≡ some v.in-Some-peek-4.field-0 =
+                      ap (λ y. get_elem? y a) (sym same) ∙ sym w.peek-then-peek-eq69.ensures.exact
+                      ∙ v.in-Some-peek-4.is in
+                    let which : (v.in-Some-peek-4.field-0 ≡ 43) ⊎ (v.in-Some-peek-4.field-0 ≡ 45) =
+                      elim v.after-if-peek-eq43.branch [
+                        | inl y ↦ inl y.if-peek-eq43.is
+                        | inr y ↦ inr y.if-peek-eq45-else-peek-eq43.is
+                      ] in
+                    let one_byte : length sg ≡ 1 = elim marks [
+                        | inl none_ ↦
+                            let e : v.in-Some-peek-4.field-0 ≡ parts.2 = cc only (mark, none_.1) in
+                            absurd (elim which [
+                              | inl q ↦ none_.2 (sym e ∙ q)
+                              | inr q ↦ none_.3 (sym e ∙ q)
+                            ])
+                        | inr some_ ↦ ap (λ y. length y) some_.1
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ kept,
+                     omega only (v.self-pos-is, v.advance-then-peek-eq45.ensures.step, one_byte))
+                | inr v ↦
+                    let unsigned : sg ≡ [] = elim marks [
+                        | inl none_ ↦ none_.0
+                        | inr some_ ↦
+                            absurd (elim v.not-in-Some-then-peek-eq69.branch [
+                              | inl y ↦ absurd (cc only (y.in-None-peek-4.is, w.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2))
+                              | inr y ↦
+                                  let e : y.in-Some-peek-4.field-0 ≡ some_.0 = cc only (y.in-Some-peek-4.is, w.peek-then-peek-eq69.ensures.exact, ap (λ b2. get_elem? b2 a) same, some_.2) in
+                                  elim some_.3 [
+                                    | inl q ↦ y.if-peek-eq43.is (e ∙ q)
+                                    | inr q ↦ y.if-peek-eq45-else-peek-eq43.is (e ∙ q)
+                                  ]
+                            ])
+                      ] in
+                    (ap (λ y. y.now) v.self-bytes-is ∙ same,
+                     omega only (v.self-pos-is, ap (λ y. length y) unsigned))
+              ] in
+            let same2 : w.borrow-digits-then-peek-eq69.new.bytes.now ≡ b =
+              ap (λ v. v.now) w.digits-then-peek-eq69.ensures.same ∙ sign.0 in
+            let counted : (u ≤ z) × (z ≤ length b) × (twin.every twin.is_digit (twin.between b u z) ≡ true) =
+              subst (λ x. (u ≤ z) × (z ≤ length x) × (twin.every twin.is_digit (twin.between x u z) ≡ true))
+                sign.0 (w.digits-then-peek-eq69.ensures.counted.0, w.digits-then-peek-eq69.ensures.counted.1,
+                      w.digits-then-peek-eq69.ensures.counted.3) in
+            let at_u : drop u b ≡ digits ++ rest = laws.skipped b a u sg (digits ++ rest) at_a sign.1 in
+            let ends : z ≡ u + length digits =
+              laws.run_of twin.is_digit b u z digits rest counted.0 counted.1 counted.2
+                (λ c more e. w.digits-then-peek-eq69.ensures.stops c more (ap (drop z) sign.0 ∙ e)) at_u parts.6
+                (λ c more e. (laws.rest_head rest stops c more e).0) in
+            let total : length expo ≡ suc (length sg + length digits) =
+              ap (λ y. length y) parts.4 ∙ ap suc (laws.size2 sg digits) in
+            (ap (λ v. v.now) w.self-bytes-is ∙ same2,
+             omega only (w.self-pos-is, ends, sign.1, w.advance-then-peek-eq69.ensures.step, total))
+        | inr w ↦
+            let no_small : ¬ (get_elem? b t ≡ some 101) = λ g.
+              elim w.not-in-Some-3.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+                | inr v ↦ v.if-peek-eq101.is (cc only (v.in-Some-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+              ] in
+            let no_big : ¬ (get_elem? b t ≡ some 69) = λ g.
+              elim w.not-in-Some-3.branch [
+                | inl v ↦ absurd (cc only (v.in-None-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+                | inr v ↦ v.if-peek-eq69.is (cc only (v.in-Some-peek-3.is, known.peek-4.ensures.exact, ap (λ y. get_elem? y t) three.0, g))
+              ] in
+            let shape : expo ≡ [] = laws.no_exp b t expo rest num.7 at_t no_small no_big in
+            (ap (λ v. v.now) w.self-bytes-is ∙ three.0,
+             omega only (w.self-pos-is, ap (λ y. length y) shape))
+      ] in
+    let total : length w ≡ length m + length whole + length frac + length expo =
+      ap (λ y. length y) num.8 ∙ laws.size4 m whole frac expo in
+    let ends_at : q ≡ p + length w = omega only (one.1, two.1, three.1, four.1, total) in
+    let part : specs_slice.Gets (specs_slice.IsRange known.after-match-peek-4.self-bytes.now p q) (λ s_. s_.now ≡ specs_slice.between known.after-match-peek-4.self-bytes.now p q) (some known.in-Some-get.field-0) =
+      subst (λ r2. specs_slice.Gets (specs_slice.IsRange known.after-match-peek-4.self-bytes.now p q) (λ s_. s_.now ≡ specs_slice.between known.after-match-peek-4.self-bytes.now p q) r2) known.in-Some-get.is known.get.ensures.value in
+    let spelled : known.in-Some-get.field-0.now ≡ w =
+      part.1 ∙ ap (λ x. twin.between x p q) four.0 ∙ laws.window b p q w rest there ends_at in
+    let plain : utf8.IsUtf8 known.in-Some-get.field-0.now =
+      subst (λ x. utf8.IsUtf8 x) (sym spelled)
+        (characters.utf8_of_ascii w (λ i c low found_. laws.is_ascii w (laws.ascii_number w num) i c low found_)) in
+    let got : utf8.IsUtf8 known.in-Some-get.field-0.now × (known.in-Ok.field-0.now ≡ known.in-Some-get.field-0.now) =
+      subst (λ r2. elim r2 [
+          | Ok text ↦ utf8.IsUtf8 known.in-Some-get.field-0.now × (text.now ≡ known.in-Some-get.field-0.now)
+          | Err _ ↦ ¬ (utf8.IsUtf8 known.in-Some-get.field-0.now)
+        ]) known.in-Ok.is known.from_utf8.ensures.value in
+    let x = fin.0 in
+    let reads : float_of binary64 known.in-Ok.field-0.now ≡ some x =
+      ap (float_of binary64) (got.1 ∙ spelled) ∙ fin.1 in
+    let parsed = (known.parse.ensures.value x).1 reads in
+    elim known.after-match-parse.branch [
+      | inl v ↦
+          subst (λ r2. elim r2 [ Ok _ ↦ known.args.self.new.pos ≡ p + length w | Err _ ↦ ⊥ ]) (sym v.value-is)
+            (ap (λ y. y.pos) known.end-self ∙ ends_at)
+      | inr v ↦
+          absurd (elim v.not-in-Ok.branch [
+            | inl y ↦ absurd (cc only (y.in-Err-parse.is, parsed))
+            | inr y ↦
+                let same : y.in-Ok-parse.field-0 ≡ x = cc only (y.in-Ok-parse.is, parsed) in
+                let no : y.is_finite.result ≡ false = y.if-is_finite.is in
+                let yes_ : y.is_finite.result ≡ true = y.is_finite.ensures.value ∙ ap (λ f. plain_floats.is_finite f) same ∙ fin.2 in
+                absurd (cc only (no, yes_))
+          ])
+    ]
+
+pub impl-Parser-a-value-returns-in_err-literal-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-clause-whole-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-clause-whole known =
+    λ w rest acc stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let head = laws.accepted_head w acc in
+    let c = head.0 in
+    let at : drop p b ≡ c ∷ (head.1 ++ rest) = there ∙ ap (λ y. y ++ rest) head.2 in
+    let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
+    let which : known.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, known.in-Some.is) in
+    let spelt : w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [] = laws.head_n w c head.3 (sym which ∙ known.in_110.is) in
+    let done_ = known.literal.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+    absurd (cc only (done_.0, known.in_err-literal.is))
+
+pub impl-Parser-a-value-returns-in_err-literal-2-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-2-clause-whole known =
+    λ w rest acc stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let head = laws.accepted_head w acc in
+    let c = head.0 in
+    let at : drop p b ≡ c ∷ (head.1 ++ rest) = there ∙ ap (λ y. y ++ rest) head.2 in
+    let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
+    let which : known.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, known.in-Some.is) in
+    let spelt : w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [] = laws.head_t w c head.3 (sym which ∙ known.in_116.is) in
+    let done_ = known.literal-in_116.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+    absurd (cc only (done_.0, known.in_err-literal-2.is))
+
+pub impl-Parser-a-value-returns-in_err-literal-3-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-3-clause-whole known =
+    λ w rest acc stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let head = laws.accepted_head w acc in
+    let c = head.0 in
+    let at : drop p b ≡ c ∷ (head.1 ++ rest) = there ∙ ap (λ y. y ++ rest) head.2 in
+    let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
+    let which : known.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, known.in-Some.is) in
+    let spelt : w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [] = laws.head_f w c head.3 (sym which ∙ known.in_102.is) in
+    let done_ = known.literal-in_102.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+    absurd (cc only (done_.0, known.in_err-literal-3.is))
+
+pub impl-Parser-a-value-returns-in_err-s-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-s-clause-whole-goal {𝓁}
+impl-Parser-a-value-returns-in_err-s-clause-whole known =
+    λ w rest acc stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let head = laws.accepted_head w acc in
+    let c = head.0 in
+    let at : drop p b ≡ c ∷ (head.1 ++ rest) = there ∙ ap (λ y. y ++ rest) head.2 in
+    let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
+    absurd (laws.head_other w c head.3 (inl (cc only (seen, known.peek.ensures.exact, known.in-Some.is, known.in_34.is))))
+
+pub impl-Parser-a-value-returns-clause-whole {𝓁} : impl-Parser-a-value-returns-clause-whole-goal {𝓁}
+impl-Parser-a-value-returns-clause-whole known =
+    λ w rest acc stops there.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let head = laws.accepted_head w acc in
+    let c = head.0 in
+    let at : drop p b ≡ c ∷ (head.1 ++ rest) = there ∙ ap (λ y. y ++ rest) head.2 in
+    let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
+    elim known.after-match-peek.branch [
+      | inl v ↦
+            let which : v.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, v.in-Some.is) in
+            let spelt : w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [] = laws.head_n w c head.3 (sym which ∙ v.in_110.is) in
+            let done_ = v.literal.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+            subst (λ r2. elim r2 [ Ok _ ↦ known.args.self.new.pos ≡ p + length w | Err _ ↦ ⊥ ]) (sym v.value-is)
+              (done_.1 ∙ ap (λ y. p + length y) (sym spelt))
+      | inr r1 ↦ elim r1 [
+        | inl v ↦
+            let which : v.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, v.in-Some.is) in
+            let spelt : w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [] = laws.head_t w c head.3 (sym which ∙ v.in_116.is) in
+            let done_ = v.literal-in_116.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+            subst (λ r2. elim r2 [ Ok _ ↦ known.args.self.new.pos ≡ p + length w | Err _ ↦ ⊥ ]) (sym v.value-is)
+              (done_.1 ∙ ap (λ y. p + length y) (sym spelt))
+        | inr r2 ↦ elim r2 [
+          | inl v ↦
+            let which : v.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, v.in-Some.is) in
+            let spelt : w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [] = laws.head_f w c head.3 (sym which ∙ v.in_102.is) in
+            let done_ = v.literal-in_102.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
+            subst (λ r2. elim r2 [ Ok _ ↦ known.args.self.new.pos ≡ p + length w | Err _ ↦ ⊥ ]) (sym v.value-is)
+              (done_.1 ∙ ap (λ y. p + length y) (sym spelt))
+          | inr r3 ↦ elim r3 [
+            | inl v ↦
+                absurd (laws.head_other w c head.3 (inl (cc only (seen, known.peek.ensures.exact, v.in-Some.is, v.in_34.is))))
+            | inr r4 ↦ elim r4 [
+              | inl v ↦ absurd (laws.head_other w c head.3 (inr (inl (cc only (seen, known.peek.ensures.exact, v.in-Some.is, v.in_91.is)))))
+              | inr r5 ↦ elim r5 [
+                | inl v ↦ absurd (laws.head_other w c head.3 (inr (inr (cc only (seen, known.peek.ensures.exact, v.in-Some.is, v.in_123.is)))))
+                | inr r6 ↦ elim r6 [
+                  | inl v ↦
+                      let which : v.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, v.in-Some.is) in
+                      let kind : (c ≡ 45) ⊎ ((48 ≤ c) × (c ≤ 57)) = elim v.after-match-peek-in-Some.branch [
+                          | inl y ↦ inl (sym which ∙ y.if-peek-eq45.is)
+                          | inr y ↦ inr (omega only (which, y.if-peek-ge48.is), omega only (which, y.if-peek-le57.is))
+                        ] in
+                      let num = laws.head_number w c head.3 kind in
+                      let done_ = v.number.ensures.whole w rest num.0 num.1 stops there in
+                      subst (λ r2. elim r2 [ Ok _ ↦ known.args.self.new.pos ≡ p + length w | Err _ ↦ ⊥ ]) (sym v.value-is) done_
+                  | inr v ↦
+                      absurd (elim v.match-peek.branch [
+                        | inl m ↦
+                            let which : m.in-Some.field-0 ≡ c = cc only (seen, known.peek.ensures.exact, m.in-Some.is) in
+                            elim head.3 [
+                              | inl n ↦ m.in_default.is.0 (which ∙ n.0)
+                              | inr more ↦ elim more [
+                                  | inl t ↦ m.in_default.is.1.0 (which ∙ t.0)
+                                  | inr rest_ ↦ elim rest_ [
+                                      | inl f ↦ m.in_default.is.1.1.0 (which ∙ f.0)
+                                      | inr num ↦ elim num.2 [
+                                          | inl minus_ ↦ elim m.not-in-Some-in-Some.branch [
+                                              | inl y ↦ cc only (y.in-None.is, known.peek.ensures.exact, seen)
+                                              | inr y ↦ y.if-peek-eq45.is (which ∙ minus_)
+                                            ]
+                                          | inr d ↦ elim m.not-in-Some.branch [
+                                              | inl y ↦ cc only (y.in-None-peek.is, known.peek.ensures.exact, seen)
+                                              | inr y ↦ elim y [
+                                                  | inl z ↦ omega only (z.if-peek-ge48.is, d.0, which, seen)
+                                                  | inr z ↦ omega only (z.if-peek-le57.is, d.1, which)
+                                                ]
+                                            ]
+                                        ]
+                                    ]
+                                ]
+                            ]
+                        | inr m ↦ cc only (m.in-None-peek-2.is, known.peek.ensures.exact, seen)
+                      ])
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+    ]
+
+pub parse-returns-in_err-v-clause-complete {𝓁} : parse-returns-in_err-v-clause-complete-goal {𝓁}
+parse-returns-in_err-v-clause-complete known =
+    λ padded.
+    let lead = padded.0 in
+    let inner = padded.1 in
+    let trail = padded.2 in
+    let b = known.as_bytes.result.now in
+    let k = known.borrow-skip_ws.new.pos in
+    let spelt : b ≡ lead ++ (inner ++ trail) =
+      known.as_bytes.ensures.same ∙ padded.6 ∙ laws.assoc3 lead inner trail in
+    let head = laws.accepted_head inner padded.4 in
+    let solid = laws.head_solid inner head.0 head.3 in
+    let kept : known.borrow-skip_ws.new.bytes.now ≡ b = ap (λ y. y.now) known.skip_ws.ensures.same in
+    let at0 : drop 0 b ≡ lead ++ (inner ++ trail) = spelt in
+    let first : k ≡ 0 + length lead =
+      laws.run_of twin.is_space b 0 k lead (inner ++ trail) known.skip_ws.ensures.spaces.0
+        known.skip_ws.ensures.spaces.1 known.skip_ws.ensures.spaces.2 known.skip_ws.ensures.stops at0 padded.3
+        (λ c t e.
+          let same : head.0 ≡ c = cc only (e, head.2) in
+          subst (λ d. twin.is_space d ≡ false) same solid) in
+    let at_k : drop k b ≡ inner ++ trail = laws.skipped b 0 k lead (inner ++ trail) at0 first in
+    let whole = known.value-v.ensures.whole inner trail padded.4 (laws.space_stops trail padded.5)
+        (ap (drop k) kept ∙ at_k) in
+    subst (λ r2. elim r2 [ Ok _ ↦ known.borrow-value.new.pos ≡ k + length inner | Err _ ↦ ⊥ ]) known.in_err-v.is whole
+
+pub parse-returns-then-pos-len-clause-complete {𝓁} : parse-returns-then-pos-len-clause-complete-goal {𝓁}
+parse-returns-then-pos-len-clause-complete known =
+    λ padded.
+    let lead = padded.0 in
+    let inner = padded.1 in
+    let trail = padded.2 in
+    let b = known.as_bytes.result.now in
+    let k = known.borrow-skip_ws.new.pos in
+    let spelt : b ≡ lead ++ (inner ++ trail) =
+      known.as_bytes.ensures.same ∙ padded.6 ∙ laws.assoc3 lead inner trail in
+    let head = laws.accepted_head inner padded.4 in
+    let solid = laws.head_solid inner head.0 head.3 in
+    let kept : known.borrow-skip_ws.new.bytes.now ≡ b = ap (λ y. y.now) known.skip_ws.ensures.same in
+    let at0 : drop 0 b ≡ lead ++ (inner ++ trail) = spelt in
+    let first : k ≡ 0 + length lead =
+      laws.run_of twin.is_space b 0 k lead (inner ++ trail) known.skip_ws.ensures.spaces.0
+        known.skip_ws.ensures.spaces.1 known.skip_ws.ensures.spaces.2 known.skip_ws.ensures.stops at0 padded.3
+        (λ c t e.
+          let same : head.0 ≡ c = cc only (e, head.2) in
+          subst (λ d. twin.is_space d ≡ false) same solid) in
+    let at_k : drop k b ≡ inner ++ trail = laws.skipped b 0 k lead (inner ++ trail) at0 first in
+    let whole = known.value-v.ensures.whole inner trail padded.4 (laws.space_stops trail padded.5)
+        (ap (drop k) kept ∙ at_k) in
+    let m = known.borrow-value.new.pos in
+    let n = known.borrow-skip_ws-2.new.pos in
+    let after : m ≡ k + length inner =
+      subst (λ r2. elim r2 [ Ok _ ↦ m ≡ k + length inner | Err _ ↦ ⊥ ]) known.in_ok-v.is whole in
+    let kept2 : known.borrow-value.new.bytes.now ≡ b = ap (λ y. y.now) known.value-v.ensures.same ∙ kept in
+    let kept3 : known.borrow-skip_ws-2.new.bytes.now ≡ b = ap (λ y. y.now) known.skip_ws-2.ensures.same ∙ kept2 in
+    let at_m : drop m b ≡ trail ++ [] =
+      laws.skipped b k m inner (trail ++ []) (at_k ∙ ap (λ y. inner ++ y) (sym (laws.nil_right trail))) after in
+    let counted : (m ≤ n) × (n ≤ length b) × (twin.every twin.is_space (twin.between b m n) ≡ true) =
+      subst (λ x. (m ≤ n) × (n ≤ length x) × (twin.every twin.is_space (twin.between x m n) ≡ true))
+        kept2 (known.skip_ws-2.ensures.spaces.0, known.skip_ws-2.ensures.spaces.1, known.skip_ws-2.ensures.spaces.2) in
+    let ends : n ≡ m + length trail =
+      laws.run_of twin.is_space b m n trail [] counted.0 counted.1 counted.2
+        (λ c t e. known.skip_ws-2.ensures.stops c t (ap (drop n) kept2 ∙ e)) at_m padded.5
+        (λ c t e. absurd (cc only (e))) in
+    let total : length b ≡ length lead + (length inner + length trail) =
+      ap (λ y. length y) spelt ∙ laws.size2 lead (inner ++ trail) ∙ ap (λ z. length lead + z) (laws.size2 inner trail) in
+    let size : known.len.result ≡ length b = known.len.ensures.value ∙ ap (λ y. length y) kept3 in
+    let lost : ⊥ = omega only (first, after, ends, total, size, known.if-pos-len.is) in
+    absurd lost
