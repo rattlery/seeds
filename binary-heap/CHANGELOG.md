@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function but `left_child` returns and never panics, for every input its contract allows, unless memory or stack runs out, given an item `cmp` that does the same.
+- Proves that `push` adds exactly one item, that `pop` takes out exactly the one it returns, and that `into_sorted_vec` returns every item once.
+- The README shows the full package name, `github.com/rattlery/binary-heap`.
+
 ## 0.1.2
 
 - Adds topic keywords.

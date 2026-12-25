@@ -1,0 +1,996 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+use Rattle.glob.specs.Glob as twin
+from Rattle.glob.specs.Glob use Items, Token, accepts, contains, differs, items, next_token, one, parsed, tokens, verdict
+from Rattle.glob.crate.proofs.Scan use Segment, carried, items_of, seen
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.Bool use eqb, leb
+from native.List use drop, length
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use inl, inr, ◌⊎◌
+from std.Bool use not
+from std.Bool use beq
+from native.List use get_elem?
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub or-absorb : (a b : Bool) → (b ≡ true → a ≡ true) → (a || b) ≡ a
+or-absorb true b over = refl
+or-absorb false true over = sym (over refl)
+or-absorb false false over = refl
+
+pub or-idem : (a : Bool) → a ≡ (a || a)
+or-idem true = refl
+or-idem false = refl
+
+or-assoc : (a b c : Bool) → (a || (b || c)) ≡ ((a || b) || c)
+or-assoc true b c = refl
+or-assoc false b c = refl
+
+abbrev pub Tail : List ℕ → List ℕ → Type 0
+Tail rest l = (k : ℕ) × ((rest ≡ drop k l) × (k ≤ length l))
+
+drop-nothing : (k : ℕ) → drop {A = ℕ} k [] ≡ []
+drop-nothing zero = refl
+drop-nothing (suc k) = refl
+
+pub drop-drop : (a b : ℕ) (l : List ℕ) → drop a (drop b l) ≡ drop (a + b) l
+drop-drop a zero l =
+    let same : a ≡ a + 0 = omega in
+    ap (λ n. drop n l) same
+drop-drop a (suc b) [] = ap (drop a) refl ∙ drop-nothing a ∙ sym (drop-nothing (a + suc b))
+drop-drop a (suc b) (x ∷ l) =
+    let step : suc (a + b) ≡ a + suc b = omega in
+    drop-drop a b l ∙ ap (λ n. drop n (x ∷ l)) step
+
+pub drop-swap : (a b : ℕ) (l : List ℕ) → drop a (drop b l) ≡ drop b (drop a l)
+drop-swap a b l =
+    let turned : a + b ≡ b + a = omega in
+    drop-drop a b l ∙ ap (λ n. drop n l) turned ∙ sym (drop-drop b a l)
+
+pub drop-length : (k : ℕ) (l : List ℕ) → k ≤ length l → length (drop k l) + k ≡ length l
+drop-length zero l inside = omega
+drop-length (suc k) [] inside = absurd omega
+drop-length (suc k) (x ∷ l) inside =
+    omega only (drop-length k l (omega only inside))
+
+tail-shorter : (rest l : List ℕ) → Tail rest l → length rest ≤ length l
+tail-shorter rest l (k, (is, inside)) =
+    omega only (drop-length k l inside, ap length is)
+
+tail-same : (l : List ℕ) → Tail l l
+tail-same l = (0, (refl, omega))
+
+tail-cons : (x : ℕ) (rest l : List ℕ) → Tail rest l → Tail rest (x ∷ l)
+tail-cons x rest l (k, (is, inside)) = (suc k, (is, omega only inside))
+
+tail-drop : (j : ℕ) (rest l : List ℕ) → Tail rest (drop j l) → Tail rest l
+tail-drop zero rest l tail = tail
+tail-drop (suc j) rest [] tail = tail
+tail-drop (suc j) rest (x ∷ l) tail = tail-cons x rest l (tail-drop j rest l tail)
+
+escaped-tail : (x : ℕ) (r : List ℕ) → Tail (twin.escaped x r).1 r
+escaped-tail x [] = tail-same []
+escaped-tail x (y ∷ rest) = pick (eqb x 92)
+  where
+    pick : (b : Bool) → Tail (cond {A = ℕ × List ℕ} b (y, rest) (x, y ∷ rest)).1 (y ∷ rest)
+    pick true = tail-cons y rest rest (tail-same rest)
+    pick false = tail-same (y ∷ rest)
+
+items-fuel : (f g : ℕ) (first : Bool) (l : List ℕ) → length l ≤ f → length l ≤ g
+    → items f first l ≡ items g first l
+items-fuel zero zero first l a b = refl
+items-fuel zero (suc g) first [] a b = refl
+items-fuel zero (suc g) first (x ∷ r) a b = absurd omega
+items-fuel (suc f) zero first [] a b = refl
+items-fuel (suc f) zero first (x ∷ r) a b = absurd omega
+items-fuel (suc f) (suc g) first [] a b = refl
+items-fuel (suc f) (suc g) first (x ∷ r) a b =
+    let shorter = tail-shorter (twin.escaped x r).1 r (escaped-tail x r) in
+    let after = tail-shorter (drop 2 (twin.escaped x r).1) (twin.escaped x r).1
+          (tail-drop 2 (drop 2 (twin.escaped x r).1) (twin.escaped x r).1
+            (tail-same (drop 2 (twin.escaped x r).1))) in
+    let far = items-fuel f g false (drop 2 (twin.escaped x r).1)
+          (omega only (a, shorter, after)) (omega only (b, shorter, after)) in
+    let near = items-fuel f g false (twin.escaped x r).1
+          (omega only (a, shorter)) (omega only (b, shorter)) in
+    λ k. cond (eqb x 93 && cond first false true)
+      (some ([], r))
+      (cond (twin.is_range (twin.escaped x r).1)
+        (twin.add ((twin.escaped x r).0, twin.second (twin.escaped x r).1) (far k))
+        (twin.add ((twin.escaped x r).0, (twin.escaped x r).0) (near k)))
+
+pub items-step : (first : Bool) (x : ℕ) (r : List ℕ)
+    → items_of first (x ∷ r)
+      ≡ cond (eqb x 93 && cond first false true)
+          (some ([], r))
+          (cond (twin.is_range (twin.escaped x r).1)
+            (twin.add ((twin.escaped x r).0, twin.second (twin.escaped x r).1)
+              (items_of false (drop 2 (twin.escaped x r).1)))
+            (twin.add ((twin.escaped x r).0, (twin.escaped x r).0)
+              (items_of false (twin.escaped x r).1)))
+items-step first x r =
+    let shorter = tail-shorter (twin.escaped x r).1 r (escaped-tail x r) in
+    let after = tail-shorter (drop 2 (twin.escaped x r).1) (twin.escaped x r).1
+          (tail-drop 2 (drop 2 (twin.escaped x r).1) (twin.escaped x r).1
+            (tail-same (drop 2 (twin.escaped x r).1))) in
+    let far = items-fuel (length r) (length (drop 2 (twin.escaped x r).1)) false
+          (drop 2 (twin.escaped x r).1) (omega only (shorter, after)) (omega) in
+    let near = items-fuel (length r) (length (twin.escaped x r).1) false
+          (twin.escaped x r).1 shorter (omega) in
+    λ k. cond (eqb x 93 && cond first false true)
+      (some ([], r))
+      (cond (twin.is_range (twin.escaped x r).1)
+        (twin.add ((twin.escaped x r).0, twin.second (twin.escaped x r).1) (far k))
+        (twin.add ((twin.escaped x r).0, (twin.escaped x r).0) (near k)))
+
+add-inside : (range : ℕ × ℕ) (z : Items) (found : List (ℕ × ℕ) × List ℕ)
+    → twin.add range z ≡ some found
+    → (inner : List (ℕ × ℕ) × List ℕ) × ((z ≡ some inner) × (inner.1 ≡ found.1))
+add-inside range none found is = absurd (cc only is)
+add-inside range (some inner) found is = (inner, (refl, grind only is))
+
+items-tail : (f : ℕ) (first : Bool) (l : List ℕ) (found : List (ℕ × ℕ) × List ℕ)
+    → items f first l ≡ some found → Tail found.1 l
+items-tail zero first l found is = absurd (cc only is)
+items-tail (suc f) first [] found is = absurd (cc only is)
+items-tail (suc f) first (x ∷ r) found is =
+    pick (eqb x 93 && cond first false true) (twin.is_range (twin.escaped x r).1) is
+      (items-tail f false (drop 2 (twin.escaped x r).1))
+      (items-tail f false (twin.escaped x r).1)
+  where
+    deeper : (rest : List ℕ) → Tail rest (twin.escaped x r).1 → Tail rest (x ∷ r)
+    deeper rest tail = tail-cons x rest r (go (escaped-tail x r))
+      where
+        go : Tail (twin.escaped x r).1 r → Tail rest r
+        go (k, (same-rest, inside)) =
+            tail-drop k rest r (subst (λ s. Tail rest s) same-rest tail)
+
+    pick : (ends ranged : Bool)
+        → cond ends (some ([], r))
+            (cond ranged
+              (twin.add ((twin.escaped x r).0, twin.second (twin.escaped x r).1)
+                (items f false (drop 2 (twin.escaped x r).1)))
+              (twin.add ((twin.escaped x r).0, (twin.escaped x r).0)
+                (items f false (twin.escaped x r).1)))
+          ≡ some found
+        → ((inner : List (ℕ × ℕ) × List ℕ)
+            → items f false (drop 2 (twin.escaped x r).1) ≡ some inner
+            → Tail inner.1 (drop 2 (twin.escaped x r).1))
+        → ((inner : List (ℕ × ℕ) × List ℕ)
+            → items f false (twin.escaped x r).1 ≡ some inner
+            → Tail inner.1 (twin.escaped x r).1)
+        → Tail found.1 (x ∷ r)
+    pick true ranged equal far near =
+        let rest : found.1 ≡ r = grind only equal in
+        (1, (rest, omega))
+    pick false true equal far near =
+        let inside = add-inside _ _ found equal in
+        let tail = tail-drop 2 inside.0.1 (twin.escaped x r).1 (far inside.0 inside.1.0) in
+        deeper found.1 (subst (λ s. Tail s (twin.escaped x r).1) inside.1.1 tail)
+    pick false false equal far near =
+        let inside = add-inside _ _ found equal in
+        deeper found.1 (subst (λ s. Tail s (twin.escaped x r).1) inside.1.1 (near inside.0 inside.1.0))
+
+body-tail : (r : List ℕ) → Tail (twin.body r) r
+body-tail [] = tail-same []
+body-tail (x ∷ r) = pick (twin.negation x)
+  where
+    pick : (b : Bool) → Tail (cond b r (x ∷ r)) (x ∷ r)
+    pick true = tail-cons x r r (tail-same r)
+    pick false = tail-same (x ∷ r)
+
+in-body : (rest r : List ℕ) → Tail rest (twin.body r) → Tail rest r
+in-body rest r tail = go (body-tail r)
+  where
+    go : Tail (twin.body r) r → Tail rest r
+    go (k, (is, inside)) = tail-drop k rest r (subst (λ s. Tail rest s) is tail)
+
+literal-tail : (x : ℕ) (r : List ℕ) → Tail (twin.literal x r).1 r
+literal-tail x [] = tail-same []
+literal-tail x (y ∷ rest) = pick (eqb x 92)
+  where
+    pick : (b : Bool) → Tail (cond {A = Token × List ℕ} b (twin.lit y, rest) (twin.lit x, y ∷ rest)).1 (y ∷ rest)
+    pick true = tail-cons y rest rest (tail-same rest)
+    pick false = tail-same (y ∷ rest)
+
+opened-tail : (r : List ℕ) (z : Items) → ((found : List (ℕ × ℕ) × List ℕ) → z ≡ some found → Tail found.1 r)
+    → Tail (twin.opened r (twin.with_sign (twin.negated r) z)).1 r
+opened-tail r none inside = tail-same r
+opened-tail r (some found) inside = inside found refl
+
+next-tail : (x : ℕ) (r : List ℕ) → Tail (next_token x r).1 r
+next-tail x r = pick (eqb x 42) (eqb x 63) (eqb x 91)
+  where
+    classed : Tail (twin.opened r (twin.class_of r)).1 r
+    classed = opened-tail r (items (length (twin.body r)) true (twin.body r))
+        (λ found is. in-body found.1 r (items-tail (length (twin.body r)) true (twin.body r) found is))
+
+    pick : (a b c : Bool)
+        → Tail (cond a (twin.star, r)
+            (cond b (twin.any, r)
+              (cond c (twin.opened r (twin.class_of r)) (twin.literal x r)))).1 r
+    pick true b c = tail-same r
+    pick false true c = tail-same r
+    pick false false true = classed
+    pick false false false = literal-tail x r
+
+tokens-fuel : (f g : ℕ) (l : List ℕ) → length l ≤ f → length l ≤ g → tokens f l ≡ tokens g l
+tokens-fuel zero zero l a b = refl
+tokens-fuel zero (suc g) [] a b = refl
+tokens-fuel zero (suc g) (x ∷ r) a b = absurd omega
+tokens-fuel (suc f) zero [] a b = refl
+tokens-fuel (suc f) zero (x ∷ r) a b = absurd omega
+tokens-fuel (suc f) (suc g) [] a b = refl
+tokens-fuel (suc f) (suc g) (x ∷ r) a b =
+    let shorter = tail-shorter (next_token x r).1 r (next-tail x r) in
+    let rest = tokens-fuel f g (next_token x r).1
+          (omega only (a, shorter)) (omega only (b, shorter)) in
+    λ k. (next_token x r).0 ∷ rest k
+
+parsed-step : (x : ℕ) (r : List ℕ) → parsed (x ∷ r) ≡ (next_token x r).0 ∷ parsed (next_token x r).1
+parsed-step x r =
+    let shorter = tail-shorter (next_token x r).1 r (next-tail x r) in
+    let rest = tokens-fuel (length r) (length (next_token x r).1) (next_token x r).1 shorter (omega) in
+    λ k. (next_token x r).0 ∷ rest k
+
+pub eqb-yes : (x y : ℕ) → x ≡ y → eqb x y ≡ true
+eqb-yes x y is = grind
+
+pub eqb-no : (x y : ℕ) → ¬ (x ≡ y) → eqb x y ≡ false
+eqb-no x y is = grind
+
+eqb-flip : (x y : ℕ) → eqb x y ≡ eqb y x
+eqb-flip x y = grind
+
+pub head-at : (p : List ℕ) (i x : ℕ) → get_elem? p i ≡ some x → drop i p ≡ x ∷ drop (i + 1) p
+head-at p i x found = drop_next p i found
+
+pub read-at : (p : List ℕ) (i x : ℕ) → get_elem? p i ≡ some x
+    → parsed (drop i p) ≡ (next_token x (drop (i + 1) p)).0 ∷ parsed (next_token x (drop (i + 1) p)).1
+read-at p i x found = ap parsed (head-at p i x found) ∙ parsed-step x (drop (i + 1) p)
+
+abbrev pub Step : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Step p i c matched adv =
+    (tk : Token)
+    × ((parsed (drop i p) ≡ tk ∷ parsed (drop (i + adv) p))
+      × ((twin.is_star tk ≡ false) × ((one tk c ≡ matched) × (i + adv ≤ length p))))
+
+step-from : (p : List ℕ) (i x c adv : ℕ) (matched : Bool) (tk : Token) (rest : List ℕ)
+    → get_elem? p i ≡ some x
+    → next_token x (drop (i + 1) p) ≡ (tk, rest)
+    → rest ≡ drop (i + adv) p
+    → twin.is_star tk ≡ false
+    → one tk c ≡ matched
+    → i + adv ≤ length p
+    → Step p i c matched adv
+step-from p i x c adv matched tk rest found next where-rest plain hit inside =
+    (tk,
+      (read-at p i x found
+        ∙ (λ k. (next k).0 ∷ parsed (next k).1)
+        ∙ (λ k. tk ∷ parsed (where-rest k)),
+      (plain, (hit, inside))))
+
+inside-of : (p : List ℕ) (i x : ℕ) → get_elem? p i ≡ some x → i + 1 ≤ length p
+inside-of [] i x found = absurd (cc only found)
+inside-of (first ∷ p) zero x found = omega
+inside-of (first ∷ p) (suc i) x found = omega only (inside-of p i x found)
+
+pub step-any : (p : List ℕ) (i c adv : ℕ) (matched : Bool)
+    → get_elem? p i ≡ some 63 → matched ≡ true → adv ≡ 1 → Step p i c matched adv
+step-any p i c adv matched found hit one-wide =
+    step-from p i 63 c adv matched twin.any (drop (i + 1) p) found refl
+      (ap (λ n. drop (i + n) p) (sym one-wide)) refl (sym hit)
+      (omega only (inside-of p i 63 found, one-wide))
+
+pub step-plain : (p : List ℕ) (i x c adv : ℕ) (matched : Bool)
+    → get_elem? p i ≡ some x → ¬ (x ≡ 42) → ¬ (x ≡ 63) → ¬ (x ≡ 91)
+    → (¬ (x ≡ 92) ⊎ (length p ≤ i + 1))
+    → matched ≡ eqb x c → adv ≡ 1 → Step p i c matched adv
+step-plain p i x c adv matched found a b d escape hit one-wide =
+    let next : next_token x (drop (i + 1) p) ≡ (twin.lit x, drop (i + 1) p) =
+      (λ k. cond (eqb-no x 42 a k) (twin.star, drop (i + 1) p)
+          (cond (eqb-no x 63 b k) (twin.any, drop (i + 1) p)
+            (cond (eqb-no x 91 d k)
+              (twin.opened (drop (i + 1) p) (twin.class_of (drop (i + 1) p)))
+              (twin.literal x (drop (i + 1) p)))))
+      ∙ lone escape in
+    step-from p i x c adv matched (twin.lit x) (drop (i + 1) p) found next
+      (ap (λ n. drop (i + n) p) (sym one-wide)) refl (sym hit)
+      (omega only (inside-of p i x found, one-wide))
+  where
+    plain : (l : List ℕ) → ¬ (x ≡ 92) → twin.literal x l ≡ (twin.lit x, l)
+    plain [] differs-92 = refl
+    plain (y ∷ rest) differs-92 =
+        λ k. cond (eqb-no x 92 differs-92 k) (twin.lit y, rest) (twin.lit x, y ∷ rest)
+
+    empty : (l : List ℕ) → length l ≡ 0 → twin.literal x l ≡ (twin.lit x, l)
+    empty [] is = refl
+    empty (y ∷ rest) is = absurd omega
+
+    lone : (¬ (x ≡ 92) ⊎ (length p ≤ i + 1))
+        → twin.literal x (drop (i + 1) p) ≡ (twin.lit x, drop (i + 1) p)
+    lone (inl other) = plain (drop (i + 1) p) other
+    lone (inr last) =
+        empty (drop (i + 1) p)
+          (omega only (drop-length (i + 1) p (inside-of p i x found), last))
+
+pub step-escape : (p : List ℕ) (i y c adv : ℕ) (matched : Bool)
+    → get_elem? p i ≡ some 92 → get_elem? p (i + 1) ≡ some y
+    → matched ≡ eqb y c → adv ≡ 2 → Step p i c matched adv
+step-escape p i y c adv matched found second-found hit two-wide =
+    let next : next_token 92 (drop (i + 1) p) ≡ (twin.lit y, drop (i + 1 + 1) p) =
+      ap (next_token 92) (head-at p (i + 1) y second-found) in
+    let far : i + 1 + 1 ≡ i + adv = omega only two-wide in
+    step-from p i 92 c adv matched (twin.lit y) (drop (i + 1 + 1) p) found next
+      (ap (λ n. drop n p) far) refl (sym hit)
+      (omega only (inside-of p (i + 1) y second-found, two-wide))
+
+verdict-some : (sign : Bool) (c total : ℕ) (z : Items) (m : Bool) (n : ℕ)
+    → verdict sign c total z ≡ some (m, n)
+    → (found : List (ℕ × ℕ) × List ℕ)
+      × ((z ≡ some found) × ((m ≡ differs (contains c found.0) sign) × (n ≡ total - length found.1)))
+verdict-some sign c total none m n is = absurd (cc only is)
+verdict-some sign c total (some found) m n is = (found, (refl, (grind only is, grind only is)))
+
+verdict-none : (sign : Bool) (c total : ℕ) (z : Items) → verdict sign c total z ≡ none → z ≡ none
+verdict-none sign c total none is = refl
+verdict-none sign c total (some found) is = absurd (cc only is)
+
+pub step-class : (p : List ℕ) (i c adv n : ℕ) (matched m : Bool)
+    → get_elem? p i ≡ some 91
+    → twin.class_at p i c ≡ some (m, n)
+    → matched ≡ m → adv ≡ n - i → i ≤ n
+    → Step p i c matched adv
+step-class p i c adv n matched m found class-is hit wide after =
+    let r = drop (i + 1) p in
+    let inner = verdict-some (twin.negated r) c (length p)
+          (items (length (twin.body r)) true (twin.body r)) m n class-is in
+    let f = inner.0 in
+    let tail = in-body f.1 r (items-tail (length (twin.body r)) true (twin.body r) f inner.1.0) in
+    let next : next_token 91 r ≡ (twin.class (twin.negated r) f.0, f.1) =
+      ap (λ z. twin.opened r (twin.with_sign (twin.negated r) z)) inner.1.0 in
+    finish r f tail next inner.1.1.0 inner.1.1.1 refl
+  where
+    finish : (r : List ℕ) (f : List (ℕ × ℕ) × List ℕ) → Tail f.1 r
+        → next_token 91 r ≡ (twin.class (twin.negated r) f.0, f.1)
+        → m ≡ differs (contains c f.0) (twin.negated r)
+        → n ≡ length p - length f.1
+        → r ≡ drop (i + 1) p
+        → Step p i c matched adv
+    finish r f (k, (rest-is, inside)) next m-is n-is r-is =
+        let long = drop-length (i + 1) p (inside-of p i 91 found) in
+        let r-long : length r + (i + 1) ≡ length p = ap (λ l. length l + (i + 1)) r-is ∙ long in
+        let f-long : length f.1 + k ≡ length r = ap (λ l. length l + k) rest-is ∙ drop-length k r inside in
+        let there : k + (i + 1) ≡ i + adv = omega only (wide, n-is, r-long, f-long, after) in
+        step-from p i 91 c adv matched (twin.class (twin.negated r) f.0) f.1 found
+          (sym (ap (next_token 91) r-is) ∙ next)
+          (rest-is ∙ ap (drop k) r-is ∙ drop-drop k (i + 1) p ∙ ap (λ j. drop j p) there)
+          refl (sym (hit ∙ m-is))
+          (omega only (wide, n-is, r-long, f-long, after))
+
+pub class-ahead : (p : List ℕ) (i c n : ℕ) (m : Bool)
+    → get_elem? p i ≡ some 91
+    → twin.class_at p i c ≡ some (m, n)
+    → i < n
+class-ahead p i c n m found class-is =
+    let r = drop (i + 1) p in
+    let inner = verdict-some (twin.negated r) c (length p)
+          (items (length (twin.body r)) true (twin.body r)) m n class-is in
+    let f = inner.0 in
+    let tail = in-body f.1 r (items-tail (length (twin.body r)) true (twin.body r) f inner.1.0) in
+    let long = drop-length (i + 1) p (inside-of p i 91 found) in
+    let n-is : n ≡ length p - length f.1 = inner.1.1.1 in
+    omega only (long, tail-shorter f.1 r tail, n-is)
+
+pub miss-measure : (T st w x y : ℕ) → st < T → x < w + y
+    → (T - (st + 1)) * w + x < (T - st) * w + y
+miss-measure T st w x y more small =
+    let d = T - (st + 1) in
+    let one-more : T - st ≡ suc d = omega in
+    let split : suc d * w ≡ d * w + w = grind in
+    let whole : (T - st) * w ≡ d * w + w = ap (λ n. n * w) one-more ∙ split in
+    omega only (whole, small)
+
+pub step-bare : (p : List ℕ) (i c d adv : ℕ) (matched : Bool)
+    → get_elem? p i ≡ some 91
+    → twin.class_at p i d ≡ none
+    → matched ≡ eqb c 91 → adv ≡ 1 → Step p i c matched adv
+step-bare p i c d adv matched found class-is hit one-wide =
+    let r = drop (i + 1) p in
+    let nothing = verdict-none (twin.negated r) d (length p)
+          (items (length (twin.body r)) true (twin.body r)) class-is in
+    let next : next_token 91 r ≡ (twin.lit 91, r) =
+      ap (λ z. twin.opened r (twin.with_sign (twin.negated r) z)) nothing in
+    step-from p i 91 c adv matched (twin.lit 91) r found next
+      (ap (λ n. drop (i + n) p) (sym one-wide)) refl (eqb-flip 91 c ∙ sym hit)
+      (omega only (inside-of p i 91 found, one-wide))
+
+pub nonstar-head : (p : List ℕ) (i x : ℕ) (text : List ℕ) → get_elem? p i ≡ some x → ¬ (x ≡ 42)
+    → text ≡ [] → accepts (parsed (drop i p)) text ≡ false
+nonstar-head p i x text found differs-42 empty =
+    ap (λ l. accepts l text) (read-at p i x found)
+    ∙ go (next_token x (drop (i + 1) p)).0 _ (plain (eqb x 63) (eqb x 91)) empty
+  where
+    go : (tk : Token) (rest : List Token) → twin.is_star tk ≡ false → text ≡ []
+        → accepts (tk ∷ rest) text ≡ false
+    go tk rest not-star is =
+        (λ k. twin.headed (not-star k) (accepts rest) tk text)
+        ∙ ap (twin.headed false (accepts rest) tk) is
+
+    literal-plain : (l : List ℕ) → twin.is_star (twin.literal x l).0 ≡ false
+    literal-plain [] = refl
+    literal-plain (y ∷ rest) = pick (eqb x 92)
+      where
+        pick : (b : Bool) → twin.is_star (cond {A = Token × List ℕ} b (twin.lit y, rest) (twin.lit x, y ∷ rest)).0 ≡ false
+        pick true = refl
+        pick false = refl
+
+    opened-plain : (r : List ℕ) (z : twin.Class) → twin.is_star (twin.opened r z).0 ≡ false
+    opened-plain r none = refl
+    opened-plain r (some f) = refl
+
+    chosen : (b c : Bool) (r : List ℕ)
+        → twin.is_star (cond b (twin.any, r)
+            (cond c (twin.opened r (twin.class_of r)) (twin.literal x r))).0 ≡ false
+    chosen true c r = refl
+    chosen false true r = opened-plain r (twin.class_of r)
+    chosen false false r = literal-plain r
+
+    plain : (b c : Bool) → twin.is_star (next_token x (drop (i + 1) p)).0 ≡ false
+    plain _ _ =
+        (λ k. twin.is_star (cond (eqb-no x 42 differs-42 k) (twin.star, drop (i + 1) p)
+            (cond (eqb x 63) (twin.any, drop (i + 1) p)
+              (cond (eqb x 91)
+                (twin.opened (drop (i + 1) p) (twin.class_of (drop (i + 1) p)))
+                (twin.literal x (drop (i + 1) p))))).0)
+        ∙ chosen (eqb x 63) (eqb x 91) (drop (i + 1) p)
+
+pub star-head : (p : List ℕ) (i : ℕ) → get_elem? p i ≡ some 42
+    → parsed (drop i p) ≡ twin.star ∷ parsed (drop (i + 1) p)
+star-head p i found = read-at p i 42 found
+
+pub star-unroll : (ts : List Token) (w : List ℕ)
+    → accepts (twin.star ∷ ts) w ≡ (accepts ts w || accepts (twin.star ∷ ts) (drop 1 w))
+star-unroll ts [] = or-idem (accepts ts [])
+star-unroll ts (c ∷ w) = refl
+
+either : (a b : Bool) → (a || b) ≡ true → (a ≡ true) ⊎ (b ≡ true)
+either true b is = inl refl
+either false b is = inr is
+
+from-left : (a b : Bool) → a ≡ true → (a || b) ≡ true
+from-left a b is = ap (λ x. x || b) is
+
+from-right : (a b : Bool) → b ≡ true → (a || b) ≡ true
+from-right true b is = refl
+from-right false b is = is
+
+star-out : (ts : List Token) (u : List ℕ) → accepts (twin.star ∷ ts) u ≡ true
+    → (k : ℕ) × (accepts ts (drop k u) ≡ true)
+star-out ts [] is = (0, is)
+star-out ts (c ∷ u) is = go (either (accepts ts (c ∷ u)) (accepts (twin.star ∷ ts) u) is) (star-out ts u)
+  where
+    go : (accepts ts (c ∷ u) ≡ true) ⊎ (accepts (twin.star ∷ ts) u ≡ true)
+        → (accepts (twin.star ∷ ts) u ≡ true → (k : ℕ) × (accepts ts (drop k u) ≡ true))
+        → (k : ℕ) × (accepts ts (drop k (c ∷ u)) ≡ true)
+    go (inl here) _ = (0, here)
+    go (inr later) earlier =
+        let found = earlier later in
+        (suc found.0, found.1)
+
+star-in : (ts : List Token) (k : ℕ) (u : List ℕ) → accepts ts (drop k u) ≡ true
+    → accepts (twin.star ∷ ts) u ≡ true
+star-in ts zero [] is = is
+star-in ts (suc k) [] is = is
+star-in ts zero (c ∷ u) is = from-left (accepts ts (c ∷ u)) (accepts (twin.star ∷ ts) u) is
+star-in ts (suc k) (c ∷ u) is =
+    from-right (accepts ts (c ∷ u)) (accepts (twin.star ∷ ts) u) (star-in ts k u is)
+
+star-wider : (ts : List Token) (k : ℕ) (u : List ℕ) → accepts (twin.star ∷ ts) (drop k u) ≡ true
+    → accepts (twin.star ∷ ts) u ≡ true
+star-wider ts k u is =
+    let found = star-out ts (drop k u) is in
+    star-in ts (found.0 + k) u
+      (ap (accepts ts) (sym (drop-drop found.0 k u)) ∙ found.1)
+
+abbrev And : (a b : Bool) → Type 0
+And a b = (a ≡ true) × (b ≡ true)
+
+both : (a b : Bool) → (a && b) ≡ true → And a b
+both true b is = (refl, is)
+both false b is = absurd (cc only is)
+
+headed-some : (tk : Token) (m : List ℕ → Bool) (w : List ℕ) → twin.headed false m tk w ≡ true
+    → m (drop 1 w) ≡ true
+headed-some tk m [] is = absurd (cc only is)
+headed-some tk m (c ∷ w) is = (both (one tk c) (m w) is).1
+
+seg-strip : (s : List Token) (u v : List ℕ) → Segment s u v
+    → (after : List Token) (w : List ℕ) → accepts (s ++ after) w ≡ true
+    → (n : ℕ) × ((v ≡ drop n u) × (accepts after (drop n w) ≡ true))
+seg-strip [] u v segment after w is = (0, (sym segment, is))
+seg-strip (tk ∷ s) [] v segment after w is = absurd (cc only segment)
+seg-strip (tk ∷ s) (c ∷ u) v segment after w is =
+    let headed : twin.headed false (accepts (s ++ after)) tk w ≡ true =
+      sym (ap (λ b. twin.headed b (accepts (s ++ after)) tk w) segment.0) ∙ is in
+    let shorter = headed-some tk (accepts (s ++ after)) w headed in
+    let rest = seg-strip s u v segment.2 after (drop 1 w) shorter in
+    (rest.0 + 1,
+      (rest.1.0 ∙ drop-drop rest.0 1 (c ∷ u), ap (accepts after) (sym (drop-drop rest.0 1 w)) ∙ rest.1.1))
+
+strip-star : (s : List Token) (u v : List ℕ) → Segment s u v
+    → (after : List Token) → accepts (twin.star ∷ (s ++ after)) (drop 1 u) ≡ true
+    → (k : ℕ) × (accepts after (drop k v) ≡ true)
+strip-star s u v segment after is =
+    let found = star-out (s ++ after) (drop 1 u) is in
+    let cut = seg-strip s u v segment after (drop found.0 (drop 1 u)) found.1 in
+    let moved : drop cut.0 (drop found.0 (drop 1 u)) ≡ drop (found.0 + 1) v =
+      ap (drop cut.0) (drop-drop found.0 1 u)
+      ∙ drop-swap cut.0 (found.0 + 1) u
+      ∙ ap (drop (found.0 + 1)) (sym cut.1.0) in
+    (found.0 + 1, ap (accepts after) (sym moved) ∙ cut.1.1)
+
+pub subsumed : (s : List Token) (u v : List ℕ) → Segment s u v
+    → (ts : List Token) → accepts (twin.star ∷ (s ++ (twin.star ∷ ts))) (drop 1 u) ≡ true
+    → accepts (twin.star ∷ ts) v ≡ true
+subsumed s u v segment ts is =
+    let found = strip-star s u v segment (twin.star ∷ ts) is in
+    star-wider ts found.0 v found.1
+
+pub exhausted : (s : List Token) (u v : List ℕ) → Segment s u v → v ≡ []
+    → (after : List Token) → accepts (twin.star ∷ (s ++ after)) (drop 1 u) ≡ true
+    → accepts after v ≡ true
+exhausted s u v segment empty after is =
+    let found = strip-star s u v segment after is in
+    let gone : drop found.0 v ≡ v =
+      ap (drop found.0) empty ∙ drop-nothing found.0 ∙ sym empty in
+    ap (accepts after) (sym gone) ∙ found.1
+
+pub seg-push : (s : List Token) (u v : List ℕ) (c : ℕ) (tk : Token)
+    → Segment s u (c ∷ v) → twin.is_star tk ≡ false → one tk c ≡ true
+    → Segment (s ++ [ tk ]) u v
+seg-push [] u v c tk segment plain hit =
+    subst (λ x. Segment [ tk ] x v) (sym segment) (plain, hit, refl)
+seg-push (first ∷ s) [] v c tk segment plain hit = segment
+seg-push (first ∷ s) (d ∷ u) v c tk segment plain hit =
+    (segment.0, segment.1, seg-push s u v c tk segment.2 plain hit)
+
+pub carried-add : (hit : Bool) (c : ℕ) (range : ℕ × ℕ) (z : Items)
+    → carried hit (seen c (twin.add range z))
+      ≡ carried (hit || (leb range.0 c && leb c range.1)) (seen c z)
+carried-add hit c range none = refl
+carried-add hit c range (some found) =
+    ap (λ b. some (b, found.1)) (or-assoc hit (leb range.0 c && leb c range.1) (contains c found.0))
+
+pub verdict-seen : (sign : Bool) (c total : ℕ) (z : Items) (h : Bool) (rest : List ℕ)
+    → seen c z ≡ some (h, rest)
+    → verdict sign c total z ≡ some (differs h sign, total - length rest)
+verdict-seen sign c total none h rest is = absurd (cc only is)
+verdict-seen sign c total (some found) h rest is =
+    let a : contains c found.0 ≡ h = grind only is in
+    let b : found.1 ≡ rest = grind only is in
+    λ k. some (differs (a k) sign, total - length (b k))
+
+pub verdict-unseen : (sign : Bool) (c total : ℕ) (z : Items)
+    → seen c z ≡ none → verdict sign c total z ≡ none
+verdict-unseen sign c total none is = refl
+verdict-unseen sign c total (some found) is = absurd (cc only is)
+
+pub differs-is : (h sign : Bool) → differs h sign ≡ not (beq h sign)
+differs-is true true = refl
+differs-is true false = refl
+differs-is false true = refl
+differs-is false false = refl
+
+pub carried-none : (z : Option (Bool × List ℕ)) → z ≡ carried false z
+carried-none none = refl
+carried-none (some found) = refl
+
+pub either-of : {A B C : Type 0} → A ⊎ B → (A → C) → (B → C) → C
+either-of (inl a) f g = f a
+either-of (inr b) f g = g b
+
+pub lookup : (list : List ℕ) (i : ℕ) → i < length list → (x : ℕ) × (get_elem? list i ≡ some x)
+lookup [] i inside = absurd omega
+lookup (first ∷ rest) zero inside = (first, refl)
+lookup (first ∷ rest) (suc i) inside = lookup rest i (omega only inside)
+
+pub past-end : (l : List ℕ) (i : ℕ) → length l ≤ i → drop i l ≡ []
+past-end [] i over = drop-nothing i
+past-end (first ∷ rest) zero over = absurd omega
+past-end (first ∷ rest) (suc i) over = past-end rest i (omega only over)
+
+pub within : (l : List ℕ) (i x : ℕ) → get_elem? l i ≡ some x → i + 1 ≤ length l
+within l i x found = inside-of l i x found
+
+next-drop : (k : ℕ) (l : List ℕ) → drop 1 (drop k l) ≡ drop (k + 1) l
+next-drop k l =
+    let turned : 1 + k ≡ k + 1 = omega in
+    drop-drop 1 k l ∙ ap (λ n. drop n l) turned
+
+abbrev pub Start : List ℕ → ℕ → Bool → ℕ → Type 0
+Start p j negate i =
+    (negate ≡ twin.negated (drop j p)) × ((drop i p ≡ twin.body (drop j p)) × (j ≤ i))
+
+pub start-signed : (p : List ℕ) (j v i : ℕ) (negate : Bool)
+    → get_elem? p j ≡ some v → (v ≡ 33) ⊎ (v ≡ 94) → negate ≡ true → i ≡ j + 1
+    → Start p j negate i
+start-signed p j v i negate found which affirmed next =
+    let split = head-at p j v found in
+    let sign : twin.negation v ≡ true = go which in
+    (affirmed ∙ sym (ap twin.negated split ∙ sign),
+      (ap (λ n. drop n p) next
+        ∙ sym (ap twin.body split ∙ (λ k. cond {A = List ℕ} (sign k) (drop (j + 1) p) (v ∷ drop (j + 1) p))),
+      omega only next))
+  where
+    go : (v ≡ 33) ⊎ (v ≡ 94) → twin.negation v ≡ true
+    go (inl is) = grind
+    go (inr is) = grind
+
+pub start-bare : (p : List ℕ) (j v i : ℕ) (negate : Bool)
+    → get_elem? p j ≡ some v → ¬ (v ≡ 33) → ¬ (v ≡ 94) → negate ≡ false → i ≡ j
+    → Start p j negate i
+start-bare p j v i negate found a b denied same-place =
+    let split = head-at p j v found in
+    let sign : twin.negation v ≡ false = grind in
+    (denied ∙ sym (ap twin.negated split ∙ sign),
+      (ap (λ n. drop n p) same-place ∙ split
+        ∙ sym (ap twin.body split ∙ (λ k. cond {A = List ℕ} (sign k) (drop (j + 1) p) (v ∷ drop (j + 1) p))),
+      omega only same-place))
+
+pub start-empty : (p : List ℕ) (j i : ℕ) (negate : Bool)
+    → length p ≤ j → negate ≡ false → i ≡ j → Start p j negate i
+start-empty p j i negate over denied same-place =
+    let gone = past-end p j over in
+    (denied ∙ sym (ap twin.negated gone),
+      (ap (λ n. drop n p) same-place ∙ gone ∙ sym (ap twin.body gone),
+      omega only same-place))
+
+pub begin : (p : List ℕ) (c first : ℕ)
+    → seen c (items_of true (drop first p))
+      ≡ carried false (seen c (items_of (eqb first first) (drop first p)))
+begin p c first =
+    let same : true ≡ eqb first first = sym (eqb-yes first first refl) in
+    ap (λ b. seen c (items_of b (drop first p))) same
+    ∙ carried-none (seen c (items_of (eqb first first) (drop first p)))
+
+pub escape-taken : (p : List ℕ) (i x y j : ℕ)
+    → x ≡ 92 → get_elem? p (i + 1) ≡ some y → j ≡ i + 1
+    → twin.escaped x (drop (i + 1) p) ≡ (y, drop (j + 1) p)
+escape-taken p i x y j is found next =
+    let split = head-at p (i + 1) y found in
+    let yes = eqb-yes x 92 is in
+    ap (twin.escaped x) split
+    ∙ (λ k. cond {A = ℕ × List ℕ} (yes k) (y, drop (i + 1 + 1) p) (x, y ∷ drop (i + 1 + 1) p))
+    ∙ ap (λ n. (y, drop (n + 1) p)) (sym next)
+
+pub escape-none : (p : List ℕ) (i x y j : ℕ)
+    → get_elem? p i ≡ some x → (¬ (x ≡ 92) ⊎ (length p ≤ i + 1)) → y ≡ x → j ≡ i
+    → twin.escaped x (drop (i + 1) p) ≡ (y, drop (j + 1) p)
+escape-none p i x y j found why same-char same-place =
+    lone why
+    ∙ (λ k. ((sym same-char) k, drop ((sym same-place) k + 1) p))
+  where
+    plain : (l : List ℕ) → ¬ (x ≡ 92) → twin.escaped x l ≡ (x, l)
+    plain [] other = refl
+    plain (z ∷ rest) other =
+        λ k. cond {A = ℕ × List ℕ} (eqb-no x 92 other k) (z, rest) (x, z ∷ rest)
+
+    empty : (l : List ℕ) → length l ≡ 0 → twin.escaped x l ≡ (x, l)
+    empty [] is = refl
+    empty (z ∷ rest) is = absurd omega
+
+    lone : (¬ (x ≡ 92) ⊎ (length p ≤ i + 1))
+        → twin.escaped x (drop (i + 1) p) ≡ (x, drop (i + 1) p)
+    lone (inl other) = plain (drop (i + 1) p) other
+    lone (inr last) =
+        empty (drop (i + 1) p)
+          (omega only (drop-length (i + 1) p (within p i x found), last))
+
+unfolded : (p : List ℕ) (i x c lo : ℕ) (first hit : Bool) (rest : List ℕ)
+    → get_elem? p i ≡ some x → (eqb x 93 && cond first false true) ≡ false
+    → twin.escaped x (drop (i + 1) p) ≡ (lo, rest)
+    → carried hit (seen c (items_of first (drop i p)))
+      ≡ carried hit (seen c (cond (twin.is_range rest)
+          (twin.add (lo, twin.second rest) (items_of false (drop 2 rest)))
+          (twin.add (lo, lo) (items_of false rest))))
+unfolded p i x c lo first hit rest found unclosed unescape =
+    ap (λ l. carried hit (seen c (items_of first l))) (head-at p i x found)
+    ∙ ap (λ z. carried hit (seen c z))
+        (items-step first x (drop (i + 1) p)
+          ∙ (λ k. cond {A = Items} (unclosed k) (some ([], drop (i + 1) p))
+              (cond {A = Items} (twin.is_range (twin.escaped x (drop (i + 1) p)).1)
+                (twin.add ((twin.escaped x (drop (i + 1) p)).0, twin.second (twin.escaped x (drop (i + 1) p)).1)
+                  (items_of false (drop 2 (twin.escaped x (drop (i + 1) p)).1)))
+                (twin.add ((twin.escaped x (drop (i + 1) p)).0, (twin.escaped x (drop (i + 1) p)).0)
+                  (items_of false (twin.escaped x (drop (i + 1) p)).1))))
+          ∙ (λ k. cond {A = Items} (twin.is_range (unescape k).1)
+              (twin.add ((unescape k).0, twin.second (unescape k).1) (items_of false (drop 2 (unescape k).1)))
+              (twin.add ((unescape k).0, (unescape k).0) (items_of false (unescape k).1))))
+
+pub advance-range : (p : List ℕ) (i j x c lo h : ℕ) (first hit : Bool)
+    → get_elem? p i ≡ some x → (eqb x 93 && cond first false true) ≡ false
+    → twin.escaped x (drop (i + 1) p) ≡ (lo, drop (j + 1) p)
+    → get_elem? p (j + 1) ≡ some 45 → get_elem? p (j + 2) ≡ some h → ¬ (h ≡ 93)
+    → carried hit (seen c (items_of first (drop i p)))
+      ≡ carried (hit || (leb lo c && leb c h)) (seen c (items_of false (drop (j + 3) p)))
+advance-range p i j x c lo h first hit found unclosed unescape dash high other =
+    let two : j + 1 + 1 ≡ j + 2 = omega in
+    let three : j + 2 + 1 ≡ j + 3 = omega in
+    let split : drop (j + 1) p ≡ 45 ∷ h ∷ drop (j + 3) p =
+      head-at p (j + 1) 45 dash
+      ∙ ap (λ n. 45 ∷ drop n p) two
+      ∙ ap (λ l. 45 ∷ l) (head-at p (j + 2) h high ∙ ap (λ n. h ∷ drop n p) three) in
+    let ranged : twin.is_range (drop (j + 1) p) ≡ true =
+      ap twin.is_range split
+      ∙ (λ k. eqb 45 45 && cond (eqb-no h 93 other k) false true) in
+    unfolded p i x c lo first hit (drop (j + 1) p) found unclosed unescape
+    ∙ (λ k. carried hit (seen c (cond {A = Items} (ranged k)
+        (twin.add (lo, twin.second (split k)) (items_of false (drop 2 (split k))))
+        (twin.add (lo, lo) (items_of false (drop (j + 1) p))))))
+    ∙ carried-add hit c (lo, h) (items_of false (drop (j + 3) p))
+
+pub advance-single : (p : List ℕ) (i j x c lo : ℕ) (first hit : Bool)
+    → get_elem? p i ≡ some x → (eqb x 93 && cond first false true) ≡ false
+    → twin.escaped x (drop (i + 1) p) ≡ (lo, drop (j + 1) p)
+    → twin.is_range (drop (j + 1) p) ≡ false
+    → carried hit (seen c (items_of first (drop i p)))
+      ≡ carried (hit || (leb lo c && leb c lo)) (seen c (items_of false (drop (j + 1) p)))
+advance-single p i j x c lo first hit found unclosed unescape plain =
+    unfolded p i x c lo first hit (drop (j + 1) p) found unclosed unescape
+    ∙ (λ k. carried hit (seen c (cond {A = Items} (plain k)
+        (twin.add (lo, twin.second (drop (j + 1) p)) (items_of false (drop 2 (drop (j + 1) p))))
+        (twin.add (lo, lo) (items_of false (drop (j + 1) p))))))
+    ∙ carried-add hit c (lo, lo) (items_of false (drop (j + 1) p))
+
+pub range-short : (p : List ℕ) (k : ℕ) → length p ≤ k + 1 → twin.is_range (drop k p) ≡ false
+range-short p k short = go (drop k p) (measure refl)
+  where
+    measure : drop k p ≡ drop k p → length (drop k p) ≤ 1
+    measure _ = bounded (decide-le k (length p))
+      where
+        decide-le : (a b : ℕ) → (a ≤ b) ⊎ (b ≤ a)
+        decide-le zero b = inl omega
+        decide-le (suc a) zero = inr omega
+        decide-le (suc a) (suc b) = shift (decide-le a b)
+          where
+            shift : (a ≤ b) ⊎ (b ≤ a) → (suc a ≤ suc b) ⊎ (suc b ≤ suc a)
+            shift (inl less) = inl (omega only less)
+            shift (inr more) = inr (omega only more)
+
+        bounded : (k ≤ length p) ⊎ (length p ≤ k) → length (drop k p) ≤ 1
+        bounded (inl inside) = omega only (drop-length k p inside, short)
+        bounded (inr over) = omega only (ap length (past-end p k over))
+
+    go : (l : List ℕ) → length (drop k p) ≤ 1 → twin.is_range (drop k p) ≡ false
+    go _ short-list = tiny (drop k p) short-list
+      where
+        tiny : (l : List ℕ) → length l ≤ 1 → twin.is_range l ≡ false
+        tiny [] _ = refl
+        tiny (a ∷ []) _ = refl
+        tiny (a ∷ b ∷ l) two = absurd omega
+
+pub range-undashed : (p : List ℕ) (k d : ℕ) → get_elem? p k ≡ some d → ¬ (d ≡ 45)
+    → twin.is_range (drop k p) ≡ false
+range-undashed p k d found other =
+    ap twin.is_range (head-at p k d found) ∙ go (drop (k + 1) p)
+  where
+    go : (l : List ℕ) → twin.is_range (d ∷ l) ≡ false
+    go [] = refl
+    go (h ∷ l) = λ i. eqb-no d 45 other i && cond (eqb h 93) false true
+
+pub range-closed : (p : List ℕ) (k d : ℕ) → get_elem? p k ≡ some d → get_elem? p (k + 1) ≡ some 93
+    → twin.is_range (drop k p) ≡ false
+range-closed p k d found close =
+    ap twin.is_range (head-at p k d found ∙ ap (λ l. d ∷ l) (head-at p (k + 1) 93 close)) ∙ go (eqb d 45)
+  where
+    go : (b : Bool) → (b && false) ≡ false
+    go true = refl
+    go false = refl
+
+pub finish-some : (p : List ℕ) (at c first i : ℕ) (negate hit result : Bool) (next : ℕ)
+    → get_elem? p i ≡ some 93 → eqb i first ≡ false
+    → negate ≡ twin.negated (drop (at + 1) p)
+    → drop first p ≡ twin.body (drop (at + 1) p)
+    → seen c (items_of true (drop first p)) ≡ carried hit (seen c (items_of (eqb i first) (drop i p)))
+    → result ≡ differs hit negate → next ≡ i + 1
+    → some (result, next) ≡ twin.class_at p at c
+finish-some p at c first i negate hit result next found later sign body so-far answer after =
+    let rest = drop (i + 1) p in
+    let closing : items_of false (93 ∷ rest) ≡ some ([], rest) = items-step false 93 rest in
+    let closed : seen c (items_of (eqb i first) (drop i p)) ≡ some (false, rest) =
+      (λ k. seen c (items_of (later k) (head-at p i 93 found k)))
+      ∙ ap (seen c) closing in
+    let value : seen c (items_of true (twin.body (drop (at + 1) p))) ≡ some (hit, rest) =
+      ap (λ l. seen c (items_of true l)) (sym body)
+      ∙ so-far ∙ ap (carried hit) closed ∙ ap (λ b. some (b, rest)) (or-false hit) in
+    let judged = verdict-seen (twin.negated (drop (at + 1) p)) c (length p)
+          (items_of true (twin.body (drop (at + 1) p))) hit rest value in
+    let long = drop-length (i + 1) p (within p i 93 found) in
+    let there : length p - length rest ≡ i + 1 = omega only long in
+    let flag : result ≡ differs hit (twin.negated (drop (at + 1) p)) =
+      answer ∙ ap (differs hit) sign in
+    sym (judged ∙ (λ k. some ((sym flag) k, (there ∙ sym after) k)))
+  where
+    or-false : (b : Bool) → (b || false) ≡ b
+    or-false true = refl
+    or-false false = refl
+
+pub finish-none : (p : List ℕ) (at c first i : ℕ) (hit : Bool)
+    → length p ≤ i
+    → drop first p ≡ twin.body (drop (at + 1) p)
+    → seen c (items_of true (drop first p)) ≡ carried hit (seen c (items_of (eqb i first) (drop i p)))
+    → none ≡ twin.class_at p at c
+finish-none p at c first i hit over body so-far =
+    let empty : seen c (items_of (eqb i first) (drop i p)) ≡ none =
+      ap (λ l. seen c (items_of (eqb i first) l)) (past-end p i over) in
+    let value : seen c (items_of true (twin.body (drop (at + 1) p))) ≡ none =
+      ap (λ l. seen c (items_of true l)) (sym body) ∙ so-far ∙ ap (carried hit) empty in
+    sym (verdict-unseen (twin.negated (drop (at + 1) p)) c (length p)
+      (items_of true (twin.body (drop (at + 1) p))) value)
+
+abbrev pub Outcome : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Outcome p i c matched adv =
+    (matched ≡ true → Step p i c true adv)
+    × ((v : List ℕ) → matched ≡ false → accepts (parsed (drop i p)) (c ∷ v) ≡ false)
+
+pub of-step : (p : List ℕ) (i c adv : ℕ) (matched : Bool) → Step p i c matched adv
+    → Outcome p i c matched adv
+of-step p i c adv matched step =
+    ((λ yes. (step.0, (step.1.0, (step.1.1.0, (step.1.1.1.0 ∙ yes, step.1.1.1.1))))),
+      (λ v no.
+          ap (λ l. accepts l (c ∷ v)) step.1.0
+          ∙ (λ k. twin.headed (step.1.1.0 k) (accepts (parsed (drop (i + adv) p))) step.0 (c ∷ v))
+          ∙ (λ k. (step.1.1.1.0 ∙ no) k && accepts (parsed (drop (i + adv) p)) v)))
+
+pub of-end : (p : List ℕ) (i c adv : ℕ) (matched : Bool) → length p ≤ i → matched ≡ false
+    → Outcome p i c matched adv
+of-end p i c adv matched over denied =
+    ((λ yes. absurd (cc only (yes, denied))),
+      (λ v _. ap (λ l. accepts (parsed l) (c ∷ v)) (past-end p i over)))
+
+abbrev pub Back : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Back p t i j sp st =
+    (st ≤ j)
+    × (sp + 1 ≤ length p)
+    × (s : List Token)
+    × (parsed (drop (sp + 1) p) ≡ s ++ parsed (drop i p))
+    × Segment s (drop st t) (drop j t)
+
+abbrev pub now-or-back : List ℕ → List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → Bool
+now-or-back p t i j back sp st =
+    accepts (parsed (drop i p)) (drop j t)
+    || cond back (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false
+
+pub on-star : (p t : List ℕ) (i j sp st c : ℕ) (back answer : Bool)
+    → get_elem? p i ≡ some 42 → get_elem? t j ≡ some c
+    → answer ≡ now-or-back p t i j back sp st
+    → (back ≡ true → Back p t i j sp st)
+    → answer ≡ now-or-back p t (i + 1) j true i j
+on-star p t i j sp st c back answer star-found read so-far behind =
+    let after = parsed (drop (i + 1) p) in
+    let split = star-head p i star-found in
+    let v = drop j t in
+    let absorbed = or-absorb (accepts (parsed (drop i p)) v)
+          (cond back (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false)
+          (covered back behind) in
+    let unroll : accepts (twin.star ∷ after) v
+        ≡ (accepts after v || accepts (twin.star ∷ after) (drop (j + 1) t)) =
+      star-unroll after v
+      ∙ ap (λ l. accepts after v || accepts (twin.star ∷ after) l) (next-drop j t) in
+    so-far ∙ absorbed ∙ ap (λ l. accepts l v) split ∙ unroll
+  where
+    covered : (flag : Bool) → (flag ≡ true → Back p t i j sp st)
+        → cond flag (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false ≡ true
+        → accepts (parsed (drop i p)) (drop j t) ≡ true
+    covered false _ is = absurd (cc only is)
+    covered true have is =
+        let kept = have refl in
+        let split = star-head p i star-found in
+        let whole : accepts (twin.star ∷ (kept.2 ++ (twin.star ∷ parsed (drop (i + 1) p))))
+              (drop 1 (drop st t)) ≡ true =
+          (λ k. accepts (twin.star ∷ (sym (kept.3 ∙ ap (λ l. kept.2 ++ l) split)) k) (next-drop st t k))
+          ∙ is in
+        ap (λ l. accepts l (drop j t)) split
+        ∙ subsumed kept.2 (drop st t) (drop j t) kept.4 (parsed (drop (i + 1) p)) whole
+
+pub star-back : (p t : List ℕ) (i j : ℕ) → i + 1 ≤ length p → Back p t (i + 1) j i j
+star-back p t i j inside = (omega, inside, [], refl, refl)
+
+pub on-match : (p t : List ℕ) (i j sp st c adv : ℕ) (back answer : Bool)
+    → Step p i c true adv → get_elem? t j ≡ some c
+    → answer ≡ now-or-back p t i j back sp st
+    → answer ≡ now-or-back p t (i + adv) (j + 1) back sp st
+on-match p t i j sp st c adv back answer step read so-far =
+    let v = drop (j + 1) t in
+    let consumed : accepts (parsed (drop i p)) (drop j t) ≡ accepts (parsed (drop (i + adv) p)) v =
+      (λ k. accepts (step.1.0 k) (head-at t j c read k))
+      ∙ (λ k. twin.headed (step.1.1.0 k) (accepts (parsed (drop (i + adv) p))) step.0 (c ∷ v))
+      ∙ (λ k. step.1.1.1.0 k && accepts (parsed (drop (i + adv) p)) v) in
+    so-far
+    ∙ ap (λ b. b || cond back (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false) consumed
+
+pub match-back : (p t : List ℕ) (i j sp st c adv : ℕ)
+    → Step p i c true adv → get_elem? t j ≡ some c
+    → Back p t i j sp st → Back p t (i + adv) (j + 1) sp st
+match-back p t i j sp st c adv step read behind =
+    let pushed = seg-push behind.2 (drop st t) (drop (j + 1) t) c step.0
+          (subst (λ l. Segment behind.2 (drop st t) l) (head-at t j c read) behind.4)
+          step.1.1.0 step.1.1.1.0 in
+    (omega only behind.0,
+      behind.1,
+      behind.2 ++ [ step.0 ],
+      behind.3
+        ∙ ap (λ l. behind.2 ++ l) step.1.0
+        ∙ sym (append_assoc behind.2 [ step.0 ] (parsed (drop (i + adv) p))),
+      pushed)
+
+pub on-miss : (p t : List ℕ) (i j sp st c : ℕ) (answer : Bool)
+    → ((v : List ℕ) → accepts (parsed (drop i p)) (c ∷ v) ≡ false)
+    → get_elem? t j ≡ some c
+    → answer ≡ now-or-back p t i j true sp st
+    → answer ≡ now-or-back p t (sp + 1) (st + 1) true sp (st + 1)
+on-miss p t i j sp st c answer miss read so-far =
+    let X = parsed (drop (sp + 1) p) in
+    let dead : accepts (parsed (drop i p)) (drop j t) ≡ false =
+      ap (accepts (parsed (drop i p))) (head-at t j c read) ∙ miss (drop (j + 1) t) in
+    so-far
+    ∙ ap (λ b. b || accepts (twin.star ∷ X) (drop (st + 1) t)) dead
+    ∙ star-unroll X (drop (st + 1) t)
+    ∙ ap (λ l. accepts X (drop (st + 1) t) || accepts (twin.star ∷ X) l) (next-drop (st + 1) t)
+
+pub miss-back : (p t : List ℕ) (sp st : ℕ) → sp + 1 ≤ length p → Back p t (sp + 1) (st + 1) sp (st + 1)
+miss-back p t sp st inside = (omega, inside, [], refl, refl)
+
+pub lost : (p t : List ℕ) (i j sp st c : ℕ) (answer : Bool)
+    → ((v : List ℕ) → accepts (parsed (drop i p)) (c ∷ v) ≡ false)
+    → get_elem? t j ≡ some c
+    → answer ≡ now-or-back p t i j false sp st
+    → false ≡ answer
+lost p t i j sp st c answer miss read so-far =
+    let dead : accepts (parsed (drop i p)) (drop j t) ≡ false =
+      ap (accepts (parsed (drop i p))) (head-at t j c read) ∙ miss (drop (j + 1) t) in
+    sym (so-far ∙ ap (λ b. b || false) dead)
+
+pub and-false : (b : Bool) → (b && false) ≡ false
+and-false true = refl
+and-false false = refl
+
+pub at-end : (p t : List ℕ) (i j sp st : ℕ) (back answer : Bool)
+    → length t ≤ j
+    → answer ≡ now-or-back p t i j back sp st
+    → (back ≡ true → Back p t i j sp st)
+    → answer ≡ accepts (parsed (drop i p)) []
+at-end p t i j sp st back answer over so-far behind =
+    let gone = past-end t j over in
+    so-far
+    ∙ or-absorb (accepts (parsed (drop i p)) (drop j t))
+        (cond back (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false)
+        (covered back behind)
+    ∙ ap (accepts (parsed (drop i p))) gone
+  where
+    covered : (flag : Bool) → (flag ≡ true → Back p t i j sp st)
+        → cond flag (accepts (twin.star ∷ parsed (drop (sp + 1) p)) (drop (st + 1) t)) false ≡ true
+        → accepts (parsed (drop i p)) (drop j t) ≡ true
+    covered false _ is = absurd (cc only is)
+    covered true have is =
+        let kept = have refl in
+        let whole : accepts (twin.star ∷ (kept.2 ++ parsed (drop i p))) (drop 1 (drop st t)) ≡ true =
+          (λ k. accepts (twin.star ∷ (sym kept.3) k) (next-drop st t k)) ∙ is in
+        exhausted kept.2 (drop st t) (drop j t) kept.4 (past-end t j over) (parsed (drop i p)) whole
+
+abbrev pub State : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Bool → Type 0
+State p t i j sp st back answer =
+    (i ≤ length p)
+    × (j ≤ length t)
+    × (answer ≡ now-or-back p t i j back sp st)
+    × (back ≡ true → Back p t i j sp st)
+
+pub moved : (p t : List ℕ) (i j sp st i' j' st' : ℕ) (back answer : Bool)
+    → i' ≡ i → j' ≡ j → st' ≡ st
+    → State p t i j sp st back answer → State p t i' j' sp st' back answer
+moved p t i j sp st i' j' st' back answer first second third state =
+    subst (λ n. State p t n j' sp st' back answer) (sym first)
+      (subst (λ n. State p t i n sp st' back answer) (sym second)
+        (subst (λ n. State p t i j sp n back answer) (sym third) state))

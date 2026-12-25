@@ -1,0 +1,248 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌+◌, ◌*◌, ◌/◌, ◌%◌, ◌≤◌
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
+from native.Bool use eqb, leb, ltb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+from RattleGenerated.Prelude use ⊤
+from std.Option use some
+from RattleIeee.Float use Float, binary64
+from Rattle.core.specs.Numbers.FloatText use float_of
+use Rattle.core.specs.Numbers.F64.Plain as plain_floats
+use Rattle.json.types as types
+
+abbrev pub between : (text : List ℕ) (start end : ℕ) → List ℕ
+between text start end = drop start (take end text)
+
+abbrev pub every : (ℕ → Bool) → List ℕ → Bool
+every good [] = true
+every good (c ∷ rest) = cond (good c) (every good rest) false
+
+abbrev pub within : (low high c : ℕ) → Bool
+within low high c = cond (leb low c) (leb c high) false
+
+abbrev pub is_space : ℕ → Bool
+is_space c = cond (eqb c 32) true (cond (eqb c 9) true (cond (eqb c 10) true (eqb c 13)))
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = within 48 57 c
+
+abbrev pub is_hex : ℕ → Bool
+is_hex c = cond (is_digit c) true (cond (within 97 102 c) true (within 65 70 c))
+
+abbrev pub is_simple : ℕ → Bool
+is_simple c =
+    cond (eqb c 34) true (cond (eqb c 92) true (cond (eqb c 47) true (cond (eqb c 98) true
+      (cond (eqb c 102) true (cond (eqb c 110) true (cond (eqb c 114) true (eqb c 116)))))))
+
+abbrev pub is_plain : ℕ → Bool
+is_plain c = cond (leb 32 c) (cond (eqb c 34) false (cond (eqb c 92) false true)) false
+
+abbrev pub Unit : (u : List ℕ) → Type 0
+Unit u =
+    ((c : ℕ) × (u ≡ c ∷ []) × (is_plain c ≡ true))
+    ⊎ ((c : ℕ) × (u ≡ 92 ∷ c ∷ []) × (is_simple c ≡ true))
+    ⊎ ((h : List ℕ) × (u ≡ 92 ∷ 117 ∷ h) × (length h ≡ 4) × (every is_hex h ≡ true))
+
+abbrev pub All : (P : List ℕ → Type 0) → List (List ℕ) → Type 0
+All P [] = ⊤
+All P (x ∷ rest) = P x × All P rest
+
+abbrev pub flat : List (List ℕ) → List ℕ
+flat [] = []
+flat (x ∷ rest) = x ++ flat rest
+
+abbrev pub listed : List (List ℕ) → List ℕ
+listed [] = []
+listed (x ∷ rest) = x ++ (44 ∷ listed rest)
+
+abbrev pub Body : (w : List ℕ) → Type 0
+Body w = (units : List (List ℕ)) × All Unit units × (w ≡ flat units)
+
+abbrev pub Text : (w : List ℕ) → Type 0
+Text w = (inner : List ℕ) × Body inner × (w ≡ 34 ∷ inner ++ (34 ∷ []))
+
+abbrev pub Integer : (w : List ℕ) → Type 0
+Integer w =
+    (w ≡ 48 ∷ [])
+    ⊎ ((d : ℕ) × (rest : List ℕ) × (w ≡ d ∷ rest) × (within 49 57 d ≡ true) × (every is_digit rest ≡ true))
+
+abbrev pub Fraction : (w : List ℕ) → Type 0
+Fraction w =
+    (w ≡ [])
+    ⊎ ((d : ℕ) × (rest : List ℕ) × (w ≡ 46 ∷ d ∷ rest) × (every is_digit (d ∷ rest) ≡ true))
+
+abbrev pub Sign : (w : List ℕ) → Type 0
+Sign w = (w ≡ []) ⊎ (w ≡ 43 ∷ []) ⊎ (w ≡ 45 ∷ [])
+
+abbrev pub Exponent : (w : List ℕ) → Type 0
+Exponent w =
+    (w ≡ [])
+    ⊎ ((e : ℕ) × (sign : List ℕ) × (d : ℕ) × (rest : List ℕ)
+        × (w ≡ e ∷ sign ++ (d ∷ rest)) × ((e ≡ 101) ⊎ (e ≡ 69)) × Sign sign
+        × (every is_digit (d ∷ rest) ≡ true))
+
+abbrev pub Number : (w : List ℕ) → Type 0
+Number w =
+    (minus : List ℕ) × (whole : List ℕ) × (fraction : List ℕ) × (exponent : List ℕ)
+    × ((minus ≡ []) ⊎ (minus ≡ 45 ∷ [])) × Integer whole × Fraction fraction × Exponent exponent
+    × (w ≡ minus ++ whole ++ fraction ++ exponent)
+
+abbrev pub Scalar : (w : List ℕ) → Type 0
+Scalar w =
+    (w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [])
+    ⊎ (w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [])
+    ⊎ (w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [])
+    ⊎ Text w
+    ⊎ Number w
+
+abbrev pub Padded : (P : List ℕ → Type 0) (w : List ℕ) → Type 0
+Padded P w =
+    (lead : List ℕ) × (inner : List ℕ) × (trail : List ℕ)
+    × (every is_space lead ≡ true) × P inner × (every is_space trail ≡ true)
+    × (w ≡ lead ++ inner ++ trail)
+
+abbrev pub Member : (P : List ℕ → Type 0) (w : List ℕ) → Type 0
+Member P w =
+    (lead : List ℕ) × (key : List ℕ) × (gap : List ℕ) × (rest : List ℕ)
+    × (every is_space lead ≡ true) × Text key × (every is_space gap ≡ true) × Padded P rest
+    × (w ≡ lead ++ key ++ gap ++ (58 ∷ rest))
+
+abbrev pub Container : (left right : ℕ) (P : List ℕ → Type 0) (w : List ℕ) → Type 0
+Container left right P w =
+    ((space : List ℕ) × (every is_space space ≡ true) × (w ≡ left ∷ space ++ (right ∷ [])))
+    ⊎ ((items : List (List ℕ)) × (last : List ℕ) × All P items × P last
+        × (w ≡ left ∷ listed items ++ last ++ (right ∷ [])))
+
+unfoldable pub Value : (room : ℕ) (w : List ℕ) → Type 0
+Value zero w = Scalar w
+Value (suc room) w =
+    Scalar w
+    ⊎ Container 91 93 (Padded (Value room)) w
+    ⊎ Container 123 125 (Member (Value room)) w
+
+abbrev pub Document : (w : List ℕ) → Type 0
+Document w = Padded (Value 128) w
+
+abbrev pub is_stop : ℕ → Bool
+is_stop c = cond (is_space c) true (cond (eqb c 44) true (cond (eqb c 93) true (eqb c 125)))
+
+abbrev pub Stops : (rest : List ℕ) → Type 0
+Stops rest = (c : ℕ) (t : List ℕ) → rest ≡ c ∷ t → is_stop c ≡ true
+
+abbrev pub Finite : (w : List ℕ) → Type 0
+Finite w = (x : Float) × (float_of binary64 w ≡ some x) × (plain_floats.is_finite x ≡ true)
+
+abbrev pub Accepted : (w : List ℕ) → Type 0
+Accepted w =
+    (w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [])
+    ⊎ (w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [])
+    ⊎ (w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [])
+    ⊎ (Number w × Finite w)
+
+abbrev pub Utf8 : (bytes : List ℕ) → Type 0
+Utf8 bytes = IsUtf8 bytes
+
+abbrev pub hexc : ℕ → ℕ
+hexc d = cond (ltb d 10) (48 + d) (87 + d)
+
+abbrev pub hexval : ℕ → ℕ
+hexval c = cond (leb c 57) (c - 48) (cond (leb c 70) (c - 55) (c - 87))
+
+abbrev pub esc : ℕ → List ℕ
+esc b =
+    cond (eqb b 34) (92 ∷ 34 ∷ []) (cond (eqb b 92) (92 ∷ 92 ∷ []) (cond (eqb b 10) (92 ∷ 110 ∷ [])
+      (cond (eqb b 13) (92 ∷ 114 ∷ []) (cond (eqb b 9) (92 ∷ 116 ∷ []) (cond (eqb b 8) (92 ∷ 98 ∷ [])
+        (cond (eqb b 12) (92 ∷ 102 ∷ [])
+          (cond (ltb b 32) (92 ∷ 117 ∷ 48 ∷ 48 ∷ hexc (b / 16) ∷ hexc (b % 16) ∷ []) (b ∷ []))))))))
+
+abbrev pub escaped : List ℕ → List ℕ
+escaped [] = []
+escaped (b ∷ rest) = esc b ++ escaped rest
+
+abbrev pub quoted : List ℕ → List ℕ
+quoted text = 34 ∷ escaped text ++ (34 ∷ [])
+
+abbrev pub unescaped : ℕ → ℕ
+unescaped c = cond (eqb c 110) 10 (cond (eqb c 114) 13 (cond (eqb c 116) 9 (cond (eqb c 98) 8 (cond (eqb c 102) 12 c))))
+
+abbrev pub quad : (a b c d : ℕ) → ℕ
+quad a b c d = hexval a * 4096 + hexval b * 256 + hexval c * 16 + hexval d
+
+abbrev pub Escaped : (u d : List ℕ) → Type 0
+Escaped u d =
+    (a : ℕ) × (b : ℕ) × (c : ℕ) × (e : ℕ)
+    × (u ≡ 92 ∷ 117 ∷ a ∷ b ∷ c ∷ e ∷ []) × (every is_hex (a ∷ b ∷ c ∷ e ∷ []) ≡ true)
+    × IsScalar (quad a b c e) × (d ≡ encode (quad a b c e))
+
+abbrev pub Paired : (u d : List ℕ) → Type 0
+Paired u d =
+    (a : ℕ) × (b : ℕ) × (c : ℕ) × (e : ℕ) × (f : ℕ) × (g : ℕ) × (h : ℕ) × (i : ℕ)
+    × (u ≡ 92 ∷ 117 ∷ a ∷ b ∷ c ∷ e ∷ 92 ∷ 117 ∷ f ∷ g ∷ h ∷ i ∷ [])
+    × (every is_hex (a ∷ b ∷ c ∷ e ∷ []) ≡ true) × (every is_hex (f ∷ g ∷ h ∷ i ∷ []) ≡ true)
+    × (55296 ≤ quad a b c e) × (quad a b c e ≤ 56319) × (56320 ≤ quad f g h i) × (quad f g h i ≤ 57343)
+    × (d ≡ encode (65536 + (quad a b c e - 55296) * 1024 + (quad f g h i - 56320)))
+
+abbrev pub Piece : (u d : List ℕ) → Type 0
+Piece u d =
+    ((c : ℕ) × (u ≡ c ∷ []) × (d ≡ c ∷ []) × (is_plain c ≡ true))
+    ⊎ ((c : ℕ) × (u ≡ 92 ∷ c ∷ []) × (d ≡ unescaped c ∷ []) × (is_simple c ≡ true))
+    ⊎ Escaped u d
+    ⊎ Paired u d
+
+abbrev pub Pieces : (us ds : List (List ℕ)) → Type 0
+Pieces [] [] = ⊤
+Pieces (u ∷ us) (d ∷ ds) = Piece u d × Pieces us ds
+Pieces [] (_ ∷ _) = ⊥
+Pieces (_ ∷ _) [] = ⊥
+
+abbrev pub Decoded : (w s : List ℕ) → Type 0
+Decoded w s = (us : List (List ℕ)) × (ds : List (List ℕ)) × Pieces us ds × (w ≡ flat us) × (s ≡ flat ds)
+
+abbrev pub Quote : (w s : List ℕ) → Type 0
+Quote w s = (inner : List ℕ) × Decoded inner s × (w ≡ 34 ∷ inner ++ (34 ∷ []))
+
+abbrev pub Leaf : (w : List ℕ) (v : types.Value) → Type 0
+Leaf w v =
+    ((w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []) × (v ≡ types.Value.Null))
+    ⊎ ((w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []) × (v ≡ types.Value.Bool true))
+    ⊎ ((w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []) × (v ≡ types.Value.Bool false))
+    ⊎ ((s : List ℕ) × (v ≡ types.Value.String s) × Quote w s)
+    ⊎ ((f : _) × (v ≡ types.Value.Number f) × Number w)
+
+abbrev pub Each : {A : Type 0} (P : List ℕ → A → Type 0) (ws : List (List ℕ)) (xs : List A) → Type 0
+Each P [] [] = ⊤
+Each P (w ∷ ws) (x ∷ xs) = P w x × Each P ws xs
+Each P [] (_ ∷ _) = ⊥
+Each P (_ ∷ _) [] = ⊥
+
+abbrev pub Elements : {A : Type 0} (left right : ℕ) (P : List ℕ → A → Type 0) (w : List ℕ) (xs : List A) → Type 0
+Elements left right P w xs =
+    ((space : List ℕ) × (every is_space space ≡ true) × (w ≡ left ∷ space ++ (right ∷ [])) × (xs ≡ []))
+    ⊎ ((texts : List (List ℕ)) × (init : _) × (last : List ℕ) × (x : _) × Each P texts init × P last x
+        × (w ≡ left ∷ listed texts ++ last ++ (right ∷ [])) × (xs ≡ init ++ (x ∷ [])))
+
+abbrev pub Around : {A : Type 0} (P : List ℕ → A → Type 0) (w : List ℕ) (x : A) → Type 0
+Around P w x =
+    (lead : List ℕ) × (inner : List ℕ) × (trail : List ℕ)
+    × (every is_space lead ≡ true) × P inner x × (every is_space trail ≡ true)
+    × (w ≡ lead ++ inner ++ trail)
+
+abbrev pub Pair : (P : List ℕ → types.Value → Type 0) (w : List ℕ) (m : List ℕ × types.Value) → Type 0
+Pair P w m =
+    (lead : List ℕ) × (key : List ℕ) × (gap : List ℕ) × (rest : List ℕ)
+    × (every is_space lead ≡ true) × Quote key m.0 × (every is_space gap ≡ true) × Around P rest m.1
+    × (w ≡ lead ++ key ++ gap ++ (58 ∷ rest))
+
+unfoldable pub Means : (room : ℕ) (w : List ℕ) (v : types.Value) → Type 0
+Means zero w v = Leaf w v
+Means (suc room) w v =
+    Leaf w v
+    ⊎ ((items : types.Value-list) × (v ≡ types.Value.Array items) × Elements 91 93 (Around (Means room)) w (types.Value-list-view items))
+    ⊎ ((members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × Elements 123 125 (Pair (Means room)) w (types.Value-Object-pair-list-view members))
+
+abbrev pub Reads : (w : List ℕ) (v : types.Value) → Type 0
+Reads w v = Around (Means 128) w v
+

@@ -1,3 +1,399 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+mod Laws
+use Rattle.bitset.crate.proofs.Laws as laws
+use Rattle.bitset.specs.BitSet as sets
+from Rattle.bitset.crate.needs use
+    impl-BitSet-new-loop-i-preserved-goal,
+    impl-BitSet-new-invariant_of-result-goal,
+    impl-BitSet-new-returns-goal,
+    impl-BitSet-get-returns-goal,
+    impl-BitSet-set-invariant_of-self-goal,
+    impl-BitSet-set-returns-clause-contents-goal,
+    impl-BitSet-set-returns-clause-others-goal,
+    impl-BitSet-clear-invariant_of-self-goal,
+    impl-BitSet-clear-returns-clause-contents-goal,
+    impl-BitSet-toggle-invariant_of-self-goal,
+    impl-BitSet-toggle-returns-clause-contents-goal,
+    impl-BitSet-combine-loop-w-init-goal,
+    impl-BitSet-combine-loop-w-preserved-goal,
+    impl-BitSet-combine-invariant_of-result-goal,
+    impl-BitSet-combine-returns-goal,
+    impl-BitSet-combine-sub-then-rem-ne0-allowed-goal
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌, ℕ
+from native.Bits use test_bit, zero-test_bit
+from native.Bool use ltb
+from native.List use length, length-append, set
+from native.Nat use mod-eq_of_lt, one-le-pow
+from RattleGenerated.Prelude use inl, inr, eqb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Bool use not, ◌||◌
+from std.Path use ap₂
+from native.List use get_elem?-eq-none
+
+pub impl-BitSet-new-loop-i-preserved {𝓁} : impl-BitSet-new-loop-i-preserved-goal {𝓁}
+impl-BitSet-new-loop-i-preserved known =
+    let (counted, below, zeros) = known.loop-i.invariant in
+    let pushed = known.push.ensures.value in
+    ( ap length pushed ∙ grind (length-append)
+    , grind
+    , λ j. ap (λ ws. sets.word ws j) pushed ∙ laws.zero_pushed known.loop-i.words zeros j
+    )
+
+pub impl-BitSet-new-invariant_of-result {𝓁} : impl-BitSet-new-invariant_of-result-goal {𝓁}
+impl-BitSet-new-invariant_of-result known =
+    let (counted, below, zeros) = known.loop-i.invariant in
+    let words = known.loop-i.words in
+    let reached : length words ≡ sets.words_for known.args.len =
+      elim known.if-rem-ne0.branch [
+        | inl way ↦ grind
+        | inr way ↦ grind
+      ] in
+    let none_set : (t : ℕ) → sets.bit words t ≡ false =
+      λ t. ap (λ x. test_bit x (t % 64)) (zeros (t / 64)) ∙ zero-test_bit (t % 64) in
+    record {
+      fits = record { count = reached; bounded = λ t yes. absurd (grind only (sym (none_set t) ∙ yes)) };
+    }
+
+pub impl-BitSet-new-returns {𝓁} : impl-BitSet-new-returns-goal {𝓁}
+impl-BitSet-new-returns known =
+    let (counted, below, zeros) = known.loop-i.invariant in
+    let words = known.loop-i.words in
+    laws.states known.args.len known.args.len (sets.bit words) (λ _. false) refl
+      λ t. ap (λ x. test_bit x (t % 64)) (zeros (t / 64)) ∙ zero-test_bit (t % 64)
+
+pub impl-BitSet-get-returns {𝓁} : impl-BitSet-get-returns-goal {𝓁}
+impl-BitSet-get-returns known =
+    let ws = known.fields_of-self.words in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let small : i % 64 < 2 ^ 32 = omega in
+    ap (λ k. eqb (bit_and (v / (2 ^ k)) 1) 1) (mod-eq_of_lt small)
+    ∙ laws.shifted v (i % 64)
+    ∙ ap (λ w. test_bit w (i % 64)) (sym found)
+    ∙ sym (ap (λ s. laws.has_at s i) known.fields_of-self.is)
+
+pub impl-BitSet-set-invariant_of-self {𝓁} : impl-BitSet-set-invariant_of-self-goal {𝓁}
+impl-BitSet-set-invariant_of-self known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_or (sets.word ws (i / 64)) (2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    let good = laws.insert_fits ws len i known.invariant_of-self.fits inside in
+    record {
+      fits = record {
+        count = ap length written ∙ good.count;
+        bounded = λ t yes. good.bounded t (sym (ap (λ x. sets.bit x t) written) ∙ yes);
+      };
+    }
+
+pub impl-BitSet-set-returns-clause-contents {𝓁} : impl-BitSet-set-returns-clause-contents-goal {𝓁}
+impl-BitSet-set-returns-clause-contents known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_or (sets.word ws (i / 64)) (2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    known.end-self
+    ∙ laws.states len len (sets.bit new) (λ j. sets.bit ws j || (eqb j i && ltb i len)) refl
+        (λ j. ap (λ x. sets.bit x j) written ∙ laws.inserted ws len i known.invariant_of-self.fits inside j)
+    ∙ sym (ap (λ s. sets.insert s i) known.fields_of-self.is)
+
+pub impl-BitSet-set-returns-clause-others {𝓁} : impl-BitSet-set-returns-clause-others-goal {𝓁}
+impl-BitSet-set-returns-clause-others known = λ j other.
+    let apart : eqb j known.args.i ≡ false = grind in
+    ap (λ s. laws.has_at s j) (impl-BitSet-set-returns-clause-contents known) ∙ grind
+
+pub impl-BitSet-clear-invariant_of-self {𝓁} : impl-BitSet-clear-invariant_of-self-goal {𝓁}
+impl-BitSet-clear-invariant_of-self known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_and (sets.word ws (i / 64)) (18446744073709551615 - 2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    let good = laws.remove_fits ws len i known.invariant_of-self.fits inside in
+    record {
+      fits = record {
+        count = ap length written ∙ good.count;
+        bounded = λ t yes. good.bounded t (sym (ap (λ x. sets.bit x t) written) ∙ yes);
+      };
+    }
+
+pub impl-BitSet-clear-returns-clause-contents {𝓁} : impl-BitSet-clear-returns-clause-contents-goal {𝓁}
+impl-BitSet-clear-returns-clause-contents known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_and (sets.word ws (i / 64)) (18446744073709551615 - 2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    known.end-self
+    ∙ laws.states len len (sets.bit new) (λ j. sets.bit ws j && not (eqb j i)) refl
+        (λ j. ap (λ x. sets.bit x j) written ∙ laws.removed ws len i known.invariant_of-self.fits inside j)
+    ∙ sym (ap (λ s. sets.remove s i) known.fields_of-self.is)
+
+pub impl-BitSet-toggle-invariant_of-self {𝓁} : impl-BitSet-toggle-invariant_of-self-goal {𝓁}
+impl-BitSet-toggle-invariant_of-self known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_xor (sets.word ws (i / 64)) (2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    let good = laws.toggle_fits ws len i known.invariant_of-self.fits inside in
+    record {
+      fits = record {
+        count = ap length written ∙ good.count;
+        bounded = λ t yes. good.bounded t (sym (ap (λ x. sets.bit x t) written) ∙ yes);
+      };
+    }
+
+pub impl-BitSet-toggle-returns-clause-contents {𝓁} : impl-BitSet-toggle-returns-clause-contents-goal {𝓁}
+impl-BitSet-toggle-returns-clause-contents known =
+    let ws = known.fields_of-self.words in
+    let len = known.fields_of-self.len in
+    let i = known.args.i in
+    let v = known.element-value.value in
+    let inside : i < len = known.if-i-len.is in
+    let new = known.borrow-deref_mut.new in
+    let found : sets.word ws (i / 64) ≡ v =
+      let at = known.element-value.is in grind in
+    let shifted = laws.one_shifted i in
+    let written : new ≡ set ws (i / 64) (bit_xor (sets.word ws (i / 64)) (2 ^ (i % 64))) =
+      let ended = known.end-value in grind in
+    known.end-self
+    ∙ laws.states len len (sets.bit new) (λ j. cond (eqb j i && ltb i len) (not (sets.bit ws j)) (sets.bit ws j)) refl
+        (λ j. ap (λ x. sets.bit x j) written ∙ laws.toggled ws len i known.invariant_of-self.fits inside j)
+    ∙ sym (ap (λ s. sets.flip s i) known.fields_of-self.is)
+
+pub impl-BitSet-combine-loop-w-init {𝓁} : impl-BitSet-combine-loop-w-init-goal {𝓁}
+impl-BitSet-combine-loop-w-init known =
+    let emptied = known.new-words.ensures.value in
+    ( ap length emptied
+    , grind
+    , λ j. ap (λ ws. sets.bit ws j) emptied ∙ zero-test_bit (j % 64)
+        ∙ (let none : ltb (j / 64) 0 ≡ false = grind in
+           sym (ap (λ c. c && laws.has_at (sets.combined known.args.self.now known.args.other.now known.args.op) j) none))
+    )
+
+pub impl-BitSet-combine-loop-w-preserved {𝓁} : impl-BitSet-combine-loop-w-preserved-goal {𝓁}
+impl-BitSet-combine-loop-w-preserved known =
+    let (counted, below, done) = known.loop-w.invariant in
+    let mine = known.fields_of-self.words in
+    let theirs = known.fields_of-other.words in
+    let len = known.fields_of-self.len in
+    let w = known.loop-w.w in
+    let op = known.args.op in
+    let words = known.loop-w.words in
+    let a = known.element-value.value in
+    let b = known.if-w-len.b in
+    let n = known.len-n.result in
+    let sized : n ≡ length mine = let asked = known.len-n.ensures.value in grind in
+    let whole : n ≡ sets.words_for len = sized ∙ known.invariant_of-self.fits.count in
+    let inside : w < n = known.loop-w-test.is in
+    let found_a : sets.word mine w ≡ a =
+      let at = known.element-value.is in grind in
+    let found_b : sets.word theirs w ≡ b =
+      elim known.if-w-len.branch [
+        | inl way ↦ let at = way.element-value-2.is in let same = way.b-is in grind
+        | inr way ↦
+            let past = way.if-w-len.is in
+            let asked = known.len.ensures.value in
+            let short : length theirs ≤ w = grind in
+            ap sets.or_zero (get_elem?-eq-none _ short) ∙ sym way.b-is
+      ] in
+    let chosen : known.match-op.v ≡ laws.merge op a b =
+      elim known.match-op.branch [
+        | inl way ↦ way.v-is ∙ way.v.is ∙ ap (λ o. laws.merge o a b) (sym way.in_0.is)
+        | inr (inl way) ↦ way.v-is ∙ way.v.is ∙ ap (λ o. laws.merge o a b) (sym way.in_1.is)
+        | inr (inr way) ↦
+            let other = way.in_default.is in
+            let value = way.v.is in
+            let same = way.v-is in
+            grind (laws.merged_other)
+      ] in
+    let value = known.after-if-w-sub.v in
+    let cut : value ≡ laws.trimmed n len w (laws.merge op a b) =
+      let shifted = laws.one_shifted (len % 64) in
+      let rem_is = known.rem.is in
+      elim known.after-if-w-sub.branch [
+        | inl way ↦
+            let last = way.if-w-sub.is in
+            let odd = way.if-rem-ne0.is in
+            let made = way.v.is in
+            let same = way.v-is in
+            grind
+        | inr way ↦
+            let same = way.v-is in
+            elim way.not-then-w-sub.branch [
+              | inl other ↦ let not_last = other.if-w-sub.is in grind
+              | inr other ↦ let last = other.if-w-sub.is in let even = other.if-rem-ne0.is in grind
+            ]
+      ] in
+    let both = ap₂ sets.combined known.fields_of-self.is known.fields_of-other.is in
+    let pushed = known.push.ensures.value in
+    let next : known.w.result ≡ w + 1 = known.w.is in
+    ( ap length pushed ∙ grind (length-append)
+    , grind
+    , λ j.
+        let q = j / 64 in
+        let m = j % 64 in
+        let small : m < 64 = omega in
+        let target = laws.has_at (sets.combined (laws.state len (sets.bit mine)) (laws.state known.fields_of-other.len (sets.bit theirs)) op) j in
+        let spec_is = ap (λ c. laws.has_at (c op) j) both in
+        let now : sets.bit (words ++ value ∷ []) j
+            ≡ test_bit (cond (eqb q w) value (sets.word words q)) m =
+          ap (λ x. test_bit x m) (laws.pushed_word words value q ∙ ap (λ c. cond (eqb q c) value (sets.word words q)) counted) in
+        let goal : sets.bit (words ++ value ∷ []) j ≡ (ltb q (w + 1) && target) =
+          laws.split (eqb q w)
+            (λ yes.
+              let here : q ≡ w = grind in
+              let place : j ≡ 64 * w + m = omega in
+              let reach : ltb q (w + 1) ≡ true = grind in
+              let bit_a : test_bit a m ≡ sets.bit mine j =
+                ap (λ x. test_bit x m) (sym found_a ∙ ap (sets.word mine) (sym here)) in
+              let bit_b : test_bit b m ≡ sets.bit theirs j =
+                ap (λ x. test_bit x m) (sym found_b ∙ ap (sets.word theirs) (sym here)) in
+              let range : b < 2 ^ 64 = known.ranges-if-w-len.b in
+              let spec : target ≡ (ltb j len && sets.merged op (sets.bit mine j) (sets.bit theirs j)) =
+                laws.combined_has (laws.state len (sets.bit mine))
+                  (laws.state known.fields_of-other.len (sets.bit theirs)) op j
+                  (known.invariant_of-self.fits.bounded j) in
+              let built : test_bit value m
+                  ≡ (sets.merged op (sets.bit mine j) (sets.bit theirs j) && ltb j len) =
+                ap (λ x. test_bit x m) cut
+                ∙ laws.trim_bit n len w (laws.merge op a b) m j whole inside small place
+                ∙ ap (λ x. x && ltb j len)
+                    (laws.merge_bit op a b m range small ∙ ap₂ (sets.merged op) bit_a bit_b) in
+              now
+              ∙ ap (λ c. test_bit (cond c value (sets.word words q)) m) yes
+              ∙ built
+              ∙ (let swap : (x y : Bool) → (x && y) ≡ (y && x) = λ x y. grind in
+                 swap (sets.merged op (sets.bit mine j) (sets.bit theirs j)) (ltb j len))
+              ∙ sym spec
+              ∙ (let lone : (x : Bool) → x ≡ (true && x) = λ x. grind in lone target)
+              ∙ sym (ap (λ c. c && target) reach))
+            (λ miss.
+              let same : ltb q w ≡ ltb q (w + 1) = grind in
+              now
+              ∙ ap (λ c. test_bit (cond c value (sets.word words q)) m) miss
+              ∙ done j
+              ∙ ap (λ c. ltb q w && c) spec_is
+              ∙ ap (λ c. c && target) same) in
+        ap (λ x. sets.bit x j) pushed ∙ goal
+          ∙ sym (ap (λ c. ltb q c && target) next)
+          ∙ sym (ap (λ c. ltb q known.w.result && c) spec_is)
+    )
+
+pub impl-BitSet-combine-invariant_of-result {𝓁} : impl-BitSet-combine-invariant_of-result-goal {𝓁}
+impl-BitSet-combine-invariant_of-result known =
+    let (counted, below, done) = known.loop-w.invariant in
+    let mine = known.fields_of-self.words in
+    let theirs = known.fields_of-other.words in
+    let len = known.fields_of-self.len in
+    let words = known.loop-w.words in
+    let w = known.loop-w.w in
+    let op = known.args.op in
+    let fits = known.invariant_of-self.fits in
+    let sized : known.len-n.result ≡ length mine = let asked = known.len-n.ensures.value in grind in
+    let reached : length words ≡ sets.words_for len =
+      let count = fits.count in
+      let stopped = known.loop-w-test.is in
+      grind in
+    let left = laws.state len (sets.bit mine) in
+    let right = laws.state known.fields_of-other.len (sets.bit theirs) in
+    let both = ap₂ sets.combined known.fields_of-self.is known.fields_of-other.is in
+    record {
+      fits = record {
+        count = reached;
+        bounded = λ t yes.
+          let spec = laws.combined_has left right op t (fits.bounded t) in
+          let held : (ltb (t / 64) w && (ltb t len && sets.merged op (sets.bit mine t) (sets.bit theirs t))) ≡ true =
+            sym (ap (λ x. ltb (t / 64) w && x) spec)
+            ∙ sym (ap (λ x. ltb (t / 64) w && x) (ap (λ c. laws.has_at (c op) t) both))
+            ∙ sym (done t) ∙ yes in
+          laws.split (ltb t len) (λ under. grind) (λ over. grind);
+      };
+    }
+
+pub impl-BitSet-combine-returns {𝓁} : impl-BitSet-combine-returns-goal {𝓁}
+impl-BitSet-combine-returns known =
+    let (counted, below, done) = known.loop-w.invariant in
+    let mine = known.fields_of-self.words in
+    let theirs = known.fields_of-other.words in
+    let len = known.fields_of-self.len in
+    let words = known.loop-w.words in
+    let w = known.loop-w.w in
+    let op = known.args.op in
+    let fits = known.invariant_of-self.fits in
+    let sized : known.len-n.result ≡ length mine = let asked = known.len-n.ensures.value in grind in
+    let reached : w ≡ sets.words_for len =
+      let count = fits.count in
+      let stopped = known.loop-w-test.is in
+      grind in
+    let left = laws.state len (sets.bit mine) in
+    let right = laws.state known.fields_of-other.len (sets.bit theirs) in
+    let both = ap₂ sets.combined known.fields_of-self.is known.fields_of-other.is in
+    let all : (j : ℕ) → sets.bit words j ≡ laws.has_at (sets.combined left right op) j =
+      λ j.
+        let spec = laws.combined_has left right op j (fits.bounded j) in
+        done j
+        ∙ ap (λ c. ltb (j / 64) w && c) (ap (λ c. laws.has_at (c op) j) both)
+        ∙ laws.split (ltb j len)
+            (λ under.
+              let inside : ltb (j / 64) w ≡ true = grind in
+              ap (λ c. c && laws.has_at (sets.combined left right op) j) inside
+              ∙ (let lone : (x : Bool) → (true && x) ≡ x = λ x. grind in
+                 lone (laws.has_at (sets.combined left right op) j)))
+            (λ over.
+              let none : laws.has_at (sets.combined left right op) j ≡ false =
+                spec ∙ ap (λ c. c && sets.merged op (sets.bit mine j) (sets.bit theirs j)) over
+                ∙ (let gone : (x : Bool) → (false && x) ≡ false = λ x. grind in
+                   gone (sets.merged op (sets.bit mine j) (sets.bit theirs j))) in
+              ap (λ x. ltb (j / 64) w && x) none
+              ∙ (let dead : (x : Bool) → (x && false) ≡ false = λ x. grind in dead (ltb (j / 64) w))
+              ∙ sym none) in
+    laws.states len (laws.size_of (sets.combined left right op)) (sets.bit words)
+      (laws.has_at (sets.combined left right op)) (laws.combined_size left right op) all
+    ∙ sym (ap (λ c. c op) both)
+
+pub impl-BitSet-combine-sub-then-rem-ne0-allowed {𝓁} : impl-BitSet-combine-sub-then-rem-ne0-allowed-goal {𝓁}
+impl-BitSet-combine-sub-then-rem-ne0-allowed known = λ h.
+    let len = known.fields_of-self.len in
+    let shifted : (1 * 2 ^ (known.rem.result % (2 ^ 32))) % (2 ^ 64) ≡ 2 ^ (len % 64) =
+      ap (λ r. (1 * 2 ^ (r % (2 ^ 32))) % (2 ^ 64)) known.rem.is ∙ laws.one_shifted len in
+    absurd (omega only (h, shifted, one-le-pow (len % 64) 2 omega))

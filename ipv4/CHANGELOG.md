@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that `parse` accepts exactly the text `format` writes, and that `cidr_contains` compares the leading bits.
+- The contract of `join_octets` now states the exact number it returns. Before, it held for any `u32`.
+- The README shows the full package name, `github.com/rattlery/ipv4`.
+
 ## 0.1.2
 
 - Adds topic keywords.

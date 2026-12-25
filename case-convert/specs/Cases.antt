@@ -1,0 +1,156 @@
+-- A word is a run of ASCII letters, digits and non-ASCII bytes. A capital also starts a word
+-- after a small letter or a digit, and after a capital when a small letter follows it.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+
+abbrev pub within : (low high c : ℕ) → Bool
+within low high c = cond (ltb c low) false (ltb c (high + 1))
+
+abbrev pub is_upper : ℕ → Bool
+is_upper c = within 65 90 c
+
+abbrev pub is_lower : ℕ → Bool
+is_lower c = within 97 122 c
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = within 48 57 c
+
+abbrev pub is_word : ℕ → Bool
+is_word c = is_upper c || is_lower c || is_digit c || leb 128 c
+
+abbrev pub boundary : (prev c after : ℕ) → Bool
+boundary prev c after =
+    is_upper c && (is_lower prev || is_digit prev || (is_upper prev && is_lower after))
+
+abbrev pub head : List ℕ → ℕ
+head [] = 0
+head (c ∷ _) = c
+
+abbrev pub joins : (c : ℕ) → List ℕ → Bool
+joins _ [] = false
+joins c (d ∷ after) = is_word d && not (boundary c d (head after))
+
+abbrev pub glue : (c : ℕ) → List (List ℕ) → List (List ℕ)
+glue c [] = [ [ c ] ]
+glue c (word ∷ rest) = (c ∷ word) ∷ rest
+
+abbrev pub words : List ℕ → List (List ℕ)
+words [] = []
+words (c ∷ rest) =
+    cond (is_word c)
+        (cond (joins c rest) (glue c (words rest)) ([ c ] ∷ words rest))
+        (words rest)
+
+abbrev pub to_lower : ℕ → ℕ
+to_lower c = cond (is_upper c) (c + 32) c
+
+abbrev pub to_upper : ℕ → ℕ
+to_upper c = cond (is_lower c) (c - 32) c
+
+abbrev pub lowered : List ℕ → List ℕ
+lowered [] = []
+lowered (c ∷ rest) = to_lower c ∷ lowered rest
+
+abbrev pub uppered : List ℕ → List ℕ
+uppered [] = []
+uppered (c ∷ rest) = to_upper c ∷ uppered rest
+
+abbrev pub capital : List ℕ → List ℕ
+capital [] = []
+capital (c ∷ rest) = to_upper c ∷ lowered rest
+
+abbrev pub styled : (all_upper cap : Bool) → List ℕ → List ℕ
+styled all_upper cap word = cond all_upper (uppered word) (cond cap (capital word) (lowered word))
+
+abbrev pub each : (all_upper cap : Bool) → List (List ℕ) → List (List ℕ)
+each _ _ [] = []
+each all_upper cap (word ∷ rest) = styled all_upper cap word ∷ each all_upper cap rest
+
+abbrev pub cased : (cap_first cap_rest all_upper : Bool) → List (List ℕ) → List (List ℕ)
+cased _ _ _ [] = []
+cased cap_first cap_rest all_upper (word ∷ rest) =
+    styled all_upper cap_first word ∷ each all_upper cap_rest rest
+
+abbrev pub separator : Option ℕ → List ℕ
+separator none = []
+separator (some s) = [ s ]
+
+abbrev pub join : (sep : List ℕ) → List (List ℕ) → List ℕ
+join _ [] = []
+join _ (word ∷ []) = word
+join sep (word ∷ next ∷ rest) = word ++ (sep ++ join sep (next ∷ rest))
+
+abbrev pub converted : (sep : Option ℕ) (cap_first cap_rest all_upper : Bool) → List ℕ → List ℕ
+converted sep cap_first cap_rest all_upper text =
+    join (separator sep) (cased cap_first cap_rest all_upper (words text))
+
+abbrev pub small : ℕ → Bool
+small c = is_lower c || is_digit c || leb 128 c
+
+abbrev pub big : ℕ → Bool
+big c = is_upper c || is_digit c || leb 128 c
+
+abbrev pub all_of : (good : ℕ → Bool) → List ℕ → Bool
+all_of _ [] = true
+all_of good (c ∷ rest) = good c && all_of good rest
+
+abbrev pub nonempty : List ℕ → Bool
+nonempty [] = false
+nonempty (_ ∷ _) = true
+
+abbrev pub all_words : (good : ℕ → Bool) → List (List ℕ) → Bool
+all_words _ [] = true
+all_words good (word ∷ rest) = nonempty word && all_of good word && all_words good rest
+
+abbrev pub IsJoined : (sep : List ℕ) (good : ℕ → Bool) → List ℕ → Type 0
+IsJoined sep good text =
+    (ws : List (List ℕ)) × (all_words good ws ≡ true) × (text ≡ join sep ws)
+
+abbrev pub IsText : List ℕ → Type 0
+IsText bytes = IsUtf8 bytes
+
+abbrev pub AllText : List (List ℕ) → Type 0
+AllText [] = Unit {0}
+AllText (word ∷ rest) = IsUtf8 word × AllText rest
+
+abbrev pub snake_sep : List ℕ
+snake_sep = [ 95 ]
+
+abbrev pub kebab_sep : List ℕ
+kebab_sep = [ 45 ]
+
+abbrev pub screaming_sep : List ℕ
+screaming_sep = [ 95 ]
+
+abbrev pub camel_sep : List ℕ
+camel_sep = []
+
+abbrev pub pascal_sep : List ℕ
+pascal_sep = []
+
+abbrev pub snake : List ℕ → List ℕ
+snake text = converted (some 95) false false false text
+
+abbrev pub kebab : List ℕ → List ℕ
+kebab text = converted (some 45) false false false text
+
+abbrev pub screaming : List ℕ → List ℕ
+screaming text = converted (some 95) false false true text
+
+abbrev pub camel : List ℕ → List ℕ
+camel text = converted none false true false text
+
+abbrev pub pascal : List ℕ → List ℕ
+pascal text = converted none true true false text
+
+abbrev pub is_word_sep : ℕ → Bool
+is_word_sep b = eqb b 45 || eqb b 95 || eqb b 32
+
+abbrev pub is_underscore : ℕ → Bool
+is_underscore b = eqb b 95

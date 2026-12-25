@@ -1,0 +1,198 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-false_iff, eqb-eq-true_iff, leb, leb-eq-true_iff
+from native.List use drop, get_elem?, length, take
+from std.Bool use Bool, false, true, cond, not
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from RattleLanguage.Target use PointerSize, Target, address_space, bits32, bits64
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.luhn.specs.Luhn use backwards, checked, digits, is_digit, other, total, valid, weigh
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+
+backwards-append : (xs : List ℕ) (c : ℕ) → backwards (xs ++ (c ∷ [])) ≡ c ∷ backwards xs
+backwards-append [] c = refl
+backwards-append (x ∷ xs) c = ap (λ l. l ++ (x ∷ [])) (backwards-append xs c)
+
+cond-shift : (p q r : Bool) → cond p (cond q r false) false ≡ cond (cond p q false) r false
+cond-shift true q r = refl
+cond-shift false q r = refl
+
+cond-dead : (p : Bool) → cond p false false ≡ false
+cond-dead true = refl
+cond-dead false = refl
+
+cond-keep : (p : Bool) → cond p true false ≡ p
+cond-keep true = refl
+cond-keep false = refl
+
+digits-append : (xs : List ℕ) (c : ℕ) → digits (xs ++ (c ∷ [])) ≡ cond (digits xs) (is_digit c) false
+digits-append [] c = cond-keep (is_digit c)
+digits-append (x ∷ xs) c =
+    ap (λ t. cond (is_digit x) t false) (digits-append xs c)
+    ∙ cond-shift (is_digit x) (digits xs) (is_digit c)
+
+digits-bad : (bytes : List ℕ) (i c : ℕ) → get_elem? bytes i ≡ some c → is_digit c ≡ false
+    → digits bytes ≡ false
+digits-bad [] i c found bad = grind
+digits-bad (x ∷ xs) zero c found bad =
+    let same : x ≡ c = grind in
+    ap (λ p. cond p (digits xs) false) (ap is_digit same ∙ bad)
+digits-bad (x ∷ xs) (suc i) c found bad =
+    ap (λ t. cond (is_digit x) t false) (digits-bad xs i c found bad) ∙ cond-dead (is_digit x)
+
+take-more : (bytes : List ℕ) (i c : ℕ) → get_elem? bytes i ≡ some c
+    → take (suc i) bytes ≡ take i bytes ++ (c ∷ [])
+take-more [] i c found = grind
+take-more (x ∷ xs) zero c found =
+    let same : x ≡ c = grind in
+    ap (λ y. y ∷ []) same
+take-more (x ∷ xs) (suc i) c found = ap (λ r. x ∷ r) (take-more xs i c found)
+
+take-all : (bytes : List ℕ) → take (length bytes) bytes ≡ bytes
+take-all [] = refl
+take-all (x ∷ xs) = ap (λ r. x ∷ r) (take-all xs)
+
+drop-all : (bytes : List ℕ) → drop (length bytes) bytes ≡ []
+drop-all [] = refl
+drop-all (x ∷ xs) = drop-all xs
+
+pub start : (bytes : List ℕ) (i : ℕ) → i ≡ length bytes
+    → (digits (drop i bytes) ≡ true) × (backwards (take i bytes) ≡ backwards bytes)
+start bytes i is =
+    (ap (λ j. digits (drop j bytes)) is ∙ ap digits (drop-all bytes),
+      ap (λ j. backwards (take j bytes)) is ∙ ap backwards (take-all bytes))
+
+pub digit-some : (p : Bool) (n v : ℕ) → cond p (some n) none ≡ some v → (p ≡ true) × (v ≡ n)
+digit-some true n v same = (refl, grind)
+digit-some false n v same = grind
+
+digit-none : (p : Bool) (n : ℕ) → cond p (some n) none ≡ none → p ≡ false
+digit-none true n same = grind
+digit-none false n same = refl
+
+pub rejected : (bytes : List ℕ) (i c n : ℕ) (double : Bool) → get_elem? bytes i ≡ some c
+    → cond (is_digit c) (some n) none ≡ none
+    → none ≡ checked double bytes
+rejected bytes i c n double found failed =
+    let bad = digits-bad bytes i c found (digit-none (is_digit c) n failed) in
+    sym (ap (λ p. cond p (some (total double (backwards bytes))) none) bad)
+
+other-not : (double : Bool) → other double ≡ not double
+other-not true = refl
+other-not false = refl
+
+pub taken : (bytes : List ℕ) (i j c v added sum whole : ℕ) (double : Bool)
+    → get_elem? bytes j ≡ some c
+    → i ≡ suc j
+    → cond (is_digit c) (some (c - 48)) none ≡ some v
+    → added ≡ weigh double v
+    → digits (drop i bytes) ≡ true
+    → whole ≡ sum + total double (backwards (take i bytes))
+    → (digits (drop j bytes) ≡ true)
+      × (whole ≡ sum + added + total (not double) (backwards (take j bytes)))
+taken bytes i j c v added sum whole double found is read weighed rest before =
+    let both = digit-some (is_digit c) (c - 48) v read in
+    let later : drop i bytes ≡ drop (j + 1) bytes = ap (λ k. drop k bytes) (is ∙ omega) in
+    let kept : digits (drop j bytes) ≡ true =
+      ap digits (drop_next bytes j found)
+      ∙ ap (λ p. cond p (digits (drop (j + 1) bytes)) false) both.0
+      ∙ ap digits (sym later) ∙ rest in
+    let turned : backwards (take i bytes) ≡ c ∷ backwards (take j bytes) =
+      ap (λ k. backwards (take k bytes)) is
+      ∙ ap backwards (take-more bytes j c found)
+      ∙ backwards-append (take j bytes) c in
+    let one : total double (backwards (take i bytes))
+        ≡ weigh double (c - 48) + total (not double) (backwards (take j bytes)) =
+      ap (total double) turned
+      ∙ ap (λ d. weigh double (c - 48) + total d (backwards (take j bytes))) (other-not double) in
+    let weight : added ≡ weigh double (c - 48) = weighed ∙ ap (weigh double) both.1 in
+    (kept, omega only (before, one, weight))
+
+pub checked-some : (double : Bool) (bytes : List ℕ) (s : ℕ) → checked double bytes ≡ some s
+    → (digits bytes ≡ true) × (total double (backwards bytes) ≡ s)
+checked-some double bytes s same = split (digits bytes) refl
+  where
+    split : (p : Bool) → digits bytes ≡ p → (digits bytes ≡ true) × (total double (backwards bytes) ≡ s)
+    split true is =
+      let clean : checked double bytes ≡ some (total double (backwards bytes)) =
+        ap (λ p. cond p (some (total double (backwards bytes))) none) is in
+      let both : some (total double (backwards bytes)) ≡ some s = sym clean ∙ same in
+      (is, grind)
+    split false is =
+      let dirty : checked double bytes ≡ none =
+        ap (λ p. cond p (some (total double (backwards bytes))) none) is in
+      let wrong : none ≡ some s = sym dirty ∙ same in
+      grind
+
+valid-appended : (bytes : List ℕ) (e s : ℕ) → 1 ≤ length bytes → e ≤ 9 → digits bytes ≡ true
+    → total true (backwards bytes) ≡ s
+    → valid (bytes ++ ((48 + e) ∷ [])) ≡ eqb ((e + s) % 10) 0
+valid-appended [] e s some-byte small clean summed =
+    let none-left : 1 ≤ 0 = some-byte in
+    grind
+valid-appended (x ∷ []) e s some-byte small clean summed =
+    let whole = x ∷ (48 + e) ∷ [] in
+    let digit : is_digit (48 + e) ≡ true =
+      ap (λ p. cond p (leb (48 + e) 57) false) ((leb-eq-true_iff 48 (48 + e)).1 omega)
+      ∙ (leb-eq-true_iff (48 + e) 57).1 (omega only small) in
+    let all : digits whole ≡ true =
+      digits-append (x ∷ []) (48 + e) ∙ ap (λ p. cond p (is_digit (48 + e)) false) clean ∙ digit in
+    let value : total false (backwards whole) % 10 ≡ (e + s) % 10 =
+      omega only summed in
+    ap (λ p. cond p (eqb (total false (backwards whole) % 10) 0) false) all
+    ∙ ap (λ t. eqb t 0) value
+valid-appended (x ∷ y ∷ ys) e s some-byte small clean summed =
+    let p = x ∷ y ∷ ys in
+    let whole = p ++ ((48 + e) ∷ []) in
+    let digit : is_digit (48 + e) ≡ true =
+      ap (λ b. cond b (leb (48 + e) 57) false) ((leb-eq-true_iff 48 (48 + e)).1 omega)
+      ∙ (leb-eq-true_iff (48 + e) 57).1 (omega only small) in
+    let all : digits whole ≡ true =
+      digits-append p (48 + e) ∙ ap (λ b. cond b (is_digit (48 + e)) false) clean ∙ digit in
+    let turned : total false (backwards whole) ≡ (48 + e) - 48 + total true (backwards p) =
+      ap (total false) (backwards-append p (48 + e)) in
+    let value : total false (backwards whole) % 10 ≡ (e + s) % 10 =
+      omega only (turned, summed) in
+    ap (λ b. cond b (eqb (total false (backwards whole) % 10) 0) false) all
+    ∙ ap (λ t. eqb t 0) value
+
+pub works : (bytes : List ℕ) (s d : ℕ) → 1 ≤ length bytes → digits bytes ≡ true
+    → total true (backwards bytes) ≡ s → d ≡ (10 - s % 10) % 10
+    → valid (bytes ++ ((48 + d) ∷ [])) ≡ true
+works bytes s d some-byte clean summed is =
+    valid-appended bytes d s some-byte (omega only is) clean summed
+    ∙ (eqb-eq-true_iff ((d + s) % 10) 0).1 (omega only is)
+
+pub only-one : (bytes : List ℕ) (s d e : ℕ) → 1 ≤ length bytes → digits bytes ≡ true
+    → total true (backwards bytes) ≡ s → d ≡ (10 - s % 10) % 10 → e ≤ 9
+    → valid (bytes ++ ((48 + e) ∷ [])) ≡ true
+    → e ≡ d
+only-one bytes s d e some-byte clean summed is small accepted =
+    let zero-rest : eqb ((e + s) % 10) 0 ≡ true =
+      sym (valid-appended bytes e s some-byte small clean summed) ∙ accepted in
+    let rest : (e + s) % 10 ≡ 0 = (eqb-eq-true_iff ((e + s) % 10) 0).0 zero-rest in
+    omega only (rest, is, small)
+
+pub digit-range : (c : ℕ) → is_digit c ≡ true → c ≤ 57
+digit-range c shown = split (leb 48 c) refl
+  where
+    split : (p : Bool) → leb 48 c ≡ p → c ≤ 57
+    split true low =
+      (leb-eq-true_iff c 57).0 (sym (ap (λ q. cond q (leb c 57) false) low) ∙ shown)
+    split false low =
+      let wrong : false ≡ true = sym (ap (λ q. cond q (leb c 57) false) low) ∙ shown in
+      grind
+
+pub space_bound : (target : Target) → address_space target ≤ 18446744073709551616
+space_bound target =
+    let sized = λ (size : PointerSize). record target { pointer_size = size } in
+    elim target.pointer_size as (λ size. address_space (sized size) ≤ 18446744073709551616) [
+      | bits32 ↦ omega
+      | bits64 ↦ omega
+    ]
+
+pub weigh-small : (double : Bool) (v : ℕ) → v ≤ 9 → weigh double v ≤ 9
+weigh-small true v small =
+    let shape : weigh true v ≡ v * 2 / 10 + v * 2 % 10 = refl in
+    omega only (shape, small)
+weigh-small false v small = small

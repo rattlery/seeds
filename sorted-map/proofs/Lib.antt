@@ -1,3 +1,105 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Laws
+from Rattle.sorted_map.crate.needs use
+    impl-SortedMap-K-V-get-returns-goal, impl-SortedMap-K-V-get_mut-returns-goal,
+    impl-SortedMap-K-V-insert-returns-goal, impl-SortedMap-K-V-remove-returns-goal
+use Rattle.sorted_map.crate.proofs.Laws as laws
+use Rattle.sorted_map.specs.SortedMap as twin
+from Prim.Native.Nat use ◌+◌
+from RattleOwnership.References use MutValue
+from native.List use drop, take
+from std.Logic use inl, inr
+from std.Option use Option
+from std.Path use ap, refl, subst⁻¹, sym, ◌∙◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-SortedMap-K-V-insert-returns {𝓁} : impl-SortedMap-K-V-insert-returns-goal {𝓁}
+impl-SortedMap-K-V-insert-returns generics known =
+    let self = known.args.self in
+    let entries = known.fields_of-self.entries in
+    let starts = known.fields_of-self.is in
+    let gives : Option generics.V.Value → Type 0 = λ result. twin.Inserts self.old known.args.key known.args.value result self.new in
+    elim known.match-find.branch [
+      | inl way ↦
+          let whole = way.deref_mut.result in
+          let before = way.deref_mut.ensures.before in
+          elim way.match-get_mut.branch [
+            | inl got ↦
+                subst⁻¹ gives (way.value-is ∙ got.value-is)
+                  (laws.replaced whole way.in-Ok.field-0 starts before way.deref_mut.ensures.after
+                    (known.end-self ∙ way.self-entries-is)
+                    way.get_mut.ensures.value got.in-Some.is
+                    (got.end-e ∙ ap (λ v. (got.in-Some.field-0.old.0, v)) got.replace.ensures.unnamed-2)
+                    got.replace.ensures.value)
+            | inr got ↦
+                absurd (laws.refused whole way.in-Ok.field-0 way.get_mut.ensures.value got.in-None.is
+                  (laws.fits (starts ∙ sym before) known.find.ensures.value way.in-Ok.is))
+          ]
+      | inr way ↦
+          subst⁻¹ gives way.value-is
+            (laws.added entries way.min-at.result starts way.insert.ensures.value
+              (known.end-self ∙ way.self-entries-is))
+    ]
+
+pub impl-SortedMap-K-V-get-returns {𝓁} : impl-SortedMap-K-V-get-returns-goal {𝓁}
+impl-SortedMap-K-V-get-returns generics known =
+    let gives = twin.Gets known.args.self.now in
+    elim known.match-find.branch [
+      | inl way ↦
+          let i = way.in-Ok.field-0 in
+          let shown = way.deref.result.now in
+          elim way.match-get.branch [
+            | inl got ↦
+                subst⁻¹ gives (way.value-is ∙ got.value-is)
+                  (got.in-Some.field-0.now.0, (take i shown, drop (i + 1) shown,
+                    known.fields_of-self.is ∙ sym way.deref.ensures.value
+                    ∙ laws.split-at shown i (laws.picked shown i way.get.ensures.value got.in-Some.is)))
+            | inr got ↦ subst⁻¹ gives (way.value-is ∙ got.value-is) tt
+          ]
+      | inr way ↦ subst⁻¹ gives way.value-is tt
+    ]
+
+pub impl-SortedMap-K-V-get_mut-returns {𝓁} : impl-SortedMap-K-V-get_mut-returns-goal {𝓁}
+impl-SortedMap-K-V-get_mut-returns generics known =
+    let self = known.args.self in
+    let starts = known.fields_of-self.is in
+    let gives : Option (MutValue generics.V.Value) → Type 0 = λ result. twin.Lends self.old result self.new in
+    elim known.match-find.branch [
+      | inl way ↦
+          let whole = way.deref_mut.result in
+          let before = way.deref_mut.ensures.before in
+          elim way.match-get_mut.branch [
+            | inl got ↦
+                subst⁻¹ gives (way.value-is ∙ got.value-2-is)
+                  (laws.replaced whole way.in-Ok.field-0 starts before way.deref_mut.ensures.after
+                    (known.end-self ∙ way.self-entries-is)
+                    way.get_mut.ensures.value got.in-Some.is got.end-e refl)
+            | inr got ↦
+                absurd (laws.refused whole way.in-Ok.field-0 way.get_mut.ensures.value got.in-None.is
+                  (laws.fits (starts ∙ sym before) known.find.ensures.value way.in-Ok.is))
+          ]
+      | inr way ↦ subst⁻¹ gives way.value-is (known.end-self ∙ way.self-entries-is ∙ sym starts)
+    ]
+
+pub impl-SortedMap-K-V-remove-returns {𝓁} : impl-SortedMap-K-V-remove-returns-goal {𝓁}
+impl-SortedMap-K-V-remove-returns generics known =
+    let self = known.args.self in
+    let entries = known.fields_of-self.entries in
+    let starts = known.fields_of-self.is in
+    let gives : Option generics.V.Value → Type 0 = λ result. twin.Removes self.old result self.new in
+    elim known.match-find.branch [
+      | inl way ↦
+          let i = way.in-Ok.field-0 in
+          elim way.if-i-len.branch [
+            | inl took ↦
+                subst⁻¹ gives (way.value-is ∙ took.value-is)
+                  (took.remove.result.0, (take i entries, drop (i + 1) entries,
+                    known.end-self ∙ way.self-entries-is ∙ took.self-entries-is ∙ took.remove.ensures.rest,
+                    starts ∙ laws.split-at entries i took.remove.ensures.value))
+            | inr past ↦
+                subst⁻¹ gives (way.value-is ∙ past.value-is)
+                  (known.end-self ∙ way.self-entries-is ∙ past.self-entries-is ∙ sym starts)
+          ]
+      | inr way ↦ subst⁻¹ gives way.value-is (known.end-self ∙ way.self-entries-is ∙ sym starts)
+    ]

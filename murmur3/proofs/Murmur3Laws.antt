@@ -1,0 +1,149 @@
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, bit_or
+from native.List use drop, get_elem?, length, set, take
+from native.Bool use ltb, ltb-eq-true_iff, ltb-eq-false_iff
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use drop, get_elem?, length
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+use Rattle.murmur3.specs.Murmur3 as twin
+from native.Bits use bit_or_comm, mul-two-pow-bit_or
+
+pub ap2 : {A B C : Type 0} (f : A → B → C) {a a2 : A} {b b2 : B} → a ≡ a2 → b ≡ b2 → f a b ≡ f a2 b2
+ap2 f {a2 = a2} {b = b} left right = ap (λ it. f it b) left ∙ ap (f a2) right
+
+pub get-drop : (n i : ℕ) (list : List ℕ) → get_elem? (drop n list) i ≡ get_elem? list (n + i)
+get-drop zero i list = ap (get_elem? list) (omega)
+get-drop (suc n) i [] = refl
+get-drop (suc n) i (x ∷ rest) =
+    let shift : suc n + i ≡ suc (n + i) = omega in
+    get-drop n i rest ∙ sym (ap (get_elem? (x ∷ rest)) shift)
+
+pub length-drop : (n : ℕ) (list : List ℕ) → length (drop n list) ≡ length list - n
+length-drop zero list = omega
+length-drop (suc n) [] =
+    let nothing : List ℕ = [] in
+    let empty : length nothing ≡ 0 = refl in
+    let here : length (drop (suc n) nothing) ≡ 0 = refl in
+    omega only (empty, here)
+length-drop (suc n) (x ∷ rest) =
+    let more = length-drop n rest in
+    let longer : length (x ∷ rest) ≡ suc (length rest) = refl in
+    let same : length (drop (suc n) (x ∷ rest)) ≡ length (drop n rest) = refl in
+    omega only (more, longer, same)
+
+pub body-short : (h : ℕ) (list : List ℕ) → length list < 4 → twin.body h list ≡ h
+body-short h [] short = refl
+body-short h [ a ] short = refl
+body-short h [ a, b ] short = refl
+body-short h [ a, b, c ] short = refl
+body-short h (a ∷ b ∷ c ∷ d ∷ rest) short =
+    let size : length (a ∷ b ∷ c ∷ d ∷ rest) ≡ suc (suc (suc (suc (length rest)))) = refl in
+    absurd omega
+
+pub tail-none : (h : ℕ) (list : List ℕ) → length list ≡ 0 → twin.tail h list ≡ h
+tail-none h [] size = refl
+tail-none h (x ∷ rest) size =
+    let longer : length (x ∷ rest) ≡ suc (length rest) = refl in
+    absurd omega
+
+pub tail-one : (h a : ℕ) (list : List ℕ) → length list ≡ 1 → get_elem? list 0 ≡ some a
+    → twin.tail h list ≡ bit_xor h (twin.scramble a)
+tail-one h a [] size first =
+    let empty : length {A = ℕ} [] ≡ 0 = refl in
+    absurd omega
+tail-one h a [ x ] size first =
+    let same : x ≡ a = cc only first in
+    ap (λ v. bit_xor h (twin.scramble v)) same
+tail-one h a (x ∷ y ∷ rest) size first =
+    let longer : length (x ∷ y ∷ rest) ≡ suc (suc (length rest)) = refl in
+    absurd omega
+
+pub tail-two : (h a b : ℕ) (list : List ℕ) → length list ≡ 2 → get_elem? list 0 ≡ some a
+    → get_elem? list 1 ≡ some b
+    → twin.tail h list ≡ bit_xor h (twin.scramble (bit_xor (b * 256) a))
+tail-two h a b [] size first second =
+    let empty : length {A = ℕ} [] ≡ 0 = refl in
+    absurd omega
+tail-two h a b [ x ] size first second =
+    let one : length [ x ] ≡ 1 = refl in
+    absurd omega
+tail-two h a b [ x, y ] size first second =
+    let left : x ≡ a = cc only first in
+    let right : y ≡ b = cc only second in
+    ap (λ v. bit_xor h (twin.scramble (bit_xor (v * 256) x))) right
+    ∙ ap (λ v. bit_xor h (twin.scramble (bit_xor (b * 256) v))) left
+tail-two h a b (x ∷ y ∷ z ∷ rest) size first second =
+    let longer : length (x ∷ y ∷ z ∷ rest) ≡ suc (suc (suc (length rest))) = refl in
+    absurd omega
+
+pub tail-three : (h a b c : ℕ) (list : List ℕ) → length list ≡ 3 → get_elem? list 0 ≡ some a
+    → get_elem? list 1 ≡ some b → get_elem? list 2 ≡ some c
+    → twin.tail h list ≡ bit_xor h (twin.scramble (bit_xor (bit_xor (c * 65536) (b * 256)) a))
+tail-three h a b c [] size first second third =
+    let empty : length {A = ℕ} [] ≡ 0 = refl in
+    absurd omega
+tail-three h a b c [ x ] size first second third =
+    let one : length [ x ] ≡ 1 = refl in
+    absurd omega
+tail-three h a b c [ x, y ] size first second third =
+    let two : length [ x, y ] ≡ 2 = refl in
+    absurd omega
+tail-three h a b c [ x, y, z ] size first second third =
+    let one : x ≡ a = cc only first in
+    let two : y ≡ b = cc only second in
+    let three : z ≡ c = cc only third in
+    ap (λ v. bit_xor h (twin.scramble (bit_xor (bit_xor (v * 65536) (y * 256)) x))) three
+    ∙ ap (λ v. bit_xor h (twin.scramble (bit_xor (bit_xor (c * 65536) (v * 256)) x))) two
+    ∙ ap (λ v. bit_xor h (twin.scramble (bit_xor (bit_xor (c * 65536) (b * 256)) v))) one
+tail-three h a b c (x ∷ y ∷ z ∷ w ∷ rest) size first second third =
+    let longer : length (x ∷ y ∷ z ∷ w ∷ rest) ≡ suc (suc (suc (suc (length rest)))) = refl in
+    absurd omega
+
+pub body-step : (bytes : List ℕ) (h j n a b c d w : ℕ) → n ≡ j + 4
+    → get_elem? bytes j ≡ some a → get_elem? bytes (j + 1) ≡ some b
+    → get_elem? bytes (j + 2) ≡ some c → get_elem? bytes (j + 3) ≡ some d
+    → w ≡ a + b * 256 + c * 65536 + d * 16777216
+    → twin.body h (drop j bytes) ≡ twin.body (twin.mix_block h w) (drop n bytes)
+body-step bytes h j n a b c d w next p q r s word =
+    let one : j + 1 + 1 ≡ j + 2 = omega in
+    let two : j + 2 + 1 ≡ j + 3 = omega in
+    let three : j + 3 + 1 ≡ n = omega only (next) in
+    let split : drop j bytes ≡ a ∷ b ∷ c ∷ d ∷ drop n bytes =
+      drop_next bytes j p
+      ∙ ap (λ l. a ∷ l) (drop_next bytes (j + 1) q ∙ ap (λ m. b ∷ drop m bytes) one
+        ∙ ap (λ l. b ∷ l) (drop_next bytes (j + 2) r ∙ ap (λ m. c ∷ drop m bytes) two
+          ∙ ap (λ l. c ∷ l) (drop_next bytes (j + 3) s ∙ ap (λ m. d ∷ drop m bytes) three))) in
+    ap (twin.body h) split
+    ∙ ap (λ v. twin.body (twin.mix_block h v) (drop n bytes)) (sym word)
+
+pub scrambled : (k first turned second : ℕ) → first ≡ twin.mul k 3432918353
+    → turned ≡ twin.rotl 15 first → second ≡ twin.mul turned 461845907 → second ≡ twin.scramble k
+scrambled k first turned second one two three =
+    three ∙ ap (λ p. twin.mul p 461845907) (two ∙ ap (twin.rotl 15) one)
+
+pub little-endian : (x y z u : ℕ) → x < 256 → y < 256 → z < 256 → u < 256 →
+    bit_or (bit_or (bit_or x (y * 2 ^ 8 % 2 ^ 32)) (z * 2 ^ 16 % 2 ^ 32)) (u * 2 ^ 24 % 2 ^ 32)
+      ≡ x + y * 256 + z * 65536 + u * 16777216
+little-endian x y z u hx hy hz hu =
+    let second : y * 2 ^ 8 % 2 ^ 32 ≡ y * 2 ^ 8 = omega only (hy) in
+    let third : z * 2 ^ 16 % 2 ^ 32 ≡ z * 2 ^ 16 = omega only (hz) in
+    let fourth : u * 2 ^ 24 % 2 ^ 32 ≡ u * 2 ^ 24 = omega only (hu) in
+    let low : x < 2 ^ 8 = omega only (hx) in
+    let two : bit_or x (y * 2 ^ 8 % 2 ^ 32) ≡ y * 2 ^ 8 + x =
+      ap (bit_or x) second ∙ bit_or_comm x (y * 2 ^ 8) ∙ mul-two-pow-bit_or 8 y x low in
+    let below : y * 2 ^ 8 + x < 2 ^ 16 = omega only (hx, hy) in
+    let three : bit_or (y * 2 ^ 8 + x) (z * 2 ^ 16 % 2 ^ 32) ≡ z * 2 ^ 16 + (y * 2 ^ 8 + x) =
+      ap (bit_or (y * 2 ^ 8 + x)) third ∙ bit_or_comm (y * 2 ^ 8 + x) (z * 2 ^ 16)
+        ∙ mul-two-pow-bit_or 16 z (y * 2 ^ 8 + x) below in
+    let under : z * 2 ^ 16 + (y * 2 ^ 8 + x) < 2 ^ 24 = omega only (hx, hy, hz) in
+    let four : bit_or (z * 2 ^ 16 + (y * 2 ^ 8 + x)) (u * 2 ^ 24 % 2 ^ 32)
+        ≡ u * 2 ^ 24 + (z * 2 ^ 16 + (y * 2 ^ 8 + x)) =
+      ap (bit_or (z * 2 ^ 16 + (y * 2 ^ 8 + x))) fourth
+        ∙ bit_or_comm (z * 2 ^ 16 + (y * 2 ^ 8 + x)) (u * 2 ^ 24)
+        ∙ mul-two-pow-bit_or 24 u (z * 2 ^ 16 + (y * 2 ^ 8 + x)) under in
+    let sum : u * 2 ^ 24 + (z * 2 ^ 16 + (y * 2 ^ 8 + x)) ≡ x + y * 256 + z * 65536 + u * 16777216 =
+      omega in
+    ap (λ p. bit_or (bit_or p (z * 2 ^ 16 % 2 ^ 32)) (u * 2 ^ 24 % 2 ^ 32)) two
+      ∙ ap (λ p. bit_or p (u * 2 ^ 24 % 2 ^ 32)) three ∙ four ∙ sum

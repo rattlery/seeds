@@ -23,11 +23,18 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves, for every item type and whatever its comparison answers:
 
-- `pop` returns items in non-decreasing order for sampled and duplicate-heavy input.
-- Every item pushed is popped exactly once, matching a sorted `Vec` model.
-- `peek` always shows the item `pop` would return, and interleaved pushes and pops stay consistent with the model.
-- An empty heap returns `None`, and `into_sorted_vec` is ascending.
+- `push` adds exactly the given item, and every other item stays.
+- `pop` returns the item that `peek` shows and takes out exactly that one. Both return `None` exactly when the heap is empty.
+- `into_sorted_vec` returns every item of the heap exactly once.
+- `len` and `is_empty` count the items.
+
+It also proves that every function but `left_child` returns and never panics, for every input its contract allows, unless memory or stack runs out. This assumes that the item's `cmp` returns and never panics.
+
+In the Rust dialect `Ord` carries no laws a proof can use, so what depends on the order is tested, not proved:
+
+- `pop` and `peek` give a smallest item, also with duplicates and interleaved pushes.
+- `into_sorted_vec` is ascending.
 
 Licence: Apache-2.0.

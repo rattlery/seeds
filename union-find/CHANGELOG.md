@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every method of `UnionFind` except `new` returns and never panics.
+- Proves that `union` joins exactly the two classes and leaves the others.
+- The README shows the full package name, `github.com/rattlery/union-find`.
+
 ## 0.1.2
 
 - Adds topic keywords.

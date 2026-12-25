@@ -23,13 +23,13 @@ match decode(&text) {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves that the four encoders write exactly the RFC 4648 text, at its stated length, and that each decoder returns the encoded bytes and accepts nothing the matching encoder could not have written. The definitions behind these claims are in `specs/Base64.antt`.
+
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
-- encode then decode returns the input
-- output matches the RFC 4648 test vectors
-- padded and unpadded output lengths
-- standard and URL alphabets are kept apart
-- decode rejects bad bytes, lengths and padding
-- decode rejects non-zero trailing bits
+- Output matches the RFC 4648 test vectors.
+- Which error a refused text gets.
 
 Licence: Apache-2.0.

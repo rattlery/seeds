@@ -1,0 +1,136 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub equals : ℕ → ℕ → Bool
+equals zero zero = true
+equals zero (suc b) = false
+equals (suc a) zero = false
+equals (suc a) (suc b) = equals a b
+
+abbrev pub either : Bool → Bool → Bool
+either a b = cond a true b
+
+abbrev pub head_is : ℕ → List ℕ → Bool
+head_is c [] = false
+head_is c (x ∷ rest) = equals x c
+
+abbrev pub is_end : ℕ → Bool
+is_end c = either (equals c 44) (either (equals c 10) (equals c 13))
+
+abbrev pub is_special : ℕ → Bool
+is_special c = either (is_end c) (equals c 34)
+
+abbrev pub has_special : List ℕ → Bool
+has_special [] = false
+has_special (c ∷ rest) = either (is_special c) (has_special rest)
+
+abbrev pub needs : List ℕ → Bool → Bool
+needs [] lone = lone
+needs (c ∷ rest) lone = has_special (c ∷ rest)
+
+abbrev pub escaped : List ℕ → List ℕ
+escaped [] = []
+escaped (c ∷ rest) = cond (equals c 34) (34 ∷ 34 ∷ escaped rest) (c ∷ escaped rest)
+
+abbrev pub field : List ℕ → Bool → List ℕ
+field text lone = cond (needs text lone) (34 ∷ escaped text ++ [ 34 ]) text
+
+abbrev pub separated : Bool → List (List ℕ) → List ℕ
+separated lone [] = []
+separated lone (text ∷ rest) = 44 ∷ field text lone ++ separated lone rest
+
+abbrev pub fields : Bool → List (List ℕ) → List ℕ
+fields lone [] = []
+fields lone (text ∷ rest) = field text lone ++ separated lone rest
+
+abbrev pub record_line : List (List ℕ) → List ℕ
+record_line row = fields (eqb (length row) 1) row ++ 13 ∷ 10 ∷ []
+
+abbrev pub written : List (List (List ℕ)) → List ℕ
+written [] = []
+written (row ∷ rest) = record_line row ++ written rest
+
+abbrev pub keep : ℕ → Option (List ℕ × ℕ) → Option (List ℕ × ℕ)
+keep c none = none
+keep c (some (text, end)) = some (c ∷ text, end)
+
+abbrev pub closed : List ℕ → ℕ → Option (List ℕ × ℕ)
+closed text at = some (text, suc at)
+
+abbrev pub taken : List ℕ → ℕ → Option (List ℕ × ℕ)
+taken text at = some (text, at)
+
+abbrev pub unquoted : List ℕ → ℕ → Option (List ℕ × ℕ)
+unquoted [] at = none
+unquoted (c ∷ []) at = cond (equals c 34) (closed [] at) none
+unquoted (c ∷ d ∷ rest) at = cond (equals c 34)
+    (cond (equals d 34) (keep 34 (unquoted rest (at + 2))) (closed [] at))
+    (keep c (unquoted (d ∷ rest) (at + 1)))
+
+abbrev pub plain : List ℕ → ℕ → Option (List ℕ × ℕ)
+plain [] at = taken [] at
+plain (c ∷ rest) at = cond (is_end c) (taken [] at) (cond (equals c 34) none (keep c (plain rest (at + 1))))
+
+abbrev pub ends_field : List ℕ → Bool
+ends_field [] = true
+ends_field (c ∷ rest) = is_end c
+
+pub data Outcome : Type 0 where
+  done : List (List (List ℕ)) → Outcome
+  failed : ℕ → Outcome
+
+pub data Mode : Type 0 where
+  top : Mode
+  fresh : Mode
+  bare : List ℕ → Mode
+  quoted : List ℕ → Mode
+  shut : List ℕ → Mode
+  cr : Mode
+
+abbrev pub add_row : List (List ℕ) → Outcome → Outcome
+add_row row (done rows) = done (row ∷ rows)
+add_row row (failed kind) = failed kind
+
+abbrev pub ending : ℕ → Outcome → Outcome → Outcome → Outcome
+ending c comma feed back = cond (equals c 44) comma (cond (equals c 10) feed back)
+
+abbrev pub read : Mode → List (List ℕ) → List ℕ → Outcome
+read top row [] = done []
+read fresh row [] = done [ row ++ [ [] ] ]
+read (bare text) row [] = done [ row ++ [ text ] ]
+read (quoted text) row [] = failed 0
+read (shut text) row [] = done [ row ++ [ text ] ]
+read cr row [] = failed 2
+read top row (c ∷ rest) = cond (equals c 34) (read (quoted []) [] rest)
+    (cond (is_end c) (ending c (read fresh [ [] ] rest) (add_row [ [] ] (read top [] rest)) (read cr [ [] ] rest))
+      (read (bare [ c ]) [] rest))
+read fresh row (c ∷ rest) = cond (equals c 34) (read (quoted []) row rest)
+    (cond (is_end c)
+      (ending c (read fresh (row ++ [ [] ]) rest) (add_row (row ++ [ [] ]) (read top [] rest))
+        (read cr (row ++ [ [] ]) rest))
+      (read (bare [ c ]) row rest))
+read (bare text) row (c ∷ rest) = cond (is_end c)
+    (ending c (read fresh (row ++ [ text ]) rest) (add_row (row ++ [ text ]) (read top [] rest))
+      (read cr (row ++ [ text ]) rest))
+    (cond (equals c 34) (failed 1) (read (bare (text ++ [ c ])) row rest))
+read (quoted text) row (c ∷ rest) = cond (equals c 34) (read (shut text) row rest) (read (quoted (text ++ [ c ])) row rest)
+read (shut text) row (c ∷ rest) = cond (equals c 34) (read (quoted (text ++ [ 34 ])) row rest)
+    (cond (is_end c)
+      (ending c (read fresh (row ++ [ text ]) rest) (add_row (row ++ [ text ]) (read top [] rest))
+        (read cr (row ++ [ text ]) rest))
+      (failed 1))
+read cr row (c ∷ rest) = cond (equals c 10) (add_row row (read top [] rest)) (failed 2)
+
+abbrev pub filled : List (List (List ℕ)) → Bool
+filled [] = true
+filled (row ∷ rest) = cond (eqb (length row) 0) false (filled rest)
+
+abbrev pub line_break : ℕ → Bool
+line_break c = either (eqb c 10) (eqb c 13)
+
+abbrev pub quote : ℕ → Bool
+quote c = eqb c 34

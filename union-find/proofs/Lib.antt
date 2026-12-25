@@ -1,3 +1,520 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+from RattleGenerated.Prelude use inl, inr
+mod ForestLaws
+mod UnionLaws
+from Rattle.union_find.crate.needs use
+    impl-UnionFind-new-loop-i-preserved-goal,
+    impl-UnionFind-new-invariant_of-result-goal,
+    impl-UnionFind-new-returns-goal,
+    impl-UnionFind-len-returns-goal,
+    impl-UnionFind-find-returns-then-x-len-goal,
+    impl-UnionFind-find-invariant_of-self-goal,
+    impl-UnionFind-find-returns-goal,
+    impl-UnionFind-find-returns-clause-representative-goal,
+    impl-UnionFind-union-check_bound-allowed-goal,
+    impl-UnionFind-union-check_bound-2-allowed-goal,
+    impl-UnionFind-union-add-deref_mut-allowed-goal,
+    impl-UnionFind-union-sub-sets-allowed-goal,
+    impl-UnionFind-union-invariant_of-self-goal,
+    impl-UnionFind-union-returns-clause-contents-goal,
+    impl-UnionFind-union-returns-clause-joins-goal,
+    impl-UnionFind-size_of-check_bound-allowed-goal,
+    impl-UnionFind-size_of-returns-goal,
+    climb-check_bound-3-allowed-goal,
+    climb-loop-parent-preserved-goal,
+    climb-loop-parent-smaller-goal,
+    climb-returns-goal
+use Rattle.union_find.crate.proofs.ForestLaws as forest
+use Rattle.union_find.crate.proofs.UnionLaws as laws
+use Rattle.union_find.specs.UnionFind as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use get_elem?, length, length-set, replicate, set
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+upward-snoc : (k n : ℕ) → twin.upward k n ++ [ k + n ] ≡ twin.upward k (suc n)
+upward-snoc k zero = ap (λ v. [ v ]) (omega)
+upward-snoc k (suc n) =
+    let shift : k + suc n ≡ suc k + n = omega in
+    ap (λ v. k ∷ (twin.upward (suc k) n ++ [ v ])) shift ∙ ap (λ tail. k ∷ tail) (upward-snoc (suc k) n)
+
+apart-snoc : (n : ℕ) → twin.apart n ++ [ n ] ≡ twin.apart (suc n)
+unfolding twin.apart
+apart-snoc n =
+    let zeroed : n ≡ 0 + n = omega in
+    ap (λ v. twin.apart n ++ [ v ]) zeroed ∙ upward-snoc 0 n
+
+replicate-snoc : (i x : ℕ) → replicate i x ++ [ x ] ≡ replicate (suc i) x
+unfolding replicate
+replicate-snoc zero x = refl
+replicate-snoc (suc i) x = ap (λ tail. x ∷ tail) (replicate-snoc i x)
+
+ones-length : (n : ℕ) → length {A = ℕ} (replicate n 1) ≡ n
+unfolding replicate
+ones-length zero = refl
+ones-length (suc n) = ap suc (ones-length n)
+
+ones-at : (n r d : ℕ) → r < n → twin.entry (replicate n 1) r d ≡ 1
+unfolding replicate
+ones-at zero r d h = absurd omega
+ones-at (suc n) zero d h = refl
+ones-at (suc n) (suc r) d h = ones-at n r d (omega)
+
+members-none : (k n v : ℕ) → v < k → twin.members v (twin.upward k n) ≡ 0
+members-none k zero v h = refl
+members-none k (suc n) v h =
+    forest.skipped k v _ _ (λ e. absurd (omega only (e, h))) ∙ members-none (suc k) n v (omega)
+
+members-one : (k n v : ℕ) → k ≤ v → v < k + n → twin.members v (twin.upward k n) ≡ 1
+members-one k zero v low high = absurd (omega only (low, high))
+members-one k (suc n) v low high =
+    forest.either k v
+        (λ is. forest.taken k v _ _ is ∙ ap suc (members-none (suc k) n v (omega)))
+        (λ other. forest.skipped k v _ _ other ∙ members-one (suc k) n v (omega) (omega))
+
+abbrev view : List ℕ → List ℕ
+view l = l
+
+fresh : (n : ℕ) → twin.Wf (twin.apart n) (replicate n 1) n
+fresh n =
+    let same = forest.apart-length 0 n in
+    let fixed : (i : ℕ) → twin.root (twin.apart n) i ≡ i =
+        λ i. forest.root-of-fixed (twin.apart n) i (forest.apart-at n i) in
+    let alone : (i : ℕ) → i < n → twin.members i (twin.labels (twin.apart n)) ≡ 1 =
+        λ i h. ap (twin.members i) (forest.labels-apart n) ∙ members-one 0 n i (omega) (omega) in
+    ( ones-length n ∙ sym same
+    , ( (λ i h. omega only (forest.apart-at n i, h, same))
+      , (λ i h.
+            ( 0
+            , (sym (fixed i), ap (twin.at (twin.apart n)) (fixed i) ∙ forest.apart-at n i ∙ sym (fixed i))
+            , omega only (ap (λ t. twin.members t (twin.labels (twin.apart n))) (fixed i), alone i (omega only (h, same))) )) )
+    , (λ r h moved. ones-at n r r (omega only (h, same)) ∙ sym (alone r (omega only (h, same))))
+    , sym (ap twin.classes (forest.labels-apart n) ∙ forest.classes-apart n) )
+
+pub impl-UnionFind-new-loop-i-preserved {𝓁} : impl-UnionFind-new-loop-i-preserved-goal {𝓁}
+impl-UnionFind-new-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let next : known.i.result ≡ suc i = known.i.is ∙ omega in
+    ( omega only (known.loop-i-test.is, known.i.is)
+    , known.push.ensures.value
+        ∙ ap (λ l. l ++ [ i ]) known.loop-i.invariant.1
+        ∙ apart-snoc i
+        ∙ ap twin.apart (sym next)
+    , known.push-2.ensures.value
+        ∙ ap (λ l. l ++ [ 1 ]) known.loop-i.invariant.2
+        ∙ replicate-snoc i 1
+        ∙ ap (λ c. replicate c 1) (sym next) )
+
+pub impl-UnionFind-new-invariant_of-result {𝓁} : impl-UnionFind-new-invariant_of-result-goal {𝓁}
+impl-UnionFind-new-invariant_of-result known =
+    let n = known.args.n in
+    let done : known.loop-i.i ≡ n = omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let parent : known.loop-i.parent ≡ twin.apart n = known.loop-i.invariant.1 ∙ ap twin.apart done in
+    let size : known.loop-i.size ≡ replicate n 1 = known.loop-i.invariant.2 ∙ ap (λ c. replicate c 1) done in
+    record { wf = subst (λ p. twin.Wf p known.loop-i.size n) (sym parent)
+        (subst (λ s. twin.Wf (twin.apart n) s n) (sym size) (fresh n)) }
+
+pub impl-UnionFind-new-returns {𝓁} : impl-UnionFind-new-returns-goal {𝓁}
+impl-UnionFind-new-returns known =
+    let n = known.args.n in
+    let done : known.loop-i.i ≡ n = omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    ap twin.labels (known.loop-i.invariant.1 ∙ ap twin.apart done) ∙ forest.labels-apart n
+
+pub impl-UnionFind-len-returns {𝓁} : impl-UnionFind-len-returns-goal {𝓁}
+impl-UnionFind-len-returns known =
+    known.len.ensures.value
+        ∙ sym (forest.labels-length known.fields_of-self.parent)
+        ∙ ap (λ old. length (view old)) (sym known.fields_of-self.is)
+
+pub impl-UnionFind-find-returns-then-x-len {𝓁} : impl-UnionFind-find-returns-then-x-len-goal {𝓁}
+impl-UnionFind-find-returns-then-x-len known =
+    let p = known.fields_of-self.parent in
+    let past : length p ≤ known.args.x = omega only (known.if-x-len.is, known.len.ensures.value) in
+    sym (forest.labels-past p known.args.x past)
+        ∙ ap (λ old. get_elem? (view old) known.args.x) (sym known.fields_of-self.is)
+
+pub impl-UnionFind-find-invariant_of-self {𝓁} : impl-UnionFind-find-invariant_of-self-goal {𝓁}
+impl-UnionFind-find-invariant_of-self known =
+    let p = known.fields_of-self.parent in
+    let q = known.borrow-deref_mut.new in
+    let wf = known.invariant_of-self.wf in
+    let before = known.deref_mut.ensures.before in
+    let after = known.deref_mut.ensures.after in
+    let classes : twin.labels q ≡ twin.labels p =
+        ap twin.labels (sym after) ∙ known.climb.ensures.classes ∙ ap twin.labels before in
+    let size : length q ≡ length p =
+        ap length (sym after) ∙ known.climb.ensures.size ∙ ap length before in
+    record { wf = laws.kept-wf p q known.fields_of-self.size known.fields_of-self.sets wf
+        (subst (λ l. twin.Forest l) after known.climb.ensures.shaped) size classes }
+
+pub impl-UnionFind-find-returns {𝓁} : impl-UnionFind-find-returns-goal {𝓁}
+impl-UnionFind-find-returns known =
+    let p = known.fields_of-self.parent in
+    let inside : known.args.x < length p = omega only (known.if-x-len.is, known.len.ensures.value) in
+    ap (λ v. some v) (known.climb.ensures.value ∙ ap (λ l. twin.root l known.args.x) known.deref_mut.ensures.before)
+        ∙ sym (forest.labels-get p known.args.x inside)
+        ∙ ap (λ old. get_elem? (view old) known.args.x) (sym known.fields_of-self.is)
+
+pub impl-UnionFind-find-returns-clause-representative {𝓁} : impl-UnionFind-find-returns-clause-representative-goal {𝓁}
+impl-UnionFind-find-returns-clause-representative known = λ r is.
+    let p = known.fields_of-self.parent in
+    let x = known.args.x in
+    let inside : x < length p = omega only (known.if-x-len.is, known.len.ensures.value) in
+    let found : known.climb.result ≡ twin.root p x =
+        known.climb.ensures.value ∙ ap (λ l. twin.root l x) known.deref_mut.ensures.before in
+    let same : r ≡ twin.root p x = cc only (is, found) in
+    let own : get_elem? (twin.labels p) r ≡ some r =
+        ap (λ t. get_elem? (twin.labels p) t) same
+        ∙ laws.root-rooted p known.invariant_of-self.wf.1 x inside
+        ∙ ap (λ t. some t) (sym same) in
+    ap (λ old. get_elem? (view old) r) known.fields_of-self.is ∙ own
+
+pub impl-UnionFind-union-check_bound-allowed {𝓁} : impl-UnionFind-union-check_bound-allowed-goal {𝓁}
+impl-UnionFind-union-check_bound-allowed known = λ h.
+    let p = known.fields_of-self.parent in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let before : twin.labels p ≡ view known.args.self.old =
+        now ∙ known.find-2.ensures.kept ∙ known.find.ensures.kept in
+    let own = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    absurd (omega only (h, own.0, wf.0, ap length known.deref.ensures.value))
+
+pub impl-UnionFind-union-check_bound-2-allowed {𝓁} : impl-UnionFind-union-check_bound-2-allowed-goal {𝓁}
+impl-UnionFind-union-check_bound-2-allowed known = λ h.
+    let p = known.fields_of-self.parent in
+    let wf = known.invariant_of-self.wf in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let own = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    absurd (omega only (h, own.0, wf.0, ap length known.deref-2.ensures.value))
+
+pub impl-UnionFind-union-add-deref_mut-allowed {𝓁} : impl-UnionFind-union-add-deref_mut-allowed-goal {𝓁}
+impl-UnionFind-union-add-deref_mut-allowed known = λ h.
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let sets = known.fields_of-self.sets in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let before : twin.labels p ≡ view known.args.self.old = after-a ∙ known.find.ensures.kept in
+    let ga : get_elem? (twin.labels p) known.args.a ≡ some ra =
+        ap (λ l. get_elem? l known.args.a) before ∙ sym known.find.ensures.value ∙ known.in-Some.is in
+    let gb : get_elem? (twin.labels p) known.args.b ≡ some rb =
+        ap (λ l. get_elem? l known.args.b) after-a ∙ sym known.find-2.ensures.value ∙ known.in-Some-find.is in
+    let own-a = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    let own-b = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    let big = known.if-deref-deref.value-field-0 in
+    let small = known.if-deref-deref.value-field-1 in
+    let va : known.element-value.value ≡ twin.members ra (twin.labels p) =
+        laws.value-at size ra known.element-value.value
+            (ap (λ l. get_elem? l ra) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 ra own-a.0 own-a.1 in
+    let vb : known.element-value-2.value ≡ twin.members rb (twin.labels p) =
+        laws.value-at size rb known.element-value-2.value
+            (ap (λ l. get_elem? l rb) (sym known.deref-2.ensures.value) ∙ known.element-value-2.is)
+        ∙ wf.2 rb own-b.0 own-b.1 in
+    let picked : laws.Picked p ra rb big small = elim known.if-deref-deref.branch [
+        | inl way ↦ laws.picked-first p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        | inr way ↦ laws.picked-second p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        ] in
+    let roots = picked.0 in
+    let v4 = known.element-value-4.value in
+    let v5 = known.element-value-5.value in
+    let at-small : v4 ≡ twin.at size small =
+        laws.value-at size small v4
+            (ap (λ l. get_elem? l small) (sym known.deref-3.ensures.value) ∙ known.element-value-4.is) in
+    let at-big : v5 ≡ twin.at size big =
+        laws.value-at size big v5
+            (ap (λ l. get_elem? l big) (sym known.deref_mut-2.ensures.before) ∙ known.element-value-5.is) in
+    let sum : v5 + v4 ≡ twin.at size big + twin.at size small = omega only (at-small, at-big) in
+    let total = laws.sizes p size sets small big wf roots in
+    absurd (omega only (h, sum, total.1, wf.0, ap length known.deref.ensures.value, known.deref.range-length))
+
+pub impl-UnionFind-union-sub-sets-allowed {𝓁} : impl-UnionFind-union-sub-sets-allowed-goal {𝓁}
+impl-UnionFind-union-sub-sets-allowed known = λ h.
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let sets = known.fields_of-self.sets in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let before : twin.labels p ≡ view known.args.self.old = after-a ∙ known.find.ensures.kept in
+    let ga : get_elem? (twin.labels p) known.args.a ≡ some ra =
+        ap (λ l. get_elem? l known.args.a) before ∙ sym known.find.ensures.value ∙ known.in-Some.is in
+    let gb : get_elem? (twin.labels p) known.args.b ≡ some rb =
+        ap (λ l. get_elem? l known.args.b) after-a ∙ sym known.find-2.ensures.value ∙ known.in-Some-find.is in
+    let own-a = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    let own-b = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    let big = known.if-deref-deref.value-field-0 in
+    let small = known.if-deref-deref.value-field-1 in
+    let va : known.element-value.value ≡ twin.members ra (twin.labels p) =
+        laws.value-at size ra known.element-value.value
+            (ap (λ l. get_elem? l ra) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 ra own-a.0 own-a.1 in
+    let vb : known.element-value-2.value ≡ twin.members rb (twin.labels p) =
+        laws.value-at size rb known.element-value-2.value
+            (ap (λ l. get_elem? l rb) (sym known.deref-2.ensures.value) ∙ known.element-value-2.is)
+        ∙ wf.2 rb own-b.0 own-b.1 in
+    let picked : laws.Picked p ra rb big small = elim known.if-deref-deref.branch [
+        | inl way ↦ laws.picked-first p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        | inr way ↦ laws.picked-second p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        ] in
+    let roots = picked.0 in
+    absurd (omega only (h, laws.fewer p size sets small big wf roots))
+
+pub impl-UnionFind-union-invariant_of-self {𝓁} : impl-UnionFind-union-invariant_of-self-goal {𝓁}
+impl-UnionFind-union-invariant_of-self known =
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let sets = known.fields_of-self.sets in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let before : twin.labels p ≡ view known.args.self.old = after-a ∙ known.find.ensures.kept in
+    let ga : get_elem? (twin.labels p) known.args.a ≡ some ra =
+        ap (λ l. get_elem? l known.args.a) before ∙ sym known.find.ensures.value ∙ known.in-Some.is in
+    let gb : get_elem? (twin.labels p) known.args.b ≡ some rb =
+        ap (λ l. get_elem? l known.args.b) after-a ∙ sym known.find-2.ensures.value ∙ known.in-Some-find.is in
+    let own-a = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    let own-b = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    let big = known.if-deref-deref.value-field-0 in
+    let small = known.if-deref-deref.value-field-1 in
+    let va : known.element-value.value ≡ twin.members ra (twin.labels p) =
+        laws.value-at size ra known.element-value.value
+            (ap (λ l. get_elem? l ra) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 ra own-a.0 own-a.1 in
+    let vb : known.element-value-2.value ≡ twin.members rb (twin.labels p) =
+        laws.value-at size rb known.element-value-2.value
+            (ap (λ l. get_elem? l rb) (sym known.deref-2.ensures.value) ∙ known.element-value-2.is)
+        ∙ wf.2 rb own-b.0 own-b.1 in
+    let picked : laws.Picked p ra rb big small = elim known.if-deref-deref.branch [
+        | inl way ↦ laws.picked-first p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        | inr way ↦ laws.picked-second p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        ] in
+    let roots = picked.0 in
+    let v4 = known.element-value-4.value in
+    let v5 = known.element-value-5.value in
+    let at-small : v4 ≡ twin.at size small =
+        laws.value-at size small v4
+            (ap (λ l. get_elem? l small) (sym known.deref-3.ensures.value) ∙ known.element-value-4.is) in
+    let at-big : v5 ≡ twin.at size big =
+        laws.value-at size big v5
+            (ap (λ l. get_elem? l big) (sym known.deref_mut-2.ensures.before) ∙ known.element-value-5.is) in
+    let sum : v5 + v4 ≡ twin.at size big + twin.at size small = omega only (at-small, at-big) in
+    let q : known.borrow-deref_mut.new ≡ set p small big =
+        sym known.deref_mut.ensures.after ∙ known.end-value
+        ∙ ap (λ l. set l small big) known.deref_mut.ensures.before in
+    let t : known.borrow-deref_mut-2.new ≡ set size big (v5 + v4) =
+        sym known.deref_mut-2.ensures.after ∙ known.end-value-2
+        ∙ ap (λ l. set l big (v5 + v4)) known.deref_mut-2.ensures.before in
+    let linked = laws.link-wf p size sets small big (v5 + v4) wf roots sum in
+    record { wf = subst (λ l. twin.Wf l known.borrow-deref_mut-2.new (sets - 1)) (sym q)
+        (subst (λ s. twin.Wf (set p small big) s (sets - 1)) (sym t) linked) }
+
+pub impl-UnionFind-union-returns-clause-contents {𝓁} : impl-UnionFind-union-returns-clause-contents-goal {𝓁}
+impl-UnionFind-union-returns-clause-contents known =
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let sets = known.fields_of-self.sets in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let before : twin.labels p ≡ view known.args.self.old = after-a ∙ known.find.ensures.kept in
+    let ga : get_elem? (twin.labels p) known.args.a ≡ some ra =
+        ap (λ l. get_elem? l known.args.a) before ∙ sym known.find.ensures.value ∙ known.in-Some.is in
+    let gb : get_elem? (twin.labels p) known.args.b ≡ some rb =
+        ap (λ l. get_elem? l known.args.b) after-a ∙ sym known.find-2.ensures.value ∙ known.in-Some-find.is in
+    let own-a = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    let own-b = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    let big = known.if-deref-deref.value-field-0 in
+    let small = known.if-deref-deref.value-field-1 in
+    let va : known.element-value.value ≡ twin.members ra (twin.labels p) =
+        laws.value-at size ra known.element-value.value
+            (ap (λ l. get_elem? l ra) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 ra own-a.0 own-a.1 in
+    let vb : known.element-value-2.value ≡ twin.members rb (twin.labels p) =
+        laws.value-at size rb known.element-value-2.value
+            (ap (λ l. get_elem? l rb) (sym known.deref-2.ensures.value) ∙ known.element-value-2.is)
+        ∙ wf.2 rb own-b.0 own-b.1 in
+    let picked : laws.Picked p ra rb big small = elim known.if-deref-deref.branch [
+        | inl way ↦ laws.picked-first p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        | inr way ↦ laws.picked-second p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        ] in
+    let roots = picked.0 in
+    let q : known.borrow-deref_mut.new ≡ set p small big =
+        sym known.deref_mut.ensures.after ∙ known.end-value
+        ∙ ap (λ l. set l small big) known.deref_mut.ensures.before in
+    let contents : view known.args.self.new ≡ twin.union (view known.args.self.old) known.args.a known.args.b =
+        ap (λ v. view v) known.end-self
+        ∙ ap twin.labels q
+        ∙ laws.link-labels p small big wf.1 roots
+        ∙ sym picked.1
+        ∙ sym (laws.union-is (twin.labels p) known.args.a known.args.b ra rb ga gb)
+        ∙ ap (λ l. twin.union l known.args.a known.args.b) before in
+    contents
+
+pub impl-UnionFind-union-returns-clause-joins {𝓁} : impl-UnionFind-union-returns-clause-joins-goal {𝓁}
+impl-UnionFind-union-returns-clause-joins known = λ i j.
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let sets = known.fields_of-self.sets in
+    let wf = known.invariant_of-self.wf in
+    let ra = known.in-Some.field-0 in
+    let rb = known.in-Some-find.field-0 in
+    let now : twin.labels p ≡ view known.borrow-find-2.new =
+        ap (λ v. view v) (sym known.fields_of-self.is) in
+    let after-a : twin.labels p ≡ view known.borrow-find.new = now ∙ known.find-2.ensures.kept in
+    let before : twin.labels p ≡ view known.args.self.old = after-a ∙ known.find.ensures.kept in
+    let ga : get_elem? (twin.labels p) known.args.a ≡ some ra =
+        ap (λ l. get_elem? l known.args.a) before ∙ sym known.find.ensures.value ∙ known.in-Some.is in
+    let gb : get_elem? (twin.labels p) known.args.b ≡ some rb =
+        ap (λ l. get_elem? l known.args.b) after-a ∙ sym known.find-2.ensures.value ∙ known.in-Some-find.is in
+    let own-a = laws.rooted p wf.1 ra
+        (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
+    let own-b = laws.rooted p wf.1 rb
+        (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
+    let big = known.if-deref-deref.value-field-0 in
+    let small = known.if-deref-deref.value-field-1 in
+    let va : known.element-value.value ≡ twin.members ra (twin.labels p) =
+        laws.value-at size ra known.element-value.value
+            (ap (λ l. get_elem? l ra) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 ra own-a.0 own-a.1 in
+    let vb : known.element-value-2.value ≡ twin.members rb (twin.labels p) =
+        laws.value-at size rb known.element-value-2.value
+            (ap (λ l. get_elem? l rb) (sym known.deref-2.ensures.value) ∙ known.element-value-2.is)
+        ∙ wf.2 rb own-b.0 own-b.1 in
+    let picked : laws.Picked p ra rb big small = elim known.if-deref-deref.branch [
+        | inl way ↦ laws.picked-first p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        | inr way ↦ laws.picked-second p ra rb known.element-value.value known.element-value-2.value big small
+            own-a own-b known.if-ra-rb.is va vb way.if-deref-deref.is way.value-field-0-is way.value-field-1-is
+        ] in
+    let roots = picked.0 in
+    let q : known.borrow-deref_mut.new ≡ set p small big =
+        sym known.deref_mut.ensures.after ∙ known.end-value
+        ∙ ap (λ l. set l small big) known.deref_mut.ensures.before in
+    let contents : view known.args.self.new ≡ twin.union (view known.args.self.old) known.args.a known.args.b =
+        ap (λ v. view v) known.end-self
+        ∙ ap twin.labels q
+        ∙ laws.link-labels p small big wf.1 roots
+        ∙ sym picked.1
+        ∙ sym (laws.union-is (twin.labels p) known.args.a known.args.b ra rb ga gb)
+        ∙ ap (λ l. twin.union l known.args.a known.args.b) before in
+    ap (λ l. twin.together l i j) contents
+        ∙ laws.joins (view known.args.self.old) known.args.a known.args.b i j
+
+pub impl-UnionFind-size_of-check_bound-allowed {𝓁} : impl-UnionFind-size_of-check_bound-allowed-goal {𝓁}
+impl-UnionFind-size_of-check_bound-allowed known = λ h.
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let wf = known.invariant_of-self.wf in
+    let r = known.in_ok-r.field-0 in
+    let before : twin.labels p ≡ view known.args.self.old =
+        ap (λ v. view v) (sym known.fields_of-self.is) ∙ known.find-r.ensures.kept in
+    let own = laws.rooted p wf.1 r
+        (ap (λ l. get_elem? l r) before ∙ known.find-r.ensures.representative r known.in_ok-r.is) in
+    absurd (omega only (h, own.0, wf.0, ap length known.deref.ensures.value))
+
+pub impl-UnionFind-size_of-returns {𝓁} : impl-UnionFind-size_of-returns-goal {𝓁}
+impl-UnionFind-size_of-returns known =
+    let p = known.fields_of-self.parent in
+    let size = known.fields_of-self.size in
+    let wf = known.invariant_of-self.wf in
+    let r = known.in_ok-r.field-0 in
+    let before : twin.labels p ≡ view known.args.self.old =
+        ap (λ v. view v) (sym known.fields_of-self.is) ∙ known.find-r.ensures.kept in
+    let own = laws.rooted p wf.1 r
+        (ap (λ l. get_elem? l r) before ∙ known.find-r.ensures.representative r known.in_ok-r.is) in
+    let found : get_elem? (view known.args.self.old) known.args.x ≡ some r =
+        sym known.find-r.ensures.value ∙ known.in_ok-r.is in
+    let held : known.element-value.value ≡ twin.members r (twin.labels p) =
+        laws.value-at size r known.element-value.value
+            (ap (λ l. get_elem? l r) (sym known.deref.ensures.value) ∙ known.element-value.is)
+        ∙ wf.2 r own.0 own.1 in
+    ap (λ v. some v) (held ∙ ap (twin.members r) before)
+        ∙ ap (λ o. twin.size_at (view known.args.self.old) o) (sym found)
+
+pub climb-check_bound-3-allowed {𝓁} : climb-check_bound-3-allowed-goal {𝓁}
+climb-check_bound-3-allowed known = λ h.
+    let p = known.loop-parent.parent in
+    let r = known.loop-parent.r in
+    let inv = known.loop-parent.invariant in
+    let up : known.element-parent.value ≡ twin.at p r =
+        laws.value-at p r known.element-parent.value known.element-parent.is in
+    let next = inv.1.0 r inv.0 in
+    absurd (omega only (h, up, next))
+
+pub climb-loop-parent-preserved {𝓁} : climb-loop-parent-preserved-goal {𝓁}
+climb-loop-parent-preserved known =
+    let p = known.loop-parent.parent in
+    let r = known.loop-parent.r in
+    let inv = known.loop-parent.invariant in
+    let up : known.element-parent.value ≡ twin.at p r =
+        laws.value-at p r known.element-parent.value known.element-parent.is in
+    let g = known.element-parent-2.value in
+    let grand : g ≡ twin.at p (twin.at p r) =
+        laws.value-at p known.element-parent.value g known.element-parent-2.is ∙ ap (twin.at p) up in
+    let moves : twin.at p r ≢ r = λ e. known.loop-parent-test.is (up ∙ e) in
+    let step = laws.climbed p r g inv.1 inv.0 moves grand in
+    (step.0, step.1, step.2 ∙ inv.2, step.3 ∙ inv.3, step.4 ∙ inv.4)
+
+pub climb-loop-parent-smaller {𝓁} : climb-loop-parent-smaller-goal {𝓁}
+climb-loop-parent-smaller known = λ go.
+    let p = known.loop-parent.parent in
+    let r = known.loop-parent.r in
+    let inv = known.loop-parent.invariant in
+    let up : known.element-parent.value ≡ twin.at p r =
+        laws.value-at p r known.element-parent.value known.element-parent.is in
+    let g = known.element-parent-2.value in
+    let grand : g ≡ twin.at p (twin.at p r) =
+        laws.value-at p known.element-parent.value g known.element-parent-2.is ∙ ap (twin.at p) up in
+    let moves : twin.at p r ≢ r = λ e. known.loop-parent-test.is (up ∙ e) in
+    laws.climb-smaller p r g inv.1 inv.0 moves grand
+
+pub climb-returns {𝓁} : climb-returns-goal {𝓁}
+climb-returns known =
+    let p = known.loop-parent.parent in
+    let r = known.loop-parent.r in
+    let inv = known.loop-parent.invariant in
+    let up : known.element-parent.value ≡ twin.at p r =
+        laws.value-at p r known.element-parent.value known.element-parent.is in
+    let top : twin.at p r ≡ r = sym up ∙ known.loop-parent-test.is in
+    sym (forest.root-of-fixed p r top) ∙ inv.4

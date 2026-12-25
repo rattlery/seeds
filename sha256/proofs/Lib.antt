@@ -1,3 +1,383 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod ShaLaws
+from Rattle.sha256.crate.needs use
+    compress-loop-t-preserved-goal,
+    compress-loop-t-2-init-goal,
+    compress-loop-t-2-preserved-goal,
+    compress-loop-t-3-init-goal,
+    compress-loop-t-3-preserved-goal,
+    compress-returns-goal,
+    impl-Sha256-new-returns-goal,
+    impl-Sha256-update-loop-i-preserved-goal,
+    impl-Sha256-update-returns-goal,
+    impl-Sha256-new-returns-clause-stream-goal,
+    impl-Sha256-update-returns-clause-stream-goal,
+    impl-Sha256-finalize-returns-clause-stream-goal,
+    impl-Sha256-finalize-loop-self-preserved-goal,
+    impl-Sha256-finalize-loop-i-preserved-goal,
+    impl-Sha256-finalize-returns-goal,
+    sha256-returns-goal,
+    to_hex-loop-i-preserved-goal,
+    to_hex-returns-goal,
+    to_hex-returns-clause-size-goal
+use Rattle.sha256.crate.proofs.ShaLaws as laws
+use Rattle.sha256.specs.Sha256 as twin
+from Prim.Native.Nat use bit_xor, suc, ◌/◌, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use drop, take, length, set
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub compress-loop-t-preserved {𝓁} : compress-loop-t-preserved-goal {𝓁}
+compress-loop-t-preserved known =
+    let block = known.args.block.now in
+    let w = known.loop-t.w in
+    let t = known.loop-t.t in
+    let v = known.from_be_bytes-w.result in
+    let j = known.j.is in
+    let value : v ≡ twin.word block t =
+      known.from_be_bytes-w.ensures.value.0
+      ∙ laws.word-of block t known.element-block.value known.element-block-2.value
+          known.element-block-3.value known.element-block-4.value
+          (sym (ap (λ it. native.List.get_elem? block it) j) ∙ known.element-block.is)
+          (sym (ap (λ it. native.List.get_elem? block (it + 1)) j) ∙ known.element-block-2.is)
+          (sym (ap (λ it. native.List.get_elem? block (it + 2)) j) ∙ known.element-block-3.is)
+          (sym (ap (λ it. native.List.get_elem? block (it + 3)) j) ∙ known.element-block-4.is) in
+    let step = laws.words-step w block t v known.loop-t-test.is
+        (omega only (known.loop-t-test.is, known.ranges-loop-t.w-length)) value known.loop-t.invariant.1 in
+    (omega only (known.loop-t-test.is, known.t.is),
+      subst (λ i. take i (set w t v) ++ twin.words (16 - i) i block ≡ twin.words 16 0 block)
+        (sym known.t.is) step)
+
+pub compress-loop-t-2-init {𝓁} : compress-loop-t-2-init-goal {𝓁}
+compress-loop-t-2-init known =
+    let t = known.loop-t.t in
+    let ended : t ≡ 16 = omega only (known.loop-t-test.is, known.loop-t.invariant.0) in
+    (known.loop-t-test.is, omega only (ended),
+      laws.words-end known.loop-t.w known.args.block.now t ended known.loop-t.invariant.1)
+
+pub compress-loop-t-2-preserved {𝓁} : compress-loop-t-2-preserved-goal {𝓁}
+compress-loop-t-2-preserved known =
+    let w = known.loop-t-2.w in
+    let t = known.loop-t-2.t in
+    let v = known.wrapping_add-w.result in
+    let inside : t < length w =
+      omega only (known.loop-t-2-test.is, known.ranges-loop-t-2.w-length) in
+    let found = laws.following-take w t known.element-w.value known.element-w-2.value
+        known.element-w-3.value known.element-w-4.value known.loop-t-2.invariant.0 (omega only (inside))
+        known.element-w.is known.element-w-2.is known.element-w-3.is known.element-w-4.is in
+    let value = laws.scheduled known.element-w.value known.element-w-2.value known.element-w-3.value
+        known.element-w-4.value known.rotate_right.result known.rotate_right-2.result
+        known.rotate_right-3.result known.rotate_right-4.result known.s0.result known.s1.result
+        known.wrapping_add.result known.wrapping_add-2.result v
+        known.rotate_right.ensures.value known.rotate_right-2.ensures.value known.s0.is
+        known.rotate_right-3.ensures.value known.rotate_right-4.ensures.value known.s1.is
+        known.wrapping_add.ensures.value known.wrapping_add-2.ensures.value
+        known.wrapping_add-w.ensures.value in
+    let step = laws.extend-step w t v known.loop-t-2-test.is inside (value ∙ sym found) in
+    let kept = step ∙ known.loop-t-2.invariant.2 in
+    (omega only (known.loop-t-2.invariant.0, known.t.is),
+      omega only (known.loop-t-2-test.is, known.t.is),
+      subst (λ i. twin.extend (64 - i) (take i (set w t v)) ≡ twin.schedule known.args.block.now)
+        (sym known.t.is) kept)
+
+pub compress-loop-t-3-init {𝓁} : compress-loop-t-3-init-goal {𝓁}
+compress-loop-t-3-init known =
+    let w = known.loop-t-2.w in
+    let t = known.loop-t-2.t in
+    let none-left : 64 - t ≡ 0 = omega only (known.loop-t-2-test.is) in
+    let whole : take t w ≡ w =
+      laws.take-all t w (omega only (known.loop-t-2-test.is, known.ranges-loop-t-2.w-length)) in
+    let full : w ≡ twin.schedule known.args.block.now =
+      sym whole ∙ sym (ap (λ it. twin.extend it (take t w)) none-left)
+      ∙ known.loop-t-2.invariant.2 in
+    let state = laws.eight known.args.state.old known.element-state.value known.element-state-2.value
+        known.element-state-3.value known.element-state-4.value known.element-state-5.value
+        known.element-state-6.value known.element-state-7.value known.element-state-8.value
+        known.ranges.state-length known.element-state.is known.element-state-2.is known.element-state-3.is
+        known.element-state-4.is known.element-state-5.is known.element-state-6.is
+        known.element-state-7.is known.element-state-8.is in
+    (omega, full, ap (λ it. twin.rounds 64 0 it w) state)
+
+pub compress-loop-t-3-preserved {𝓁} : compress-loop-t-3-preserved-goal {𝓁}
+compress-loop-t-3-preserved known =
+    let w = known.loop-t-2.w in
+    let t = known.loop-t-3.t in
+    let a = known.loop-t-3.a in
+    let b = known.loop-t-3.b in
+    let c = known.loop-t-3.c in
+    let d = known.loop-t-3.d in
+    let e = known.loop-t-3.e in
+    let f = known.loop-t-3.f in
+    let g = known.loop-t-3.g in
+    let h = known.loop-t-3.h in
+    let big1 : known.s1.result ≡ twin.big1 e =
+      known.s1.is
+      ∙ ap (λ it. bit_xor (bit_xor it known.rotate_right-6.result) known.rotate_right-7.result)
+        known.rotate_right-5.ensures.value
+      ∙ ap (λ it. bit_xor (bit_xor (twin.rotr 6 e) it) known.rotate_right-7.result)
+        known.rotate_right-6.ensures.value
+      ∙ ap (λ it. bit_xor (bit_xor (twin.rotr 6 e) (twin.rotr 11 e)) it)
+        known.rotate_right-7.ensures.value in
+    let big0 : known.s0.result ≡ twin.big0 a =
+      known.s0.is
+      ∙ ap (λ it. bit_xor (bit_xor it known.rotate_right-9.result) known.rotate_right-10.result)
+        known.rotate_right-8.ensures.value
+      ∙ ap (λ it. bit_xor (bit_xor (twin.rotr 2 a) it) known.rotate_right-10.result)
+        known.rotate_right-9.ensures.value
+      ∙ ap (λ it. bit_xor (bit_xor (twin.rotr 2 a) (twin.rotr 13 a)) it)
+        known.rotate_right-10.ensures.value in
+    let na = known.wrapping_add-a.result in
+    let ne = known.wrapping_add-e.result in
+    let turn = laws.turned a b c d e f g h known.element-value.value known.element-w.value
+        known.s1.result known.ch.result known.s0.result known.maj.result
+        known.wrapping_add-3.result known.wrapping_add-4.result known.wrapping_add-5.result
+        known.wrapping_add-t1.result known.wrapping_add-t2.result na ne
+        big1 known.ch.is big0 known.maj.is
+        known.wrapping_add-3.ensures.value known.wrapping_add-4.ensures.value
+        known.wrapping_add-5.ensures.value known.wrapping_add-t1.ensures.value
+        known.wrapping_add-t2.ensures.value known.wrapping_add-e.ensures.value
+        known.wrapping_add-a.ensures.value in
+    let step = laws.rounds-step t known.element-value.value known.element-w.value
+        [ a, b, c, d, e, f, g, h ] [ na, a, b, c, ne, e, f, g ] w known.loop-t-3-test.is
+        known.element-value.is known.element-w.is turn in
+    let kept = step ∙ known.loop-t-3.invariant.2 in
+    (omega only (known.loop-t-3-test.is, known.t.is), known.loop-t-3.invariant.1,
+      subst (λ i. twin.rounds (64 - i) i [ na, a, b, c, ne, e, f, g ] w
+          ≡ twin.rounds 64 0 known.args.state.old w)
+        (sym known.t.is) kept)
+
+pub compress-returns {𝓁} : compress-returns-goal {𝓁}
+compress-returns known =
+    let w = known.loop-t-2.w in
+    let t = known.loop-t-3.t in
+    let old = known.args.state.old in
+    let block = known.args.block.now in
+    let v = [ known.loop-t-3.a, known.loop-t-3.b, known.loop-t-3.c, known.loop-t-3.d,
+        known.loop-t-3.e, known.loop-t-3.f, known.loop-t-3.g, known.loop-t-3.h ] in
+    let none-left : 64 - t ≡ 0 = omega only (known.loop-t-3-test.is) in
+    let done : v ≡ twin.rounds 64 0 old (twin.schedule block) =
+      sym (ap (λ it. twin.rounds it t v w) none-left)
+      ∙ known.loop-t-3.invariant.2
+      ∙ ap (twin.rounds 64 0 old) known.loop-t-3.invariant.1 in
+    let added = laws.added old known.loop-t-3.a known.loop-t-3.b known.loop-t-3.c known.loop-t-3.d
+        known.loop-t-3.e known.loop-t-3.f known.loop-t-3.g known.loop-t-3.h
+        known.wrapping_add-state.result known.wrapping_add-state-2.result
+        known.wrapping_add-state-3.result known.wrapping_add-state-4.result
+        known.wrapping_add-state-5.result known.wrapping_add-state-6.result
+        known.wrapping_add-state-7.result known.wrapping_add-state-8.result
+        known.element-state.value known.element-state-9.value known.element-state-10.value
+        known.element-state-11.value known.element-state-12.value known.element-state-13.value
+        known.element-state-14.value known.element-state-15.value known.ranges.state-length
+        known.element-state.is known.wrapping_add-state.ensures.value
+        known.element-state-9.is known.wrapping_add-state-2.ensures.value
+        known.element-state-10.is known.wrapping_add-state-3.ensures.value
+        known.element-state-11.is known.wrapping_add-state-4.ensures.value
+        known.element-state-12.is known.wrapping_add-state-5.ensures.value
+        known.element-state-13.is known.wrapping_add-state-6.ensures.value
+        known.element-state-14.is known.wrapping_add-state-7.ensures.value
+        known.element-state-15.is known.wrapping_add-state-8.ensures.value in
+    known.end-state ∙ added ∙ ap (twin.sums old) done
+
+pub impl-Sha256-new-returns {𝓁} : impl-Sha256-new-returns-goal {𝓁}
+unfolding native.List.replicate
+impl-Sha256-new-returns known = refl
+
+pub impl-Sha256-update-loop-i-preserved {𝓁} : impl-Sha256-update-loop-i-preserved-goal {𝓁}
+impl-Sha256-update-loop-i-preserved known =
+    let input = known.args.data.now in
+    let i = known.loop-i.i in
+    let got = laws.read input i (omega only (known.loop-i-test.is, known.len-2.ensures.value)) in
+    let byte = got.0 in
+    let s = known.loop-i.self-state in
+    let buf = known.loop-i.self-buf in
+    let n = known.loop-i.self-buf_len in
+    let buf1 = known.if-buf_len-lt64.self-buf in
+    let n1 = known.if-buf_len-lt64.self-buf_len in
+    let s2 = known.if-buf_len-ge64.self-state in
+    let n2 = known.if-buf_len-ge64.self-buf_len in
+    let pushed = laws.push-update byte n n1 n2 s s2 buf buf1
+        (λ small. elim known.if-buf_len-lt64.branch
+          [ inl way ↦
+              let same : way.element-data.value ≡ byte = cc only (way.element-data.is, got.1) in
+              (way.self-buf-is ∙ ap (λ it. set buf n it) same, way.self-buf_len-is)
+          | inr way ↦ absurd (omega only (small, way.if-buf_len-lt64.is)) ])
+        (λ large. elim known.if-buf_len-lt64.branch
+          [ inl way ↦ absurd (omega only (large, way.if-buf_len-lt64.is))
+          | inr way ↦ (way.self-buf-is, way.self-buf_len-is) ])
+        (λ full. elim known.if-buf_len-ge64.branch
+          [ inl way ↦ (way.self-state-is ∙ way.compress.ensures.value, way.self-buf_len-is)
+          | inr way ↦ absurd (omega only (full, way.if-buf_len-ge64.is)) ])
+        (λ partial. elim known.if-buf_len-ge64.branch
+          [ inl way ↦ absurd (omega only (partial, way.if-buf_len-ge64.is))
+          | inr way ↦ (way.self-state-is, way.self-buf_len-is) ]) in
+    let split = drop_next input i got.1 in
+    let kept : twin.feed (drop (i + 1) input) (s2, buf1, n2)
+        ≡ twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len) =
+      sym (ap (twin.feed (drop (i + 1) input)) pushed)
+      ∙ sym (ap (λ it. twin.feed it (s, buf, n)) split)
+      ∙ known.loop-i.invariant.1 in
+    (omega only (known.loop-i-test.is, known.len-2.ensures.value, known.i.is),
+      subst (λ j. twin.feed (drop j input) (s2, buf1, n2)
+          ≡ twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len))
+        (sym known.i.is) kept)
+
+pub impl-Sha256-update-returns {𝓁} : impl-Sha256-update-returns-goal {𝓁}
+impl-Sha256-update-returns known =
+    let input = known.args.data.now in
+    let i = known.loop-i.i in
+    let triple : twin.Hasher = (known.loop-i.self-state, known.loop-i.self-buf, known.loop-i.self-buf_len) in
+    let ended : drop i input ≡ [] =
+      laws.drop-all i input (omega only (known.loop-i-test.is, known.len-2.ensures.value)) in
+    let same : triple
+        ≡ twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len) =
+      sym (ap (λ it. twin.feed it triple) ended) ∙ known.loop-i.invariant.1 in
+    let counted : known.wrapping_add-total.result
+        ≡ (known.args.self.old.total + length input) % 18446744073709551616 =
+      known.wrapping_add-total.ensures.value
+      ∙ ap (λ it. (known.args.self.old.total + it) % 18446744073709551616) known.len.ensures.value in
+    known.end-self
+    ∙ ap (λ it. record { state = it.0; buf = it.1; buf_len = it.2; total = known.wrapping_add-total.result }) same
+    ∙ ap (λ it. record {
+          state = (twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len)).0;
+          buf = (twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len)).1;
+          buf_len = (twin.feed input (known.args.self.old.state, known.args.self.old.buf, known.args.self.old.buf_len)).2;
+          total = it }) counted
+
+pub impl-Sha256-finalize-loop-self-preserved {𝓁} : impl-Sha256-finalize-loop-self-preserved-goal {𝓁}
+impl-Sha256-finalize-loop-self-preserved known =
+    let s = known.loop-self.self.state in
+    let buf = known.loop-self.self.buf in
+    let n = known.loop-self.self.buf_len in
+    let new = known.borrow-update-2.new in
+    let same : (new.state, new.buf, new.buf_len) ≡ twin.push 0 (s, buf, n) =
+      ap (λ it. (it.state, it.buf, it.buf_len)) known.update-2.ensures.value in
+    let bound = laws.push-bounded 0 s buf n known.loop-self.invariant.0 in
+    (omega only (bound, ap (λ it. it.2) same),
+      ap twin.zero_fill same
+      ∙ laws.fill-step s buf n known.loop-self.invariant.0 known.loop-self-test.is
+      ∙ known.loop-self.invariant.1)
+
+pub impl-Sha256-finalize-loop-i-preserved {𝓁} : impl-Sha256-finalize-loop-i-preserved-goal {𝓁}
+impl-Sha256-finalize-loop-i-preserved known =
+    let out = known.loop-i.out in
+    let i = known.loop-i.i in
+    let v = known.element-word.value in
+    let words = known.borrow-update-3.new.state in
+    let found : native.List.get_elem? (twin.digest words) i ≡ std.Option.some v =
+      laws.digest-get words i known.element-self-state.value known.element-self-state.is
+      ∙ sym (ap (λ it. native.List.get_elem? it (i % 4)) known.to_be_bytes-word.ensures.value)
+      ∙ known.element-word.is in
+    let kept : take (suc i) (set out i v) ≡ take (suc i) (twin.digest words) =
+      laws.take-set-next out i v (omega only (known.loop-i-test.is, known.ranges-loop-i.out-length))
+      ∙ ap (λ it. it ++ [ v ]) known.loop-i.invariant.1
+      ∙ sym (laws.take-next (twin.digest words) i v found) in
+    let next : known.i.result ≡ suc i = omega only (known.i.is) in
+    (omega only (known.loop-i-test.is, known.i.is),
+      subst (λ j. take j (set out i v) ≡ take j (twin.digest words)) (sym next) kept)
+
+pub impl-Sha256-finalize-returns {𝓁} : impl-Sha256-finalize-returns-goal {𝓁}
+impl-Sha256-finalize-returns known =
+    let out = known.loop-i.out in
+    let i = known.loop-i.i in
+    let words = known.borrow-update-3.new.state in
+    let start : twin.Hasher = (known.args.self.state, known.args.self.buf, known.args.self.buf_len) in
+    let s = known.loop-self.self.state in
+    let buf = known.loop-self.self.buf in
+    let n = known.loop-self.self.buf_len in
+    let total = known.args.self.total in
+    let size : length (twin.digest words) ≡ 32 =
+      omega only (laws.digest-size words, known.ranges-returned-self-2.self-state-length) in
+    let ended : i ≡ 32 = omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let whole : out ≡ twin.digest words =
+      sym (laws.take-all i out (omega only (ended, known.ranges-loop-i.out-length)))
+      ∙ known.loop-i.invariant.1
+      ∙ laws.take-all i (twin.digest words) (omega only (ended, size)) in
+    let padded : (s, buf, n) ≡ twin.zero_fill (twin.push 128 start) =
+      sym (ap (λ it. twin.feed (twin.zeros ((120 - it) % 64)) (s, buf, n)) known.loop-self-test.is)
+      ∙ known.loop-self.invariant.1 in
+    let field : known.to_be_bytes-len_bytes.result
+        ≡ Rattle.core.specs.Numbers.Bits.big_endian 8 (total * 8 % 18446744073709551616) =
+      known.to_be_bytes-len_bytes.ensures.value
+      ∙ ap (Rattle.core.specs.Numbers.Bits.big_endian 8) known.wrapping_mul-bit_len.ensures.value in
+    let last : words ≡ (twin.feed known.to_be_bytes-len_bytes.result (s, buf, n)).0 =
+      ap (λ it. it.state) known.update-3.ensures.value in
+    whole
+    ∙ ap twin.digest (last
+      ∙ ap (λ it. (twin.feed it (s, buf, n)).0) field
+      ∙ ap (λ it. (twin.feed (Rattle.core.specs.Numbers.Bits.big_endian 8 (total * 8 % 18446744073709551616)) it).0) padded)
+
+pub sha256-returns {𝓁} : sha256-returns-goal {𝓁}
+sha256-returns known =
+    known.finalize.ensures.stream known.args.data.now
+      (known.update.ensures.stream [] known.new-hasher.ensures.stream)
+
+pub to_hex-loop-i-preserved {𝓁} : to_hex-loop-i-preserved-goal {𝓁}
+to_hex-loop-i-preserved known =
+    let input = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let s = known.loop-i.s in
+    let byte = known.element-bytes.value in
+    let high = laws.hex-found (byte / 16) known.element-value.value (omega only (known.ranges-b.b))
+        known.element-value.is in
+    let low = laws.hex-found (byte % 16) known.element-value-2.value (omega) known.element-value-2.is in
+    let first : known.borrow-push.new ≡ s ++ [ twin.hex_digit (byte / 16) ] =
+      known.push.ensures.value
+      ∙ ap (λ it. s ++ it) (encode_ascii high.1)
+      ∙ ap (λ it. s ++ [ it ]) high.0 in
+    let second : known.borrow-push-2.new
+        ≡ (s ++ [ twin.hex_digit (byte / 16) ]) ++ [ twin.hex_digit (byte % 16) ] =
+      known.push-2.ensures.value
+      ∙ ap (λ it. known.borrow-push.new ++ it) (encode_ascii low.1)
+      ∙ ap (λ it. known.borrow-push.new ++ [ it ]) low.0
+      ∙ ap (λ it. it ++ [ twin.hex_digit (byte % 16) ]) first in
+    let kept : known.borrow-push-2.new ++ twin.to_hex (drop (i + 1) input) ≡ twin.to_hex input =
+      ap (λ it. it ++ twin.to_hex (drop (i + 1) input)) second
+      ∙ laws.hex-step s input i byte known.element-bytes.is known.loop-i.invariant.1 in
+    (omega only (known.loop-i-test.is, known.len.ensures.value, known.i.is),
+      subst (λ j. known.borrow-push-2.new ++ twin.to_hex (drop j input) ≡ twin.to_hex input)
+        (sym known.i.is) kept)
+
+pub to_hex-returns {𝓁} : to_hex-returns-goal {𝓁}
+unfolding twin.to_hex
+to_hex-returns known =
+    let input = known.args.bytes.now in
+    let ended : drop known.loop-i.i input ≡ [] =
+      laws.drop-all known.loop-i.i input (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    sym (append-nil known.loop-i.s)
+    ∙ sym (ap (λ it. known.loop-i.s ++ twin.to_hex it) ended)
+    ∙ known.loop-i.invariant.1
+
+pub to_hex-returns-clause-size {𝓁} : to_hex-returns-clause-size-goal {𝓁}
+unfolding twin.to_hex
+to_hex-returns-clause-size known =
+    let input = known.args.bytes.now in
+    let ended : drop known.loop-i.i input ≡ [] =
+      laws.drop-all known.loop-i.i input (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : known.loop-i.s ≡ twin.to_hex input =
+      sym (append-nil known.loop-i.s)
+      ∙ sym (ap (λ it. known.loop-i.s ++ twin.to_hex it) ended)
+      ∙ known.loop-i.invariant.1 in
+    ap length whole ∙ laws.hex-size input
+
+pub impl-Sha256-new-returns-clause-stream {𝓁} : impl-Sha256-new-returns-clause-stream-goal {𝓁}
+unfolding native.List.replicate
+impl-Sha256-new-returns-clause-stream known = laws.fresh-holds
+
+pub impl-Sha256-update-returns-clause-stream {𝓁} : impl-Sha256-update-returns-clause-stream-goal {𝓁}
+impl-Sha256-update-returns-clause-stream known = λ seen held.
+    let input = known.args.data.now in
+    let old = known.args.self.old in
+    subst (λ h. twin.Holds (seen ++ input) h.state h.buf h.buf_len h.total)
+      (sym (impl-Sha256-update-returns known))
+      (laws.stream-step seen input old.state old.buf old.buf_len old.total held)
+
+pub impl-Sha256-finalize-returns-clause-stream {𝓁} : impl-Sha256-finalize-returns-clause-stream-goal {𝓁}
+impl-Sha256-finalize-returns-clause-stream known = λ seen held.
+    let self = known.args.self in
+    impl-Sha256-finalize-returns known
+    ∙ laws.finished seen self.state self.buf self.buf_len self.total held

@@ -2,7 +2,9 @@
 
 Checked integer helpers that never panic and return `Option` where they can fail.
 
-Install: `rtly add github.com/rattlery/checked-math`
+```
+rtly add github.com/rattlery/checked-math
+```
 
 ```rust
 use checked_math::{align_up_u64, mul_div_u64};
@@ -19,15 +21,10 @@ Each function comes in `u64`, `u32` and `usize` forms, named with a suffix such 
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves what every function returns, for all inputs and all three widths. `gcd` is the greatest common divisor, `lcm` the least common multiple, `isqrt` the square root rounded down and `checked_pow` the power. `mul_div` is `a * b / c` rounded down, `ceil_div` is the quotient rounded up, and `align_up` and `align_down` give the nearest multiple of the alignment above or below. Those that return `Option` give `None` exactly when the result does not fit, the divisor is zero or the alignment is not a power of two. The `u64` helpers for saturating add and subtract, minimum, maximum, difference and clamp return their exact value, `clamp_u64` for `lo` at most `hi`.
 
-- `checked_pow` returns `None` exactly when the result overflows.
-- `isqrt` is the floor of the square root.
-- `gcd` divides both inputs and `lcm` reports overflow.
-- `mul_div` has no intermediate overflow.
-- `ceil_div` is the least quotient that covers the input.
-- `align_up` and `align_down` give a multiple of a power of two and reject other alignments.
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 
 Licence: Apache-2.0.

@@ -1,0 +1,68 @@
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, ◌∣◌
+from native.Bool use eqb, ltb
+from native.Gcd use gcd
+from std.Bool use Bool, cond
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub capped : ℕ → ℕ → Option ℕ
+capped top value = cond (ltb top value) none (some value)
+
+abbrev pub gcd_of : ℕ → ℕ → ℕ
+gcd_of a b = gcd a b
+
+abbrev pub IsGcd : (a b g : ℕ) → Type 0
+IsGcd a b g = (g ∣ a) × (g ∣ b) × ((c : ℕ) → c ∣ a → c ∣ b → c ∣ g)
+
+abbrev pub lcm : ℕ → ℕ → ℕ
+lcm a b = a * b / gcd a b
+
+abbrev pub IsLcm : (a b l : ℕ) → Type 0
+IsLcm a b l = (a ∣ l) × (b ∣ l) × ((c : ℕ) → a ∣ c → b ∣ c → l ∣ c)
+
+abbrev pub root : ℕ → ℕ
+root zero = 0
+root (suc n) = cond (ltb (suc n) ((root n + 1) * (root n + 1))) (root n) (root n + 1)
+
+abbrev pub IsRoot : (n r : ℕ) → Type 0
+IsRoot n r = (r * r ≤ n) × (n < (r + 1) * (r + 1))
+
+abbrev pub mul_div : ℕ → ℕ → ℕ → ℕ → Option ℕ
+mul_div top a b c = cond (eqb c 0) none (capped top (a * b / c))
+
+abbrev pub ceil_div : ℕ → ℕ → Option ℕ
+ceil_div a b = cond (eqb b 0) none (some ((a + b - 1) / b))
+
+abbrev pub IsCeil : (a b q : ℕ) → Type 0
+IsCeil a b q = (a ≤ q * b) × (q * b < a + b)
+
+abbrev pub is_pow2 : ℕ → Bool
+is_pow2 n = eqb (2 ^ log2 n) n
+
+abbrev pub align_up : ℕ → ℕ → ℕ → Option ℕ
+align_up top value align = cond (is_pow2 align) (capped top ((value + align - 1) / align * align)) none
+
+abbrev pub align_down : ℕ → ℕ → Option ℕ
+align_down value align = cond (is_pow2 align) (some (value / align * align)) none
+
+abbrev pub IsAlignedUp : (value align r : ℕ) → Type 0
+IsAlignedUp value align r = (align ∣ r) × (value ≤ r) × (r < value + align)
+
+abbrev pub IsAlignedDown : (value align r : ℕ) → Type 0
+IsAlignedDown value align r = (align ∣ r) × (r ≤ value) × (value < r + align)
+
+abbrev pub smaller : ℕ → ℕ → ℕ
+smaller a b = cond (ltb a b) a b
+
+abbrev pub larger : ℕ → ℕ → ℕ
+larger a b = cond (ltb a b) b a
+
+abbrev pub sat_add : ℕ → ℕ → ℕ → ℕ
+sat_add top a b = smaller top (a + b)
+
+abbrev pub abs_diff : ℕ → ℕ → ℕ
+abs_diff a b = (a - b) + (b - a)
+
+abbrev pub clamp : ℕ → ℕ → ℕ → ℕ
+clamp x lo hi = cond (ltb x lo) lo (cond (ltb hi x) hi x)
+

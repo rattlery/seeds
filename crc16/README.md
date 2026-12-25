@@ -19,11 +19,14 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves that all four variants return the CRC of bit by bit polynomial division for every input, as defined in `specs/Crc.antt`, with the polynomial and initial value of each variant. The empty input returns that initial value.
+
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Each variant returns its standard check value for `123456789`.
 - Appending the checksum in the variant's byte order makes the checksum of the whole message zero.
-- Changing any single byte or flipping any single bit of a sample changes the checksum.
-- The empty input returns each variant's initial value.
+- Flipping any single bit of a sample changes the CCITT-FALSE and MODBUS checksums.
 
 Licence: Apache-2.0.

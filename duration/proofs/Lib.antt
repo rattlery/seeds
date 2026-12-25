@@ -1,3 +1,488 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+
+mod DurationLaws
+
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use drop, length
+from Rattle.core.specs.Numbers.Decimal use value_after, of_natural
+from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
+from std.Bool use cond, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌, append-nil, append_assoc, ◌++◌
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.duration.specs.Duration as twin
+use Rattle.duration.crate.proofs.DurationLaws as laws
+from Rattle.duration.crate.needs use piece-returns-goal,
+    parse-returns-in-None-clause-complete-goal,
+    parse-returns-in-None-clause-undoes-goal,
+    parse-returns-then-end-i-clause-complete-goal,
+    parse-returns-then-end-i-clause-undoes-goal,
+    parse-returns-in-None-2-clause-complete-goal,
+    parse-returns-in-None-2-clause-undoes-goal,
+    parse-returns-then-u-least-clause-complete-goal,
+    parse-returns-then-u-least-clause-undoes-goal,
+    parse-returns-then-total-truncating_cast-clause-complete-goal,
+    parse-returns-then-total-truncating_cast-clause-undoes-goal,
+    parse-loop-i-preserved-goal,
+    parse-returns-clause-accepts-goal,
+    parse-returns-clause-complete-goal,
+    parse-returns-clause-undoes-goal,
+    read_number-returns-then-whole-truncating_cast-clause-over-goal,
+    read_number-loop-i-preserved-goal,
+    read_number-returns-clause-read-goal,
+    unit_at-returns-goal
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+none-long : (l : List ℕ) → length l ≡ 0 → l ≡ []
+none-long [] _ = refl
+none-long (_ ∷ _) full = absurd (omega only full)
+
+pub read_number-returns-then-whole-truncating_cast-clause-over {𝓁} : read_number-returns-then-whole-truncating_cast-clause-over-goal {𝓁}
+read_number-returns-then-whole-truncating_cast-clause-over known _ =
+    let eaten =
+          laws.digit-eaten known.args.b.now known.loop-i.i known.element-b.value known.loop-i.whole
+            known.add-whole.result known.element-b.is known.if-b-ge48.is known.if-b-le57.is
+            (omega only (known.mul.ensures.value, known.add-whole.ensures.value, known.if-b-ge48.is)) in
+    let grown = value_grows known.add-whole.result
+          (twin.digits (drop (known.loop-i.i + 1) known.args.b.now)) in
+    omega only (grown, eaten, known.loop-i.invariant.3, known.if-whole-truncating_cast.is)
+
+pub read_number-loop-i-preserved {𝓁} : read_number-loop-i-preserved-goal {𝓁}
+read_number-loop-i-preserved known =
+    let b = known.args.b.now in
+    let at = known.loop-i.i in
+    let inside : at < length b = omega only (known.if-i-len.is, known.len.ensures.value) in
+    let eaten =
+          laws.digit-eaten b at known.element-b.value known.loop-i.whole
+            known.add-whole.result known.element-b.is known.if-b-ge48.is known.if-b-le57.is
+            (omega only (known.mul.ensures.value, known.add-whole.ensures.value, known.if-b-ge48.is)) in
+    let counted = laws.digit-counted b at known.element-b.value known.element-b.is known.if-b-ge48.is known.if-b-le57.is in
+    (omega only (known.i.is, known.loop-i.invariant.0),
+     omega only (known.i.is, inside),
+     omega only known.if-whole-truncating_cast.is,
+     ap (λ n. value_after known.add-whole.result (twin.digits (drop n b))) known.i.is
+       ∙ sym eaten ∙ known.loop-i.invariant.3,
+     ap (λ n. n + length (twin.digits (drop n b))) known.i.is
+       ∙ omega only (counted, known.loop-i.invariant.4),
+     ap (λ n. twin.after (drop n b)) known.i.is
+       ∙ sym (laws.after-step b at known.element-b.value known.element-b.is known.if-b-ge48.is known.if-b-le57.is)
+       ∙ known.loop-i.invariant.5)
+
+pub read_number-returns-clause-read {𝓁} : read_number-returns-clause-read-goal {𝓁}
+read_number-returns-clause-read known v j same =
+    let pair : (known.loop-i.whole, known.loop-i.i) ≡ (v, j) = ap laws.pair-of same in
+    let first : known.loop-i.whole ≡ v = ap (λ p. p.0) pair in
+    let second : known.loop-i.i ≡ j = ap (λ p. p.1) pair in
+    let b = known.args.b.now in
+    let at = known.loop-i.i in
+    let stop : (twin.digits (drop at b) ≡ []) × (twin.after (drop at b) ≡ drop at b) =
+          elim known.not-then-i-len.branch [
+            | inl way ↦ laws.digits-end b at (omega only (way.if-i-len.is, known.len.ensures.value))
+            | inr (inl way) ↦ laws.digits-stop b at way.element-b.value way.element-b.is (inl way.if-b-ge48.is)
+            | inr (inr way) ↦ laws.digits-stop b at way.element-b.value way.element-b.is (inr way.if-b-le57.is)
+          ] in
+    (sym first ∙ sym (ap (value_after known.loop-i.whole) stop.0) ∙ known.loop-i.invariant.3,
+     omega only (first, known.loop-i.invariant.2),
+     omega only (second, ap length stop.0, known.loop-i.invariant.4),
+     omega only (second, known.loop-i.invariant.1),
+     ap (λ n. drop n b) (sym second) ∙ sym stop.1 ∙ known.loop-i.invariant.5)
+
+
+pub unit_at-returns {𝓁} : unit_at-returns-goal {𝓁}
+unit_at-returns known =
+    let xs = known.args.b.now in
+    let i = known.args.i in
+    let c = known.element-b.value in
+    let rest = drop (i + 1) xs in
+    let here : twin.unit_of (drop i xs) ≡ twin.unit_of (c ∷ rest) = laws.unit-at xs i c known.element-b.is in
+    elim known.match-b.branch [
+      | inl way ↦
+          way.value-is ∙ sym (here ∙ ap (λ d. twin.unit_of (d ∷ rest)) way.in_119.is)
+      | inr (inl way) ↦
+          way.value-is ∙ sym (here ∙ ap (λ d. twin.unit_of (d ∷ rest)) way.in_100.is)
+      | inr (inr (inl way)) ↦
+          way.value-is ∙ sym (here ∙ ap (λ d. twin.unit_of (d ∷ rest)) way.in_104.is)
+      | inr (inr (inr (inl way))) ↦
+          let letter : twin.unit_of (drop i xs) ≡ twin.unit_of (109 ∷ rest) =
+                here ∙ ap (λ d. twin.unit_of (d ∷ rest)) way.in_109.is in
+          elim way.after-if-add-len.branch [
+            | inl two ↦
+                let next : twin.starts_s rest ≡ true =
+                      laws.starts-s-at xs (i + 1) two.element-b-2.value two.element-b-2.is
+                      ∙ ap (λ d. eqb d 115) two.if-b-eq115.is in
+                way.value-is ∙ two.value-is ∙ sym (letter ∙ laws.ms-unit rest next)
+            | inr one ↦
+                let next : twin.starts_s rest ≡ false =
+                      elim one.not-then-add-len.branch [
+                        | inl short ↦ laws.starts-s-end xs (i + 1) (omega only (short.if-add-len.is, way.len-in_109.ensures.value))
+                        | inr other ↦
+                            laws.starts-s-at xs (i + 1) other.element-b-2.value other.element-b-2.is
+                            ∙ laws.not-s other.element-b-2.value other.if-b-eq115.is
+                      ] in
+                way.value-is ∙ one.value-is ∙ sym (letter ∙ laws.m-unit rest next)
+          ]
+      | inr (inr (inr (inr (inl way)))) ↦
+          way.value-is ∙ sym (here ∙ ap (λ d. twin.unit_of (d ∷ rest)) way.in_115.is)
+      | inr (inr (inr (inr (inr way)))) ↦
+          let none-of : twin.unit_of (c ∷ rest) ≡ none = grind in
+          way.value-is ∙ sym (here ∙ none-of)
+    ]
+
+pub parse-returns-in-None-clause-complete {𝓁} : parse-returns-in-None-clause-complete-goal {𝓁}
+parse-returns-in-None-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let value = value_after 0 (twin.digits (drop i xs)) in
+    let big : 18446744073709551615 < value = known.read_number.ensures.over known.in-None.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (ap (value_after 0) (none-long (twin.digits (drop i xs)) nothing), big)) in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start
+          ∙ ap twin.bounded (laws.reading (drop i xs) known.loop-i.least known.loop-i.total some-read)
+          ∙ laws.over
+              (twin.walk 0 (some value) known.loop-i.least known.loop-i.total (twin.after (drop i xs)))
+              (λ x is.
+                 let grown = laws.grows (twin.after (drop i xs)) 0 (some value) known.loop-i.least
+                       known.loop-i.total x is in
+                 omega only (grown, big)) in
+    grind only (nothing, claimed)
+
+pub parse-returns-in-None-clause-undoes {𝓁} : parse-returns-in-None-clause-undoes-goal {𝓁}
+parse-returns-in-None-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let value = value_after 0 (twin.digits (drop i xs)) in
+    let big : 18446744073709551615 < value = known.read_number.ensures.over known.in-None.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (ap (value_after 0) (none-long (twin.digits (drop i xs)) nothing), big)) in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start
+          ∙ ap twin.bounded (laws.reading (drop i xs) known.loop-i.least known.loop-i.total some-read)
+          ∙ laws.over
+              (twin.walk 0 (some value) known.loop-i.least known.loop-i.total (twin.after (drop i xs)))
+              (λ x is.
+                 let grown = laws.grows (twin.after (drop i xs)) 0 (some value) known.loop-i.least
+                       known.loop-i.total x is in
+                 omega only (grown, big)) in
+    let back : twin.parsed known.args.input.now ≡ some ms =
+          ap twin.parsed text ∙ laws.round-trip ms small in
+    absurd (grind only (nothing, back))
+
+pub parse-returns-then-end-i-clause-complete {𝓁} : parse-returns-then-end-i-clause-complete-goal {𝓁}
+parse-returns-then-end-i-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let read = known.read_number.ensures.read known.in-Some.field-0.0 j known.in-Some.is in
+    let none-read : length (twin.digits (drop i xs)) ≡ 0 = omega only (read.2, known.if-end-i.is) in
+    let left : length (drop i xs) ≡ 0 → ⊥ =
+          λ empty. absurd (omega only (laws.drop-length xs i, empty, known.loop-i-test.is, known.len.ensures.value)) in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (laws.no-number (drop i xs) known.loop-i.least known.loop-i.total none-read left) in
+    grind only (nothing, claimed)
+
+pub parse-returns-then-end-i-clause-undoes {𝓁} : parse-returns-then-end-i-clause-undoes-goal {𝓁}
+parse-returns-then-end-i-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let read = known.read_number.ensures.read known.in-Some.field-0.0 j known.in-Some.is in
+    let none-read : length (twin.digits (drop i xs)) ≡ 0 = omega only (read.2, known.if-end-i.is) in
+    let left : length (drop i xs) ≡ 0 → ⊥ =
+          λ empty. absurd (omega only (laws.drop-length xs i, empty, known.loop-i-test.is, known.len.ensures.value)) in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (laws.no-number (drop i xs) known.loop-i.least known.loop-i.total none-read left) in
+    let back : twin.parsed known.args.input.now ≡ some ms =
+          ap twin.parsed text ∙ laws.round-trip ms small in
+    absurd (grind only (nothing, back))
+
+pub parse-returns-in-None-2-clause-complete {𝓁} : parse-returns-in-None-2-clause-complete-goal {𝓁}
+parse-returns-in-None-2-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let found : twin.unit_of (drop j xs) ≡ none = sym known.unit_at.ensures.value ∙ known.in-None-unit_at.is in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (laws.ungrouped xs i j n known.loop-i.least known.loop-i.total some-read read.0 read.4 found) in
+    grind only (nothing, claimed)
+
+pub parse-returns-in-None-2-clause-undoes {𝓁} : parse-returns-in-None-2-clause-undoes-goal {𝓁}
+parse-returns-in-None-2-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let found : twin.unit_of (drop j xs) ≡ none = sym known.unit_at.ensures.value ∙ known.in-None-unit_at.is in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (laws.ungrouped xs i j n known.loop-i.least known.loop-i.total some-read read.0 read.4 found) in
+    let back : twin.parsed known.args.input.now ≡ some ms =
+          ap twin.parsed text ∙ laws.round-trip ms small in
+    absurd (grind only (nothing, back))
+
+pub parse-returns-then-u-least-clause-complete {𝓁} : parse-returns-then-u-least-clause-complete-goal {𝓁}
+parse-returns-then-u-least-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let rank = known.in-Some-unit_at.field-0.0 in
+    let size = known.in-Some-unit_at.field-0.1 in
+    let len = known.in-Some-unit_at.field-0.2 in
+    let bounds = known.unit_at.ensures.bounds rank size len known.in-Some-unit_at.is in
+    let found : twin.unit_of (drop j xs) ≡ some (rank, size, len) =
+          sym known.unit_at.ensures.value ∙ known.in-Some-unit_at.is in
+    let stepped = laws.grouped xs i j n known.loop-i.least known.loop-i.total rank size len
+          some-read read.0 read.4 found bounds.2 in
+    let early : ltb rank known.loop-i.least ≡ true = laws.below rank known.loop-i.least known.if-u-least.is in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (stepped ∙ ap (λ b. cond b none
+            (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) early) in
+    grind only (nothing, claimed)
+
+pub parse-returns-then-u-least-clause-undoes {𝓁} : parse-returns-then-u-least-clause-undoes-goal {𝓁}
+parse-returns-then-u-least-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let rank = known.in-Some-unit_at.field-0.0 in
+    let size = known.in-Some-unit_at.field-0.1 in
+    let len = known.in-Some-unit_at.field-0.2 in
+    let bounds = known.unit_at.ensures.bounds rank size len known.in-Some-unit_at.is in
+    let found : twin.unit_of (drop j xs) ≡ some (rank, size, len) =
+          sym known.unit_at.ensures.value ∙ known.in-Some-unit_at.is in
+    let stepped = laws.grouped xs i j n known.loop-i.least known.loop-i.total rank size len
+          some-read read.0 read.4 found bounds.2 in
+    let early : ltb rank known.loop-i.least ≡ true = laws.below rank known.loop-i.least known.if-u-least.is in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded (stepped ∙ ap (λ b. cond b none
+            (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) early) in
+    let back : twin.parsed known.args.input.now ≡ some ms =
+          ap twin.parsed text ∙ laws.round-trip ms small in
+    absurd (grind only (nothing, back))
+
+pub parse-returns-then-total-truncating_cast-clause-complete {𝓁} : parse-returns-then-total-truncating_cast-clause-complete-goal {𝓁}
+parse-returns-then-total-truncating_cast-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let rank = known.in-Some-unit_at.field-0.0 in
+    let size = known.in-Some-unit_at.field-0.1 in
+    let len = known.in-Some-unit_at.field-0.2 in
+    let bounds = known.unit_at.ensures.bounds rank size len known.in-Some-unit_at.is in
+    let found : twin.unit_of (drop j xs) ≡ some (rank, size, len) =
+          sym known.unit_at.ensures.value ∙ known.in-Some-unit_at.is in
+    let stepped = laws.grouped xs i j n known.loop-i.least known.loop-i.total rank size len
+          some-read read.0 read.4 found bounds.2 in
+    let late : ltb rank known.loop-i.least ≡ false = laws.not-below rank known.loop-i.least known.if-u-least.is in
+    let walked : twin.walk 0 none known.loop-i.least known.loop-i.total (drop i xs)
+            ≡ twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs) =
+          stepped ∙ ap (λ b. cond b none
+            (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) late in
+    let summed : known.add-total.result ≡ known.loop-i.total + n * size =
+          known.add-total.ensures.value ∙ ap (λ p. known.loop-i.total + p) known.mul.ensures.value in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded walked
+          ∙ laws.over (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))
+              (λ x is.
+                 let grown = laws.grows (drop (j + len) xs) 0 none (rank + 1) (known.loop-i.total + n * size) x is in
+                 omega only (grown, summed, known.if-total-truncating_cast.is)) in
+    grind only (nothing, claimed)
+
+pub parse-returns-then-total-truncating_cast-clause-undoes {𝓁} : parse-returns-then-total-truncating_cast-clause-undoes-goal {𝓁}
+parse-returns-then-total-truncating_cast-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let start : twin.parsed known.args.input.now
+            ≡ twin.bounded (twin.walk 0 none known.loop-i.least known.loop-i.total (drop known.loop-i.i xs)) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded known.loop-i.invariant.2 in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let rank = known.in-Some-unit_at.field-0.0 in
+    let size = known.in-Some-unit_at.field-0.1 in
+    let len = known.in-Some-unit_at.field-0.2 in
+    let bounds = known.unit_at.ensures.bounds rank size len known.in-Some-unit_at.is in
+    let found : twin.unit_of (drop j xs) ≡ some (rank, size, len) =
+          sym known.unit_at.ensures.value ∙ known.in-Some-unit_at.is in
+    let stepped = laws.grouped xs i j n known.loop-i.least known.loop-i.total rank size len
+          some-read read.0 read.4 found bounds.2 in
+    let late : ltb rank known.loop-i.least ≡ false = laws.not-below rank known.loop-i.least known.if-u-least.is in
+    let walked : twin.walk 0 none known.loop-i.least known.loop-i.total (drop i xs)
+            ≡ twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs) =
+          stepped ∙ ap (λ b. cond b none
+            (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) late in
+    let summed : known.add-total.result ≡ known.loop-i.total + n * size =
+          known.add-total.ensures.value ∙ ap (λ p. known.loop-i.total + p) known.mul.ensures.value in
+    let nothing : twin.parsed known.args.input.now ≡ none =
+          start ∙ ap twin.bounded walked
+          ∙ laws.over (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))
+              (λ x is.
+                 let grown = laws.grows (drop (j + len) xs) 0 none (rank + 1) (known.loop-i.total + n * size) x is in
+                 omega only (grown, summed, known.if-total-truncating_cast.is)) in
+    let back : twin.parsed known.args.input.now ≡ some ms =
+          ap twin.parsed text ∙ laws.round-trip ms small in
+    absurd (grind only (nothing, back))
+
+pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
+parse-loop-i-preserved known =
+    let xs = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let j = known.in-Some.field-0.1 in
+    let n = known.in-Some.field-0.0 in
+    let read = known.read_number.ensures.read n j known.in-Some.is in
+    let some-read : length (twin.digits (drop i xs)) ≡ 0 → ⊥ =
+          λ nothing. absurd (omega only (nothing, read.2, known.if-end-i.is)) in
+    let rank = known.in-Some-unit_at.field-0.0 in
+    let size = known.in-Some-unit_at.field-0.1 in
+    let len = known.in-Some-unit_at.field-0.2 in
+    let bounds = known.unit_at.ensures.bounds rank size len known.in-Some-unit_at.is in
+    let found : twin.unit_of (drop j xs) ≡ some (rank, size, len) =
+          sym known.unit_at.ensures.value ∙ known.in-Some-unit_at.is in
+    let stepped = laws.grouped xs i j n known.loop-i.least known.loop-i.total rank size len
+          some-read read.0 read.4 found bounds.2 in
+    let late : ltb rank known.loop-i.least ≡ false = laws.not-below rank known.loop-i.least known.if-u-least.is in
+    let walked : twin.walk 0 none known.loop-i.least known.loop-i.total (drop i xs)
+            ≡ twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs) =
+          stepped ∙ ap (λ b. cond b none
+            (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) late in
+    let summed : known.add-total.result ≡ known.loop-i.total + n * size =
+          known.add-total.ensures.value ∙ ap (λ p. known.loop-i.total + p) known.mul.ensures.value in
+    (omega only (bounds.4),
+     omega only known.if-total-truncating_cast.is,
+     known.loop-i.invariant.2 ∙ walked
+       ∙ ap (λ t. twin.walk 0 none (rank + 1) t (drop (j + len) xs)) (sym summed))
+
+pub parse-returns-clause-accepts {𝓁} : parse-returns-clause-accepts-goal {𝓁}
+parse-returns-clause-accepts known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let total = known.loop-i.total in
+    let ended : drop i xs ≡ [] = laws.dropped xs i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let value : twin.parsed known.args.input.now ≡ some (total % 18446744073709551616) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded (known.loop-i.invariant.2 ∙ ap (twin.walk 0 none known.loop-i.least total) ended)
+          ∙ laws.fits total known.loop-i.invariant.1
+          ∙ ap some (sym (laws.wrapped total known.loop-i.invariant.1)) in
+    grind only (value, claimed)
+
+pub parse-returns-clause-complete {𝓁} : parse-returns-clause-complete-goal {𝓁}
+parse-returns-clause-complete known v claimed =
+    let xs = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let total = known.loop-i.total in
+    let ended : drop i xs ≡ [] = laws.dropped xs i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let value : twin.parsed known.args.input.now ≡ some (total % 18446744073709551616) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded (known.loop-i.invariant.2 ∙ ap (twin.walk 0 none known.loop-i.least total) ended)
+          ∙ laws.fits total known.loop-i.invariant.1
+          ∙ ap some (sym (laws.wrapped total known.loop-i.invariant.1)) in
+    let same : total % 18446744073709551616 ≡ v = ap laws.number-of (sym value ∙ claimed) in
+    grind only (same)
+
+pub parse-returns-clause-undoes {𝓁} : parse-returns-clause-undoes-goal {𝓁}
+parse-returns-clause-undoes known ms small text =
+    let xs = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let total = known.loop-i.total in
+    let ended : drop i xs ≡ [] = laws.dropped xs i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
+    let value : twin.parsed known.args.input.now ≡ some (total % 18446744073709551616) =
+          ap twin.parsed (sym known.as_bytes-b.ensures.same) ∙ laws.nonempty xs more
+          ∙ ap twin.bounded (known.loop-i.invariant.2 ∙ ap (twin.walk 0 none known.loop-i.least total) ended)
+          ∙ laws.fits total known.loop-i.invariant.1
+          ∙ ap some (sym (laws.wrapped total known.loop-i.invariant.1)) in
+    let back : twin.parsed known.args.input.now ≡ some ms = ap twin.parsed text ∙ laws.round-trip ms small in
+    let same : total % 18446744073709551616 ≡ ms = ap laws.number-of (sym value ∙ back) in
+    grind only (same)
+
+pub piece-returns {𝓁} : piece-returns-goal {𝓁}
+piece-returns known =
+    let n = known.args.count in
+    let old = known.args.out.old in
+    let name = known.args.name.now in
+    elim known.if-count-gt0.branch [
+      | inl way ↦
+          let written : eqb n 0 ≡ false = grind only (way.if-count-gt0.is) in
+          let shown : way.as_str.result.now ≡ of_natural n = way.as_str.ensures.value ∙ way.to_string.ensures.value in
+          way.push_str-then-count-gt0.ensures.value
+          ∙ ap (λ l. l ++ name) (way.push_str.ensures.value ∙ ap (λ l. old ++ l) shown)
+          ∙ append_assoc old (of_natural n) name
+          ∙ ap (λ b. old ++ cond b [] (of_natural n ++ name)) (sym written)
+      | inr way ↦
+          let skipped : eqb n 0 ≡ true = grind only (way.if-count-gt0.is) in
+          way.end-out
+          ∙ sym (append-nil old)
+          ∙ ap (λ b. old ++ cond b [] (of_natural n ++ name)) (sym skipped)
+    ]

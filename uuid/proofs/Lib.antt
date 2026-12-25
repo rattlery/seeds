@@ -1,3 +1,323 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use ThisTarget, Ok, Err
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod UuidLaws
+from Rattle.uuid.crate.needs use
+    byte_at-returns-in-None-goal,
+    byte_at-returns-in-None-2-goal,
+    byte_at-returns-goal,
+    pair_at-returns-in_err-first-goal,
+    pair_at-returns-in_err-second-goal,
+    pair_at-returns-goal,
+    hyphen_at-returns-then-b-ne45-goal,
+    hyphen_at-returns-goal,
+    push_byte-returns-goal,
+    impl-Uuid-nil-returns-goal,
+    impl-Uuid-max-returns-goal,
+    impl-Uuid-all_eq-returns-goal,
+    impl-Uuid-all_eq-returns-then-bytes-x-goal,
+    impl-Uuid-all_eq-loop-i-preserved-goal,
+    impl-Uuid-to_string-returns-clause-back-goal,
+    impl-Uuid-parse-returns-goal,
+    impl-Uuid-parse-returns-then-len-ne36-goal,
+    impl-Uuid-parse-returns-in_err-b0-goal,
+    impl-Uuid-parse-returns-in_err-b2-goal,
+    impl-Uuid-parse-returns-in_err-hyphen_at-goal,
+    impl-Uuid-parse-returns-in_err-b4-goal,
+    impl-Uuid-parse-returns-in_err-hyphen_at-2-goal,
+    impl-Uuid-parse-returns-in_err-b6-goal,
+    impl-Uuid-parse-returns-in_err-hyphen_at-3-goal,
+    impl-Uuid-parse-returns-in_err-b8-goal,
+    impl-Uuid-parse-returns-in_err-hyphen_at-4-goal,
+    impl-Uuid-parse-returns-in_err-b10-goal,
+    impl-Uuid-parse-returns-in_err-b12-goal,
+    impl-Uuid-parse-returns-in_err-b14-goal
+from Rattle.uuid.crate.proofs.UuidLaws use
+    all-end, all-step, all-stop, bad-high, bad-low, byte-read, fits, hyphen-read, not-hyphen, read-write,
+    onto-onto, spelled-two, width, wrong-width
+from Rattle.uuid.specs.Uuid use all_are, form, onto, parsed, read, write
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.List use drop, drop_of_length-le, get_elem?, length
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+
+read-back : (bytes : List ℕ) → length bytes ≡ 16
+    → ((index item : ℕ) → get_elem? bytes index ≡ some item → item < 256)
+    → read form (write form bytes) ≡ some bytes
+unfolding fits
+read-back [] size each = grind
+read-back (b0 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ b13 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ b13 ∷ b14 ∷ []) size each = grind
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ b13 ∷ b14 ∷ b15 ∷ []) size each =
+    read-write form (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ b13 ∷ b14 ∷ b15 ∷ []) (each 0 b0 refl, (each 1 b1 refl, (each 2 b2 refl, (each 3 b3 refl, (each 4 b4 refl, (each 5 b5 refl, (each 6 b6 refl, (each 7 b7 refl, (each 8 b8 refl, (each 9 b9 refl, (each 10 b10 refl, (each 11 b11 refl, (each 12 b12 refl, (each 13 b13 refl, (each 14 b14 refl, (each 15 b15 refl, record {}))))))))))))))))
+read-back (b0 ∷ b1 ∷ b2 ∷ b3 ∷ b4 ∷ b5 ∷ b6 ∷ b7 ∷ b8 ∷ b9 ∷ b10 ∷ b11 ∷ b12 ∷ b13 ∷ b14 ∷ b15 ∷ x ∷ rest) size each = grind
+
+four : (i : ℕ) → i + 2 + 2 ≡ i + 4
+four i = omega
+
+pub pair_at-returns-in_err-first {𝓁} : pair_at-returns-in_err-first-goal {𝓁}
+pair_at-returns-in_err-first known = λ shape.
+    let text = known.args.b.now in
+    let i = known.args.i in
+    subst (λ r. elim r [ | Ok v ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ onto [ v ] (read shape (drop (i + 2) text)) | Err _ ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ none ]) known.in_err-first.is known.byte_at-first.ensures.value (false ∷ shape)
+
+pub pair_at-returns-in_err-second {𝓁} : pair_at-returns-in_err-second-goal {𝓁}
+pair_at-returns-in_err-second known = λ shape.
+    let text = known.args.b.now in
+    let i = known.args.i in
+    subst (λ r. elim r [ | Ok v ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ onto [ v ] (read shape (drop (i + 2) text)) | Err _ ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ none ]) known.in_ok-first.is known.byte_at-first.ensures.value (false ∷ shape)
+    ∙ ap (onto [ known.in_ok-first.field-0 ]) (subst (λ r. elim r [ | Ok v ↦ (shape : _) → read (false ∷ shape) (drop (i + 2) text) ≡ onto [ v ] (read shape (drop ((i + 2) + 2) text)) | Err _ ↦ (shape : _) → read (false ∷ shape) (drop (i + 2) text) ≡ none ]) known.in_err-second.is known.byte_at-second.ensures.value (shape))
+
+pub pair_at-returns {𝓁} : pair_at-returns-goal {𝓁}
+pair_at-returns known = λ shape.
+    let text = known.args.b.now in
+    let i = known.args.i in
+    subst (λ r. elim r [ | Ok v ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ onto [ v ] (read shape (drop (i + 2) text)) | Err _ ↦ (shape : _) → read (false ∷ shape) (drop i text) ≡ none ]) known.in_ok-first.is known.byte_at-first.ensures.value (false ∷ shape)
+    ∙ ap (onto [ known.in_ok-first.field-0 ]) (subst (λ r. elim r [ | Ok v ↦ (shape : _) → read (false ∷ shape) (drop (i + 2) text) ≡ onto [ v ] (read shape (drop ((i + 2) + 2) text)) | Err _ ↦ (shape : _) → read (false ∷ shape) (drop (i + 2) text) ≡ none ]) known.in_ok-second.is known.byte_at-second.ensures.value (shape))
+    ∙ ap (λ n. onto [ known.in_ok-first.field-0 ] (onto [ known.in_ok-second.field-0 ] (read shape (drop n text))))
+        (four i)
+    ∙ onto-onto [ known.in_ok-first.field-0 ] [ known.in_ok-second.field-0 ] (read shape (drop (i + 4) text))
+
+pub byte_at-returns-in-None {𝓁} : byte_at-returns-in-None-goal {𝓁}
+byte_at-returns-in-None known = λ shape.
+    bad-high shape known.args.b.now known.args.i known.element-b.value known.element-b.is
+        (sym known.hex_val.ensures.value ∙ known.in-None.is)
+
+pub byte_at-returns-in-None-2 {𝓁} : byte_at-returns-in-None-2-goal {𝓁}
+byte_at-returns-in-None-2 known = λ shape.
+    bad-low shape known.args.b.now known.args.i known.element-b.value known.element-b-2.value
+        known.element-b.is known.element-b-2.is (sym known.hex_val-2.ensures.value ∙ known.in-None-hex_val.is)
+
+pub byte_at-returns {𝓁} : byte_at-returns-goal {𝓁}
+byte_at-returns known = λ shape.
+    byte-read shape known.args.b.now known.args.i known.element-b.value known.element-b-2.value
+        known.in-Some.field-0 known.in-Some-hex_val.field-0 known.element-b.is known.element-b-2.is
+        (sym known.hex_val.ensures.value ∙ known.in-Some.is)
+        (sym known.hex_val-2.ensures.value ∙ known.in-Some-hex_val.is)
+
+pub hyphen_at-returns-then-b-ne45 {𝓁} : hyphen_at-returns-then-b-ne45-goal {𝓁}
+hyphen_at-returns-then-b-ne45 known = λ shape.
+    not-hyphen shape known.args.b.now known.args.i known.element-b.value known.element-b.is known.if-b-ne45.is
+
+pub hyphen_at-returns {𝓁} : hyphen_at-returns-goal {𝓁}
+hyphen_at-returns known = λ shape.
+    hyphen-read shape known.args.b.now known.args.i known.element-b.value known.element-b.is
+        (grind only (known.if-b-ne45.is))
+
+pub push_byte-returns {𝓁} : push_byte-returns-goal {𝓁}
+push_byte-returns known =
+    spelled-two _ _ known.args.out.old _ _ known.push_hex.ensures.value known.push_hex-2.ensures.value
+
+pub impl-Uuid-nil-returns {𝓁} : impl-Uuid-nil-returns-goal {𝓁}
+unfolding native.List.replicate
+impl-Uuid-nil-returns known = refl
+
+pub impl-Uuid-max-returns {𝓁} : impl-Uuid-max-returns-goal {𝓁}
+unfolding native.List.replicate
+impl-Uuid-max-returns known = refl
+
+pub impl-Uuid-all_eq-returns {𝓁} : impl-Uuid-all_eq-returns-goal {𝓁}
+impl-Uuid-all_eq-returns known =
+    let bytes = known.args.self.now.bytes in
+    let ended : length bytes ≤ known.loop-i.i = grind only (known.ranges.self-bytes-length, known.loop-i-test.is) in
+    sym (known.loop-i.invariant.1 ∙ all-end known.args.x known.loop-i.i bytes ended)
+
+pub impl-Uuid-all_eq-returns-then-bytes-x {𝓁} : impl-Uuid-all_eq-returns-then-bytes-x-goal {𝓁}
+impl-Uuid-all_eq-returns-then-bytes-x known =
+    sym (known.loop-i.invariant.1 ∙ all-stop known.args.x known.element-self-bytes.value known.loop-i.i
+        known.args.self.now.bytes known.element-self-bytes.is known.if-bytes-x.is)
+
+pub impl-Uuid-all_eq-loop-i-preserved {𝓁} : impl-Uuid-all_eq-loop-i-preserved-goal {𝓁}
+impl-Uuid-all_eq-loop-i-preserved known =
+    let same : known.element-self-bytes.value ≡ known.args.x = grind only (known.if-bytes-x.is) in
+    let bound : known.i.result ≤ 16 = grind only (known.i.is, known.loop-i-test.is) in
+    (bound, known.loop-i.invariant.1
+    ∙ all-step known.args.x known.element-self-bytes.value known.loop-i.i known.args.self.now.bytes
+        known.element-self-bytes.is same
+    ∙ ap (λ n. all_are known.args.x (drop n known.args.self.now.bytes)) (sym known.i.is))
+
+pub impl-Uuid-to_string-returns-clause-back {𝓁} : impl-Uuid-to_string-returns-clause-back-goal {𝓁}
+impl-Uuid-to_string-returns-clause-back known =
+    ap parsed known.render.ensures.value
+    ∙ read-back known.args.self.now.bytes known.ranges.self-bytes-length known.ranges.self-bytes-items
+
+pub impl-Uuid-parse-returns-in_err-b0 {𝓁} : impl-Uuid-parse-returns-in_err-b0-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b0 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_err-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+
+pub impl-Uuid-parse-returns-in_err-b2 {𝓁} : impl-Uuid-parse-returns-in_err-b2-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b2 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_err-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []))
+
+pub impl-Uuid-parse-returns-in_err-hyphen_at {𝓁} : impl-Uuid-parse-returns-in_err-hyphen_at-goal {𝓁}
+impl-Uuid-parse-returns-in_err-hyphen_at known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_err-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])))
+
+pub impl-Uuid-parse-returns-in_err-b4 {𝓁} : impl-Uuid-parse-returns-in_err-b4-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b4 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_err-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []))))
+
+pub impl-Uuid-parse-returns-in_err-hyphen_at-2 {𝓁} : impl-Uuid-parse-returns-in_err-hyphen_at-2-goal {𝓁}
+impl-Uuid-parse-returns-in_err-hyphen_at-2 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_err-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])))))
+
+pub impl-Uuid-parse-returns-in_err-b6 {𝓁} : impl-Uuid-parse-returns-in_err-b6-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b6 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_err-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []))))))
+
+pub impl-Uuid-parse-returns-in_err-hyphen_at-3 {𝓁} : impl-Uuid-parse-returns-in_err-hyphen_at-3-goal {𝓁}
+impl-Uuid-parse-returns-in_err-hyphen_at-3 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_err-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])))))))
+
+pub impl-Uuid-parse-returns-in_err-b8 {𝓁} : impl-Uuid-parse-returns-in_err-b8-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b8 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_err-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ []))))))))
+
+pub impl-Uuid-parse-returns-in_err-hyphen_at-4 {𝓁} : impl-Uuid-parse-returns-in_err-hyphen_at-4-goal {𝓁}
+impl-Uuid-parse-returns-in_err-hyphen_at-4 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_ok-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b8.field-0.0 ∷ [ known.in_ok-b8.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ read shape (drop (23 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ none ]) known.in_err-hyphen_at-4.is known.hyphen_at-4.ensures.value (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])))))))))
+
+pub impl-Uuid-parse-returns-in_err-b10 {𝓁} : impl-Uuid-parse-returns-in_err-b10-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b10 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_ok-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b8.field-0.0 ∷ [ known.in_ok-b8.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ read shape (drop (23 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ none ]) known.in_ok-hyphen_at-4.is known.hyphen_at-4.ensures.value (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (24 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ none ]) known.in_err-b10.is known.pair_at-b10.ensures.value (false ∷ false ∷ false ∷ false ∷ []))))))))))
+
+pub impl-Uuid-parse-returns-in_err-b12 {𝓁} : impl-Uuid-parse-returns-in_err-b12-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b12 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_ok-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b8.field-0.0 ∷ [ known.in_ok-b8.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ read shape (drop (23 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ none ]) known.in_ok-hyphen_at-4.is known.hyphen_at-4.ensures.value (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (24 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ none ]) known.in_ok-b10.is known.pair_at-b10.ensures.value (false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b10.field-0.0 ∷ [ known.in_ok-b10.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (28 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ none ]) known.in_err-b12.is known.pair_at-b12.ensures.value (false ∷ false ∷ [])))))))))))
+
+pub impl-Uuid-parse-returns-in_err-b14 {𝓁} : impl-Uuid-parse-returns-in_err-b14-goal {𝓁}
+impl-Uuid-parse-returns-in_err-b14 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_ok-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b8.field-0.0 ∷ [ known.in_ok-b8.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ read shape (drop (23 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ none ]) known.in_ok-hyphen_at-4.is known.hyphen_at-4.ensures.value (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (24 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ none ]) known.in_ok-b10.is known.pair_at-b10.ensures.value (false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b10.field-0.0 ∷ [ known.in_ok-b10.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (28 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ none ]) known.in_ok-b12.is known.pair_at-b12.ensures.value (false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b12.field-0.0 ∷ [ known.in_ok-b12.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 32 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (32 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 32 text) ≡ none ]) known.in_err-b14.is known.pair_at-b14.ensures.value [])))))))))))
+
+pub impl-Uuid-parse-returns {𝓁} : impl-Uuid-parse-returns-goal {𝓁}
+impl-Uuid-parse-returns known =
+    let text = known.as_bytes-b.result.now in
+    let ended : length text ≤ 36 = grind only (known.len.ensures.value, known.if-len-ne36.is) in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (0 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 0 text) ≡ none ]) known.in_ok-b0.is known.pair_at-b0.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b0.field-0.0 ∷ [ known.in_ok-b0.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (4 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 4 text) ≡ none ]) known.in_ok-b2.is known.pair_at-b2.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b2.field-0.0 ∷ [ known.in_ok-b2.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ read shape (drop (8 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 8 text) ≡ none ]) known.in_ok-hyphen_at.is known.hyphen_at.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (9 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 9 text) ≡ none ]) known.in_ok-b4.is known.pair_at-b4.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b4.field-0.0 ∷ [ known.in_ok-b4.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ read shape (drop (13 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 13 text) ≡ none ]) known.in_ok-hyphen_at-2.is known.hyphen_at-2.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (14 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 14 text) ≡ none ]) known.in_ok-b6.is known.pair_at-b6.ensures.value (true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b6.field-0.0 ∷ [ known.in_ok-b6.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ read shape (drop (18 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 18 text) ≡ none ]) known.in_ok-hyphen_at-3.is known.hyphen_at-3.ensures.value (false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (19 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 19 text) ≡ none ]) known.in_ok-b8.is known.pair_at-b8.ensures.value (true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b8.field-0.0 ∷ [ known.in_ok-b8.field-0.1 ])) (subst (λ x. elim x [ | Ok _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ read shape (drop (23 + 1) text) | Err _ ↦ (shape : _) → read (true ∷ shape) (drop 23 text) ≡ none ]) known.in_ok-hyphen_at-4.is known.hyphen_at-4.ensures.value (false ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [])
+    ∙ (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (24 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 24 text) ≡ none ]) known.in_ok-b10.is known.pair_at-b10.ensures.value (false ∷ false ∷ false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b10.field-0.0 ∷ [ known.in_ok-b10.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (28 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 28 text) ≡ none ]) known.in_ok-b12.is known.pair_at-b12.ensures.value (false ∷ false ∷ [])
+    ∙ ap (onto (known.in_ok-b12.field-0.0 ∷ [ known.in_ok-b12.field-0.1 ])) (subst (λ x. elim x [ | Ok w ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 32 text) ≡ onto (w.0 ∷ [ w.1 ]) (read shape (drop (32 + 4) text)) | Err _ ↦ (shape : _) → read (false ∷ false ∷ shape) (drop 32 text) ≡ none ]) known.in_ok-b14.is known.pair_at-b14.ensures.value []
+    ∙ ap (onto (known.in_ok-b14.field-0.0 ∷ [ known.in_ok-b14.field-0.1 ])) (ap (read []) (drop_of_length-le text ended)))))))))))))
+
+pub impl-Uuid-parse-returns-then-len-ne36 {𝓁} : impl-Uuid-parse-returns-then-len-ne36-goal {𝓁}
+unfolding width
+impl-Uuid-parse-returns-then-len-ne36 known =
+    let text = known.as_bytes-b.result.now in
+    ap parsed (sym known.as_bytes-b.ensures.same)
+    ∙ wrong-width form text (λ same. known.if-len-ne36.is (known.len.ensures.value ∙ same))
+

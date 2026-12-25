@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that all four hashes match the published FNV definition, and that FNV-1a gives the same hash fed in one go or in pieces.
+- The README shows the full package name, `github.com/rattlery/fnv`.
+
 ## 0.1.2
 
 - Adds topic keywords.

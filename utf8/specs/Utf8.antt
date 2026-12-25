@@ -1,0 +1,124 @@
+-- RFC 3629: section 3 gives the encoding of a scalar value, section 4 the syntax of well-formed text.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub IsScalar : ℕ → Type 0
+IsScalar c = c < 0xd800 ⊎ (0xe000 ≤ c × c < 0x11_0000)
+
+abbrev pub AreScalars : List ℕ → Type 0
+AreScalars [] = Unit {0}
+AreScalars (c ∷ rest) = IsScalar c × AreScalars rest
+
+abbrev pub tail_byte : ℕ → ℕ
+tail_byte bits = 0x80 + bits % 0x40
+
+abbrev pub encode : ℕ → List ℕ
+encode c = cond (ltb c 0x80) [ c ] (
+    cond (ltb c 0x800) [ 0xc0 + c / 0x40, tail_byte c ] (
+      cond (ltb c 0x1_0000) [ 0xe0 + c / 0x1000, tail_byte (c / 0x40), tail_byte c ]
+        [ 0xf0 + c / 0x4_0000, tail_byte (c / 0x1000), tail_byte (c / 0x40), tail_byte c ]))
+
+abbrev pub encode_all : List ℕ → List ℕ
+encode_all [] = []
+encode_all (c ∷ rest) = encode c ++ encode_all rest
+
+abbrev pub within : (low high byte : ℕ) → Bool
+within low high byte = cond (ltb byte low) false (ltb byte (high + 1))
+
+abbrev pub is_tail : ℕ → Bool
+is_tail byte = within 0x80 0xbf byte
+
+abbrev pub second_low : ℕ → ℕ
+second_low lead = cond (within 0xe0 0xe0 lead) 0xa0 (cond (within 0xf0 0xf0 lead) 0x90 0x80)
+
+abbrev pub second_high : ℕ → ℕ
+second_high lead = cond (within 0xed 0xed lead) 0x9f (cond (within 0xf4 0xf4 lead) 0x8f 0xbf)
+
+-- One character read from the front, or the length of the bad prefix, 0 where the text ends too early.
+pub data Head : Type 0 where
+  char : (value width : ℕ) → Head
+  bad : (length : ℕ) → Head
+
+abbrev pub third_of_three : ℕ → List ℕ → Head
+third_of_three high [] = bad 0
+third_of_three high (c ∷ _) = cond (is_tail c) (char (high * 64 + (c - 0x80)) 3) (bad 2)
+
+abbrev pub fourth_of_four : ℕ → List ℕ → Head
+fourth_of_four high [] = bad 0
+fourth_of_four high (d ∷ _) = cond (is_tail d) (char (high * 64 + (d - 0x80)) 4) (bad 3)
+
+abbrev pub third_of_four : ℕ → List ℕ → Head
+third_of_four high [] = bad 0
+third_of_four high (c ∷ rest) =
+    cond (is_tail c) (fourth_of_four (high * 64 + (c - 0x80)) rest) (bad 2)
+
+abbrev pub two : ℕ → List ℕ → Head
+two lead [] = bad 0
+two lead (b ∷ _) = cond (is_tail b) (char ((lead - 0xc0) * 64 + (b - 0x80)) 2) (bad 1)
+
+abbrev pub three : ℕ → List ℕ → Head
+three lead [] = bad 0
+three lead (b ∷ rest) =
+    cond (within (second_low lead) (second_high lead) b)
+      (third_of_three ((lead - 0xe0) * 64 + (b - 0x80)) rest) (bad 1)
+
+abbrev pub four : ℕ → List ℕ → Head
+four lead [] = bad 0
+four lead (b ∷ rest) =
+    cond (within (second_low lead) (second_high lead) b)
+      (third_of_four ((lead - 0xf0) * 64 + (b - 0x80)) rest) (bad 1)
+
+abbrev pub first : List ℕ → Head
+first [] = bad 0
+first (lead ∷ rest) =
+    cond (ltb lead 0x80) (char lead 1) (
+      cond (within 0xc2 0xdf lead) (two lead rest) (
+        cond (within 0xe0 0xef lead) (three lead rest) (
+          cond (within 0xf0 0xf4 lead) (four lead rest) (bad 1))))
+
+pub data Scan : Type 0 where
+  done : (chars : List ℕ) → Scan
+  stopped : (at length : ℕ) → Scan
+
+abbrev pub prepend : List ℕ → Scan → Scan
+prepend front (done chars) = done (front ++ chars)
+prepend front (stopped at n) = stopped at n
+
+-- `skip` bytes belong to the character already read, and `at` is the position of the next byte.
+abbrev pub scan : (skip at : ℕ) → List ℕ → Scan
+scan _ _ [] = done []
+scan (suc skip) at (_ ∷ rest) = scan skip (suc at) rest
+scan zero at (lead ∷ rest) = elim (first (lead ∷ rest)) [
+  | char value width ↦ prepend [ value ] (scan (width - 1) (suc at) rest)
+  | bad n ↦ stopped at n
+]
+
+pub data Tally : Type 0 where
+  counted : (chars : ℕ) → Tally
+  broke : (at length : ℕ) → Tally
+
+abbrev pub tally : ℕ → Scan → Tally
+tally before (done chars) = counted (before + length chars)
+tally before (stopped at n) = broke at n
+
+abbrev pub valid : List ℕ → Bool
+valid text = elim (scan 0 0 text) [
+  | done _ ↦ true
+  | stopped _ _ ↦ false
+]
+
+abbrev pub boundary : List ℕ → ℕ → Bool
+boundary [] zero = true
+boundary [] (suc _) = false
+boundary (b ∷ _) zero = cond (is_tail b) false true
+boundary (_ ∷ rest) (suc i) = boundary rest i
+
+abbrev pub seq_len : ℕ → ℕ
+seq_len lead = cond (ltb lead 0x80) 1 (
+    cond (ltb lead 0xc0) 0 (cond (ltb lead 0xe0) 2 (cond (ltb lead 0xf0) 3 4)))

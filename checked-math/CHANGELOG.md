@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+- Proves what every function returns, rounding included, and that `None` comes exactly when no result fits or exists.
+- The README shows the full package name, `github.com/rattlery/checked-math`.
+
 ## 0.3.1
 
 - Adds topic keywords.

@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from native.List use drop, length, take
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use value_after
+use Rattle.human_size.crate.given {𝓁} as given
+use Rattle.human_size.specs.HumanSize as twin
+use Rattle.human_size.crate.proofs.HumanSizeLaws as laws
+from RattleGenerated.Prelude use true
+
+abbrev pub format_with : given.format_with-given
+format_with = record {
+  loop-unit-measure = λ now. 6 - now.unit;
+  loop-unit = λ now.
+      (now.unit ≤ 6)
+      × (now.scale ≡ now.base ^ now.unit)
+      × (twin.power 6 now.base now.n ≡ now.unit + twin.power (6 - now.unit) now.base (now.n / now.scale));
+}
+
+abbrev pub skip_spaces : given.skip_spaces-given
+skip_spaces = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (twin.skip (drop now.i now.b.now) ≡ twin.skip (drop now.args.from now.b.now));
+}
+
+abbrev pub trim_end : given.trim_end-given
+trim_end = record {
+  loop-end-measure = λ now. now.end;
+  loop-end = λ now.
+      (now.from ≤ now.end) × (now.end ≤ length now.b.now) × (twin.blank (drop now.end now.b.now) ≡ true);
+}
+
+abbrev pub read_whole : given.read_whole-given
+read_whole = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.whole ≤ twin.largest)
+      × (value_after now.whole (twin.digits (drop now.i now.b.now))
+          ≡ value_after 0 (twin.digits (drop now.args.start now.b.now)))
+      × (now.i + length (twin.digits (drop now.i now.b.now))
+          ≡ now.args.start + length (twin.digits (drop now.args.start now.b.now)));
+}
+
+abbrev pub read_fraction : given.read_fraction-given
+read_fraction = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.places ≤ 18)
+      × (laws.fold now.frac now.scale (18 - now.places) (twin.digits (drop now.i now.b.now))
+          ≡ laws.fold 0 1 18 (twin.digits (drop now.args.start now.b.now)))
+      × (now.i + length (twin.digits (drop now.i now.b.now))
+          ≡ now.args.start + length (twin.digits (drop now.args.start now.b.now)))
+      × (now.scale ≡ 10 ^ now.places)
+      × (now.frac < now.scale);
+}

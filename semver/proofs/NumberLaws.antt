@@ -1,0 +1,161 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌<◌, ◌≤◌
+from native.List use length
+from Rattle.core.specs.Traits.Cmp use Equal, Greater, Less, Ordering, and_then, list_cmp, nat_cmp
+from Rattle.semver.specs.SemVer use all_digits, identifier_cmp, is_number, value
+use Rattle.semver.specs.SemVer as semver
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+is-less : (a b : ℕ) → a < b → nat_cmp a b ≡ Less
+is-less a b below = grind
+
+is-more : (a b : ℕ) → b < a → nat_cmp a b ≡ Greater
+is-more a b above = grind
+
+is-same : (a b : ℕ) → a ≡ b → nat_cmp a b ≡ Equal
+is-same a b same = grind
+
+shifted : (base a b : ℕ) → nat_cmp a b ≡ nat_cmp (base + a) (base + b)
+shifted base a b = grind
+
+less-means : (a b : ℕ) → nat_cmp a b ≡ Less → a < b
+less-means a b order = grind
+
+more-means : (a b : ℕ) → nat_cmp a b ≡ Greater → b < a
+more-means a b order = grind
+
+pub equal-means : (a b : ℕ) → nat_cmp a b ≡ Equal → a ≡ b
+equal-means a b order = grind
+
+times-le : (m n p : ℕ) → m ≤ n → m * p ≤ n * p
+times-le zero n p below = omega
+times-le (suc m) zero p below = absurd (omega only below)
+times-le (suc m) (suc n) p below = grind only (times-le m n p (omega only below))
+
+power-positive : (places : ℕ) → 1 ≤ 10 ^ places
+power-positive zero = omega
+power-positive (suc places) = grind only (power-positive places)
+
+power-grows : (n m : ℕ) → n ≤ m → 10 ^ n ≤ 10 ^ m
+power-grows zero m below = power-positive m
+power-grows (suc n) zero below = absurd (omega only below)
+power-grows (suc n) (suc m) below =
+    grind only (power-grows n m (omega only below))
+
+digit-bounds : (c : ℕ) (rest : List ℕ) → all_digits (c ∷ rest) ≡ true
+    → (48 ≤ c) × (c ≤ 57) × (all_digits rest ≡ true)
+digit-bounds c rest digits = grind
+
+value-bound : (text : List ℕ) → all_digits text ≡ true
+    → value text < 10 ^ length text
+value-bound [] digits = omega
+value-bound (c ∷ rest) digits =
+    let here = digit-bounds c rest digits in
+    grind only (value-bound rest here.2,
+      times-le (c - 48) 9 (10 ^ length rest) (omega only (here.0, here.1)))
+
+lower-digit : (c d : ℕ) (x y : List ℕ) → length x ≡ length y
+    → 48 ≤ c → c < d → value x < 10 ^ length x
+    → value (c ∷ x) < value (d ∷ y)
+lower-digit c d x y same low below bound =
+    let unit = 10 ^ length y in
+    let fits : value x < unit = omega only (bound, ap (λ n. 10 ^ n) same) in
+    let units : (c - 48) * 10 ^ length x ≡ (c - 48) * unit =
+      ap (λ n. (c - 48) * 10 ^ n) same in
+    grind only (fits, units, times-le (c - 48 + 1) (d - 48) unit (omega only (low, below)))
+
+same-length : (x y : List ℕ) → length x ≡ length y
+    → all_digits x ≡ true → all_digits y ≡ true
+    → list_cmp nat_cmp x y ≡ nat_cmp (value x) (value y)
+same-length [] [] same first second = grind
+same-length [] (_ ∷ _) same first second = absurd (omega only same)
+same-length (_ ∷ _) [] same first second = absurd (omega only same)
+same-length (c ∷ x) (d ∷ y) same first second =
+    let one = digit-bounds c x first in
+    let other = digit-bounds d y second in
+    let lengths : length x ≡ length y = omega only same in
+    by-head (nat_cmp c d) refl lengths one.2 other.2 one.0 other.0
+      (same-length x y lengths one.2 other.2)
+  where
+    by-head : (order : Ordering) → nat_cmp c d ≡ order
+        → length x ≡ length y
+        → all_digits x ≡ true
+        → all_digits y ≡ true
+        → 48 ≤ c
+        → 48 ≤ d
+        → list_cmp nat_cmp x y ≡ nat_cmp (value x) (value y)
+        → list_cmp nat_cmp (c ∷ x) (d ∷ y) ≡ nat_cmp (value (c ∷ x)) (value (d ∷ y))
+    by-head Less order lengths first second low-c low-d tail =
+        ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ sym (is-less (value (c ∷ x)) (value (d ∷ y))
+            (lower-digit c d x y lengths low-c (less-means c d order) (value-bound x first)))
+    by-head Greater order lengths first second low-c low-d tail =
+        ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ sym (is-more (value (c ∷ x)) (value (d ∷ y))
+            (lower-digit d c y x (sym lengths) low-d (more-means c d order) (value-bound y second)))
+    by-head Equal order lengths first second low-c low-d tail =
+        let heads : c ≡ d = equal-means c d order in
+        let base = (c - 48) * 10 ^ length x in
+        let bases : (d - 48) * 10 ^ length y ≡ base =
+          λ i. (sym heads i - 48) * 10 ^ sym lengths i in
+        ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ tail
+        ∙ shifted base (value x) (value y)
+        ∙ ap (λ it. nat_cmp (base + value x) (it + value y)) (sym bases)
+
+shorter : (x : List ℕ) (d e : ℕ) (y : List ℕ)
+    → all_digits x ≡ true → 49 ≤ d
+    → length x ≤ length (e ∷ y)
+    → value x < value (d ∷ e ∷ y)
+shorter x d e y digits high short =
+    let rest = e ∷ y in
+    let grown = power-grows (length x) (length rest) short in
+    grind only (value-bound x digits, grown,
+      times-le 1 (d - 48) (10 ^ length rest) (omega only high))
+
+is-digits : (c : ℕ) (rest : List ℕ) → is_number (c ∷ rest) ≡ true
+    → all_digits (c ∷ rest) ≡ true
+is-digits c rest number = grind
+
+leading : (c e : ℕ) (rest : List ℕ) → is_number (c ∷ e ∷ rest) ≡ true → 49 ≤ c
+leading c e rest number = grind
+
+by-kind : (x y : List ℕ) → all_digits x ≡ true → all_digits y ≡ true
+    → identifier_cmp x y ≡ and_then (nat_cmp (length x) (length y)) (list_cmp nat_cmp x y)
+by-kind x y first second = grind
+
+longer-is-more : (x y : List ℕ) → is_number x ≡ true → is_number y ≡ true
+    → length x < length y → value x < value y
+longer-is-more [] y first second short = absurd (grind only first)
+longer-is-more (c ∷ r) [] first second short = absurd (omega only short)
+longer-is-more (c ∷ r) (d ∷ []) first second short = absurd (omega only short)
+longer-is-more (c ∷ r) (d ∷ e ∷ s) first second short =
+    shorter (c ∷ r) d e s (is-digits c r first) (leading d e s second) (omega only short)
+
+pub numbers-by-value : semver.NumbersByValue
+numbers-by-value x y first second =
+    let digits-x = digits x first in
+    let digits-y = digits y second in
+    by-length (nat_cmp (length x) (length y)) refl digits-x digits-y
+  where
+    digits : (text : List ℕ) → is_number text ≡ true → all_digits text ≡ true
+    digits [] number = refl
+    digits (c ∷ rest) number = is-digits c rest number
+
+    by-length : (order : Ordering) → nat_cmp (length x) (length y) ≡ order
+        → all_digits x ≡ true
+        → all_digits y ≡ true
+        → identifier_cmp x y ≡ nat_cmp (value x) (value y)
+    by-length Less order one other =
+        by-kind x y one other
+        ∙ ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ sym (is-less (value x) (value y) (longer-is-more x y first second (less-means (length x) (length y) order)))
+    by-length Greater order one other =
+        by-kind x y one other
+        ∙ ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ sym (is-more (value x) (value y) (longer-is-more y x second first (more-means (length x) (length y) order)))
+    by-length Equal order one other =
+        by-kind x y one other
+        ∙ ap (λ head. and_then head (list_cmp nat_cmp x y)) order
+        ∙ same-length x y (equal-means (length x) (length y) order) one other

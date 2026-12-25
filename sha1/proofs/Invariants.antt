@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌, ◌%◌
+from native.List use drop, take, length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+use Rattle.sha1.crate.given {𝓁} as given
+use Rattle.sha1.specs.Sha1 as twin
+
+abbrev pub compress : given.compress-given
+compress = record {
+  loop-t-measure = λ now. 16 - now.t;
+  loop-t-2-measure = λ now. 80 - now.t;
+  loop-t-3-measure = λ now. 80 - now.t;
+  loop-t = λ now.
+      (now.t ≤ 16)
+      × (take now.t now.w ++ twin.words (16 - now.t) now.t now.block.now ≡ twin.words 16 0 now.block.now);
+  loop-t-2 = λ now.
+      (16 ≤ now.t)
+      × (now.t ≤ 80)
+      × (twin.extend (80 - now.t) (take now.t now.w) ≡ twin.schedule now.block.now);
+  loop-t-3 = λ now.
+      (now.t ≤ 80)
+      × (now.w ≡ twin.schedule now.block.now)
+      × (twin.rounds (80 - now.t) now.t [ now.a, now.b, now.c, now.d, now.e ] now.w
+          ≡ twin.rounds 80 0 now.state.old now.w);
+}
+
+abbrev pub impl-Sha1-update : given.impl-Sha1-update-given
+impl-Sha1-update = record {
+  loop-i-measure = λ now. length now.data - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.data.now)
+      × (twin.feed (drop now.i now.data.now) (now.self.old.state, now.self.old.buf, now.self.old.buf_len)
+          ≡ twin.feed now.data.now (now.args.self.old.state, now.args.self.old.buf, now.args.self.old.buf_len));
+}
+
+abbrev pub impl-Sha1-finalize : given.impl-Sha1-finalize-given
+impl-Sha1-finalize = record {
+  loop-self-measure = λ now. (120 - now.self.buf_len) % 64;
+  loop-i-measure = λ now. 20 - now.i;
+  loop-self = λ now.
+      (now.self.buf_len < 64)
+      × (twin.zero_fill (now.self.state, now.self.buf, now.self.buf_len)
+          ≡ twin.zero_fill (twin.push 128 (now.args.self.state, now.args.self.buf, now.args.self.buf_len)));
+  loop-i = λ now.
+      (now.i ≤ 20)
+      × (take now.i now.out ≡ take now.i (twin.digest now.self.state));
+}
+
+abbrev pub to_hex : given.to_hex-given
+to_hex = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.s ++ twin.to_hex (drop now.i now.bytes.now) ≡ twin.to_hex now.bytes.now);
+}

@@ -1,3 +1,346 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+mod Laws
+mod Lists
+mod Elements
+use Rattle.ring_buffer.crate.proofs.Laws as laws
+use Rattle.ring_buffer.specs.RingBuffer as twin
+from Rattle.ring_buffer.crate.needs use
+    position-returns-goal,
+    impl-Iterator-for-Iter-a-T-next-returns-goal,
+    impl-Iterator-for-Iter-a-T-next-returns-in_err-v-goal,
+    impl-RingBuffer-T-push-invariant_of-self-goal,
+    impl-RingBuffer-T-push-returns-goal,
+    impl-RingBuffer-T-push-returns-then-cap-eq0-goal,
+    impl-RingBuffer-T-push-returns-then-cap-eq0-clause-state-goal,
+    impl-RingBuffer-T-push-returns-clause-state-goal,
+    impl-RingBuffer-T-new-returns-goal,
+    impl-RingBuffer-T-pop_front-returns-then-len-eq0-goal,
+    impl-RingBuffer-T-pop_front-returns-then-len-eq0-clause-state-goal,
+    impl-RingBuffer-T-pop_front-invariant_of-self-goal,
+    impl-RingBuffer-T-pop_front-returns-goal,
+    impl-RingBuffer-T-pop_front-returns-clause-state-goal,
+    impl-RingBuffer-T-len-returns-goal,
+    impl-RingBuffer-T-is_empty-returns-goal,
+    impl-RingBuffer-T-is_full-returns-goal,
+    impl-RingBuffer-T-get-returns-then-i-len-goal,
+    impl-RingBuffer-T-get-returns-goal,
+    impl-RingBuffer-T-back-returns-in_err-last-goal,
+    impl-RingBuffer-T-back-returns-goal,
+    impl-RingBuffer-T-clear-returns-clause-state-goal
+from Rattle.std.specs.Collections.Ring use position
+from Rattle.ring_buffer.crate.proofs.Elements use determines, on_rings
+from native.List use drop, length, lengths
+from std.Path use ap, ap₂, sym, ◌∙◌
+from std.Option use none
+from RattleGenerated.Prelude use inl, inr
+from Rattle.std.specs.Collections.Ring use elements
+from std.List use [], ◌++◌, ◌∷◌
+from Rattle.ring_buffer.crate.proofs.Elements use counts, at_element
+from Prim.Native.Nat use ◌+◌, ◌-◌
+from std.Path use ◌≡◌
+from Rattle.ring_buffer.crate.proofs.Elements use no_elements
+from native.List use get_elem?
+from native.Bool use ltb
+from RattleGenerated.Prelude use eqb
+from std.Bool use cond, false, true
+from std.Path use refl
+from native.List use get_elem?-eq-none
+from std.Option use some
+from Prim.Native.Nat use ◌≤◌
+
+pub position-returns {𝓁} : position-returns-goal {𝓁}
+unfolding position
+position-returns known = grind
+
+pub impl-Iterator-for-Iter-a-T-next-returns-in_err-v {𝓁}
+    : impl-Iterator-for-Iter-a-T-next-returns-in_err-v-goal {𝓁}
+impl-Iterator-for-Iter-a-T-next-returns-in_err-v generics known =
+    let found = sym known.in_err-v.is ∙ known.get-v.ensures.value in
+    let same = laws.past-end _ _ found in
+    record { lower = (found,
+        known.end-self
+        ∙ ap (λ p. record { rb = known.args.self.old.rb; pos = p }) (sym same)) }
+
+pub impl-Iterator-for-Iter-a-T-next-returns {𝓁}
+    : impl-Iterator-for-Iter-a-T-next-returns-goal {𝓁}
+impl-Iterator-for-Iter-a-T-next-returns generics known =
+    let found = sym known.in_ok-v.is ∙ known.get-v.ensures.value in
+    let (moved, inside) = laws.before-end _ _ _ found in
+    record { lower = (found,
+        known.end-self
+        ∙ ap (λ p. record { rb = known.args.self.old.rb; pos = p }) (sym moved)) }
+
+pub impl-RingBuffer-T-push-invariant_of-self {𝓁} : impl-RingBuffer-T-push-invariant_of-self-goal {𝓁}
+impl-RingBuffer-T-push-invariant_of-self generics known =
+    let old = known.invariant_of-self in
+    elim known.if-len-cap.branch [
+      | inl way ↦ record { fits = grind on_rings; full = λ i _ below empty. grind on_rings }
+      | inr way ↦ record { fits = grind on_rings; full = λ i _ below empty. grind on_rings }
+    ]
+
+pub impl-RingBuffer-T-push-returns-then-cap-eq0 {𝓁} : impl-RingBuffer-T-push-returns-then-cap-eq0-goal {𝓁}
+impl-RingBuffer-T-push-returns-then-cap-eq0 generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let no_room : length buf ≡ 0 = sym known.len-cap.ensures.value ∙ known.if-cap-eq0.is in
+    let gone = no_elements buf head len (grind) in
+    sym (ap (λ s. twin.evicted s.cap (s.items ++ known.args.item ∷ [])) known.fields_of-self.is
+        ∙ ap₂ (λ c it. twin.evicted c (it ++ known.args.item ∷ [])) no_room gone)
+
+pub impl-RingBuffer-T-push-returns-then-cap-eq0-clause-state {𝓁}
+    : impl-RingBuffer-T-push-returns-then-cap-eq0-clause-state-goal {𝓁}
+impl-RingBuffer-T-push-returns-then-cap-eq0-clause-state generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let no_room : length buf ≡ 0 = sym known.len-cap.ensures.value ∙ known.if-cap-eq0.is in
+    let gone = no_elements buf head len (grind) in
+    known.end-self
+    ∙ known.fields_of-self.is
+    ∙ laws.states (length buf) (length buf) olds (twin.kept (length buf) (olds ++ known.args.item ∷ []))
+        (grind) (gone ∙ sym (ap₂ (λ c it. twin.kept c (it ++ known.args.item ∷ [])) no_room gone))
+    ∙ sym (ap (λ s. record { cap = s.cap; items = twin.kept s.cap (s.items ++ known.args.item ∷ []) })
+        known.fields_of-self.is)
+
+pub impl-RingBuffer-T-push-returns {𝓁} : impl-RingBuffer-T-push-returns-goal {𝓁}
+impl-RingBuffer-T-push-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let out : known.if-len-cap.value ≡ twin.evicted (length buf) (olds ++ known.args.item ∷ []) =
+        elim known.if-len-cap.branch [
+          | inl way ↦
+              let gone : known.if-len-cap.value ≡ none = grind on_rings in
+              gone ∙ sym (laws.room-kept (length buf) olds known.args.item (grind on_rings)).1
+          | inr way ↦
+              let oldest : known.if-len-cap.value ≡ get_elem? olds 0 = grind on_rings in
+              oldest ∙ sym (laws.full-kept (length buf) olds known.args.item (grind on_rings) (grind on_rings)).1
+        ] in
+    out ∙ sym (ap (λ s. twin.evicted s.cap (s.items ++ known.args.item ∷ [])) known.fields_of-self.is)
+
+pub impl-RingBuffer-T-push-returns-clause-state {𝓁} : impl-RingBuffer-T-push-returns-clause-state-goal {𝓁}
+impl-RingBuffer-T-push-returns-clause-state generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    elim known.if-len-cap.branch [
+      | inl way ↦
+          let new = known.if-len-cap.self-buf in
+          let next = known.if-len-cap.self-head in
+          let count_new = known.if-len-cap.self-len in
+          let buf_is = way.self-buf-is in
+          let head_is = way.self-head-is in
+          let len_is = way.self-len-is in
+          let cap_is : length new ≡ length buf = grind (lengths) in
+          let items_is : elements new next count_new ≡ olds ++ known.args.item ∷ [] =
+            determines new next count_new (olds ++ known.args.item ∷ []) (grind on_rings)
+              λ i below. grind on_rings in
+          known.end-self
+          ∙ laws.states (length new) (length buf) (elements new next count_new)
+              (twin.kept (length buf) (olds ++ known.args.item ∷ []))
+              cap_is (items_is ∙ sym (laws.room-kept (length buf) olds known.args.item
+                  (grind on_rings)).0)
+          ∙ sym (ap (λ s. record { cap = s.cap; items = twin.kept s.cap (s.items ++ known.args.item ∷ []) })
+              known.fields_of-self.is)
+      | inr way ↦
+          let new = known.if-len-cap.self-buf in
+          let next = known.if-len-cap.self-head in
+          let count_new = known.if-len-cap.self-len in
+          let buf_is = way.self-buf-is in
+          let head_is = way.self-head-is in
+          let len_is = way.self-len-is in
+          let cap_is : length new ≡ length buf = grind (lengths) in
+          let items_is : elements new next count_new ≡ drop 1 olds ++ known.args.item ∷ [] =
+            determines new next count_new (drop 1 olds ++ known.args.item ∷ []) (grind on_rings)
+              λ i below. grind on_rings in
+          known.end-self
+          ∙ laws.states (length new) (length buf) (elements new next count_new)
+              (twin.kept (length buf) (olds ++ known.args.item ∷ []))
+              cap_is (items_is ∙ sym (laws.full-kept (length buf) olds known.args.item
+                  (grind on_rings) (grind on_rings)).0)
+          ∙ sym (ap (λ s. record { cap = s.cap; items = twin.kept s.cap (s.items ++ known.args.item ∷ []) })
+              known.fields_of-self.is)
+    ]
+
+pub impl-RingBuffer-T-new-returns {𝓁} : impl-RingBuffer-T-new-returns-goal {𝓁}
+impl-RingBuffer-T-new-returns generics known =
+    let buf = known.loop-i.buf in
+    let filled = known.loop-i.invariant.0 in
+    let below = known.loop-i.invariant.1 in
+    let done = known.loop-i-test.is in
+    laws.states (length buf) known.args.capacity (elements buf 0 0) [] (grind) (no_elements buf 0 0 refl)
+
+pub impl-RingBuffer-T-pop_front-returns-then-len-eq0 {𝓁} : impl-RingBuffer-T-pop_front-returns-then-len-eq0-goal {𝓁}
+impl-RingBuffer-T-pop_front-returns-then-len-eq0 generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    sym (ap (λ it. get_elem? it 0) (no_elements buf head len known.if-len-eq0.is))
+    ∙ sym (ap laws.first known.fields_of-self.is)
+
+pub impl-RingBuffer-T-pop_front-returns-then-len-eq0-clause-state {𝓁} : impl-RingBuffer-T-pop_front-returns-then-len-eq0-clause-state-goal {𝓁}
+impl-RingBuffer-T-pop_front-returns-then-len-eq0-clause-state generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    known.end-self
+    ∙ known.fields_of-self.is
+    ∙ laws.pop_none (length buf) olds (no_elements buf head len known.if-len-eq0.is)
+    ∙ sym (ap laws.pop_front known.fields_of-self.is)
+
+pub impl-RingBuffer-T-pop_front-invariant_of-self {𝓁} : impl-RingBuffer-T-pop_front-invariant_of-self-goal {𝓁}
+impl-RingBuffer-T-pop_front-invariant_of-self generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    record { fits = grind on_rings; full = λ i _ below empty. grind on_rings }
+
+pub impl-RingBuffer-T-pop_front-returns {𝓁} : impl-RingBuffer-T-pop_front-returns-goal {𝓁}
+impl-RingBuffer-T-pop_front-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let front = at_element buf head len was.fits was.full 0 (grind) in
+    let out : known.take-out.result ≡ get_elem? olds 0 = grind on_rings in
+    out ∙ sym (ap laws.first known.fields_of-self.is)
+
+pub impl-RingBuffer-T-pop_front-returns-clause-state {𝓁} : impl-RingBuffer-T-pop_front-returns-clause-state-goal {𝓁}
+impl-RingBuffer-T-pop_front-returns-clause-state generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let new = known.borrow-deref_mut.new in
+    let next = known.position-head.result in
+    let cap_is : length new ≡ length buf = grind (lengths) in
+    let items_is : elements new next (len - 1) ≡ drop 1 olds =
+      determines new next (len - 1) (drop 1 olds) (grind on_rings) λ i below. grind on_rings in
+    known.end-self
+    ∙ laws.states (length new) (length buf) (elements new next (len - 1)) (drop 1 olds) cap_is items_is
+    ∙ sym (ap laws.pop_front known.fields_of-self.is)
+
+pub impl-RingBuffer-T-len-returns {𝓁} : impl-RingBuffer-T-len-returns-goal {𝓁}
+impl-RingBuffer-T-len-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    sym count ∙ sym (ap laws.count_of known.fields_of-self.is)
+
+pub impl-RingBuffer-T-is_empty-returns {𝓁} : impl-RingBuffer-T-is_empty-returns-goal {𝓁}
+impl-RingBuffer-T-is_empty-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    ap (λ n. eqb n 0) (sym count) ∙ sym (ap laws.empty_of known.fields_of-self.is)
+
+pub impl-RingBuffer-T-is_full-returns {𝓁} : impl-RingBuffer-T-is_full-returns-goal {𝓁}
+impl-RingBuffer-T-is_full-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    ap (λ n. eqb len n) known.len.ensures.value
+    ∙ ap (λ n. eqb n (length buf)) (sym count)
+    ∙ sym (ap (λ s. eqb (length s.items) s.cap) known.fields_of-self.is)
+
+pub impl-RingBuffer-T-get-returns-then-i-len {𝓁} : impl-RingBuffer-T-get-returns-then-i-len-goal {𝓁}
+impl-RingBuffer-T-get-returns-then-i-len generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let past : length olds ≤ known.args.i = grind in
+    sym (ap twin.lent (get_elem?-eq-none _ past))
+    ∙ sym (ap (λ s. twin.lent (get_elem? s.items known.args.i)) known.fields_of-self.is)
+
+pub impl-RingBuffer-T-get-returns {𝓁} : impl-RingBuffer-T-get-returns-goal {𝓁}
+impl-RingBuffer-T-get-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let below = known.if-i-len.is in
+    let at = at_element buf head len was.fits was.full known.args.i below in
+    elim known.match-deref.branch [
+      | inl way ↦
+          let found : get_elem? olds known.args.i ≡ some way.in-Some.field-0 = grind on_rings in
+          way.value-is ∙ sym (ap twin.lent found)
+          ∙ sym (ap (λ s. twin.lent (get_elem? s.items known.args.i)) known.fields_of-self.is)
+      | inr way ↦ absurd (grind on_rings)
+    ]
+
+pub impl-RingBuffer-T-back-returns-in_err-last {𝓁} : impl-RingBuffer-T-back-returns-in_err-last-goal {𝓁}
+impl-RingBuffer-T-back-returns-in_err-last generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let nothing : len ≡ 0 = grind in
+    sym (ap (λ it. twin.lent (get_elem? it (length it - 1))) (no_elements buf head len nothing))
+    ∙ sym (ap (λ s. twin.lent (get_elem? s.items (length s.items - 1))) known.fields_of-self.is)
+
+pub impl-RingBuffer-T-back-returns {𝓁} : impl-RingBuffer-T-back-returns-goal {𝓁}
+impl-RingBuffer-T-back-returns generics known =
+    let buf = known.fields_of-self.buf in
+    let head = known.fields_of-self.head in
+    let len = known.fields_of-self.len in
+    let was = known.invariant_of-self in
+    let olds = elements buf head len in
+    let count = counts buf head len was.fits was.full in
+    let last : known.in_ok-last.field-0 ≡ length olds - 1 = grind in
+    known.get.ensures.value
+    ∙ ap (λ s. twin.lent (get_elem? s.items known.in_ok-last.field-0)) known.fields_of-self.is
+    ∙ ap (λ i. twin.lent (get_elem? olds i)) last
+    ∙ sym (ap (λ s. twin.lent (get_elem? s.items (length s.items - 1))) known.fields_of-self.is)
+
+pub impl-RingBuffer-T-clear-returns-clause-state {𝓁} : impl-RingBuffer-T-clear-returns-clause-state-goal {𝓁}
+impl-RingBuffer-T-clear-returns-clause-state generics known =
+    let buf = known.fields_of-self.buf in
+    let swept = known.loop-i.self-buf in
+    let same = known.loop-i.invariant ∙ ap laws.cap_of known.fields_of-self.is in
+    known.end-self
+    ∙ laws.states (length swept) (length buf) (elements swept 0 0) [] same (no_elements swept 0 0 refl)
+    ∙ sym (ap laws.cleared known.fields_of-self.is)

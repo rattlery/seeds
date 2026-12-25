@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.fnv.specs.Fnv as twin };
 
 const OFFSET_32: u32 = 0x811c9dc5;
 const PRIME_32: u32 = 0x01000193;
@@ -17,11 +20,16 @@ pub struct Fnv1a64 {
 }
 
 impl Fnv1a32 {
-    pub fn new() -> Fnv1a32 {
+    pub fn new() -> Fnv1a32
+        ensures value { result ≡ record { state = twin.basis32 } }
+    {
         Fnv1a32 { state: OFFSET_32 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ record { state = twin.fnv1a twin.prime32 twin.size32 self.old.state data.now } }
+        ensures pieces { (before : List ℕ) → self.old.state ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 before → self.new.state ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 (before ++ data.now) }
+    {
         let mut i: usize = 0;
         while i < data.len() {
             self.state = (self.state ^ data[i] as u32).wrapping_mul(PRIME_32);
@@ -29,17 +37,24 @@ impl Fnv1a32 {
         }
     }
 
-    pub fn finish(&self) -> u32 {
+    pub fn finish(&self) -> u32
+        ensures value { result ≡ self.now.state }
+    {
         self.state
     }
 }
 
 impl Fnv1a64 {
-    pub fn new() -> Fnv1a64 {
+    pub fn new() -> Fnv1a64
+        ensures value { result ≡ record { state = twin.basis64 } }
+    {
         Fnv1a64 { state: OFFSET_64 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ record { state = twin.fnv1a twin.prime64 twin.size64 self.old.state data.now } }
+        ensures pieces { (before : List ℕ) → self.old.state ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 before → self.new.state ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 (before ++ data.now) }
+    {
         let mut i: usize = 0;
         while i < data.len() {
             self.state = (self.state ^ data[i] as u64).wrapping_mul(PRIME_64);
@@ -47,24 +62,35 @@ impl Fnv1a64 {
         }
     }
 
-    pub fn finish(&self) -> u64 {
+    pub fn finish(&self) -> u64
+        ensures value { result ≡ self.now.state }
+    {
         self.state
     }
 }
 
-pub fn fnv1a_32(data: &[u8]) -> u32 {
+pub fn fnv1a_32(data: &[u8]) -> u32
+    ensures value { result ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a twin.prime32 twin.size32 (twin.fnv1a twin.prime32 twin.size32 twin.basis32 head) tail }
+{
     let mut h = Fnv1a32::new();
     h.update(data);
     h.finish()
 }
 
-pub fn fnv1a_64(data: &[u8]) -> u64 {
+pub fn fnv1a_64(data: &[u8]) -> u64
+    ensures value { result ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a twin.prime64 twin.size64 (twin.fnv1a twin.prime64 twin.size64 twin.basis64 head) tail }
+{
     let mut h = Fnv1a64::new();
     h.update(data);
     h.finish()
 }
 
-pub fn fnv1_32(data: &[u8]) -> u32 {
+pub fn fnv1_32(data: &[u8]) -> u32
+    ensures value { result ≡ twin.fnv1 twin.prime32 twin.size32 twin.basis32 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1 twin.prime32 twin.size32 (twin.fnv1 twin.prime32 twin.size32 twin.basis32 head) tail }
+{
     let mut h = OFFSET_32;
     let mut i: usize = 0;
     while i < data.len() {
@@ -74,7 +100,10 @@ pub fn fnv1_32(data: &[u8]) -> u32 {
     h
 }
 
-pub fn fnv1_64(data: &[u8]) -> u64 {
+pub fn fnv1_64(data: &[u8]) -> u64
+    ensures value { result ≡ twin.fnv1 twin.prime64 twin.size64 twin.basis64 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1 twin.prime64 twin.size64 (twin.fnv1 twin.prime64 twin.size64 twin.basis64 head) tail }
+{
     let mut h = OFFSET_64;
     let mut i: usize = 0;
     while i < data.len() {
@@ -88,6 +117,7 @@ pub fn fnv1_64(data: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -99,6 +129,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(fnv1a_32(b"") == 0x811c9dc5);
         assert!(fnv1a_32(b"a") == 0xe40c292c);
@@ -115,6 +146,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_split_matches_one_shot() {
         let data = sample(100);
         let w32 = fnv1a_32(&data);
@@ -134,6 +166,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn variants_differ_and_bytes_matter() {
         let data = sample(40);
         assert!(fnv1_32(&data) != fnv1a_32(&data));
@@ -150,13 +183,13 @@ mod tests {
 }
 
 pub fn low_lane(x: u64) -> u64
-    ensures { result ≤ 4294967295 }
+    ensures value { result ≡ x % 4294967296 }
 {
     x % 4294967296
 }
 
 pub fn step_ok(i: usize, n: usize) -> bool
-    ensures { result ≡ true → i < n }
+    ensures value { result ≡ ltb i n }
 {
     i < n
 }

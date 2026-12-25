@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.binary_heap.crate.given use
+    impl-MinHeap-T-into_sorted_vec-given, impl-MinHeap-T-pop-given, impl-MinHeap-T-push-given
+use Rattle.binary_heap.specs.MinHeap as twin
+from std.List use ◌++◌
+from Prim.Native.Nat use ◌-◌, ◌*◌, ◌<◌, ◌≤◌, ◌^◌
+from RattleGenerated.Prelude use usize_bits, ◌≡◌
+from native.List use length
+
+abbrev pub impl-MinHeap-T-push {𝓁} : (generics : _) → impl-MinHeap-T-push-given {𝓁, _} generics
+impl-MinHeap-T-push generics = record {
+  loop-i-measure = λ now. now.i;
+  loop-i = λ now. (twin.Gains now.args.self.old now.args.item now.fields_of-self.data)
+      × (now.i < length now.fields_of-self.data);
+}
+
+abbrev pub impl-MinHeap-T-pop {𝓁} : (generics : _) → impl-MinHeap-T-pop-given {𝓁, _} generics
+impl-MinHeap-T-pop generics = record {
+  loop-smallest-measure = λ now. now.n - now.i;
+  loop-smallest = λ now. (twin.LosesTop now.args.self.old now.fields_of-self.data)
+      × (now.i ≤ now.n) × (length now.fields_of-self.data ≡ now.n) × (2 * now.n < 2 ^ usize_bits);
+}
+
+abbrev pub impl-MinHeap-T-into_sorted_vec {𝓁} : (generics : _) → impl-MinHeap-T-into_sorted_vec-given {𝓁, _} generics
+impl-MinHeap-T-into_sorted_vec generics = record {
+  loop-heap-measure = λ now. length now.heap;
+  loop-heap = λ now. twin.Same (now.out ++ now.heap) now.args.self;
+}

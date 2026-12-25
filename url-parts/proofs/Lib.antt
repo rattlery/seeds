@@ -1,3 +1,1227 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod UrlLaws
+from Rattle.url_parts.crate.needs use
+    text-returns-goal,
+    find-loop-i-preserved-goal,
+    parse_port-loop-i-preserved-goal, parse_port-mul-allowed-goal, parse_port-add-v-allowed-goal,
+    parse_port-returns-then-sub-gt5-goal,
+    parse_port-returns-then-sub-gt1-goal,
+    parse_port-returns-then-b-gt57-goal,
+    parse_port-returns-then-v-gt65535-goal,
+    impl-Url-format-returns-goal,
+    query_pairs-loop-end-preserved-goal,
+    query_pairs-text-requires-goal,
+    query_pairs-text-in-Some-requires-goal,
+    query_pairs-text-in-None-requires-goal,
+    query_pairs-loop-start-preserved-goal,
+    query_pairs-returns-goal,
+    parse-loop-i-preserved-goal,
+    parse-text-host-requires-goal,
+    parse-text-path-requires-goal,
+    parse-text-then-b-eq63-requires-goal,
+    parse-text-then-frag_start-n-requires-goal,
+    parse-text-2-requires-goal,
+    parse-returns-goal,
+    parse-returns-then-b-eq127-goal,
+    parse-returns-in-None-goal,
+    parse-returns-else-c-eq46-goal,
+    parse-returns-then-b-ne47-goal,
+    parse-returns-in-None-2-goal,
+    parse-returns-then-b-ne58-goal,
+    parse-returns-in_err-parse_port-goal,
+    parse-returns-in_err-parse_port-2-goal,
+    parse-loop-i-2-preserved-goal,
+    parse-loop-auth_end-init-goal,
+    parse-loop-auth_end-preserved-goal,
+    parse-text-requires-goal,
+    parse-loop-at-preserved-goal,
+    parse-loop-path_end-init-goal,
+    parse-loop-path_end-preserved-goal,
+    parse-loop-q_end-init-goal,
+    parse-loop-q_end-preserved-goal
+use Rattle.url_parts.crate.proofs.UrlLaws as laws
+use Rattle.url_parts.specs.Url as twin
+from RattleGenerated.Prelude use Err, None, Ok, Some, inl, inr, ⊤
+from std.Option use none, some
+from native.Bool use leb
+from native.List use drop, get_elem?, get_elem?-eq-none, length, take
+from std.Bool use cond, true, false
+from Rattle.core.specs.Text.Str use IsBoundary, is_utf8
+from std.Logic use ◌⊎◌
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Lemmas.Text.Str use test_in
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌*◌, ◌≤◌, ◌<◌, ℕ
+from std.List use [], ◌++◌, ◌∷◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub text-returns {𝓁} : text-returns-goal {𝓁}
+text-returns known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let part = twin.between b lo hi in
+    let copied : known.to_vec.result ≡ part =
+      equal_clones known.checked_subslice.result.now known.to_vec.result known.to_vec.ensures.value
+      ∙ known.checked_subslice.ensures.picks in
+    elim known.match-from_utf8.branch [
+      | inl way ↦
+          let holds = subst (λ r. elim r [
+              Ok text ↦ IsUtf8 known.to_vec.result × (text ≡ known.to_vec.result)
+              | Err _ ↦ ¬ (IsUtf8 known.to_vec.result)
+            ]) way.in-Ok.is known.from_utf8.ensures.value in
+          way.value-2-is ∙ holds.1 ∙ copied
+      | inr way ↦
+          let fails = subst (λ r. elim r [
+              Ok text ↦ IsUtf8 known.to_vec.result × (text ≡ known.to_vec.result)
+              | Err _ ↦ ¬ (IsUtf8 known.to_vec.result)
+            ]) way.in-Err.is known.from_utf8.ensures.value in
+          let fine = laws.piece_utf8 b lo hi known.requires.unnamed-1 known.requires.unnamed-2 known.requires.unnamed-3 known.requires.unnamed-4 in
+          absurd (fails (subst IsUtf8 (sym copied) fine))
+    ]
+
+pub find-loop-i-preserved {𝓁} : find-loop-i-preserved-goal {𝓁}
+find-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    (omega only (known.loop-i.invariant.0, known.i.is),
+     omega only (known.loop-i-test.is, known.i.is),
+     laws.grow (twin.other_than known.args.want) known.args.b.now known.args.from i known.i.result c
+         known.i.is known.loop-i.invariant.0 known.element-b.is known.loop-i.invariant.2
+         (laws.differs c known.args.want known.if-b-want.is))
+
+pub parse_port-loop-i-preserved {𝓁} : parse_port-loop-i-preserved-goal {𝓁}
+parse_port-loop-i-preserved known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let i = known.loop-i.i in
+    let v = known.loop-i.v in
+    let c = known.element-b-2.value in
+    let positive : lo < i → 1 ≤ v =
+      λ later. known.loop-i.invariant.4 later (omega only (later, known.loop-i-test.is)) in
+    let spelt = laws.next_digit b lo i known.i.result c v known.i.is known.loop-i.invariant.0 known.element-b-2.is
+        known.if-b-lt48.is known.if-b-gt57.is known.loop-i.invariant.2 known.loop-i.invariant.3 positive in
+    (omega only (known.loop-i.invariant.0, known.i.is),
+     omega only (known.loop-i-test.is, known.i.is),
+     λ _. spelt,
+     λ back. absurd (omega only (back, known.loop-i.invariant.0, known.i.is)),
+     λ _ long.
+       let ways : lo < i ⊎ (i ≡ lo) = grind only known.loop-i.invariant.0 in
+       elim ways [
+         | inl later ↦ omega only (positive later)
+         | inr same ↦
+             let first : ¬ (known.element-b.value ≡ 48) =
+               elim known.not-then-b-eq48.branch [
+                 | inl way ↦ way.if-b-eq48.is
+                 | inr way ↦ absurd (omega only (long, way.if-sub-gt1.is))
+               ] in
+             let head : c ≡ known.element-b.value =
+               grind only (known.element-b-2.is, known.element-b.is, same) in
+             omega only (first, head, known.if-b-lt48.is)
+       ],
+     laws.cap_step (i - lo) (known.i.result - lo) v (c - 48) (v * 10 + (c - 48))
+       (omega only (known.loop-i.invariant.0, known.i.is)) known.loop-i.invariant.5
+       (omega only (known.if-b-gt57.is)) refl,
+     known.loop-i.invariant.6)
+
+pub parse_port-mul-allowed {𝓁} : parse_port-mul-allowed-goal {𝓁}
+parse_port-mul-allowed known =
+    λ over.
+    let i = known.loop-i.i in
+    let lo = known.args.lo in
+    let most = laws.cap_bound (i - lo)
+        (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
+    absurd (omega only (over, most, known.loop-i.invariant.5))
+
+pub parse_port-add-v-allowed {𝓁} : parse_port-add-v-allowed-goal {𝓁}
+parse_port-add-v-allowed known =
+    λ over.
+    let i = known.loop-i.i in
+    let lo = known.args.lo in
+    let most = laws.cap_bound (i - lo)
+        (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
+    absurd (omega only (over, most, known.loop-i.invariant.5, known.if-b-gt57.is))
+
+pub parse_port-returns-then-sub-gt5 {𝓁} : parse_port-returns-then-sub-gt5-goal {𝓁}
+parse_port-returns-then-sub-gt5 known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    λ w small spelt. elim known.after-if-lo-hi-2.branch [
+      | inl way ↦
+          absurd ((is_numeral w).0 (sym spelt ∙ laws.voided b lo hi way.if-lo-hi.is))
+      | inr way ↦
+          let order : lo ≤ hi = omega only (way.if-sub-gt5.is) in
+          let wide = laws.width b lo hi order known.requires in
+          let same : length (twin.between b lo hi) ≡ length (of_natural w) = ap length spelt in
+          absurd (omega only (wide, same, laws.five w small, way.if-sub-gt5.is))
+    ]
+
+pub parse_port-returns-then-sub-gt1 {𝓁} : parse_port-returns-then-sub-gt1-goal {𝓁}
+parse_port-returns-then-sub-gt1 known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let next = lo + 1 in
+    let more : next < hi = omega only (known.if-sub-gt1.is) in
+    λ w _ spelt.
+      let shape : twin.between b lo hi ≡ 48 ∷ twin.between b next hi =
+        laws.parted b lo lo next hi 48 refl (omega only) (omega only (more))
+          (known.element-b.is ∙ ap Some known.if-b-eq48.is)
+        ∙ ap (λ t. t ++ (48 ∷ twin.between b next hi)) (laws.empty b lo) in
+      absurd (laws.padded w (twin.between b next hi) (sym spelt ∙ shape)
+        (laws.nonempty b next hi more known.requires))
+
+pub parse_port-returns-then-b-gt57 {𝓁} : parse_port-returns-then-b-gt57-goal {𝓁}
+parse_port-returns-then-b-gt57 known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let i = known.loop-i.i in
+    let c = known.element-b-2.value in
+    let out : (c < 48) ⊎ (57 < c) = elim known.after-if-b-lt48-2.branch [
+      | inl way ↦ inl way.if-b-lt48.is
+      | inr way ↦ inr way.if-b-gt57.is
+    ] in
+    λ w _ spelt. absurd (laws.undigit c out
+      (laws.point twin.is_digit b lo i hi c known.loop-i.invariant.0 known.loop-i-test.is known.element-b-2.is
+        (ap (twin.every twin.is_digit) spelt ∙ laws.numeral w)))
+
+pub parse_port-returns-then-v-gt65535 {𝓁} : parse_port-returns-then-v-gt65535-goal {𝓁}
+parse_port-returns-then-v-gt65535 known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let i = known.loop-i.i in
+    let v = known.loop-i.v in
+    λ w small spelt.
+      let done : i ≡ hi = omega only (known.loop-i-test.is, known.loop-i.invariant.1) in
+      let later : lo < i = omega only (done, known.if-lo-hi.is) in
+      let ours : twin.between b lo hi ≡ of_natural v =
+        ap (twin.between b lo) (sym done) ∙ known.loop-i.invariant.2 later in
+      let same = laws.spell v w (sym ours ∙ spelt) in
+      absurd (omega only (same, small, known.if-v-gt65535.is))
+
+pub impl-Url-format-returns {𝓁} : impl-Url-format-returns-goal {𝓁}
+impl-Url-format-returns known =
+    let self = known.args.self.now in
+    let o1 = known.borrow-push_str.new in
+    let o2 = known.borrow-push_str-2.new in
+    let o3 = known.after-match-userinfo.out in
+    let o4 = known.borrow-push_str-3.new in
+    let o5 = known.after-match-port.out in
+    let o6 = known.borrow-push_str-4.new in
+    let o7 = known.after-match-query.out in
+    let o8 = known.after-match-fragment.out in
+    let e1 : o1 ≡ [] ++ self.scheme =
+      known.push_str.ensures.value
+      ∙ ap (λ t. t ++ known.as_str.result.now) known.new-out.ensures.value
+      ∙ ap (λ t. [] ++ t) known.as_str.ensures.value in
+    let e2 : o2 ≡ o1 ++ (58 ∷ 47 ∷ 47 ∷ []) = known.push_str-2.ensures.value in
+    let e3 : o3 ≡ o2 ++ twin.user_part self.userinfo =
+      elim known.after-match-userinfo.branch [
+        | inl way ↦
+            let name = way.in-Some.field-0 in
+            way.out-is ∙ way.push.ensures.value
+            ∙ ap (λ t. t ++ (64 ∷ [])) (way.push_str-in-Some.ensures.value
+                ∙ ap (λ t. o2 ++ t) way.as_str-in-Some.ensures.value)
+            ∙ laws.assoc o2 name (64 ∷ [])
+            ∙ ap (λ o. o2 ++ twin.user_part o) (sym way.in-Some.is)
+        | inr way ↦ way.out-is ∙ laws.nothing o2 ∙ ap (λ o. o2 ++ twin.user_part o) (sym way.in-None.is)
+      ] in
+    let e4 : o4 ≡ o3 ++ self.host =
+      known.push_str-3.ensures.value ∙ ap (λ t. o3 ++ t) known.as_str-2.ensures.value in
+    let e5 : o5 ≡ o4 ++ twin.port_part self.port =
+      elim known.after-match-port.branch [
+        | inl way ↦
+            let digits = of_natural way.in-Some-port.field-0 in
+            way.out-is ∙ way.push_str-in-Some-2.ensures.value
+            ∙ ap (λ t. way.borrow-push-in-Some.new ++ t) (way.as_str-in-Some-2.ensures.value ∙ way.to_string.ensures.value)
+            ∙ ap (λ t. t ++ digits) way.push-in-Some.ensures.value
+            ∙ laws.assoc o4 (58 ∷ []) digits
+            ∙ ap (λ o. o4 ++ twin.port_part o) (sym way.in-Some-port.is)
+        | inr way ↦ way.out-is ∙ laws.nothing o4 ∙ ap (λ o. o4 ++ twin.port_part o) (sym way.in-None-port.is)
+      ] in
+    let e6 : o6 ≡ o5 ++ self.path =
+      known.push_str-4.ensures.value ∙ ap (λ t. o5 ++ t) known.as_str-3.ensures.value in
+    let e7 : o7 ≡ o6 ++ twin.marked 63 self.query =
+      elim known.after-match-query.branch [
+        | inl way ↦
+            let text = way.in-Some-query.field-0 in
+            way.out-is ∙ way.push_str-in-Some-3.ensures.value
+            ∙ ap (λ t. way.borrow-push-in-Some-2.new ++ t) way.as_str-in-Some-3.ensures.value
+            ∙ ap (λ t. t ++ text) way.push-in-Some-2.ensures.value
+            ∙ laws.assoc o6 (63 ∷ []) text
+            ∙ ap (λ o. o6 ++ twin.marked 63 o) (sym way.in-Some-query.is)
+        | inr way ↦ way.out-is ∙ laws.nothing o6 ∙ ap (λ o. o6 ++ twin.marked 63 o) (sym way.in-None-query.is)
+      ] in
+    let e8 : o8 ≡ o7 ++ twin.marked 35 self.fragment =
+      elim known.after-match-fragment.branch [
+        | inl way ↦
+            let text = way.in-Some-fragment.field-0 in
+            way.out-is ∙ way.push_str-in-Some-4.ensures.value
+            ∙ ap (λ t. way.borrow-push-in-Some-3.new ++ t) way.as_str-in-Some-4.ensures.value
+            ∙ ap (λ t. t ++ text) way.push-in-Some-3.ensures.value
+            ∙ laws.assoc o7 (35 ∷ []) text
+            ∙ ap (λ o. o7 ++ twin.marked 35 o) (sym way.in-Some-fragment.is)
+        | inr way ↦ way.out-is ∙ laws.nothing o7 ∙ ap (λ o. o7 ++ twin.marked 35 o) (sym way.in-None-fragment.is)
+      ] in
+    laws.assembled o1 o2 o3 o4 o5 o6 o7 o8 self.scheme (twin.user_part self.userinfo) self.host
+      (twin.port_part self.port) self.path (twin.marked 63 self.query) (twin.marked 35 self.fragment)
+      e1 e2 e3 e4 e5 e6 e7 e8
+
+pub query_pairs-loop-end-preserved {𝓁} : query_pairs-loop-end-preserved-goal {𝓁}
+query_pairs-loop-end-preserved known =
+    let stop = known.loop-end.end in
+    let c = known.element-b.value in
+    (omega only (known.loop-end.invariant.0, known.end.is),
+     omega only (known.if-end-len.is, known.len-2.ensures.value, known.end.is),
+     laws.grow (twin.other_than 38) known.as_bytes-b.result.now known.loop-start.start stop known.end.result c
+         known.end.is known.loop-end.invariant.0 known.element-b.is known.loop-end.invariant.2
+         (laws.differs c 38 known.if-b-ne38.is))
+
+pub query_pairs-text-requires {𝓁} : query_pairs-text-requires-goal {𝓁}
+query_pairs-text-requires known =
+    let b = known.as_bytes-b.result.now in
+    let lo = known.loop-start.start in
+    let at = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (lo ≤ i) × (i < known.loop-end.end) × (get_elem? b i ≡ Some 61) × (twin.every (twin.other_than 61) (twin.between b lo i) ≡ true)
+          | None ↦ twin.every (twin.other_than 61) (twin.between b lo known.loop-end.end) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let inside : lo ≤ length b = omega only (known.loop-start-test.is, known.len.ensures.value) in
+    record {
+      unnamed-1 = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8);
+      unnamed-2 = found.0;
+      unnamed-3 = known.loop-start.invariant.2 inside;
+      unnamed-4 = laws.before_byte b at 61 found.2 (omega only);
+    }
+
+pub query_pairs-text-in-Some-requires {𝓁} : query_pairs-text-in-Some-requires-goal {𝓁}
+query_pairs-text-in-Some-requires known =
+    let b = known.as_bytes-b.result.now in
+    let lo = known.loop-start.start in
+    let stop = known.loop-end.end in
+    let at = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (lo ≤ i) × (i < stop) × (get_elem? b i ≡ Some 61) × (twin.every (twin.other_than 61) (twin.between b lo i) ≡ true)
+          | None ↦ twin.every (twin.other_than 61) (twin.between b lo stop) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let whole = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = omega only (found.1);
+      unnamed-3 = laws.after_byte b at (at + 1) 61 whole found.2 (omega only) refl;
+      unnamed-4 = elim known.not-then-end-len.branch [
+       | inl way ↦
+           let last : length b ≡ stop = omega only (way.if-end-len.is, known.len-2.ensures.value, known.loop-end.invariant.1) in
+           subst (IsBoundary b) last (laws.at_end b)
+       | inr way ↦
+           let amp : get_elem? b stop ≡ Some 38 = way.element-b.is ∙ ap Some way.if-b-ne38.is in
+           laws.before_byte b stop 38 amp (omega only)
+     ];
+    }
+
+pub query_pairs-text-in-None-requires {𝓁} : query_pairs-text-in-None-requires-goal {𝓁}
+query_pairs-text-in-None-requires known =
+    let b = known.as_bytes-b.result.now in
+    let lo = known.loop-start.start in
+    let stop = known.loop-end.end in
+    let inside : lo ≤ length b = omega only (known.loop-start-test.is, known.len.ensures.value) in
+    record {
+      unnamed-1 = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8);
+      unnamed-2 = known.loop-end.invariant.0;
+      unnamed-3 = known.loop-start.invariant.2 inside;
+      unnamed-4 = elim known.not-then-end-len.branch [
+       | inl way ↦
+           let last : length b ≡ stop = omega only (way.if-end-len.is, known.len-2.ensures.value, known.loop-end.invariant.1) in
+           subst (IsBoundary b) last (laws.at_end b)
+       | inr way ↦
+           let amp : get_elem? b stop ≡ Some 38 = way.element-b.is ∙ ap Some way.if-b-ne38.is in
+           laws.before_byte b stop 38 amp (omega only)
+     ];
+    }
+
+pub query_pairs-loop-start-preserved {𝓁} : query_pairs-loop-start-preserved-goal {𝓁}
+query_pairs-loop-start-preserved known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let stop = known.loop-end.end in
+    let m = twin.between b start stop in
+    let out = known.loop-start.out in
+    let inside : start ≤ length b = omega only (known.loop-start-test.is, known.len.ensures.value) in
+    let order = known.loop-end.invariant.0 in
+    let within = known.loop-end.invariant.1 in
+    let plain = known.loop-end.invariant.2 in
+    let how : (length b ≤ stop) ⊎ (get_elem? b stop ≡ Some 38) =
+      elim known.not-then-end-len.branch [
+        | inl way ↦ inl (omega only (way.if-end-len.is, known.len-2.ensures.value))
+        | inr way ↦ inr (way.element-b.is ∙ ap Some way.if-b-ne38.is)
+      ] in
+    let grown : known.if-end-start.out ≡ out ++ twin.emit m =
+      elim known.if-end-start.branch [
+        | inl way ↦ way.out-is ∙ elim way.match-find.branch [
+            | inl w ↦
+                let at = w.in-Some.field-0 in
+                let found = subst (λ r. elim r [
+                      Some i ↦ (start ≤ i) × (i < stop) × (get_elem? b i ≡ Some 61) × (twin.every (twin.other_than 61) (twin.between b start i) ≡ true)
+                      | None ↦ twin.every (twin.other_than 61) m ≡ true
+                    ]) w.in-Some.is way.find.ensures.value in
+                let halves : m ≡ twin.between b start at ++ (61 ∷ twin.between b (at + 1) stop) =
+                  laws.parted b start at (at + 1) stop 61 refl found.0 found.1 found.2 in
+                let pair : twin.emit m ≡ (w.text.result, w.text-in-Some.result) ∷ [] =
+                  ap twin.emit halves
+                  ∙ laws.emitted (twin.between b start at) (twin.between b (at + 1) stop) found.3
+                  ∙ ap (λ k. (k, twin.between b (at + 1) stop) ∷ []) (sym w.text.ensures.value)
+                  ∙ ap (λ v. (w.text.result, v) ∷ []) (sym w.text-in-Some.ensures.value) in
+                w.out-is ∙ w.push.ensures.value ∙ ap (λ t. out ++ t) (sym pair)
+            | inr w ↦
+                let none = subst (λ r. elim r [
+                      Some i ↦ (start ≤ i) × (i < stop) × (get_elem? b i ≡ Some 61) × (twin.every (twin.other_than 61) (twin.between b start i) ≡ true)
+                      | None ↦ twin.every (twin.other_than 61) m ≡ true
+                    ]) w.in-None.is way.find.ensures.value in
+                let pair : twin.emit m ≡ (w.text-in-None.result, w.new.result) ∷ [] =
+                  laws.alone m none (laws.nonempty b start stop way.if-end-start.is within)
+                  ∙ ap (λ k. (k, []) ∷ []) (sym w.text-in-None.ensures.value)
+                  ∙ ap (λ v. (w.text-in-None.result, v) ∷ []) (sym w.new.ensures.value) in
+                w.out-is ∙ w.push-in-None.ensures.value ∙ ap (λ t. out ++ t) (sym pair)
+          ]
+        | inr way ↦
+            let same : stop ≡ start = omega only (way.if-end-start.is, order) in
+            let bare : m ≡ [] = ap (twin.between b start) same ∙ laws.empty b start in
+            way.out-is ∙ laws.unchanged out ∙ ap (λ t. out ++ t) (sym (ap twin.emit bare))
+      ] in
+    let next = stop + 1 in
+    let tail = cond (leb next (length b)) (twin.pairs (drop next b)) [] in
+    let before : out ++ twin.pairs (drop start b) ≡ twin.pairs b =
+      let now : leb start (length b) ≡ true = grind only (inside) in
+      ap (λ t. out ++ cond t (twin.pairs (drop start b)) []) (sym now) ∙ known.loop-start.invariant.1 in
+    (omega only (within),
+     ap (λ t. t ++ tail) grown
+     ∙ laws.joined out (twin.emit m) tail
+     ∙ ap (λ t. out ++ t) (sym (laws.step b start stop next refl order plain how))
+     ∙ before,
+     λ fits. elim how [
+       | inl over ↦ absurd (omega only (fits, over))
+       | inr amp ↦ laws.after_byte b stop next 38 (test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8)) amp (omega only) refl
+     ])
+
+pub query_pairs-returns {𝓁} : query_pairs-returns-goal {𝓁}
+query_pairs-returns known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let out = known.loop-start.out in
+    let over : leb start (length b) ≡ false = grind only (known.loop-start-test.is, known.len.ensures.value) in
+    laws.unchanged out
+    ∙ ap (λ t. out ++ cond t (twin.pairs (drop start b)) []) (sym over)
+    ∙ known.loop-start.invariant.1
+    ∙ ap twin.pairs known.as_bytes-b.ensures.same
+
+pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
+parse-loop-i-preserved known =
+    let c = known.element-b.value in
+    (omega only (known.loop-i-test.is, known.len-n.ensures.value, known.i.is),
+     laws.take_snoc known.as_bytes-b.result.now known.loop-i.i known.i.result c known.i.is known.element-b.is
+       known.loop-i.invariant.1 (laws.visibly c known.if-b-le32.is known.if-b-eq127.is))
+
+pub parse-loop-i-2-preserved {𝓁} : parse-loop-i-2-preserved-goal {𝓁}
+parse-loop-i-2-preserved known =
+    let c = known.element-b-2.value in
+    let ways : (known.is_alpha-2.result ≡ true) ⊎ ((48 ≤ c) × (c ≤ 57)) ⊎ (c ≡ 43) ⊎ (c ≡ 45) ⊎ (c ≡ 46) =
+      elim known.after-if-is_alpha-3.branch [
+        | inl a ↦ elim a.after-if-is_alpha-4.branch [
+          | inl d ↦ elim d.after-if-is_alpha-5.branch [
+            | inl e ↦ elim e.after-if-is_alpha-6.branch [
+              | inl f ↦ inl f.if-is_alpha.is
+              | inr f ↦ inr (inl (f.if-c-ge48.is, f.if-c-le57.is))
+            ]
+            | inr e ↦ inr (inr (inl e.if-c-eq43.is))
+          ]
+          | inr d ↦ inr (inr (inr (inl d.if-c-eq45.is)))
+        ]
+        | inr a ↦ inr (inr (inr (inr a.if-c-eq46.is)))
+      ] in
+    (omega only (known.loop-i-2-test.is, known.i.is),
+     laws.grow twin.scheme_byte known.as_bytes-b.result.now 0 known.loop-i-2.i known.i.result c known.i.is (omega only)
+       known.element-b-2.is known.loop-i-2.invariant.1
+       (laws.schemely c known.is_alpha-2.result known.is_alpha-2.ensures.value ways))
+
+pub parse-loop-auth_end-init {𝓁} : parse-loop-auth_end-init-goal {𝓁}
+parse-loop-auth_end-init known =
+    (omega only,
+     omega only (known.if-add-n.is, known.len-n.ensures.value, known.auth_start.is),
+     laws.bare twin.in_authority known.as_bytes-b.result.now known.auth_start.result known.auth_start.result refl)
+
+pub parse-loop-auth_end-preserved {𝓁} : parse-loop-auth_end-preserved-goal {𝓁}
+parse-loop-auth_end-preserved known =
+    let c = known.element-b-4.value in
+    (omega only (known.loop-auth_end.invariant.0, known.auth_end.is),
+     omega only (known.if-auth_end-n.is, known.len-n.ensures.value, known.auth_end.is),
+     laws.grow twin.in_authority known.as_bytes-b.result.now known.auth_start.result known.loop-auth_end.auth_end
+       known.auth_end.result c known.auth_end.is known.loop-auth_end.invariant.0 known.element-b-4.is
+       known.loop-auth_end.invariant.2
+       (laws.authority c known.if-b-ne47-then-auth_end-n.is known.if-b-ne63.is known.if-b-ne35.is))
+
+pub parse-text-requires {𝓁} : parse-text-requires-goal {𝓁}
+parse-text-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let slash : get_elem? b (known.in-Some.field-0 + 2) ≡ Some 47 = known.element-b-3.is ∙ ap Some known.if-b-ne47-else-b-ne47.is in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = omega only (known.loop-at-test.is, known.at.is);
+      unnamed-3 = laws.after_byte b (known.in-Some.field-0 + 2) known.auth_start.result 47 whole slash (omega only) (omega only (known.auth_start.is));
+      unnamed-4 = laws.before_byte b known.at.result 64 (known.element-b-4.is ∙ ap Some known.if-b-eq64.is) (omega only);
+    }
+
+pub parse-loop-at-preserved {𝓁} : parse-loop-at-preserved-goal {𝓁}
+parse-loop-at-preserved known =
+    let c = known.element-b-4.value in
+    (omega only (known.loop-at-test.is, known.at.is),
+     omega only (known.loop-at.invariant.1, known.at.is),
+     laws.down (twin.other_than 64) known.as_bytes-b.result.now known.at.result known.loop-at.at known.loop-auth_end.auth_end c
+       (omega only (known.sub-at.passed, known.at.is)) (omega only (known.loop-at.invariant.1, known.sub-at.passed, known.at.is))
+       known.element-b-4.is (laws.differs c 64 known.if-b-eq64.is) known.loop-at.invariant.2,
+     known.loop-at.invariant.3,
+     known.loop-at.invariant.4)
+
+pub parse-loop-path_end-init {𝓁} : parse-loop-path_end-init-goal {𝓁}
+parse-loop-path_end-init known =
+    (omega only,
+     known.loop-auth_end.invariant.1,
+     laws.bare twin.before_query known.as_bytes-b.result.now known.loop-auth_end.auth_end known.loop-auth_end.auth_end refl)
+
+pub parse-loop-path_end-preserved {𝓁} : parse-loop-path_end-preserved-goal {𝓁}
+parse-loop-path_end-preserved known =
+    let c = known.element-b-4.value in
+    (omega only (known.loop-path_end.invariant.0, known.path_end.is),
+     omega only (known.if-path_end-n.is, known.len-n.ensures.value, known.path_end.is),
+     laws.grow twin.before_query known.as_bytes-b.result.now known.loop-auth_end.auth_end known.loop-path_end.path_end
+       known.path_end.result c known.path_end.is known.loop-path_end.invariant.0 known.element-b-4.is
+       known.loop-path_end.invariant.2
+       (laws.unqueried c known.if-b-ne63-then-path_end-n.is known.if-b-ne35-then-b-ne63.is))
+
+pub parse-loop-q_end-init {𝓁} : parse-loop-q_end-init-goal {𝓁}
+parse-loop-q_end-init known =
+    (omega only (known.q_end.is),
+     omega only (known.if-path_end-n-2.is, known.len-n.ensures.value, known.q_end.is),
+     laws.bare (twin.other_than 35) known.as_bytes-b.result.now (known.loop-path_end.path_end + 1) known.q_end.result known.q_end.is)
+
+pub parse-loop-q_end-preserved {𝓁} : parse-loop-q_end-preserved-goal {𝓁}
+parse-loop-q_end-preserved known =
+    let c = known.element-b-5.value in
+    (omega only (known.loop-q_end.invariant.0, known.q_end-2.is),
+     omega only (known.if-q_end-n.is, known.len-n.ensures.value, known.q_end-2.is),
+     laws.grow (twin.other_than 35) known.as_bytes-b.result.now (known.loop-path_end.path_end + 1) known.loop-q_end.q_end
+       known.q_end-2.result c known.q_end-2.is known.loop-q_end.invariant.0 known.element-b-5.is
+       known.loop-q_end.invariant.2
+       (laws.differs c 35 known.if-b-ne35-then-q_end-n.is))
+
+pub parse-text-host-requires {𝓁} : parse-text-host-requires-goal {𝓁}
+parse-text-host-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let end = known.loop-auth_end.auth_end in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let end_cut = laws.ends_at b end ending known.loop-auth_end.invariant.1 in
+    let colon = known.in-Some.field-0 in
+    let slash : get_elem? b (colon + 2) ≡ Some 47 = known.element-b-3.is ∙ ap Some known.if-b-ne47-else-b-ne47.is in
+    let first_cut = laws.after_byte b (colon + 2) known.auth_start.result 47 whole slash (omega only) (omega only (known.auth_start.is)) in
+    let host_start = known.after-loop-at.host_start in
+    let auth = known.auth_start.result in
+    let start_facts : (auth ≤ host_start) × (host_start ≤ end) × IsBoundary b host_start
+        × (twin.every (twin.other_than 64) (twin.between b host_start end) ≡ true) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : host_start ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next),
+             omega only (known.loop-at.invariant.1, next),
+             laws.after_byte b w.at.result host_start 64 whole amp (omega only) w.host_start-is,
+             ap (λ n. twin.every (twin.other_than 64) (twin.between b n end)) next ∙ known.loop-at.invariant.2)
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is),
+             omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             subst (IsBoundary b) (sym w.host_start-is) first_cut,
+             ap (λ n. twin.every (twin.other_than 64) (twin.between b n end)) (w.host_start-is ∙ sym last)
+             ∙ known.loop-at.invariant.2)
+      ] in
+    let stop = known.after-if-host_start-auth_end.host_end in
+    let stop_facts : (host_start ≤ stop) × IsBoundary b stop = elim known.after-if-host_start-auth_end.branch [
+      | inl w ↦
+          let close = w.in-Some-find.field-0 in
+          let found = subst (λ r. elim r [
+                Some i ↦ (host_start ≤ i) × (i < end) × (get_elem? b i ≡ Some 93) × (twin.every (twin.other_than 93) (twin.between b host_start i) ≡ true)
+                | None ↦ twin.every (twin.other_than 93) (twin.between b host_start end) ≡ true
+              ]) w.in-Some-find.is w.find-then-b-eq91.ensures.value in
+          (omega only (found.0, w.host_end-is),
+           laws.after_byte b close stop 93 whole found.2 (omega only) w.host_end-is)
+      | inr w ↦ elim w.match-find-else-host_start-auth_end.branch [
+          | inl m ↦
+              let at = m.in-Some-find-2.field-0 in
+              let found = subst (λ r. elim r [
+                    Some i ↦ (host_start ≤ i) × (i < end) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b host_start i) ≡ true)
+                    | None ↦ twin.every (twin.other_than 58) (twin.between b host_start end) ≡ true
+                  ]) m.in-Some-find-2.is w.find-else-host_start-auth_end.ensures.value in
+              let is : stop ≡ at = w.host_end-is ∙ m.host_end-is in
+              (omega only (found.0, is),
+               subst (IsBoundary b) (sym is) (laws.before_byte b at 58 found.2 (omega only)))
+          | inr m ↦
+              let is : stop ≡ end = w.host_end-is ∙ m.host_end-is in
+              (omega only (start_facts.1, is), subst (IsBoundary b) (sym is) end_cut)
+        ]
+    ] in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = stop_facts.0;
+      unnamed-3 = start_facts.2;
+      unnamed-4 = stop_facts.1;
+    }
+
+pub parse-text-path-requires {𝓁} : parse-text-path-requires-goal {𝓁}
+parse-text-path-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let end = known.loop-auth_end.auth_end in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let end_cut = laws.ends_at b end ending known.loop-auth_end.invariant.1 in
+    let path_end = known.loop-path_end.path_end in
+    let path_stop : (length b ≤ path_end) ⊎ (get_elem? b path_end ≡ Some 63) ⊎ (get_elem? b path_end ≡ Some 35) =
+      elim known.not-then-path_end-n.branch [
+        | inl u ↦ inl (omega only (u.if-path_end-n.is, known.len-n.ensures.value))
+        | inr (inl u) ↦ inr (inl (u.element-b-4.is ∙ ap Some u.if-b-ne63-then-path_end-n.is))
+        | inr (inr u) ↦ inr (inr (u.element-b-4.is ∙ ap Some u.if-b-ne35-then-b-ne63.is))
+      ] in
+    let path_cut : IsBoundary b path_end = elim path_stop [
+      | inl over ↦ laws.full b path_end over known.loop-path_end.invariant.1
+      | inr (inl found) ↦ laws.before_byte b path_end 63 found (omega only)
+      | inr (inr found) ↦ laws.before_byte b path_end 35 found (omega only)
+    ] in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = known.loop-path_end.invariant.0;
+      unnamed-3 = end_cut;
+      unnamed-4 = path_cut;
+    }
+
+pub parse-text-then-b-eq63-requires {𝓁} : parse-text-then-b-eq63-requires-goal {𝓁}
+parse-text-then-b-eq63-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let path_end = known.loop-path_end.path_end in
+    let stop = known.loop-q_end.q_end in
+    let query : get_elem? b path_end ≡ Some 63 = known.element-b-4.is ∙ ap Some known.if-b-eq63.is in
+    let stop_cut : IsBoundary b stop = elim known.not-then-q_end-n.branch [
+      | inl v ↦ laws.full b stop (omega only (v.if-q_end-n.is, known.len-n.ensures.value)) known.loop-q_end.invariant.1
+      | inr v ↦ laws.before_byte b stop 35 (v.element-b-5.is ∙ ap Some v.if-b-ne35-then-q_end-n.is) (omega only)
+    ] in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = known.loop-q_end.invariant.0;
+      unnamed-3 = laws.after_byte b path_end (path_end + 1) 63 whole query (omega only) refl;
+      unnamed-4 = stop_cut;
+    }
+
+pub parse-text-then-frag_start-n-requires {𝓁} : parse-text-then-frag_start-n-requires-goal {𝓁}
+parse-text-then-frag_start-n-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let path_end = known.loop-path_end.path_end in
+    let frag = known.after-if-path_end-n-2.frag_start in
+    let hash : frag < length b → get_elem? b frag ≡ Some 35 =
+      λ more. elim known.after-if-path_end-n-2.branch [
+        | inl w ↦ elim w.not-then-q_end-n.branch [
+            | inl v ↦ absurd (omega only (v.if-q_end-n.is, w.frag_start-is, more, known.len-n.ensures.value))
+            | inr v ↦ ap (get_elem? b) w.frag_start-is ∙ v.element-b-5.is ∙ ap Some v.if-b-ne35-then-q_end-n.is
+          ]
+        | inr w ↦ elim w.not-then-path_end-n-2.branch [
+            | inl v ↦ absurd (omega only (v.if-path_end-n-2.is, w.frag_start-is, more, known.len-n.ensures.value))
+            | inr v ↦ elim known.not-then-path_end-n.branch [
+                | inl u ↦ absurd (omega only (u.if-path_end-n.is, w.frag_start-is, more, known.len-n.ensures.value))
+                | inr (inl u) ↦ absurd (v.if-b-eq63.is (cc only (v.element-b-4.is, u.element-b-4.is, u.if-b-ne63-then-path_end-n.is)))
+                | inr (inr u) ↦ ap (get_elem? b) w.frag_start-is ∙ u.element-b-4.is ∙ ap Some u.if-b-ne35-then-b-ne63.is
+              ]
+          ]
+      ] in
+    let inner : frag < length b = omega only (known.if-frag_start-n.is, known.len-n.ensures.value) in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = omega only (inner, known.len-n.ensures.value);
+      unnamed-3 = laws.after_byte b frag (frag + 1) 35 whole (hash inner) (omega only) refl;
+      unnamed-4 = laws.full b known.len-n.result (omega only known.len-n.ensures.value) (omega only known.len-n.ensures.value);
+    }
+
+pub parse-text-2-requires {𝓁} : parse-text-2-requires-goal {𝓁}
+parse-text-2-requires known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < known.len-n.result) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 known.len-n.result) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    record {
+      unnamed-1 = whole;
+      unnamed-2 = omega only;
+      unnamed-3 = laws.at_zero b;
+      unnamed-4 = laws.before_byte b colon 58 found.2 (omega only);
+    }
+
+pub parse-returns {𝓁} : parse-returns-goal {𝓁}
+parse-returns known =
+    let b = known.as_bytes-b.result.now in
+    let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
+    let end = known.loop-auth_end.auth_end in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let end_cut = laws.ends_at b end ending known.loop-auth_end.invariant.1 in
+    let colon = known.in-Some.field-0 in
+    let slash : get_elem? b (colon + 2) ≡ Some 47 = known.element-b-3.is ∙ ap Some known.if-b-ne47-else-b-ne47.is in
+    let first_cut = laws.after_byte b (colon + 2) known.auth_start.result 47 whole slash (omega only) (omega only (known.auth_start.is)) in
+    let host_start = known.after-loop-at.host_start in
+    let auth = known.auth_start.result in
+    let start_facts : (auth ≤ host_start) × (host_start ≤ end) × IsBoundary b host_start
+        × (twin.every (twin.other_than 64) (twin.between b host_start end) ≡ true) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : host_start ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next),
+             omega only (known.loop-at.invariant.1, next),
+             laws.after_byte b w.at.result host_start 64 whole amp (omega only) w.host_start-is,
+             ap (λ n. twin.every (twin.other_than 64) (twin.between b n end)) next ∙ known.loop-at.invariant.2)
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is),
+             omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             subst (IsBoundary b) (sym w.host_start-is) first_cut,
+             ap (λ n. twin.every (twin.other_than 64) (twin.between b n end)) (w.host_start-is ∙ sym last)
+             ∙ known.loop-at.invariant.2)
+      ] in
+    let path_end = known.loop-path_end.path_end in
+    let frag = known.after-if-path_end-n-2.frag_start in
+    let hash : frag < length b → get_elem? b frag ≡ Some 35 =
+      λ more. elim known.after-if-path_end-n-2.branch [
+        | inl w ↦ elim w.not-then-q_end-n.branch [
+            | inl v ↦ absurd (omega only (v.if-q_end-n.is, w.frag_start-is, more, known.len-n.ensures.value))
+            | inr v ↦ ap (get_elem? b) w.frag_start-is ∙ v.element-b-5.is ∙ ap Some v.if-b-ne35-then-q_end-n.is
+          ]
+        | inr w ↦ elim w.not-then-path_end-n-2.branch [
+            | inl v ↦ absurd (omega only (v.if-path_end-n-2.is, w.frag_start-is, more, known.len-n.ensures.value))
+            | inr v ↦ elim known.not-then-path_end-n.branch [
+                | inl u ↦ absurd (omega only (u.if-path_end-n.is, w.frag_start-is, more, known.len-n.ensures.value))
+                | inr (inl u) ↦ absurd (v.if-b-eq63.is (cc only (v.element-b-4.is, u.element-b-4.is, u.if-b-ne63-then-path_end-n.is)))
+                | inr (inr u) ↦ ap (get_elem? b) w.frag_start-is ∙ u.element-b-4.is ∙ ap Some u.if-b-ne35-then-b-ne63.is
+              ]
+          ]
+      ] in
+    let path_stop : (length b ≤ path_end) ⊎ (get_elem? b path_end ≡ Some 63) ⊎ (get_elem? b path_end ≡ Some 35) =
+      elim known.not-then-path_end-n.branch [
+        | inl u ↦ inl (omega only (u.if-path_end-n.is, known.len-n.ensures.value))
+        | inr (inl u) ↦ inr (inl (u.element-b-4.is ∙ ap Some u.if-b-ne63-then-path_end-n.is))
+        | inr (inr u) ↦ inr (inr (u.element-b-4.is ∙ ap Some u.if-b-ne35-then-b-ne63.is))
+      ] in
+    let path_cut : IsBoundary b path_end = elim path_stop [
+      | inl over ↦ laws.full b path_end over known.loop-path_end.invariant.1
+      | inr (inl found) ↦ laws.before_byte b path_end 63 found (omega only)
+      | inr (inr found) ↦ laws.before_byte b path_end 35 found (omega only)
+    ] in
+    let n = known.len-n.result in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let under : end ≤ length b = known.loop-auth_end.invariant.1 in
+    let authority = known.loop-auth_end.invariant.2 in
+    let bytes : twin.every twin.host_byte (twin.between b host_start end) ≡ true =
+      laws.hosts (twin.between b host_start end)
+        (laws.inside twin.in_authority b auth host_start end end start_facts.0 start_facts.1 (omega only) authority)
+        start_facts.3 in
+    let hosted : laws.Hosted b host_start end known.after-if-host_start-auth_end.host_end known.after-if-host_start-auth_end.port =
+      elim known.after-if-host_start-auth_end.branch [
+        | inl w ↦
+            let close = w.in-Some-find.field-0 in
+            let stop = close + 1 in
+            let shut = subst (λ r. elim r [
+                  Some i ↦ (host_start ≤ i) × (i < end) × (get_elem? b i ≡ Some 93) × (twin.every (twin.other_than 93) (twin.between b host_start i) ≡ true)
+                  | None ↦ twin.every (twin.other_than 93) (twin.between b host_start end) ≡ true
+                ]) w.in-Some-find.is w.find-then-b-eq91.ensures.value in
+            let opens : get_elem? b host_start ≡ Some 91 = w.element-b-4.is ∙ ap Some w.if-b-eq91.is in
+            let good : twin.is_host (twin.between b host_start stop) ≡ true =
+              laws.bracketed b host_start close stop refl shut.0 opens shut.2 shut.3
+                (laws.inside twin.host_byte b host_start host_start stop end (omega only) (omega only shut.0) (omega only shut.1) bytes) in
+            elim w.if-host_end-auth_end.branch [
+              | inl m ↦
+                  let v = m.in_ok-parse_port.field-0 in
+                  let digits = subst (λ r. elim r [
+              Ok v ↦ ((stop + 1) < end) × (v ≤ 65535) × (twin.between b (stop + 1) end ≡ of_natural v)
+              | Err _ ↦ (w : ℕ) → w ≤ 65535 → twin.between b (stop + 1) end ≡ of_natural w → ⊥
+            ]) m.in_ok-parse_port.is m.parse_port.ensures.value in
+                  laws.moved b host_start end known.after-if-host_start-auth_end.host_end stop known.after-if-host_start-auth_end.port (some v)
+                    w.host_end-is (w.port-is ∙ m.port-is)
+                    (laws.ported b host_start end stop (stop + 1) v refl (omega only shut.0) m.if-host_end-auth_end.is
+                      (m.element-b-5.is ∙ ap Some m.if-b-ne58.is) good digits.1 digits.2)
+              | inr m ↦
+                  laws.moved b host_start end known.after-if-host_start-auth_end.host_end stop known.after-if-host_start-auth_end.port none
+                    w.host_end-is (w.port-is ∙ m.port-is)
+                    (laws.portless b host_start end stop (omega only (m.if-host_end-auth_end.is, shut.1)) (omega only shut.0) good)
+            ]
+        | inr w ↦
+            let loose : host_start < end → get_elem? b host_start ≡ Some 91 → ⊥ =
+              λ more opens. elim w.not-then-host_start-auth_end.branch [
+                | inl v ↦ absurd (omega only (v.if-host_start-auth_end.is, more))
+                | inr v ↦ v.if-b-eq91.is (cc only (v.element-b-4.is, opens))
+              ] in
+            elim w.match-find-else-host_start-auth_end.branch [
+              | inl m ↦
+                  let at = m.in-Some-find-2.field-0 in
+                  let cut = subst (λ r. elim r [
+                        Some i ↦ (host_start ≤ i) × (i < end) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b host_start i) ≡ true)
+                        | None ↦ twin.every (twin.other_than 58) (twin.between b host_start end) ≡ true
+                      ]) m.in-Some-find-2.is w.find-else-host_start-auth_end.ensures.value in
+                  let v = m.in_ok-parse_port-2.field-0 in
+                  let digits = subst (λ r. elim r [
+              Ok v ↦ ((at + 1) < end) × (v ≤ 65535) × (twin.between b (at + 1) end ≡ of_natural v)
+              | Err _ ↦ (w : ℕ) → w ≤ 65535 → twin.between b (at + 1) end ≡ of_natural w → ⊥
+            ]) m.in_ok-parse_port-2.is m.parse_port-in-Some.ensures.value in
+                  let good : twin.is_host (twin.between b host_start at) ≡ true =
+                    laws.unbracketed b host_start at cut.0 (omega only (cut.1, under))
+                      (laws.names (twin.between b host_start at)
+                        (laws.inside twin.host_byte b host_start host_start at end (omega only) cut.0 (omega only cut.1) bytes)
+                        cut.3)
+                      (λ more. loose (omega only (more, cut.1))) in
+                  laws.moved b host_start end known.after-if-host_start-auth_end.host_end at known.after-if-host_start-auth_end.port (some v)
+                    (w.host_end-is ∙ m.host_end-is) (w.port-is ∙ m.port-is)
+                    (laws.ported b host_start end at (at + 1) v refl cut.0 cut.1 cut.2 good digits.1 digits.2)
+              | inr m ↦
+                  let bare = subst (λ r. elim r [
+                        Some i ↦ (host_start ≤ i) × (i < end) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b host_start i) ≡ true)
+                        | None ↦ twin.every (twin.other_than 58) (twin.between b host_start end) ≡ true
+                      ]) m.in-None-find-2.is w.find-else-host_start-auth_end.ensures.value in
+                  let good : twin.is_host (twin.between b host_start end) ≡ true =
+                    laws.unbracketed b host_start end start_facts.1 under
+                      (laws.names (twin.between b host_start end) bytes bare) loose in
+                  laws.moved b host_start end known.after-if-host_start-auth_end.host_end end known.after-if-host_start-auth_end.port none
+                    (w.host_end-is ∙ m.host_end-is) (w.port-is ∙ m.port-is)
+                    (laws.portless b host_start end end refl start_facts.1 good)
+            ]
+      ] in
+    let stop = known.after-if-host_start-auth_end.host_end in
+    let port = known.after-if-host_start-auth_end.port in
+    let userinfo = known.after-loop-at.userinfo in
+    let user : (drop auth b ≡ twin.user_part userinfo ++ drop host_start b) × (twin.is_userinfo userinfo ≡ true) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let at = w.at.result in
+            let low : auth ≤ at = omega only (w.loop-at-test.is, w.at.is) in
+            let high : at ≤ end = omega only (known.loop-at.invariant.1, w.at.is) in
+            let amp : get_elem? b at ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            let spelt : twin.between b auth host_start ≡ w.text.result ++ (64 ∷ []) =
+              ap (twin.between b auth) (w.host_start-is ∙ sym (laws.succ at))
+              ∙ laws.snoc b auth at 64 low amp
+              ∙ ap (λ t. t ++ (64 ∷ [])) (sym w.text.ensures.value) in
+            (laws.split b auth host_start start_facts.0
+             ∙ ap (λ t. t ++ drop host_start b) spelt
+             ∙ ap (λ u. twin.user_part u ++ drop host_start b) (sym w.userinfo-is),
+             ap twin.is_userinfo w.userinfo-is
+             ∙ ap (twin.every twin.in_authority) w.text.ensures.value
+             ∙ laws.inside twin.in_authority b auth auth at end (omega only) low high authority)
+        | inr w ↦
+            (ap (λ i. drop i b) (sym w.host_start-is) ∙ ap (λ u. twin.user_part u ++ drop host_start b) (sym w.userinfo-is),
+             ap twin.is_userinfo w.userinfo-is)
+      ] in
+    let query = known.after-if-path_end-n-2.query in
+    let asked : (drop path_end b ≡ twin.marked 63 query ++ drop frag b) × (twin.is_query query ≡ true) =
+      elim known.after-if-path_end-n-2.branch [
+        | inl w ↦
+            let q_end = w.loop-q_end.q_end in
+            let next = path_end + 1 in
+            let mark : get_elem? b path_end ≡ Some 63 = w.element-b-4.is ∙ ap Some w.if-b-eq63.is in
+            (laws.from_here b path_end 63 mark
+             ∙ ap (λ i. 63 ∷ drop i b) (laws.succ path_end)
+             ∙ ap (λ t. 63 ∷ t) (laws.split b next q_end w.loop-q_end.invariant.0
+                 ∙ ap (λ t. t ++ drop q_end b) (sym w.text-then-b-eq63.ensures.value)
+                 ∙ ap (λ i. w.text-then-b-eq63.result ++ drop i b) (sym w.frag_start-is))
+             ∙ ap (λ q. twin.marked 63 q ++ drop frag b) (sym w.query-is),
+             ap twin.is_query w.query-is
+             ∙ ap (twin.every (twin.other_than 35)) w.text-then-b-eq63.ensures.value
+             ∙ w.loop-q_end.invariant.2)
+        | inr w ↦
+            (ap (λ i. drop i b) (sym w.frag_start-is) ∙ ap (λ q. twin.marked 63 q ++ drop frag b) (sym w.query-is),
+             ap twin.is_query w.query-is)
+      ] in
+    let fragment = known.if-frag_start-n.fragment in
+    let tailed : drop frag b ≡ twin.marked 35 fragment =
+      elim known.if-frag_start-n.branch [
+        | inl w ↦
+            let inner : frag < length b = omega only (w.if-frag_start-n.is, known.len-n.ensures.value) in
+            let next = frag + 1 in
+            let rest : w.text-then-frag_start-n.result ≡ drop next b =
+              w.text-then-frag_start-n.ensures.value
+              ∙ ap (twin.between b next) known.len-n.ensures.value
+              ∙ laws.to_end b next in
+            laws.from_here b frag 35 (hash inner)
+            ∙ ap (λ i. 35 ∷ drop i b) (laws.succ frag)
+            ∙ ap (λ t. 35 ∷ t) (sym rest)
+            ∙ ap (twin.marked 35) (sym w.fragment-is)
+        | inr w ↦
+            laws.beyond b frag (omega only (w.if-frag_start-n.is, known.len-n.ensures.value))
+            ∙ ap (twin.marked 35) (sym w.fragment-is)
+      ] in
+    let scheme = known.text-2.result in
+    let spelt : twin.between b 0 colon ≡ scheme = sym known.text-2.ensures.value in
+    let second : get_elem? b (colon + 1) ≡ Some 47 = known.element-b-2.is ∙ ap Some known.if-b-ne47.is in
+    let separated : b ≡ scheme ++ (58 ∷ 47 ∷ 47 ∷ drop auth b) =
+      laws.separated b colon (colon + 1) (colon + 2) auth refl refl known.auth_start.is found.2 second slash
+      ∙ ap (λ t. t ++ (58 ∷ 47 ∷ 47 ∷ drop auth b)) spelt in
+    let authority_part : drop host_start b ≡ (known.text-host.result ++ twin.port_part port) ++ drop end b =
+      laws.split b host_start end start_facts.1
+      ∙ ap (λ t. t ++ drop end b) (hosted.3 ∙ ap (λ t. t ++ twin.port_part port) (sym known.text-host.ensures.value)) in
+    let path_part : drop end b ≡ known.text-path.result ++ drop path_end b =
+      laws.split b end path_end known.loop-path_end.invariant.0
+      ∙ ap (λ t. t ++ drop path_end b) (sym known.text-path.ensures.value) in
+    let written = laws.spelled b scheme (drop auth b) (twin.user_part userinfo) (drop host_start b)
+        known.text-host.result (twin.port_part port) (drop end b) known.text-path.result (drop path_end b)
+        (twin.marked 63 query) (drop frag b) (twin.marked 35 fragment)
+        separated user.0 authority_part path_part asked.0 tailed in
+    let seen : twin.every twin.visible b ≡ true =
+      sym (ap (twin.every twin.visible) (laws.whole b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant.0))
+      ∙ known.loop-i.invariant.1 in
+    let done : known.loop-i-2.i ≡ colon = omega only (known.loop-i-2-test.is, known.loop-i-2.invariant.0) in
+    let named : twin.is_scheme scheme ≡ true =
+      sym (ap twin.is_scheme spelt)
+      ∙ laws.schemed b colon known.element-b.value known.if-colon-eq0.is known.element-b.is
+          (sym known.is_alpha.ensures.value ∙ known.if-not-is_alpha.is)
+          (ap (λ i. twin.every twin.scheme_byte (take i b)) (sym done) ∙ known.loop-i-2.invariant.1) in
+    (sym known.as_bytes-b.ensures.same ∙ written,
+     ap (twin.every twin.visible) (sym known.as_bytes-b.ensures.same) ∙ seen,
+     named,
+     user.1,
+     ap twin.is_host known.text-host.ensures.value ∙ hosted.2,
+     hosted.4,
+     ap twin.is_path known.text-path.ensures.value
+     ∙ laws.pathly b end path_end known.loop-path_end.invariant.0 known.loop-path_end.invariant.1
+         known.loop-path_end.invariant.2 ending,
+     asked.1)
+
+pub parse-returns-then-b-eq127 {𝓁} : parse-returns-then-b-eq127-goal {𝓁}
+parse-returns-then-b-eq127 known =
+    let b = known.as_bytes-b.result.now in
+        λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let c = known.element-b.value in
+      let how : (c ≤ 32) ⊎ (c ≡ 127) = elim known.after-if-b-le32-2.branch [
+        | inl way ↦ inl way.if-b-le32.is
+        | inr way ↦ inr way.if-b-eq127.is
+      ] in
+      absurd (laws.unseen c how (laws.visible_at b s u h p path q f sp0 known.loop-i.i c known.element-b.is))
+
+pub parse-returns-in-None {𝓁} : parse-returns-in-None-goal {𝓁}
+parse-returns-in-None known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let none_found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-None.is known.find.ensures.value in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let at = laws.colon_at b s u h p path q f sp0 in
+      let under : length s < n = grind only (at.0, known.len-n.ensures.value, get_elem?-eq-none) in
+      absurd (laws.own 58 (laws.point (twin.other_than 58) b 0 (length s) n 58 (omega only) under at.0 none_found))
+
+pub parse-returns-else-c-eq46 {𝓁} : parse-returns-else-c-eq46-goal {𝓁}
+parse-returns-else-c-eq46 known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let c = known.element-b-2.value in
+    let i = known.loop-i-2.i in
+    let out : (c < 48) ⊎ (57 < c) = elim known.not-then-c-ge48.branch [
+      | inl way ↦ inl way.if-c-ge48.is
+      | inr way ↦ inr way.if-c-le57.is
+    ] in
+    let letter : twin.is_letter c ≡ false = sym known.is_alpha-2.ensures.value ∙ known.if-is_alpha.is in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let under : i < length s = omega only (known.loop-i-2-test.is, same) in
+      absurd (laws.unschemed c letter out known.if-c-eq43.is known.if-c-eq45.is known.if-c-eq46.is
+        (laws.schemed_at b s u h p path q f sp0 i c under known.element-b-2.is))
+
+pub parse-returns-then-b-ne47 {𝓁} : parse-returns-then-b-ne47-goal {𝓁}
+parse-returns-then-b-ne47 known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let one = colon + 1 in
+      let two = colon + 2 in
+      let real = laws.slashed b s u h p path q f sp0 colon one two same refl refl in
+      elim known.after-if-add-n-2.branch [
+        | inl w ↦ elim w.after-if-add-n-3.branch [
+            | inl v ↦ absurd (omega only (v.if-add-n.is, real.1.1, known.len-n.ensures.value))
+            | inr v ↦ absurd (v.if-b-ne47.is (cc only (v.element-b-2.is, real.0)))
+          ]
+        | inr w ↦ absurd (w.if-b-ne47-else-b-ne47.is (cc only (w.element-b-3.is, real.1.0)))
+      ]
+
+pub parse-returns-in-None-2 {𝓁} : parse-returns-in-None-2-goal {𝓁}
+parse-returns-in-None-2 known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let end = known.loop-auth_end.auth_end in
+    let auth = known.auth_start.result in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let hs = known.after-loop-at.host_start in
+    let scanned : (hs ≤ end) × ((twin.every (twin.other_than 64) (twin.between b hs end) ≡ true) × laws.Before b auth hs) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : hs ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next, known.loop-at.invariant.1),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) next ∙ known.loop-at.invariant.2,
+              inr (w.at.result, (w.host_start-is, (omega only (w.loop-at-test.is, w.at.is), amp)))))
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) (w.host_start-is ∙ sym last)
+              ∙ known.loop-at.invariant.2,
+              inl w.host_start-is))
+      ] in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let facts = laws.host_at b s u h p path q f sp0 colon auth end hs same known.auth_start.is
+          known.loop-auth_end.invariant.0 known.loop-auth_end.invariant.1 known.loop-auth_end.invariant.2
+          ending scanned.0 scanned.1.0 scanned.1.1 in
+      let tail = path ++ (twin.marked 63 q ++ twin.marked 35 f) in
+      let more : hs < end = known.if-host_start-auth_end.is in
+      let opens : get_elem? b hs ≡ Some 91 = known.element-b-4.is ∙ ap Some known.if-b-eq91.is in
+      let pair = laws.bracket b hs end h p tail facts more opens in
+      let k = pair.0 in
+      let none_found = subst (λ r. elim r [
+            Some i ↦ (hs ≤ i) × (i < end) × (get_elem? b i ≡ Some 93) × (twin.every (twin.other_than 93) (twin.between b hs i) ≡ true)
+            | None ↦ twin.every (twin.other_than 93) (twin.between b hs end) ≡ true
+          ]) known.in-None-find.is known.find-then-b-eq91.ensures.value in
+      let under : k < end = omega only (pair.1.1.0, facts.1.0) in
+      absurd (laws.own 93 (laws.point (twin.other_than 93) b hs k end 93 pair.1.0 under pair.1.1.1.0 none_found))
+
+pub parse-returns-then-b-ne58 {𝓁} : parse-returns-then-b-ne58-goal {𝓁}
+parse-returns-then-b-ne58 known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let end = known.loop-auth_end.auth_end in
+    let auth = known.auth_start.result in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let hs = known.after-loop-at.host_start in
+    let scanned : (hs ≤ end) × ((twin.every (twin.other_than 64) (twin.between b hs end) ≡ true) × laws.Before b auth hs) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : hs ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next, known.loop-at.invariant.1),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) next ∙ known.loop-at.invariant.2,
+              inr (w.at.result, (w.host_start-is, (omega only (w.loop-at-test.is, w.at.is), amp)))))
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) (w.host_start-is ∙ sym last)
+              ∙ known.loop-at.invariant.2,
+              inl w.host_start-is))
+      ] in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let facts = laws.host_at b s u h p path q f sp0 colon auth end hs same known.auth_start.is
+          known.loop-auth_end.invariant.0 known.loop-auth_end.invariant.1 known.loop-auth_end.invariant.2
+          ending scanned.0 scanned.1.0 scanned.1.1 in
+      let tail = path ++ (twin.marked 63 q ++ twin.marked 35 f) in
+      let close = known.in-Some-find.field-0 in
+      let ours = subst (λ r. elim r [
+            Some i ↦ (hs ≤ i) × (i < end) × (get_elem? b i ≡ Some 93) × (twin.every (twin.other_than 93) (twin.between b hs i) ≡ true)
+            | None ↦ twin.every (twin.other_than 93) (twin.between b hs end) ≡ true
+          ]) known.in-Some-find.is known.find-then-b-eq91.ensures.value in
+      let more : hs < end = known.if-host_start-auth_end.is in
+      let opens : get_elem? b hs ≡ Some 91 = known.element-b-4.is ∙ ap Some known.if-b-eq91.is in
+      let pair = laws.bracket b hs end h p tail facts more opens in
+      let k = pair.0 in
+      let meet : close ≡ k = laws.first b hs close k 93 ours.0 pair.1.0 ours.2 pair.1.1.1.0 ours.3 pair.1.1.1.1 in
+      let stop = close + 1 in
+      let ends : stop ≡ hs + length h = omega only (meet, pair.1.1.0) in
+      let port_at = laws.ported_at b hs end stop h p tail facts ends known.if-host_end-auth_end.is in
+      absurd (known.if-b-ne58.is (cc only (known.element-b-5.is, port_at.0)))
+
+pub parse-returns-in_err-parse_port {𝓁} : parse-returns-in_err-parse_port-goal {𝓁}
+parse-returns-in_err-parse_port known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let end = known.loop-auth_end.auth_end in
+    let auth = known.auth_start.result in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let hs = known.after-loop-at.host_start in
+    let scanned : (hs ≤ end) × ((twin.every (twin.other_than 64) (twin.between b hs end) ≡ true) × laws.Before b auth hs) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : hs ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next, known.loop-at.invariant.1),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) next ∙ known.loop-at.invariant.2,
+              inr (w.at.result, (w.host_start-is, (omega only (w.loop-at-test.is, w.at.is), amp)))))
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) (w.host_start-is ∙ sym last)
+              ∙ known.loop-at.invariant.2,
+              inl w.host_start-is))
+      ] in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let facts = laws.host_at b s u h p path q f sp0 colon auth end hs same known.auth_start.is
+          known.loop-auth_end.invariant.0 known.loop-auth_end.invariant.1 known.loop-auth_end.invariant.2
+          ending scanned.0 scanned.1.0 scanned.1.1 in
+      let tail = path ++ (twin.marked 63 q ++ twin.marked 35 f) in
+      let close = known.in-Some-find.field-0 in
+      let ours = subst (λ r. elim r [
+            Some i ↦ (hs ≤ i) × (i < end) × (get_elem? b i ≡ Some 93) × (twin.every (twin.other_than 93) (twin.between b hs i) ≡ true)
+            | None ↦ twin.every (twin.other_than 93) (twin.between b hs end) ≡ true
+          ]) known.in-Some-find.is known.find-then-b-eq91.ensures.value in
+      let more : hs < end = known.if-host_start-auth_end.is in
+      let opens : get_elem? b hs ≡ Some 91 = known.element-b-4.is ∙ ap Some known.if-b-eq91.is in
+      let pair = laws.bracket b hs end h p tail facts more opens in
+      let k = pair.0 in
+      let meet : close ≡ k = laws.first b hs close k 93 ours.0 pair.1.0 ours.2 pair.1.1.1.0 ours.3 pair.1.1.1.1 in
+      let stop = close + 1 in
+      let ends : stop ≡ hs + length h = omega only (meet, pair.1.1.0) in
+      let port_at = laws.ported_at b hs end stop h p tail facts ends known.if-host_end-auth_end.is in
+      let refused = subst (λ r. elim r [
+            Ok v ↦ ((stop + 1) < end) × (v ≤ 65535) × (twin.between b (stop + 1) end ≡ of_natural v)
+            | Err _ ↦ (w : ℕ) → w ≤ 65535 → twin.between b (stop + 1) end ≡ of_natural w → ⊥
+          ]) known.in_err-parse_port.is known.parse_port.ensures.value in
+      absurd (port_at.1 (stop + 1) refl refused)
+
+pub parse-returns-in_err-parse_port-2 {𝓁} : parse-returns-in_err-parse_port-2-goal {𝓁}
+parse-returns-in_err-parse_port-2 known =
+    let b = known.as_bytes-b.result.now in
+    let n = known.len-n.result in
+    let colon = known.in-Some.field-0 in
+    let found = subst (λ r. elim r [
+          Some i ↦ (0 ≤ i) × (i < n) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b 0 i) ≡ true)
+          | None ↦ twin.every (twin.other_than 58) (twin.between b 0 n) ≡ true
+        ]) known.in-Some.is known.find.ensures.value in
+    let end = known.loop-auth_end.auth_end in
+    let auth = known.auth_start.result in
+    let ending : laws.Ending b end = elim known.not-then-auth_end-n.branch [
+      | inl w ↦ inl (omega only (w.if-auth_end-n.is, known.len-n.ensures.value))
+      | inr (inl w) ↦ inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne47-then-auth_end-n.is))
+      | inr (inr (inl w)) ↦ inr (inr (inl (w.element-b-4.is ∙ ap Some w.if-b-ne63.is)))
+      | inr (inr (inr w)) ↦ inr (inr (inr (w.element-b-4.is ∙ ap Some w.if-b-ne35.is)))
+    ] in
+    let hs = known.after-loop-at.host_start in
+    let scanned : (hs ≤ end) × ((twin.every (twin.other_than 64) (twin.between b hs end) ≡ true) × laws.Before b auth hs) =
+      elim known.after-loop-at.branch [
+        | inl w ↦
+            let next : hs ≡ known.loop-at.at = omega only (w.host_start-is, w.at.is, w.sub-at.passed) in
+            let amp : get_elem? b w.at.result ≡ Some 64 = w.element-b-4.is ∙ ap Some w.if-b-eq64.is in
+            (omega only (w.loop-at-test.is, next, known.loop-at.invariant.1),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) next ∙ known.loop-at.invariant.2,
+              inr (w.at.result, (w.host_start-is, (omega only (w.loop-at-test.is, w.at.is), amp)))))
+        | inr w ↦
+            let last : known.loop-at.at ≡ auth = omega only (w.loop-at-test.is, known.loop-at.invariant.0) in
+            (omega only (w.host_start-is, known.loop-auth_end.invariant.0),
+             (ap (λ m. twin.every (twin.other_than 64) (twin.between b m end)) (w.host_start-is ∙ sym last)
+              ∙ known.loop-at.invariant.2,
+              inl w.host_start-is))
+      ] in
+    λ s u h p path q f sp.
+      let sp0 : twin.Splits b s u h p path q f =
+        subst (λ x. twin.Splits x s u h p path q f) (sym known.as_bytes-b.ensures.same) sp in
+      let same = laws.colon_is b s u h p path q f sp0 colon found.2 found.3 in
+      let facts = laws.host_at b s u h p path q f sp0 colon auth end hs same known.auth_start.is
+          known.loop-auth_end.invariant.0 known.loop-auth_end.invariant.1 known.loop-auth_end.invariant.2
+          ending scanned.0 scanned.1.0 scanned.1.1 in
+      let tail = path ++ (twin.marked 63 q ++ twin.marked 35 f) in
+      let at = known.in-Some-find-2.field-0 in
+      let ours = subst (λ r. elim r [
+            Some i ↦ (hs ≤ i) × (i < end) × (get_elem? b i ≡ Some 58) × (twin.every (twin.other_than 58) (twin.between b hs i) ≡ true)
+            | None ↦ twin.every (twin.other_than 58) (twin.between b hs end) ≡ true
+          ]) known.in-Some-find-2.is known.find-else-host_start-auth_end.ensures.value in
+      let loose : hs < end → get_elem? b hs ≡ Some 91 → ⊥ =
+        λ more opens. elim known.not-then-host_start-auth_end.branch [
+          | inl v ↦ absurd (omega only (v.if-host_start-auth_end.is, more))
+          | inr v ↦ v.if-b-eq91.is (cc only (v.element-b-4.is, opens))
+        ] in
+      let refused = subst (λ r. elim r [
+            Ok v ↦ ((at + 1) < end) × (v ≤ 65535) × (twin.between b (at + 1) end ≡ of_natural v)
+            | Err _ ↦ (w : ℕ) → w ≤ 65535 → twin.between b (at + 1) end ≡ of_natural w → ⊥
+          ]) known.in_err-parse_port-2.is known.parse_port-in-Some.ensures.value in
+      absurd (laws.colon_port b hs end at h p tail facts loose ours.0 ours.1 ours.2 ours.3 (at + 1) refl refused)

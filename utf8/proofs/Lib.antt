@@ -1,3 +1,560 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Utf8Laws
+from Rattle.utf8.crate.needs use
+    decode_at-returns-goal,
+    decode_at-returns-then-b0-gt244-goal,
+    decode_at-returns-then-b0-lt128-goal,
+    decode_at-returns-then-b0-lt224-goal,
+    decode_at-returns-then-b0-lt240-goal,
+    decode_at-returns-then-b1-hi-goal,
+    decode_at-returns-then-b2-gt191-goal,
+    decode_at-returns-then-b3-gt191-goal,
+    decode_at-returns-then-sub-lt2-goal,
+    decode_at-returns-then-sub-lt3-goal,
+    decode_at-returns-then-sub-lt4-goal,
+    count_chars-loop-i-preserved-goal,
+    count_chars-returns-clause-counts-goal,
+    count_chars-returns-in-Err-clause-counts-goal,
+    decode-loop-i-preserved-goal,
+    decode-returns-goal,
+    decode-returns-clause-back-goal,
+    decode-returns-clause-decodes-goal,
+    decode-returns-in-Err-clause-decodes-goal,
+    decode-returns-in-None-goal,
+    decode-returns-in-None-clause-decodes-goal,
+    encode-loop-i-preserved-goal,
+    encode-returns-goal,
+    encode-returns-clause-back-goal,
+    is_char_boundary-returns-goal,
+    is_char_boundary-returns-clause-between-goal,
+    is_char_boundary-returns-then-i-len-goal,
+    is_char_boundary-returns-then-i-len-2-goal,
+    is_valid-returns-clause-sound-goal,
+    push_char-returns-goal
+use Rattle.utf8.crate.proofs.Utf8Laws as laws
+use Rattle.utf8.specs.Utf8 as utf8
+from RattleGenerated.Prelude use Err, Ok, inl, inr
+from Prim.Native.Nat use ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ℕ
+from native.List use drop, get_elem?, length
+from std.Bool use cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌, append-nil
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub decode_at-returns-then-b0-lt128 {𝓁} : decode_at-returns-then-b0-lt128-goal {𝓁}
+decode_at-returns-then-b0-lt128 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    ap utf8.first one ∙ laws.f-ascii a (drop (i + 1) b) known.if-b0-lt128.is
+
+pub decode_at-returns-then-b0-gt244 {𝓁} : decode_at-returns-then-b0-gt244-goal {𝓁}
+decode_at-returns-then-b0-gt244 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    elim known.after-if-b0-lt194-2.branch [
+      | inl way ↦
+          ap utf8.first one ∙ laws.f-lead a (drop (i + 1) b)
+            (omega only (known.if-b0-lt128.is)) way.if-b0-lt194.is
+      | inr way ↦
+          ap utf8.first one ∙ laws.f-over a (drop (i + 1) b) way.if-b0-gt244.is
+    ]
+
+pub decode_at-returns-then-sub-lt2 {𝓁} : decode_at-returns-then-sub-lt2-goal {𝓁}
+decode_at-returns-then-sub-lt2 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let none = laws.short b (i + 1) (omega only (known.if-sub-lt2.is, known.len-2.ensures.value)) in
+    ap utf8.first (one ∙ ap (λ l. a ∷ l) none)
+    ∙ laws.f-end1 a known.if-b0-lt194.is known.if-b0-gt244.is
+
+pub decode_at-returns-then-b1-hi {𝓁} : decode_at-returns-then-b1-hi-goal {𝓁}
+decode_at-returns-then-b1-hi known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let wrong : utf8.within (utf8.second_low a) (utf8.second_high a) c ≡ false =
+      elim known.after-if-b1-lo-2.branch [
+        | inl way ↦ laws.below-range (utf8.second_low a) (utf8.second_high a) c
+            (omega only (way.if-b1-lo.is, low))
+        | inr way ↦ laws.above-range (utf8.second_low a) (utf8.second_high a) c
+            (omega only (way.if-b1-hi.is, high))
+      ] in
+    ap utf8.first two
+    ∙ laws.f-bad2 a c (drop (i + 1 + 1) b) known.if-b0-lt194.is known.if-b0-gt244.is wrong
+
+pub decode_at-returns-then-b0-lt224 {𝓁} : decode_at-returns-then-b0-lt224-goal {𝓁}
+decode_at-returns-then-b0-lt224 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let tail : 128 ≤ c × c ≤ 191 = laws.tail-of a c right in
+    ap utf8.first two
+    ∙ laws.f-two a c (drop (i + 1 + 1) b) known.if-b0-lt194.is known.if-b0-lt224.is tail.0 tail.1
+    ∙ sym (ap (λ x. utf8.char x 2) known.cp.is)
+
+pub decode_at-returns-then-sub-lt3 {𝓁} : decode_at-returns-then-sub-lt3-goal {𝓁}
+decode_at-returns-then-sub-lt3 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let none = laws.short b (i + 1 + 1) (omega only (known.if-sub-lt3.is, known.len-3.ensures.value)) in
+    ap utf8.first (two ∙ ap (λ l. a ∷ c ∷ l) none)
+    ∙ laws.f-end2 a c (omega only (known.if-b0-lt224.is)) known.if-b0-gt244.is right
+
+pub decode_at-returns-then-b2-gt191 {𝓁} : decode_at-returns-then-b2-gt191-goal {𝓁}
+decode_at-returns-then-b2-gt191 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let d = known.element-bytes-3.value in
+    let s2 : i + 1 + 1 ≡ i + 2 = omega in
+    let three = two ∙ ap (λ n. a ∷ c ∷ drop n b) s2
+      ∙ ap (λ l. a ∷ c ∷ l) (drop_next b (i + 2) known.element-bytes-3.is) in
+    let wrong : utf8.is_tail d ≡ false = elim known.after-if-b2-lt128-2.branch [
+      | inl way ↦ laws.below-range 128 191 d way.if-b2-lt128.is
+      | inr way ↦ laws.above-range 128 191 d way.if-b2-gt191.is
+    ] in
+    ap utf8.first three
+    ∙ laws.f-bad3 a c d (drop (i + 2 + 1) b) (omega only (known.if-b0-lt224.is))
+        known.if-b0-gt244.is right wrong
+
+pub decode_at-returns-then-b0-lt240 {𝓁} : decode_at-returns-then-b0-lt240-goal {𝓁}
+decode_at-returns-then-b0-lt240 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let d = known.element-bytes-3.value in
+    let s2 : i + 1 + 1 ≡ i + 2 = omega in
+    let three = two ∙ ap (λ n. a ∷ c ∷ drop n b) s2
+      ∙ ap (λ l. a ∷ c ∷ l) (drop_next b (i + 2) known.element-bytes-3.is) in
+    let tail = laws.in-range 128 191 d known.if-b2-lt128.is known.if-b2-gt191.is in
+    ap utf8.first three
+    ∙ laws.f-three a c d (drop (i + 2 + 1) b) (omega only (known.if-b0-lt224.is))
+        known.if-b0-lt240.is right tail
+    ∙ sym (ap (λ x. utf8.char x 3) known.cp.is)
+
+pub decode_at-returns-then-sub-lt4 {𝓁} : decode_at-returns-then-sub-lt4-goal {𝓁}
+decode_at-returns-then-sub-lt4 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let d = known.element-bytes-3.value in
+    let s2 : i + 1 + 1 ≡ i + 2 = omega in
+    let three = two ∙ ap (λ n. a ∷ c ∷ drop n b) s2
+      ∙ ap (λ l. a ∷ c ∷ l) (drop_next b (i + 2) known.element-bytes-3.is) in
+    let tail = laws.in-range 128 191 d known.if-b2-lt128.is known.if-b2-gt191.is in
+    let none = laws.short b (i + 2 + 1) (omega only (known.if-sub-lt4.is, known.len-4.ensures.value)) in
+    ap utf8.first (three ∙ ap (λ l. a ∷ c ∷ d ∷ l) none)
+    ∙ laws.f-end3 a c d (omega only (known.if-b0-lt240.is)) known.if-b0-gt244.is right tail
+
+pub decode_at-returns-then-b3-gt191 {𝓁} : decode_at-returns-then-b3-gt191-goal {𝓁}
+decode_at-returns-then-b3-gt191 known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let d = known.element-bytes-3.value in
+    let s2 : i + 1 + 1 ≡ i + 2 = omega in
+    let three = two ∙ ap (λ n. a ∷ c ∷ drop n b) s2
+      ∙ ap (λ l. a ∷ c ∷ l) (drop_next b (i + 2) known.element-bytes-3.is) in
+    let tail = laws.in-range 128 191 d known.if-b2-lt128.is known.if-b2-gt191.is in
+    let e = known.element-bytes-4.value in
+    let s3 : i + 2 + 1 ≡ i + 3 = omega in
+    let four = three ∙ ap (λ n. a ∷ c ∷ d ∷ drop n b) s3
+      ∙ ap (λ l. a ∷ c ∷ d ∷ l) (drop_next b (i + 3) known.element-bytes-4.is) in
+    let wrong : utf8.is_tail e ≡ false = elim known.after-if-b3-lt128-2.branch [
+      | inl way ↦ laws.below-range 128 191 e way.if-b3-lt128.is
+      | inr way ↦ laws.above-range 128 191 e way.if-b3-gt191.is
+    ] in
+    ap utf8.first four
+    ∙ laws.f-bad4 a c d e (drop (i + 3 + 1) b) (omega only (known.if-b0-lt240.is))
+        known.if-b0-gt244.is right tail wrong
+
+pub decode_at-returns {𝓁} : decode_at-returns-goal {𝓁}
+decode_at-returns known = 
+    let b = known.args.bytes.now in
+    let i = known.args.i in
+    let a = known.element-bytes.value in
+    let one = drop_next b i known.element-bytes.is in
+    let c = known.element-bytes-2.value in
+    let two = one ∙ ap (λ l. a ∷ l) (drop_next b (i + 1) known.element-bytes-2.is) in
+    let low = known.second_low-lo.ensures.value in
+    let high = known.second_high-hi.ensures.value in
+    let right = laws.in-range (utf8.second_low a) (utf8.second_high a) c
+        (omega only (known.if-b1-lo.is, low)) (omega only (known.if-b1-hi.is, high)) in
+    let d = known.element-bytes-3.value in
+    let s2 : i + 1 + 1 ≡ i + 2 = omega in
+    let three = two ∙ ap (λ n. a ∷ c ∷ drop n b) s2
+      ∙ ap (λ l. a ∷ c ∷ l) (drop_next b (i + 2) known.element-bytes-3.is) in
+    let tail = laws.in-range 128 191 d known.if-b2-lt128.is known.if-b2-gt191.is in
+    let e = known.element-bytes-4.value in
+    let s3b : i + 2 + 1 ≡ i + 3 = omega in
+    let four = three ∙ ap (λ n. a ∷ c ∷ d ∷ drop n b) s3b
+      ∙ ap (λ l. a ∷ c ∷ d ∷ l) (drop_next b (i + 3) known.element-bytes-4.is) in
+    let last = laws.in-range 128 191 e known.if-b3-lt128.is known.if-b3-gt191.is in
+    ap utf8.first four
+    ∙ laws.f-four a c d e (drop (i + 3 + 1) b) (omega only (known.if-b0-lt240.is))
+        known.if-b0-gt244.is right tail last
+    ∙ sym (ap (λ x. utf8.char (x * 64 + (e - 128)) 4) known.high.is)
+
+pub count_chars-loop-i-preserved {𝓁} : count_chars-loop-i-preserved-goal {𝓁}
+count_chars-loop-i-preserved known = 
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let d = known.in-Ok.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.char d.cp d.len =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Ok.is known.decode_at.ensures.value in
+    let inside : i < length b = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let good = laws.first-char (drop i b) d.cp d.len is in
+    let size = laws.drop-size i b (omega only inside) in
+    let within : i + d.len ≤ length b = omega only (good.1, size) in
+    let next : known.saturating_add-i.result ≡ i + d.len =
+      grind (known.saturating_add-i.ensures.value, within, known.ranges.bytes-length,
+        known.target-width) in
+    let stepped : utf8.scan 0 i (drop i b)
+          ≡ utf8.prepend [ d.cp ] (utf8.scan 0 (i + d.len) (drop (i + d.len) b)) =
+      laws.step i (drop i b) d.cp d.len is
+      ∙ ap (λ l. utf8.prepend [ d.cp ] (utf8.scan 0 (i + d.len) l)) (laws.drop-drop i d.len b) in
+    let n = known.loop-i.n in
+    let more : known.saturating_add-n.result ≡ n + 1 =
+      grind (known.saturating_add-n.ensures.value, known.loop-i.invariant.1, inside,
+        known.ranges.bytes-length, known.target-width) in
+    (omega only (next, within),
+      omega only (next, more, known.loop-i.invariant.1, good.0),
+      ap (λ x. utf8.tally known.saturating_add-n.result (utf8.scan 0 x (drop x b))) next
+      ∙ ap (λ x. utf8.tally x (utf8.scan 0 (i + d.len) (drop (i + d.len) b))) more
+      ∙ sym (laws.tally-step n d.cp (utf8.scan 0 (i + d.len) (drop (i + d.len) b)))
+      ∙ sym (ap (utf8.tally n) stepped)
+      ∙ known.loop-i.invariant.2)
+
+pub count_chars-returns-clause-counts {𝓁} : count_chars-returns-clause-counts-goal {𝓁}
+count_chars-returns-clause-counts known = λ chars scalars spelt.
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let n = known.loop-i.n in
+    let past = laws.short b i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : utf8.scan 0 0 b ≡ utf8.done chars =
+      ap (utf8.scan 0 0) spelt ∙ laws.scan-encode chars 0 scalars in
+    let counted : utf8.tally n (utf8.done []) ≡ utf8.tally 0 (utf8.done chars) =
+      sym (ap (λ l. utf8.tally n (utf8.scan 0 i l)) past) ∙ known.loop-i.invariant.2
+      ∙ ap (utf8.tally 0) whole in
+    let same = laws.count-is (n + 0) (0 + length chars) counted in
+    let exact : n ≡ length chars = omega only same in
+    ap Ok exact
+
+pub count_chars-returns-in-Err-clause-counts {𝓁} : count_chars-returns-in-Err-clause-counts-goal {𝓁}
+count_chars-returns-in-Err-clause-counts known = λ chars scalars spelt.
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let e = known.in-Err.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.bad e =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Err.is known.decode_at.ensures.value in
+    let size = laws.drop-size i b (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let stopped = laws.stop i (drop i b) e
+        (omega only (size, known.loop-i-test.is, known.len.ensures.value)) is in
+    let whole : utf8.scan 0 0 b ≡ utf8.done chars =
+      ap (utf8.scan 0 0) spelt ∙ laws.scan-encode chars 0 scalars in
+    absurd (laws.tally-broke i e (0 + length chars)
+      (sym (ap (utf8.tally known.loop-i.n) stopped) ∙ known.loop-i.invariant.2
+        ∙ ap (utf8.tally 0) whole))
+
+pub decode-loop-i-preserved {𝓁} : decode-loop-i-preserved-goal {𝓁}
+decode-loop-i-preserved known = 
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let d = known.in-Ok.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.char d.cp d.len =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Ok.is known.decode_at.ensures.value in
+    let inside : i < length b = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let good = laws.first-char (drop i b) d.cp d.len is in
+    let size = laws.drop-size i b (omega only inside) in
+    let within : i + d.len ≤ length b = omega only (good.1, size) in
+    let next : known.saturating_add-i.result ≡ i + d.len =
+      grind (known.saturating_add-i.ensures.value, within, known.ranges.bytes-length,
+        known.target-width) in
+    let stepped : utf8.scan 0 i (drop i b)
+          ≡ utf8.prepend [ d.cp ] (utf8.scan 0 (i + d.len) (drop (i + d.len) b)) =
+      laws.step i (drop i b) d.cp d.len is
+      ∙ ap (λ l. utf8.prepend [ d.cp ] (utf8.scan 0 (i + d.len) l)) (laws.drop-drop i d.len b) in
+    let c = known.in-Some.field-0 in
+    let same : c ≡ d.cp = ((known.from_u32.ensures.value c).0 known.in-Some.is).0 in
+    let out = known.loop-i.out in
+    (omega only (next, within),
+      ap (λ o. utf8.prepend o (utf8.scan 0 known.saturating_add-i.result
+            (drop known.saturating_add-i.result b)))
+          (known.push.ensures.value ∙ ap (λ x. out ++ [ x ]) same)
+      ∙ ap (λ x. utf8.prepend (out ++ [ d.cp ]) (utf8.scan 0 x (drop x b))) next
+      ∙ sym (laws.prepend-step out d.cp (utf8.scan 0 (i + d.len) (drop (i + d.len) b)))
+      ∙ sym (ap (utf8.prepend out) stepped)
+      ∙ known.loop-i.invariant.1)
+
+pub decode-returns {𝓁} : decode-returns-goal {𝓁}
+decode-returns known = 
+    let b = known.args.bytes.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : utf8.scan 0 0 b ≡ utf8.done out =
+      sym known.loop-i.invariant.1
+      ∙ ap (λ l. utf8.prepend out (utf8.scan 0 known.loop-i.i l)) past
+      ∙ ap utf8.done (append-nil out) in
+    sym (ap (λ s. elim s [
+        utf8.done chars ↦ Ok chars
+        | utf8.stopped at n ↦ Err (record { valid_up_to = at; error_len = n })
+      ]) whole)
+
+pub decode-returns-clause-decodes {𝓁} : decode-returns-clause-decodes-goal {𝓁}
+decode-returns-clause-decodes known = λ chars scalars spelt.
+    let b = known.args.bytes.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : utf8.scan 0 0 b ≡ utf8.done out =
+      sym known.loop-i.invariant.1
+      ∙ ap (λ l. utf8.prepend out (utf8.scan 0 known.loop-i.i l)) past
+      ∙ ap utf8.done (append-nil out) in
+    let same = laws.done-is out chars
+        (sym whole ∙ ap (utf8.scan 0 0) spelt ∙ laws.scan-encode chars 0 scalars) in
+    ap Ok same
+
+pub decode-returns-clause-back {𝓁} : decode-returns-clause-back-goal {𝓁}
+decode-returns-clause-back known = λ chars returned.
+    let b = known.args.bytes.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : utf8.scan 0 0 b ≡ utf8.done out =
+      sym known.loop-i.invariant.1
+      ∙ ap (λ l. utf8.prepend out (utf8.scan 0 known.loop-i.i l)) past
+      ∙ ap utf8.done (append-nil out) in
+    let same : out ≡ chars = ap (λ r. elim r [ Ok x ↦ x | Err _ ↦ [] ]) returned in
+    (laws.sound 0 0 b chars (whole ∙ ap utf8.done same)).1
+
+pub decode-returns-in-None {𝓁} : decode-returns-in-None-goal {𝓁}
+decode-returns-in-None known = 
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let d = known.in-Ok.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.char d.cp d.len =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Ok.is known.decode_at.ensures.value in
+    let scalar = (laws.first-char (drop i b) d.cp d.len is).2 in
+    let some-c = (known.from_u32.ensures.value d.cp).1 (refl, scalar) in
+    absurd (grind only (sym some-c ∙ known.in-None.is))
+
+pub decode-returns-in-None-clause-decodes {𝓁} : decode-returns-in-None-clause-decodes-goal {𝓁}
+decode-returns-in-None-clause-decodes known = λ chars scalars spelt.
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let d = known.in-Ok.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.char d.cp d.len =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Ok.is known.decode_at.ensures.value in
+    let scalar = (laws.first-char (drop i b) d.cp d.len is).2 in
+    let some-c = (known.from_u32.ensures.value d.cp).1 (refl, scalar) in
+    absurd (grind only (sym some-c ∙ known.in-None.is))
+
+pub decode-returns-in-Err-clause-decodes {𝓁} : decode-returns-in-Err-clause-decodes-goal {𝓁}
+decode-returns-in-Err-clause-decodes known = λ chars scalars spelt.
+    let b = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let e = known.in-Err.field-0 in
+    let is : utf8.first (drop i b) ≡ utf8.bad e =
+      subst (λ r. elim r [
+          Ok x ↦ utf8.first (drop i b) ≡ utf8.char x.cp x.len
+          | Err n ↦ utf8.first (drop i b) ≡ utf8.bad n
+        ]) known.in-Err.is known.decode_at.ensures.value in
+    let size = laws.drop-size i b (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let stopped = laws.stop i (drop i b) e
+        (omega only (size, known.loop-i-test.is, known.len.ensures.value)) is in
+    let whole : utf8.scan 0 0 b ≡ utf8.done chars =
+      ap (utf8.scan 0 0) spelt ∙ laws.scan-encode chars 0 scalars in
+    absurd (laws.not-stopped i e chars
+      (sym (ap (utf8.prepend known.loop-i.out) stopped) ∙ known.loop-i.invariant.1 ∙ whole))
+
+pub encode-loop-i-preserved {𝓁} : encode-loop-i-preserved-goal {𝓁}
+encode-loop-i-preserved known = 
+    let chars = known.args.chars.now in
+    let i = known.loop-i.i in
+    let next : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    (omega only (next, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ x. known.borrow-push_char.new ++ utf8.encode_all (drop x chars)) next
+      ∙ ap (λ o. o ++ utf8.encode_all (drop (i + 1) chars)) known.push_char.ensures.value
+      ∙ laws.encoded chars known.loop-i.out i known.element-chars.value known.element-chars.is
+          known.loop-i.invariant.1)
+
+pub encode-returns {𝓁} : encode-returns-goal {𝓁}
+encode-returns known = 
+    let chars = known.args.chars.now in
+    let spelt = laws.encode-end chars known.loop-i.out known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1 in
+    spelt
+
+pub encode-returns-clause-back {𝓁} : encode-returns-clause-back-goal {𝓁}
+encode-returns-clause-back known = 
+    let chars = known.args.chars.now in
+    let spelt = laws.encode-end chars known.loop-i.out known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1 in
+    ap (utf8.scan 0 0) spelt ∙ laws.scan-encode chars 0 (laws.scalars chars (λ index c found.
+        let facts = known.ranges.chars-items-is_char index c found in
+        elim (laws.side c 0xd800) [
+          | inl low ↦ inl low
+          | inr high ↦ inr (facts.1 high, facts.0)
+        ]))
+
+pub push_char-returns {𝓁} : push_char-returns-goal {𝓁}
+push_char-returns known = 
+    let c = known.args.c in
+    let cp = known.cp.result in
+    let old = known.args.out.old in
+    let new = known.args.out.new in
+    let done : new ≡ old ++ utf8.encode cp = elim known.if-cp-lt128.branch [
+      | inl way ↦ laws.pushed1 old new cp way.if-cp-lt128.is way.push.ensures.value
+      | inr way ↦ elim way.if-cp-lt2048.branch [
+          | inl two ↦ laws.pushed2 old two.borrow-push-then-cp-lt2048.new new cp
+              way.if-cp-lt128.is two.if-cp-lt2048.is two.push-then-cp-lt2048.ensures.value
+              two.push-then-cp-lt2048-2.ensures.value
+          | inr more ↦ elim more.if-cp-lt65536.branch [
+              | inl three ↦ laws.pushed3 old three.borrow-push-then-cp-lt65536.new
+                  three.borrow-push-then-cp-lt65536-2.new new cp more.if-cp-lt2048.is
+                  three.if-cp-lt65536.is three.push-then-cp-lt65536.ensures.value
+                  three.push-then-cp-lt65536-2.ensures.value
+                  three.push-then-cp-lt65536-3.ensures.value
+              | inr four ↦ laws.pushed4 old four.borrow-push-else-cp-lt65536.new
+                  four.borrow-push-else-cp-lt65536-2.new four.borrow-push-else-cp-lt65536-3.new new cp
+                  four.if-cp-lt65536.is (omega only (known.ranges.c-is_char.0, known.cp.is))
+                  four.push-else-cp-lt65536.ensures.value four.push-else-cp-lt65536-2.ensures.value
+                  four.push-else-cp-lt65536-3.ensures.value four.push-else-cp-lt65536-4.ensures.value
+            ]
+        ]
+    ] in
+    done ∙ ap (λ x. old ++ utf8.encode x) known.cp.is
+
+pub is_char_boundary-returns-then-i-len {𝓁} : is_char_boundary-returns-then-i-len-goal {𝓁}
+is_char_boundary-returns-then-i-len known = 
+    let b = known.args.bytes.now in
+    sym (ap (utf8.boundary b) (known.if-i-len.is ∙ known.len.ensures.value) ∙ laws.boundary-end b)
+
+pub is_char_boundary-returns-then-i-len-2 {𝓁} : is_char_boundary-returns-then-i-len-2-goal {𝓁}
+is_char_boundary-returns-then-i-len-2 known = 
+    sym (laws.boundary-past known.args.bytes.now known.args.i
+      (omega only (known.if-i-len-2.is, known.len-2.ensures.value)))
+
+pub is_char_boundary-returns {𝓁} : is_char_boundary-returns-goal {𝓁}
+is_char_boundary-returns known = 
+    let b = known.args.bytes.now in
+    let x = known.element-bytes.value in
+    let at = laws.boundary-at b known.args.i x known.element-bytes.is in
+    let value : known.after-if-bytes-lt128.value ≡ utf8.boundary b known.args.i =
+      elim known.after-if-bytes-lt128.branch [
+        | inl way ↦
+            let lead : utf8.is_tail x ≡ false = elim way.after-if-bytes-lt128-2.branch [
+              | inl low ↦ laws.below-range 128 191 x low.if-bytes-lt128.is
+              | inr high ↦ laws.above-range 128 191 x (omega only (high.if-bytes-ge192.is))
+            ] in
+            way.value-is ∙ sym (at ∙ ap (λ t. cond t false true) lead)
+        | inr way ↦
+            let tail = laws.in-range 128 191 x way.if-bytes-lt128.is (omega only (way.if-bytes-ge192.is)) in
+            way.value-is ∙ sym (at ∙ ap (λ t. cond t false true) tail)
+      ] in
+    value
+
+pub is_char_boundary-returns-clause-between {𝓁} : is_char_boundary-returns-clause-between-goal {𝓁}
+is_char_boundary-returns-clause-between known = λ front back spelt at-end.
+    let b = known.args.bytes.now in
+    let x = known.element-bytes.value in
+    let at = laws.boundary-at b known.args.i x known.element-bytes.is in
+    let value : known.after-if-bytes-lt128.value ≡ utf8.boundary b known.args.i =
+      elim known.after-if-bytes-lt128.branch [
+        | inl way ↦
+            let lead : utf8.is_tail x ≡ false = elim way.after-if-bytes-lt128-2.branch [
+              | inl low ↦ laws.below-range 128 191 x low.if-bytes-lt128.is
+              | inr high ↦ laws.above-range 128 191 x (omega only (high.if-bytes-ge192.is))
+            ] in
+            way.value-is ∙ sym (at ∙ ap (λ t. cond t false true) lead)
+        | inr way ↦
+            let tail = laws.in-range 128 191 x way.if-bytes-lt128.is (omega only (way.if-bytes-ge192.is)) in
+            way.value-is ∙ sym (at ∙ ap (λ t. cond t false true) tail)
+      ] in
+    value ∙ ap (λ n. utf8.boundary b n) at-end
+    ∙ ap (λ l. utf8.boundary l (length (utf8.encode_all front))) spelt
+    ∙ laws.between front back
+
+pub is_valid-returns-clause-sound {𝓁} : is_valid-returns-clause-sound-goal {𝓁}
+is_valid-returns-clause-sound known = λ returned.
+    let b = known.args.bytes.now in
+    elim known.matches!match-count_chars.branch [
+      | inl way ↦
+          let ok = sym way.matches!in-Ok.is ∙ known.matches!count_chars.ensures.value in
+          laws.accepted b (utf8.scan 0 0 b) refl
+            (λ at n stopped. absurd (grind only (ok ∙ ap (λ s. elim (utf8.tally 0 s) [
+                utf8.counted n ↦ Ok n
+                | utf8.broke at n ↦ Err (record { valid_up_to = at; error_len = n })
+              ]) stopped)))
+      | inr way ↦ absurd (grind only (sym returned ∙ way.value-is))
+    ]

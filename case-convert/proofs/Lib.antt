@@ -1,3 +1,586 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod CaseLaws
+from Rattle.case_convert.crate.needs use
+    split-loop-i-preserved-goal,
+    split-loop-i-preserved-2-goal,
+    split-returns-goal,
+    split-returns-clause-text-goal,
+    copy-loop-i-preserved-goal,
+    copy-returns-goal,
+    words-loop-i-preserved-goal,
+    words-returns-goal,
+    words-returns-clause-shape-goal,
+    words-to_text-requires-goal,
+    styled-loop-k-preserved-goal,
+    styled-returns-goal,
+    join-loop-w-preserved-goal,
+    join-to_text-requires-goal,
+    join-returns-goal,
+    to_snake-returns-clause-twice-goal,
+    to_kebab-returns-clause-twice-goal,
+    to_snake-returns-clause-shape-goal,
+    to_snake-join-requires-goal,
+    to_kebab-returns-clause-shape-goal,
+    to_kebab-join-requires-goal,
+    to_screaming_snake-returns-clause-shape-goal,
+    to_screaming_snake-join-requires-goal,
+    to_camel-returns-clause-shape-goal,
+    to_camel-join-requires-goal,
+    to_pascal-returns-clause-shape-goal,
+    to_pascal-join-requires-goal
+use Rattle.case_convert.crate.proofs.CaseLaws as laws
+use Rattle.case_convert.specs.Cases as twin
+from RattleGenerated.Prelude use inl, inr
+from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_empty
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ℕ
+from native.Bool use eqb
+from native.List use drop, get_elem?, length
+from std.Bool use cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌, append_assoc, append-nil
+from std.Option use none, some
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub split-loop-i-preserved {𝓁} : split-loop-i-preserved-goal {𝓁}
+split-loop-i-preserved known = 
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let words = known.loop-i.words in
+    let cur = known.loop-i.cur in
+    let rest = drop (i + 1) b in
+    let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    let other : twin.is_word c ≡ false =
+      sym known.is_word.ensures.value ∙ known.if-not-is_word.is in
+    let moved : known.if-not-is_empty.words ++ laws.pending known.if-not-is_empty.cur rest
+          ≡ words ++ laws.pending cur (c ∷ rest) =
+      elim known.if-not-is_empty.branch [
+        | inl way ↦
+            let full : eqb (length cur) 0 ≡ false =
+              sym known.is_empty.ensures.value ∙ way.if-not-is_empty.is in
+            let pushed : known.if-not-is_empty.words ≡ words ++ [ cur ] =
+              way.words-is ∙ way.push.ensures.value in
+            let fresh : known.if-not-is_empty.cur ≡ [] =
+              way.cur-is ∙ way.new-cur-then-not-is_empty.ensures.value in
+            ap (λ x. x ++ laws.pending known.if-not-is_empty.cur rest) pushed
+            ∙ ap (λ x. (words ++ [ cur ]) ++ laws.pending x rest) fresh
+            ∙ append_assoc words [ cur ] (twin.words rest)
+            ∙ ap (λ x. words ++ (x ++ twin.words rest)) (sym (laws.closed cur full))
+            ∙ ap (λ l. words ++ l) (sym (laws.stop cur c rest other))
+        | inr way ↦
+            let nothing : cur ≡ [] =
+              laws.emptied cur (sym known.is_empty.ensures.value ∙ way.if-not-is_empty.is) in
+            ap (λ x. x ++ laws.pending known.if-not-is_empty.cur rest) way.words-is
+            ∙ ap (λ x. words ++ laws.pending x rest) (way.cur-is ∙ nothing)
+            ∙ ap (λ l. words ++ l)
+                (sym (ap (λ x. laws.pending x (c ∷ rest)) nothing ∙ laws.stop [] c rest other))
+      ] in
+    (omega only (at, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ n. known.if-not-is_empty.words ++ laws.pending known.if-not-is_empty.cur (drop n b)) at
+      ∙ moved
+      ∙ ap (λ l. words ++ laws.pending cur l) (sym (drop_next b i known.element-b.is))
+      ∙ known.loop-i.invariant.1)
+
+pub split-loop-i-preserved-2 {𝓁} : split-loop-i-preserved-2-goal {𝓁}
+split-loop-i-preserved-2 known = 
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let words = known.loop-i.words in
+    let cur = known.loop-i.cur in
+    let rest = drop (i + 1) b in
+    let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    let word : twin.is_word c ≡ true =
+      sym known.is_word.ensures.value ∙ known.if-not-is_word.is in
+    let kept : known.after-if-is_upper.words ≡ words → known.after-if-is_upper.cur ≡ cur
+          → eqb (length cur) 0 ≡ true ⊎ twin.boundary (laws.final 0 cur) c (twin.head rest) ≡ false
+          → known.after-if-is_upper.words ++ laws.pending (known.after-if-is_upper.cur ++ [ c ]) rest
+              ≡ words ++ laws.pending cur (c ∷ rest) =
+      λ same-words same-cur why.
+        ap (λ x. x ++ laws.pending (known.after-if-is_upper.cur ++ [ c ]) rest) same-words
+        ∙ ap (λ x. words ++ laws.pending (x ++ [ c ]) rest) same-cur
+        ∙ ap (λ l. words ++ l) (sym (laws.keep-any cur c rest word why)) in
+    let moved : known.after-if-is_upper.words ++ laws.pending (known.after-if-is_upper.cur ++ [ c ]) rest
+          ≡ words ++ laws.pending cur (c ∷ rest) =
+      elim known.after-if-is_upper.branch [
+        | inl way ↦
+            let full : eqb (length cur) 0 ≡ false =
+              sym way.is_empty-then-is_upper.ensures.value ∙ way.if-not-is_empty-then-is_upper.is in
+            let same : way.deref.result.now ≡ cur = way.deref.ensures.value in
+            let prev = way.element-value.value in
+            let size : length way.deref.result.now ≡ (way.len-then-not-is_empty.result - 1) + 1 =
+              let counted : way.len-then-not-is_empty.result ≡ length cur =
+                way.len-then-not-is_empty.ensures.value in
+              ap length same ∙ (omega only (counted, way.sub.passed)) in
+            let last : laws.final 0 cur ≡ prev =
+              ap (laws.final 0) (sym same)
+              ∙ laws.final-at way.deref.result.now (way.len-then-not-is_empty.result - 1) prev 0
+                  way.element-value.is size in
+            let upper : twin.is_upper c ≡ true =
+              sym known.is_upper.ensures.value ∙ way.if-is_upper.is in
+            let ahead : way.after-if-add-len.next_lower ≡ twin.is_lower (twin.head rest) =
+              elim way.after-if-add-len.branch [
+                | inl next ↦
+                    next.next_lower-is
+                    ∙ sym (ap twin.is_lower (laws.head-at b (i + 1) next.element-b-2.value next.element-b-2.is)
+                        ∙ sym next.is_lower.ensures.value ∙ next.if-is_lower.is)
+                | inr next ↦
+                    next.next_lower-is
+                    ∙ elim next.not-then-add-len.branch [
+                        | inl past ↦
+                            sym (ap twin.is_lower (laws.head-past b (i + 1)
+                                (omega only (past.if-add-len.is, way.len-then-not-is_empty-2.ensures.value))))
+                        | inr other ↦
+                            sym (ap twin.is_lower (laws.head-at b (i + 1) other.element-b-2.value other.element-b-2.is)
+                              ∙ sym other.is_lower.ensures.value ∙ other.if-is_lower.is)
+                      ]
+              ] in
+            let low : way.is_lower-then-not-is_empty.result ≡ twin.is_lower prev =
+              way.is_lower-then-not-is_empty.ensures.value in
+            elim way.after-if-is_lower.branch [
+              | inl split ↦
+                  let apart : (twin.is_lower prev || twin.is_digit prev
+                        || (twin.is_upper prev && twin.is_lower (twin.head rest))) ≡ true =
+                    elim split.after-if-is_lower-then-not-is_empty.branch [
+                      | inl easy ↦ elim easy.after-if-is_lower-then-not-is_empty-2.branch [
+                          | inl small ↦
+                              laws.first3 (twin.is_lower prev) (twin.is_digit prev)
+                                  (twin.is_upper prev && twin.is_lower (twin.head rest))
+                                  (sym low ∙ small.if-is_lower-then-not-is_empty.is)
+                          | inr digit ↦
+                              laws.second3 (twin.is_lower prev) (twin.is_digit prev)
+                                  (twin.is_upper prev && twin.is_lower (twin.head rest))
+                                  (sym digit.is_digit.ensures.value ∙ digit.if-is_digit.is)
+                        ]
+                      | inr acronym ↦
+                          laws.third3 (twin.is_lower prev) (twin.is_digit prev)
+                              (twin.is_upper prev) (twin.is_lower (twin.head rest))
+                              (sym acronym.is_upper-else-is_digit.ensures.value
+                                ∙ acronym.if-is_upper-else-is_digit.is)
+                              (sym ahead ∙ acronym.if-next_lower.is)
+                    ] in
+                  let boundary : twin.boundary (laws.final 0 cur) c (twin.head rest) ≡ true =
+                    ap (λ p. twin.boundary p c (twin.head rest)) last
+                    ∙ ap (λ t. t && (twin.is_lower prev || twin.is_digit prev
+                          || (twin.is_upper prev && twin.is_lower (twin.head rest)))) upper
+                    ∙ apart in
+                  let pushed : known.after-if-is_upper.words ≡ words ++ [ cur ] =
+                    way.words-is ∙ split.words-is ∙ split.push-then-next_lower.ensures.value in
+                  let fresh : known.after-if-is_upper.cur ≡ [] =
+                    way.cur-is ∙ split.cur-is ∙ split.new-cur-then-next_lower.ensures.value in
+                  ap (λ x. x ++ laws.pending (known.after-if-is_upper.cur ++ [ c ]) rest) pushed
+                  ∙ ap (λ x. (words ++ [ cur ]) ++ laws.pending (x ++ [ c ]) rest) fresh
+                  ∙ append_assoc words [ cur ] (laws.pending [ c ] rest)
+                  ∙ ap (λ l. words ++ l) (sym (laws.cut-any cur c rest word full boundary))
+              | inr whole ↦
+                  let not-small : twin.is_lower prev ≡ false =
+                    sym low ∙ whole.if-is_lower-then-not-is_empty.is in
+                  let not-digit : twin.is_digit prev ≡ false =
+                    sym whole.is_digit.ensures.value ∙ whole.if-is_digit.is in
+                  let joined : (twin.is_lower prev || twin.is_digit prev
+                        || (twin.is_upper prev && twin.is_lower (twin.head rest))) ≡ false =
+                    elim whole.not-then-is_upper-then-not-is_empty.branch [
+                      | inl small ↦
+                          laws.none3 (twin.is_lower prev) (twin.is_digit prev)
+                              (twin.is_upper prev) (twin.is_lower (twin.head rest)) not-small not-digit
+                              (laws.and-left (twin.is_upper prev) (twin.is_lower (twin.head rest))
+                                (sym whole.is_upper-else-is_digit.ensures.value
+                                  ∙ small.if-is_upper-else-is_digit.is))
+                      | inr alone ↦
+                          laws.none3 (twin.is_lower prev) (twin.is_digit prev)
+                              (twin.is_upper prev) (twin.is_lower (twin.head rest)) not-small not-digit
+                              (laws.and-right (twin.is_upper prev) (twin.is_lower (twin.head rest))
+                                (sym ahead ∙ alone.if-next_lower.is))
+                    ] in
+                  kept (way.words-is ∙ whole.words-is) (way.cur-is ∙ whole.cur-is)
+                    (inr (ap (λ p. twin.boundary p c (twin.head rest)) last
+                      ∙ laws.and-right (twin.is_upper c) (twin.is_lower prev || twin.is_digit prev
+                          || (twin.is_upper prev && twin.is_lower (twin.head rest))) joined))
+            ]
+        | inr way ↦
+            kept way.words-is way.cur-is
+              (elim way.not-then-is_upper.branch [
+                | inl small ↦
+                    let plain : twin.is_upper c ≡ false =
+                      sym known.is_upper.ensures.value ∙ small.if-is_upper.is in
+                    inr (ap (λ t. t && (twin.is_lower (laws.final 0 cur) || twin.is_digit (laws.final 0 cur)
+                        || (twin.is_upper (laws.final 0 cur) && twin.is_lower (twin.head rest)))) plain)
+                | inr first ↦
+                    inl (sym first.is_empty-then-is_upper.ensures.value
+                      ∙ first.if-not-is_empty-then-is_upper.is)
+              ])
+      ] in
+    (omega only (at, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ n. known.after-if-is_upper.words ++ laws.pending known.borrow-push-2.new (drop n b)) at
+      ∙ ap (λ x. known.after-if-is_upper.words ++ laws.pending x rest) known.push-2.ensures.value
+      ∙ moved
+      ∙ ap (λ l. words ++ laws.pending cur l) (sym (drop_next b i known.element-b.is))
+      ∙ known.loop-i.invariant.1)
+
+pub split-returns {𝓁} : split-returns-goal {𝓁}
+split-returns known = 
+    let b = known.as_bytes-b.result.now in
+    let words = known.loop-i.words in
+    let cur = known.loop-i.cur in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let flushed : known.if-not-is_empty-2.words ≡ words ++ laws.close cur =
+      elim known.if-not-is_empty-2.branch [
+        | inl way ↦
+            way.words-is ∙ way.push-then-not-is_empty.ensures.value
+            ∙ ap (λ x. words ++ x) (sym (laws.closed cur
+                (sym known.is_empty-2.ensures.value ∙ way.if-not-is_empty-2.is)))
+        | inr way ↦
+            way.words-is ∙ sym (append-nil words)
+            ∙ ap (λ x. words ++ laws.close x) (sym (laws.emptied cur
+                (sym known.is_empty-2.ensures.value ∙ way.if-not-is_empty-2.is)))
+      ] in
+    let done : known.if-not-is_empty-2.words ≡ twin.words known.args.input.now =
+      flushed
+      ∙ ap (λ x. words ++ x) (sym (laws.at-end cur))
+      ∙ ap (λ l. words ++ laws.pending cur l) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ ap twin.words known.as_bytes-b.ensures.same in
+    done
+
+pub split-returns-clause-text {𝓁} : split-returns-clause-text-goal {𝓁}
+split-returns-clause-text known = 
+    let b = known.as_bytes-b.result.now in
+    let words = known.loop-i.words in
+    let cur = known.loop-i.cur in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let flushed : known.if-not-is_empty-2.words ≡ words ++ laws.close cur =
+      elim known.if-not-is_empty-2.branch [
+        | inl way ↦
+            way.words-is ∙ way.push-then-not-is_empty.ensures.value
+            ∙ ap (λ x. words ++ x) (sym (laws.closed cur
+                (sym known.is_empty-2.ensures.value ∙ way.if-not-is_empty-2.is)))
+        | inr way ↦
+            way.words-is ∙ sym (append-nil words)
+            ∙ ap (λ x. words ++ laws.close x) (sym (laws.emptied cur
+                (sym known.is_empty-2.ensures.value ∙ way.if-not-is_empty-2.is)))
+      ] in
+    let done : known.if-not-is_empty-2.words ≡ twin.words known.args.input.now =
+      flushed
+      ∙ ap (λ x. words ++ x) (sym (laws.at-end cur))
+      ∙ ap (λ l. words ++ laws.pending cur l) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ ap twin.words known.as_bytes-b.ensures.same in
+    subst twin.AllText (sym done)
+        (laws.words-utf8 known.args.input.now known.as_bytes-b.ensures.is_utf8)
+
+pub copy-loop-i-preserved {𝓁} : copy-loop-i-preserved-goal {𝓁}
+copy-loop-i-preserved known = 
+    let word = known.args.word.now in
+    let i = known.loop-i.i in
+    let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    let same : known.deref.result.now ≡ word = known.deref.ensures.value in
+    let found = subst (λ l. get_elem? l i ≡ some known.element-value.value) same known.element-value.is in
+    (omega only (at, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ n. known.borrow-push.new ++ drop n word) at
+      ∙ ap (λ x. x ++ drop (i + 1) word) known.push.ensures.value
+      ∙ append_assoc known.loop-i.out [ known.element-value.value ] (drop (i + 1) word)
+      ∙ ap (λ l. known.loop-i.out ++ l) (sym (drop_next word i found))
+      ∙ known.loop-i.invariant.1)
+
+pub copy-returns {𝓁} : copy-returns-goal {𝓁}
+copy-returns known = 
+    let past = laws.short known.args.word.now known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    sym (append-nil known.loop-i.out)
+    ∙ ap (λ l. known.loop-i.out ++ l) (sym past)
+    ∙ known.loop-i.invariant.1
+
+pub words-loop-i-preserved {𝓁} : words-loop-i-preserved-goal {𝓁}
+words-loop-i-preserved known = 
+    let parts = known.split-parts.result in
+    let i = known.loop-i.i in
+    let v = known.element-value.value in
+    let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    let same : known.deref.result.now ≡ parts = known.deref.ensures.value in
+    let found = subst (λ l. get_elem? l i ≡ some v) same known.element-value.is in
+    let item : known.to_text.result ≡ v = known.to_text.ensures.value ∙ known.copy.ensures.value in
+    (omega only (at, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ n. known.borrow-push.new ++ drop n parts) at
+      ∙ ap (λ x. x ++ drop (i + 1) parts) (known.push.ensures.value ∙ ap (λ x. known.loop-i.out ++ [ x ]) item)
+      ∙ append_assoc known.loop-i.out [ v ] (drop (i + 1) parts)
+      ∙ ap (λ l. known.loop-i.out ++ l) (sym (drop_next parts i found))
+      ∙ known.loop-i.invariant.1)
+
+pub words-returns {𝓁} : words-returns-goal {𝓁}
+words-returns known = 
+    let past = laws.short-words known.split-parts.result known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let done : known.loop-i.out ≡ twin.words known.args.input.now =
+      sym (append-nil known.loop-i.out)
+      ∙ ap (λ l. known.loop-i.out ++ l) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ known.split-parts.ensures.value in
+    done
+
+pub words-returns-clause-shape {𝓁} : words-returns-clause-shape-goal {𝓁}
+words-returns-clause-shape known = 
+    let past = laws.short-words known.split-parts.result known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let done : known.loop-i.out ≡ twin.words known.args.input.now =
+      sym (append-nil known.loop-i.out)
+      ∙ ap (λ l. known.loop-i.out ++ l) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ known.split-parts.ensures.value in
+    ap (twin.all_words twin.is_word) done ∙ laws.words-good known.args.input.now
+
+pub words-to_text-requires {𝓁} : words-to_text-requires-goal {𝓁}
+words-to_text-requires known = 
+    let parts = known.split-parts.result in
+    let v = known.element-value.value in
+    let same : known.deref.result.now ≡ parts = known.deref.ensures.value in
+    let found = subst (λ l. get_elem? l known.loop-i.i ≡ some v) same known.element-value.is in
+    subst IsUtf8 (sym known.copy.ensures.value)
+        (laws.text-at parts known.loop-i.i v known.split-parts.ensures.text found)
+
+pub styled-loop-k-preserved {𝓁} : styled-loop-k-preserved-goal {𝓁}
+styled-loop-k-preserved known = 
+    let word = known.args.word.now in
+    let k = known.loop-k.k in
+    let au = known.args.all_upper in
+    let cap = known.args.cap in
+    let c = known.element-value.value in
+    let o = known.if-all_upper.o in
+    let at : known.k.result ≡ k + 1 = omega only (known.k.is) in
+    let same : known.deref.result.now ≡ word = known.deref.ensures.value in
+    let found = subst (λ l. get_elem? l k ≡ some c) same known.element-value.is in
+    let chosen : o ≡ cond au (twin.to_upper c) (cond (cap && eqb k 0) (twin.to_upper c) (twin.to_lower c)) =
+      elim known.if-all_upper.branch [
+        | inl way ↦
+            way.o-is ∙ way.upper-o.ensures.value
+            ∙ sym (ap (λ t. cond t (twin.to_upper c)
+                (cond (cap && eqb k 0) (twin.to_upper c) (twin.to_lower c))) way.if-all_upper.is)
+        | inr way ↦
+            let flag : au ≡ false = way.if-all_upper.is in
+            way.o-is
+            ∙ elim way.after-if-k-eq0.branch [
+                | inl first ↦
+                    let head : (cap && eqb k 0) ≡ true =
+                      ap (λ t. t && eqb k 0) first.if-cap.is ∙ ap (λ n. eqb n 0) first.if-k-eq0.is in
+                    first.o-is ∙ first.upper-o-then-cap.ensures.value
+                    ∙ sym (ap (λ t. cond t (twin.to_upper c)
+                          (cond (cap && eqb k 0) (twin.to_upper c) (twin.to_lower c))) flag
+                        ∙ ap (λ t. cond t (twin.to_upper c) (twin.to_lower c)) head)
+                | inr later ↦
+                    let head : (cap && eqb k 0) ≡ false =
+                      elim later.not-then-k-eq0.branch [
+                        | inl moved ↦
+                            let two : ¬ (k ≡ 0) = moved.if-k-eq0.is in
+                            laws.later cap k (omega only (two))
+                        | inr small ↦
+                            ap (λ t. t && eqb k 0) small.if-cap.is
+                      ] in
+                    later.o-is ∙ later.lower-o.ensures.value
+                    ∙ sym (ap (λ t. cond t (twin.to_upper c)
+                          (cond (cap && eqb k 0) (twin.to_upper c) (twin.to_lower c))) flag
+                        ∙ ap (λ t. cond t (twin.to_upper c) (twin.to_lower c)) head)
+              ]
+      ] in
+    let further : (cap && eqb (k + 1) 0) ≡ false = laws.later cap (k + 1) (omega only (at)) in
+    let rest = drop (k + 1) word in
+    let spelt : twin.styled au (cap && eqb k 0) (drop k word)
+          ≡ o ∷ twin.styled au (cap && eqb (k + 1) 0) rest =
+      ap (twin.styled au (cap && eqb k 0)) (drop_next word k found)
+      ∙ laws.styled-cons au (cap && eqb k 0) c rest
+      ∙ ap (λ h. h ∷ twin.styled au false rest) (sym chosen)
+      ∙ ap (λ f. o ∷ twin.styled au f rest) (sym further) in
+    (omega only (at, known.loop-k-test.is, known.len.ensures.value),
+      ap (λ n. known.borrow-push.new ++ twin.styled au (cap && eqb n 0) (drop n word)) at
+      ∙ ap (λ x. x ++ twin.styled au (cap && eqb (k + 1) 0) rest) known.push.ensures.value
+      ∙ append_assoc known.loop-k.out [ o ] (twin.styled au (cap && eqb (k + 1) 0) rest)
+      ∙ ap (λ l. known.loop-k.out ++ l) (sym spelt)
+      ∙ known.loop-k.invariant.1)
+
+pub styled-returns {𝓁} : styled-returns-goal {𝓁}
+styled-returns known = 
+    let word = known.args.word.now in
+    let au = known.args.all_upper in
+    let cap = known.args.cap in
+    let k = known.loop-k.k in
+    let past = laws.short word k (omega only (known.loop-k-test.is, known.len.ensures.value)) in
+    let nothing : twin.styled au (cap && eqb k 0) (drop k word) ≡ [] =
+      ap (twin.styled au (cap && eqb k 0)) past ∙ laws.styled-nil au (cap && eqb k 0) in
+    sym (append-nil known.loop-k.out)
+    ∙ ap (λ l. known.loop-k.out ++ l) (sym nothing)
+    ∙ known.loop-k.invariant.1
+
+pub join-loop-w-preserved {𝓁} : join-loop-w-preserved-goal {𝓁}
+join-loop-w-preserved known = 
+    let sep = twin.separator known.args.sep in
+    let parts = known.split-parts.result in
+    let cf = known.args.cap_first in
+    let cr = known.args.cap_rest in
+    let au = known.args.all_upper in
+    let w = known.loop-w.w in
+    let out = known.loop-w.out in
+    let v = known.element-value.value in
+    let rest = drop (w + 1) parts in
+    let tail = laws.trail sep (twin.each au cr rest) in
+    let at : known.w.result ≡ w + 1 = omega only (known.w.is) in
+    let same : known.deref.result.now ≡ parts = known.deref.ensures.value in
+    let found = subst (λ l. get_elem? l w ≡ some v) same known.element-value.is in
+    let after : laws.left sep cf cr au (w + 1) rest ≡ tail =
+      laws.left-pos sep cf cr au (w + 1) rest (omega) in
+    let added : known.styled-out.result
+          ≡ known.if-w-gt0.out ++ twin.styled au known.if-w-eq0.cap v =
+      known.styled-out.ensures.value in
+    let step : known.styled-out.result ++ tail ≡ out ++ laws.left sep cf cr au w (v ∷ rest) =
+      elim known.if-w-gt0.branch [
+        | inl way ↦
+            let positive : 0 < w = way.if-w-gt0.is in
+            let cap : known.if-w-eq0.cap ≡ cr =
+              elim known.if-w-eq0.branch [
+                | inl first ↦
+                    let zeroth : w ≡ 0 = first.if-w-eq0.is in
+                    absurd (omega only (positive, zeroth))
+                | inr later ↦ later.cap-is
+              ] in
+            let spaced : known.if-w-gt0.out ≡ out ++ sep =
+              way.out-is
+              ∙ elim way.after-match-sep.branch [
+                  | inl some-sep ↦
+                      some-sep.out-is ∙ some-sep.push.ensures.value
+                      ∙ ap (λ s. out ++ twin.separator s) (sym some-sep.in-Some.is)
+                  | inr no-sep ↦
+                      no-sep.out-is ∙ sym (append-nil out)
+                      ∙ ap (λ s. out ++ twin.separator s) (sym no-sep.in-None.is)
+                ] in
+            ap (λ x. x ++ tail) (added
+              ∙ ap (λ x. x ++ twin.styled au known.if-w-eq0.cap v) spaced
+              ∙ ap (λ f. (out ++ sep) ++ twin.styled au f v) cap)
+            ∙ append_assoc (out ++ sep) (twin.styled au cr v) tail
+            ∙ append_assoc out sep (twin.styled au cr v ++ tail)
+            ∙ ap (λ l. out ++ l) (sym (laws.left-pos sep cf cr au w (v ∷ rest) positive))
+        | inr way ↦
+            let zeroth : w ≡ 0 = omega only (way.if-w-gt0.is) in
+            let cap : known.if-w-eq0.cap ≡ cf =
+              elim known.if-w-eq0.branch [
+                | inl first ↦ first.cap-is
+                | inr later ↦
+                    let other : ¬ (w ≡ 0) = later.if-w-eq0.is in
+                    absurd (other zeroth)
+              ] in
+            ap (λ x. x ++ tail) (added
+              ∙ ap (λ x. x ++ twin.styled au known.if-w-eq0.cap v) way.out-is
+              ∙ ap (λ f. out ++ twin.styled au f v) cap)
+            ∙ append_assoc out (twin.styled au cf v) tail
+            ∙ ap (λ l. out ++ l) (sym (laws.join-trail sep (twin.styled au cf v) (twin.each au cr rest)))
+            ∙ ap (λ n. out ++ laws.left sep cf cr au n (v ∷ rest)) (sym zeroth)
+      ] in
+    (omega only (at, known.loop-w-test.is, known.len.ensures.value),
+      ap (λ n. known.styled-out.result ++ laws.left sep cf cr au n (drop n parts)) at
+      ∙ ap (λ x. known.styled-out.result ++ x) after
+      ∙ step
+      ∙ ap (λ l. out ++ laws.left sep cf cr au w l) (sym (drop_next parts w found))
+      ∙ known.loop-w.invariant.1)
+
+pub join-to_text-requires {𝓁} : join-to_text-requires-goal {𝓁}
+join-to_text-requires known = 
+    let sep = twin.separator known.args.sep in
+    let parts = known.split-parts.result in
+    let cf = known.args.cap_first in
+    let cr = known.args.cap_rest in
+    let au = known.args.all_upper in
+    let w = known.loop-w.w in
+    let past = laws.short-words parts w (omega only (known.loop-w-test.is, known.len.ensures.value)) in
+    let done : known.loop-w.out ≡ twin.join sep (twin.cased cf cr au parts) =
+      sym (append-nil known.loop-w.out)
+      ∙ ap (λ l. known.loop-w.out ++ l)
+          (sym (ap (λ p. laws.left sep cf cr au w p) past ∙ laws.left-done sep cf cr au w))
+      ∙ known.loop-w.invariant.1 in
+    subst IsUtf8 (sym done)
+        (laws.converted-utf8 known.args.sep cf cr au parts known.requires known.split-parts.ensures.text)
+
+pub join-returns {𝓁} : join-returns-goal {𝓁}
+join-returns known = 
+    let sep = twin.separator known.args.sep in
+    let parts = known.split-parts.result in
+    let cf = known.args.cap_first in
+    let cr = known.args.cap_rest in
+    let au = known.args.all_upper in
+    let w = known.loop-w.w in
+    let past = laws.short-words parts w (omega only (known.loop-w-test.is, known.len.ensures.value)) in
+    let done : known.loop-w.out ≡ twin.join sep (twin.cased cf cr au parts) =
+      sym (append-nil known.loop-w.out)
+      ∙ ap (λ l. known.loop-w.out ++ l)
+          (sym (ap (λ p. laws.left sep cf cr au w p) past ∙ laws.left-done sep cf cr au w))
+      ∙ known.loop-w.invariant.1 in
+    known.to_text.ensures.value ∙ done
+    ∙ ap (λ p. twin.join sep (twin.cased cf cr au p)) known.split-parts.ensures.value
+
+pub to_snake-returns-clause-twice {𝓁} : to_snake-returns-clause-twice-goal {𝓁}
+to_snake-returns-clause-twice known =
+    ap twin.snake known.join.ensures.value
+    ∙ laws.again 95 refl known.args.input.now
+    ∙ sym known.join.ensures.value
+
+pub to_kebab-returns-clause-twice {𝓁} : to_kebab-returns-clause-twice-goal {𝓁}
+to_kebab-returns-clause-twice known =
+    ap twin.kebab known.join.ensures.value
+    ∙ laws.again 45 refl known.args.input.now
+    ∙ sym known.join.ensures.value
+
+pub to_snake-returns-clause-shape {𝓁} : to_snake-returns-clause-shape-goal {𝓁}
+to_snake-returns-clause-shape known = 
+    let text = known.args.input.now in
+    (twin.cased false false false (twin.words text),
+      laws.cased-good twin.small false false false (laws.snake-style false refl) (laws.snake-style false refl)
+          (twin.words text) (laws.words-good text),
+      known.join.ensures.value)
+
+pub to_snake-join-requires {𝓁} : to_snake-join-requires-goal {𝓁}
+to_snake-join-requires known = (laws.sep-utf8 95 (omega))
+
+pub to_kebab-returns-clause-shape {𝓁} : to_kebab-returns-clause-shape-goal {𝓁}
+to_kebab-returns-clause-shape known = 
+    let text = known.args.input.now in
+    (twin.cased false false false (twin.words text),
+      laws.cased-good twin.small false false false (laws.snake-style false refl) (laws.snake-style false refl)
+          (twin.words text) (laws.words-good text),
+      known.join.ensures.value)
+
+pub to_kebab-join-requires {𝓁} : to_kebab-join-requires-goal {𝓁}
+to_kebab-join-requires known = (laws.sep-utf8 45 (omega))
+
+pub to_screaming_snake-returns-clause-shape {𝓁} : to_screaming_snake-returns-clause-shape-goal {𝓁}
+to_screaming_snake-returns-clause-shape known = 
+    let text = known.args.input.now in
+    (twin.cased false false true (twin.words text),
+      laws.cased-good twin.big false false true (laws.scream-style false) (laws.scream-style false)
+          (twin.words text) (laws.words-good text),
+      known.join.ensures.value)
+
+pub to_screaming_snake-join-requires {𝓁} : to_screaming_snake-join-requires-goal {𝓁}
+to_screaming_snake-join-requires known = (laws.sep-utf8 95 (omega))
+
+pub to_camel-returns-clause-shape {𝓁} : to_camel-returns-clause-shape-goal {𝓁}
+to_camel-returns-clause-shape known = 
+    let text = known.args.input.now in
+    (twin.cased false true false (twin.words text),
+      laws.cased-good twin.is_word false true false (laws.hump-style false) (laws.hump-style true)
+          (twin.words text) (laws.words-good text),
+      known.join.ensures.value)
+
+pub to_camel-join-requires {𝓁} : to_camel-join-requires-goal {𝓁}
+to_camel-join-requires known = utf8_empty
+
+pub to_pascal-returns-clause-shape {𝓁} : to_pascal-returns-clause-shape-goal {𝓁}
+to_pascal-returns-clause-shape known = 
+    let text = known.args.input.now in
+    (twin.cased true true false (twin.words text),
+      laws.cased-good twin.is_word true true false (laws.hump-style true) (laws.hump-style true)
+          (twin.words text) (laws.words-good text),
+      known.join.ensures.value)
+
+pub to_pascal-join-requires {𝓁} : to_pascal-join-requires-goal {𝓁}
+to_pascal-join-requires known = utf8_empty

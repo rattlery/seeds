@@ -1,0 +1,135 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use eqb, leb
+from native.List use drop, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
+
+abbrev pub between : (text : List ℕ) (start end : ℕ) → List ℕ
+between text start end = drop start (take end text)
+
+abbrev pub every : (ℕ → Bool) → List ℕ → Bool
+every good [] = true
+every good (c ∷ rest) = cond (good c) (every good rest) false
+
+abbrev pub within : (low high c : ℕ) → Bool
+within low high c = cond (leb low c) (leb c high) false
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = within 48 57 c
+
+abbrev pub is_letter : ℕ → Bool
+is_letter c = cond (within 97 122 c) true (within 65 90 c)
+
+abbrev pub visible : ℕ → Bool
+visible c = cond (leb c 32) false (cond (eqb c 127) false true)
+
+abbrev pub scheme_byte : ℕ → Bool
+scheme_byte c = cond (is_letter c) true (cond (is_digit c) true (cond (eqb c 43) true (cond (eqb c 45) true (eqb c 46))))
+
+abbrev pub other_than : (byte c : ℕ) → Bool
+other_than byte c = cond (eqb c byte) false true
+
+abbrev pub in_authority : ℕ → Bool
+in_authority c = cond (eqb c 47) false (cond (eqb c 63) false (other_than 35 c))
+
+abbrev pub host_byte : ℕ → Bool
+host_byte c = cond (in_authority c) (other_than 64 c) false
+
+abbrev pub name_byte : ℕ → Bool
+name_byte c = cond (host_byte c) (other_than 58 c) false
+
+abbrev pub before_query : ℕ → Bool
+before_query c = cond (eqb c 63) false (other_than 35 c)
+
+abbrev pub is_scheme : List ℕ → Bool
+is_scheme [] = false
+is_scheme (c ∷ rest) = cond (is_letter c) (every scheme_byte (c ∷ rest)) false
+
+abbrev pub closes : List ℕ → Bool
+closes [] = false
+closes (c ∷ []) = eqb c 93
+closes (c ∷ d ∷ rest) = cond (eqb c 93) false (closes (d ∷ rest))
+
+abbrev pub is_host : List ℕ → Bool
+is_host [] = true
+is_host (c ∷ rest) =
+    cond (eqb c 91)
+      (cond (every host_byte rest) (closes rest) false)
+      (every name_byte (c ∷ rest))
+
+abbrev pub is_userinfo : Option (List ℕ) → Bool
+is_userinfo none = true
+is_userinfo (some text) = every in_authority text
+
+abbrev pub is_port : Option ℕ → Bool
+is_port none = true
+is_port (some port) = leb port 65535
+
+abbrev pub is_path : List ℕ → Bool
+is_path [] = true
+is_path (c ∷ rest) = cond (eqb c 47) (every before_query (c ∷ rest)) false
+
+abbrev pub is_query : Option (List ℕ) → Bool
+is_query none = true
+is_query (some text) = every (other_than 35) text
+
+abbrev pub user_part : Option (List ℕ) → List ℕ
+user_part none = []
+user_part (some text) = text ++ (64 ∷ [])
+
+abbrev pub port_part : Option ℕ → List ℕ
+port_part none = []
+port_part (some port) = 58 ∷ of_natural port
+
+abbrev pub marked : (mark : ℕ) → Option (List ℕ) → List ℕ
+marked mark none = []
+marked mark (some text) = mark ∷ text
+
+abbrev pub written :
+    (scheme : List ℕ) (userinfo : Option (List ℕ)) (host : List ℕ) (port : Option ℕ)
+    (path : List ℕ) (query fragment : Option (List ℕ)) → List ℕ
+written scheme userinfo host port path query fragment =
+    scheme ++ (58 ∷ 47 ∷ 47 ∷ (user_part userinfo ++ (host ++ (port_part port
+      ++ (path ++ (marked 63 query ++ marked 35 fragment))))))
+
+abbrev pub Splits :
+    (input scheme : List ℕ) (userinfo : Option (List ℕ)) (host : List ℕ) (port : Option ℕ)
+    (path : List ℕ) (query fragment : Option (List ℕ)) → Type 0
+Splits input scheme userinfo host port path query fragment =
+    (input ≡ written scheme userinfo host port path query fragment)
+    × (every visible input ≡ true)
+    × (is_scheme scheme ≡ true)
+    × (is_userinfo userinfo ≡ true)
+    × (is_host host ≡ true)
+    × (is_port port ≡ true)
+    × (is_path path ≡ true)
+    × (is_query query ≡ true)
+
+abbrev pub NoSplit : (input : List ℕ) → Type 0
+NoSplit input =
+    (scheme : List ℕ) → (userinfo : Option (List ℕ)) → (host : List ℕ) → (port : Option ℕ)
+    → (path : List ℕ) → (query : Option (List ℕ)) → (fragment : Option (List ℕ))
+    → Splits input scheme userinfo host port path query fragment → ⊥
+
+abbrev pub before : (byte : ℕ) → List ℕ → List ℕ
+before byte [] = []
+before byte (c ∷ rest) = cond (eqb c byte) [] (c ∷ before byte rest)
+
+abbrev pub after : (byte : ℕ) → List ℕ → List ℕ
+after byte [] = []
+after byte (c ∷ rest) = cond (eqb c byte) rest (after byte rest)
+
+abbrev pub emit : List ℕ → List (List ℕ × List ℕ)
+emit [] = []
+emit (c ∷ rest) = (before 61 (c ∷ rest), after 61 (c ∷ rest)) ∷ []
+
+abbrev pub gather : (piece : List ℕ) → List ℕ → List (List ℕ × List ℕ)
+gather piece [] = emit piece
+gather piece (c ∷ rest) =
+    cond (eqb c 38) (emit piece ++ gather [] rest) (gather (piece ++ (c ∷ [])) rest)
+
+abbrev pub pairs : List ℕ → List (List ℕ × List ℕ)
+pairs query = gather [] query

@@ -1,0 +1,494 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.union_find.specs.UnionFind use Forest, Reach, Wf, at, classes, equal, holds, join, labels, members, relabel, root, together, union, union_of
+from native.Bool use eqb, ltb, eqb-eq-false_iff, eqb-eq-true_iff, ltb-eq-false_iff, ltb-eq-true_iff
+from native.List use get_elem?, length, length-set, set
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌≢◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+use Rattle.union_find.crate.proofs.ForestLaws as forest
+from Rattle.union_find.crate.proofs.ForestLaws use depth
+
+pub inside-of : (l : List ℕ) (i v : ℕ) → get_elem? l i ≡ some v → i < length l
+inside-of [] i v is = absurd (cc only is)
+inside-of (x ∷ rest) zero v is = omega
+inside-of (x ∷ rest) (suc i) v is = omega only (inside-of rest i v is)
+
+pub value-at : (l : List ℕ) (i v : ℕ) → get_elem? l i ≡ some v → v ≡ at l i
+value-at l i v is = cc only (is, forest.at-get l i (inside-of l i v is))
+
+step-from : (p : List ℕ) (i d : ℕ) → Reach p i (root p i) d → d < length p → at p i ≢ i → root p (at p i) ≡ root p i
+step-from p i zero x short moves = absurd (moves (ap (at p) x.0 ∙ x.1 ∙ sym x.0))
+step-from p i (suc d) x short moves = forest.root-reaches p (at p i) (root p i) d x.1 (omega)
+
+step-root : (p : List ℕ) → Forest p → (i : ℕ) → i < length p → root p (at p i) ≡ root p i
+step-root p shape i h =
+    forest.either (at p i) i
+        (λ fixed. ap (root p) fixed)
+        (λ moves. let path = shape.1 i h in
+            step-from p i path.0 path.1 (omega only (path.2, forest.members-le (root p i) (labels p), forest.labels-length p)) moves)
+
+pub rooted : (p : List ℕ) → Forest p → (r : ℕ) → get_elem? (labels p) r ≡ some r → (r < length p) × (at p r ≡ r)
+rooted p shape r is =
+    let h : r < length p = omega only (inside-of (labels p) r r is, forest.labels-length p) in
+    let own : root p r ≡ r = cc only (is, forest.labels-get p r h) in
+    let path = shape.1 r h in
+    (h, sym (ap (at p) own) ∙ forest.root-fixed p r (root p r) path.0 path.1 ∙ own)
+
+pub root-rooted : (p : List ℕ) → Forest p → (i : ℕ) → i < length p
+    → get_elem? (labels p) (root p i) ≡ some (root p i)
+root-rooted p shape i h =
+    let path = shape.1 i h in
+    let fixed = forest.root-fixed p i (root p i) path.0 path.1 in
+    let inside = forest.root-inside p i (root p i) path.0 shape.0 h path.1 in
+    forest.labels-get p (root p i) inside ∙ ap (λ j. some j) (forest.root-of-fixed p (root p i) fixed)
+
+-- A rewrite of the parents that keeps every class keeps the invariant.
+pub kept-wf : (p q size : List ℕ) (sets : ℕ) → Wf p size sets → Forest q
+    → length q ≡ length p → labels q ≡ labels p → Wf q size sets
+kept-wf p q size sets wf shape same-length same =
+    ( wf.0 ∙ sym same-length
+    , shape
+    , λ r h fixed.
+        let in-q : get_elem? (labels q) r ≡ some r =
+            forest.labels-get q r h ∙ ap (λ j. some j) (forest.root-of-fixed q r fixed) in
+        let was = rooted p wf.1 r (sym (ap (λ l. get_elem? l r) same) ∙ in-q) in
+        wf.2 r was.0 was.1 ∙ sym (ap (members r) same)
+    , wf.3 ∙ sym (ap classes same) )
+
+halve-path : (p : List ℕ) (r : ℕ) → Forest p → r < length p → at p r ≢ r → (i : ℕ) → i < length p
+    → (e : ℕ) × Reach (set p r (at p (at p r))) i (root p i) e × (e < members (root p i) (labels p))
+halve-path p r shape inside moves i h =
+    let path = shape.1 i h in
+    let next = forest.halved p r inside moves path.0 i (root p i) path.1 in
+    (next.0, next.1, omega only (next.2, path.2))
+
+halve-root : (p : List ℕ) (r : ℕ) → Forest p → r < length p → at p r ≢ r → (i : ℕ) → i < length p
+    → root (set p r (at p (at p r))) i ≡ root p i
+halve-root p r shape inside moves i h =
+    let next = halve-path p r shape inside moves i h in
+    forest.root-reaches (set p r (at p (at p r))) i (root p i) next.0 next.1
+        (omega only (next.2, forest.members-le (root p i) (labels p), forest.labels-length p,
+            length-set p r (at p (at p r))))
+
+pub halve-labels : (p : List ℕ) (r : ℕ) → Forest p → r < length p → at p r ≢ r
+    → labels (set p r (at p (at p r))) ≡ labels p
+halve-labels p r shape inside moves =
+    forest.labels-same p (set p r (at p (at p r))) (length-set p r (at p (at p r)))
+        (halve-root p r shape inside moves)
+
+pub halve-shape : (p : List ℕ) (r : ℕ) → Forest p → r < length p → at p r ≢ r
+    → Forest (set p r (at p (at p r)))
+halve-shape p r shape inside moves =
+    let same-length = length-set p r (at p (at p r)) in
+    ( (λ i h.
+        let old : i < length p = omega only (h, same-length) in
+        forest.either i r
+            (λ is. let now : at (set p r (at p (at p r))) i ≡ at p (at p r) =
+                    ap (at (set p r (at p (at p r)))) is ∙ forest.at-set-same p r (at p (at p r)) inside in
+                omega only (now, shape.0 (at p r) (shape.0 r inside), same-length))
+            (λ not-r. omega only (forest.at-set-other p r (at p (at p r)) i not-r, shape.0 i old, same-length)))
+    , (λ i h.
+        let old : i < length p = omega only (h, same-length) in
+        let next = halve-path p r shape inside moves i old in
+        let same = halve-root p r shape inside moves i old in
+        ( next.0
+        , subst (λ t. Reach (set p r (at p (at p r))) i t next.0) (sym same) next.1
+        , subst (λ n. next.0 < n)
+            (sym (ap (λ t. members t (labels (set p r (at p (at p r))))) same
+                ∙ ap (members (root p i)) (halve-labels p r shape inside moves)))
+            next.2 )) )
+
+pub halve-target : (p : List ℕ) (r : ℕ) → Forest p → r < length p
+    → root p (at p (at p r)) ≡ root p r
+halve-target p r shape inside =
+    step-root p shape (at p r) (shape.0 r inside) ∙ step-root p shape r inside
+
+depth-is : (p : List ℕ) (fuel i t d : ℕ) → Reach p i t d → d ≤ fuel → depth p fuel i ≡ d
+depth-is p zero i t zero x h = refl
+depth-is p zero i t (suc d) x h = absurd omega
+depth-is p (suc fuel) i t zero x h =
+    let fixed : at p i ≡ i = ap (at p) x.0 ∙ x.1 ∙ sym x.0 in
+    ap (λ b. cond b 0 (suc (depth p fuel (at p i)))) ((eqb-eq-true_iff (at p i) i).1 fixed)
+depth-is p (suc fuel) i t (suc d) x h =
+    ap (λ b. cond b 0 (suc (depth p fuel (at p i)))) ((eqb-eq-false_iff (at p i) i).1 x.0)
+    ∙ ap suc (depth-is p fuel (at p i) t d x.1 (omega))
+
+smaller-from : (p : List ℕ) (r : ℕ) → r < length p → at p r ≢ r → (d : ℕ) → Reach p r (root p r) d → d < length p
+    → depth p (length p) r ≡ d
+    → depth (set p r (at p (at p r))) (length (set p r (at p (at p r)))) (at p (at p r)) < depth p (length p) r
+smaller-from p r inside moves zero x short before = absurd (moves (ap (at p) x.0 ∙ x.1 ∙ sym x.0))
+smaller-from p r inside moves (suc zero) x short before =
+    let top : at p (at p r) ≡ root p r = ap (at p) x.1.0 ∙ x.1.1 in
+    let far : Reach p (at p (at p r)) (root p r) zero = (top, x.1.1) in
+    let next = forest.halved p r inside moves zero (at p (at p r)) (root p r) far in
+    let after = depth-is (set p r (at p (at p r))) (length (set p r (at p (at p r)))) (at p (at p r))
+            (root p r) next.0 next.1 (omega only (next.2)) in
+    omega only (after, next.2, before)
+smaller-from p r inside moves (suc (suc d)) x short before =
+    let next = forest.halved p r inside moves d (at p (at p r)) (root p r) x.1.1 in
+    let after = depth-is (set p r (at p (at p r))) (length (set p r (at p (at p r)))) (at p (at p r))
+            (root p r) next.0 next.1 (omega only (next.2, short, length-set p r (at p (at p r)))) in
+    omega only (after, next.2, before)
+
+pub halve-smaller : (p : List ℕ) (r : ℕ) → Forest p → r < length p → at p r ≢ r
+    → depth (set p r (at p (at p r))) (length (set p r (at p (at p r)))) (at p (at p r))
+        < depth p (length p) r
+halve-smaller p r shape inside moves =
+    let path = shape.1 r inside in
+    let short : path.0 < length p =
+        omega only (path.2, forest.members-le (root p r) (labels p), forest.labels-length p) in
+    smaller-from p r inside moves path.0 path.1 short (depth-is p (length p) r (root p r) path.0 path.1 (omega))
+
+Linked : List ℕ → ℕ → ℕ → ℕ → Type 0
+Linked p s b i =
+    (e : ℕ) × Reach (set p s b) i (cond (eqb (root p i) s) b (root p i)) e
+    × (e < members (cond (eqb (root p i) s) b (root p i)) (relabel s b (labels p)))
+
+abbrev pub Roots : List ℕ → ℕ → ℕ → Type 0
+Roots p s b = (s < length p) × (b < length p) × (at p s ≡ s) × (at p b ≡ b) × (s ≢ b)
+
+own-label : (p : List ℕ) (r : ℕ) → r < length p → at p r ≡ r → get_elem? (labels p) r ≡ some r
+own-label p r h fixed = forest.labels-get p r h ∙ ap (λ j. some j) (forest.root-of-fixed p r fixed)
+
+link-path : (p : List ℕ) (s b : ℕ) → Forest p → Roots p s b → (i : ℕ) → i < length p → Linked p s b i
+unfolding Roots Linked
+link-path p s b shape roots i h =
+    let path = shape.1 i h in
+    let next = forest.linked p s b roots.0 roots.4 roots.2 roots.3 path.0 i (root p i) path.1 in
+    let joined = forest.members-joined s b (labels p) roots.4 in
+    let some-b = forest.members-some b (labels p) b (own-label p b roots.1 roots.3) in
+    forest.either (root p i) s
+        (λ is. let to-b : cond (eqb (root p i) s) b (root p i) ≡ b = forest.taken (root p i) s b (root p i) is in
+            let count : members (cond (eqb (root p i) s) b (root p i)) (relabel s b (labels p))
+                    ≡ members b (labels p) + members s (labels p) =
+                ap (λ t. members t (relabel s b (labels p))) to-b ∙ joined in
+            let old : path.0 < members s (labels p) = subst (λ t. path.0 < members t (labels p)) is path.2 in
+            (next.0, next.1, omega only (next.2, old, some-b, count)))
+        (λ other. let same : cond (eqb (root p i) s) b (root p i) ≡ root p i =
+                forest.skipped (root p i) s b (root p i) other in
+            let short : next.0 ≤ path.0 = next.3 other in
+            forest.either (root p i) b
+                (λ is. let count : members (cond (eqb (root p i) s) b (root p i)) (relabel s b (labels p))
+                            ≡ members b (labels p) + members s (labels p) =
+                        ap (λ t. members t (relabel s b (labels p))) (same ∙ is) ∙ joined in
+                    let old : path.0 < members b (labels p) = subst (λ t. path.0 < members t (labels p)) is path.2 in
+                    (next.0, next.1, omega only (short, old, count)))
+                (λ not-b. let count : members (cond (eqb (root p i) s) b (root p i)) (relabel s b (labels p))
+                            ≡ members (root p i) (labels p) =
+                        ap (λ t. members t (relabel s b (labels p))) same
+                        ∙ forest.members-other (root p i) s b (labels p) other not-b in
+                    (next.0, next.1, omega only (short, path.2, count))))
+
+link-root : (p : List ℕ) (s b : ℕ) → Forest p → Roots p s b → (i : ℕ) → i < length p
+    → root (set p s b) i ≡ cond (eqb (root p i) s) b (root p i)
+unfolding Linked
+link-root p s b shape roots i h =
+    let next = link-path p s b shape roots i h in
+    let t = cond (eqb (root p i) s) b (root p i) in
+    forest.root-reaches (set p s b) i t next.0 next.1
+        (omega only (next.2, forest.members-le t (relabel s b (labels p)),
+            forest.relabel-length s b (labels p), forest.labels-length p, length-set p s b))
+
+pub link-labels : (p : List ℕ) (s b : ℕ) → Forest p → Roots p s b
+    → labels (set p s b) ≡ relabel s b (labels p)
+link-labels p s b shape roots =
+    forest.labels-relabel p (set p s b) s b (length-set p s b) (link-root p s b shape roots)
+
+link-shape : (p : List ℕ) (s b : ℕ) → Forest p → Roots p s b → Forest (set p s b)
+unfolding Roots Linked
+link-shape p s b shape roots =
+    ( (λ i h.
+        let old : i < length p = omega only (h, length-set p s b) in
+        forest.either i s
+            (λ is. let now : at (set p s b) i ≡ b = ap (at (set p s b)) is ∙ forest.at-set-same p s b roots.0 in
+                omega only (now, roots.1, length-set p s b))
+            (λ not-s. omega only (forest.at-set-other p s b i not-s, shape.0 i old, length-set p s b)))
+    , (λ i h.
+        let old : i < length p = omega only (h, length-set p s b) in
+        let next = link-path p s b shape roots i old in
+        let same = link-root p s b shape roots i old in
+        ( next.0
+        , subst (λ t. Reach (set p s b) i t next.0) (sym same) next.1
+        , subst (λ n. next.0 < n)
+            (sym (ap (λ t. members t (labels (set p s b))) same
+                ∙ ap (members (cond (eqb (root p i) s) b (root p i))) (link-labels p s b shape roots)))
+            next.2 )) )
+
+pub fewer : (p s-size : List ℕ) (sets s b : ℕ) → Wf p s-size sets → Roots p s b
+    → suc (classes (relabel s b (labels p))) ≡ sets
+unfolding Roots
+fewer p size sets s b wf roots =
+    forest.one-class-fewer s b (labels p) roots.4 (omega only (roots.0, forest.labels-length p))
+        (own-label p s roots.0 roots.2) (own-label p b roots.1 roots.3)
+    ∙ sym wf.3
+
+pub sizes : (p size : List ℕ) (sets s b : ℕ) → Wf p size sets → Roots p s b
+    → (at size b + at size s ≡ members b (labels p) + members s (labels p)) × (at size b + at size s ≤ length p)
+unfolding Roots
+sizes p size sets s b wf roots =
+    let of-b = wf.2 b roots.1 roots.3 in
+    let of-s = wf.2 s roots.0 roots.2 in
+    let both = forest.members-two b s (labels p) (λ e. roots.4 (sym e)) in
+    (omega only (of-b, of-s), omega only (of-b, of-s, both, forest.labels-length p))
+
+pub link-wf : (p size : List ℕ) (sets s b total : ℕ) → Wf p size sets → Roots p s b
+    → total ≡ at size b + at size s → Wf (set p s b) (set size b total) (sets - 1)
+unfolding Roots
+link-wf p size sets s b total wf roots sum =
+    let labelled = link-labels p s b wf.1 roots in
+    ( length-set size b total ∙ wf.0 ∙ sym (length-set p s b)
+    , link-shape p s b wf.1 roots
+    , (λ r h fixed.
+        let old : r < length p = omega only (h, length-set p s b) in
+        let not-s : r ≢ s = λ e.
+            let now : at (set p s b) r ≡ b = ap (at (set p s b)) e ∙ forest.at-set-same p s b roots.0 in
+            roots.4 (sym e ∙ sym fixed ∙ now) in
+        let was : at p r ≡ r = sym (forest.at-set-other p s b r not-s) ∙ fixed in
+        forest.either r b
+            (λ is. let written : at (set size b total) r ≡ total =
+                    ap (at (set size b total)) is
+                    ∙ forest.at-set-same size b total (omega only (wf.0, roots.1)) in
+                written ∙ sum ∙ (sizes p size sets s b wf roots).0
+                ∙ sym (forest.members-joined s b (labels p) roots.4)
+                ∙ sym (ap (λ t. members t (relabel s b (labels p))) is)
+                ∙ sym (ap (members r) labelled))
+            (λ not-b. forest.at-set-other size b total r not-b
+                ∙ wf.2 r old was
+                ∙ sym (forest.members-other r s b (labels p) not-s not-b)
+                ∙ sym (ap (members r) labelled)))
+    , omega only (fewer p size sets s b wf roots, ap classes labelled) )
+
+abbrev pub form : Bool → Bool → Bool → Bool → Bool → Bool
+form p q r s t = p || (q && r) || (s && t)
+
+form-none : (p r t : Bool) → form p false r false t ≡ p
+form-none true r t = refl
+form-none false r t = refl
+
+form-half : (p q t : Bool) → form p q false false t ≡ p
+form-half true q t = refl
+form-half false true t = refl
+form-half false false t = refl
+
+form-unrelated : (p r s : Bool) → form p false r s false ≡ p
+form-unrelated true r s = refl
+form-unrelated false r true = refl
+form-unrelated false r false = refl
+
+same-eq : (x y : ℕ) → x ≡ y → eqb x y ≡ true
+same-eq x y is = (eqb-eq-true_iff x y).1 is
+
+differ-eq : (x y : ℕ) → x ≢ y → eqb x y ≡ false
+differ-eq x y other = (eqb-eq-false_iff x y).1 other
+
+form-is : {p p2 q q2 r r2 s s2 t t2 : Bool} → p ≡ p2 → q ≡ q2 → r ≡ r2 → s ≡ s2 → t ≡ t2
+    → form p q r s t ≡ form p2 q2 r2 s2 t2
+form-is {p2 = p2} {q = q} {q2 = q2} {r = r} {r2 = r2} {s = s} {s2 = s2} {t = t} {t2 = t2} a b c d e =
+    ap (λ v. form v q r s t) a
+    ∙ ap (λ v. form p2 v r s t) b
+    ∙ ap (λ v. form p2 q2 v s t) c
+    ∙ ap (λ v. form p2 q2 r2 v t) d
+    ∙ ap (λ v. form p2 q2 r2 s2 v) e
+
+merged : (s b x y : ℕ) → s ≢ b
+    → eqb (cond (eqb x s) b x) (cond (eqb y s) b y)
+        ≡ form (eqb x y) (eqb x s) (eqb y b) (eqb x b) (eqb y s)
+merged s b x y apart_ =
+    forest.either x s
+        (λ xs. let moved = forest.taken x s b x xs in
+            let x-not-b : x ≢ b = λ e. apart_ (sym xs ∙ e) in
+            forest.either y s
+                (λ ys. same-eq _ _ (moved ∙ sym (forest.taken y s b y ys))
+                    ∙ sym (ap (λ v. form v (eqb x s) (eqb y b) (eqb x b) (eqb y s)) (same-eq x y (xs ∙ sym ys))))
+                (λ yn. let kept = forest.skipped y s b y yn in
+                    let x-not-y : x ≢ y = λ e. yn (sym e ∙ xs) in
+                    forest.either y b
+                        (λ yb. same-eq _ _ (moved ∙ sym (kept ∙ yb))
+                            ∙ sym (form-is (differ-eq x y x-not-y) (same-eq x s xs) (same-eq y b yb)
+                                (differ-eq x b x-not-b) (differ-eq y s yn)))
+                        (λ yo. differ-eq _ _ (λ e. yo (sym (sym moved ∙ e ∙ kept)))
+                            ∙ sym (form-is (differ-eq x y x-not-y) (same-eq x s xs) (differ-eq y b yo)
+                                (differ-eq x b x-not-b) (differ-eq y s yn)))))
+        (λ xn. let kept = forest.skipped x s b x xn in
+            forest.either y s
+                (λ ys. let moved = forest.taken y s b y ys in
+                    let x-not-y : x ≢ y = λ e. xn (e ∙ ys) in
+                    let y-not-b : y ≢ b = λ e. apart_ (sym ys ∙ e) in
+                    forest.either x b
+                        (λ xb. same-eq _ _ (kept ∙ xb ∙ sym moved)
+                            ∙ sym (form-is (differ-eq x y x-not-y) (differ-eq x s xn) (differ-eq y b y-not-b)
+                                (same-eq x b xb) (same-eq y s ys)))
+                        (λ xo. differ-eq _ _ (λ e. xo (sym kept ∙ e ∙ moved))
+                            ∙ sym (form-is (differ-eq x y x-not-y) (differ-eq x s xn) (differ-eq y b y-not-b)
+                                (differ-eq x b xo) (same-eq y s ys))))
+                (λ yn. ap (λ v. eqb (cond (eqb x s) b x) v) (forest.skipped y s b y yn)
+                    ∙ ap (λ v. eqb v y) kept
+                    ∙ sym (form-unrelated (eqb x y) (eqb y b) (eqb x b))
+                    ∙ sym (form-is {p = eqb x y} {r = eqb y b} {s = eqb x b} refl (differ-eq x s xn) refl refl (differ-eq y s yn))))
+
+swapped : (p q r s t : Bool) → form p q r s t ≡ form p s t q r
+swapped true q r s t = refl
+swapped false true true true true = refl
+swapped false true true true false = refl
+swapped false true true false t = refl
+swapped false true false true true = refl
+swapped false true false true false = refl
+swapped false true false false t = refl
+swapped false false r true true = refl
+swapped false false r true false = refl
+swapped false false r false t = refl
+
+opt : {P : Type 0} (o : Option ℕ) → (o ≡ none → P) → ((x : ℕ) → o ≡ some x → P) → P
+opt none empty full = empty refl
+opt (some x) empty full = full x refl
+
+to-none : (o : Option ℕ) → holds (equal o none) ≡ false
+to-none none = refl
+to-none (some x) = refl
+
+abbrev pub Joined : List ℕ → Option ℕ → Option ℕ → Option ℕ → Option ℕ → Bool
+Joined l oi oj oa ob =
+    form (holds (equal oi oj)) (holds (equal oi oa)) (holds (equal oj ob))
+        (holds (equal oi ob)) (holds (equal oj oa))
+
+form-idle : (p q : Bool) → form p q false q false ≡ p
+form-idle true q = refl
+form-idle false true = refl
+form-idle false false = refl
+
+form-dead : (q s : Bool) → false ≡ form false q false s false
+form-dead true true = refl
+form-dead true false = refl
+form-dead false true = refl
+form-dead false false = refl
+
+same-class : (ra : ℕ) (oi oj : Option ℕ)
+    → holds (equal oi oj) ≡ form (holds (equal oi oj)) (holds (equal oi (some ra))) (holds (equal oj (some ra)))
+        (holds (equal oi (some ra))) (holds (equal oj (some ra)))
+same-class ra none oj = refl
+same-class ra (some x) none = form-dead (eqb x ra) (eqb x ra)
+same-class ra (some x) (some y) =
+    forest.either x ra
+        (λ xa. forest.either y ra
+            (λ ya. same-eq x y (xa ∙ sym ya)
+                ∙ sym (ap (λ v. form v (eqb x ra) (eqb y ra) (eqb x ra) (eqb y ra)) (same-eq x y (xa ∙ sym ya))))
+            (λ yn. sym (form-is {p = eqb x y} {q = eqb x ra} {s = eqb x ra} refl refl (differ-eq y ra yn) refl (differ-eq y ra yn)
+                ∙ form-idle (eqb x y) (eqb x ra)) ∙ refl))
+        (λ xn. sym (form-is {p = eqb x y} {r = eqb y ra} {t = eqb y ra} refl (differ-eq x ra xn) refl (differ-eq x ra xn) refl
+            ∙ form-none (eqb x y) (eqb y ra) (eqb y ra)))
+
+relabelled : (s b : ℕ) (l : List ℕ) (i j : ℕ) → s ≢ b
+    → together (relabel s b l) i j
+        ≡ Joined l (get_elem? l i) (get_elem? l j) (some s) (some b)
+relabelled s b l i j apart_ =
+    opt (get_elem? l i)
+        (λ no-i. ap (λ o. holds (equal o (get_elem? (relabel s b l) j))) (forest.relabel-past s b l i no-i)
+            ∙ sym (ap (λ o. Joined l o (get_elem? l j) (some s) (some b)) no-i))
+        (λ x has-i. opt (get_elem? l j)
+            (λ no-j. ap (λ o. holds (equal (get_elem? (relabel s b l) i) o)) (forest.relabel-past s b l j no-j)
+                ∙ ap (λ o. holds (equal o none)) (forest.relabel-get s b l i x has-i)
+                ∙ sym (ap (λ o. Joined l (get_elem? l i) o (some s) (some b)) no-j
+                    ∙ ap (λ o. Joined l o none (some s) (some b)) has-i
+                    ∙ sym (form-dead (eqb x s) (eqb x b))))
+            (λ y has-j. ap (λ o. holds (equal o (get_elem? (relabel s b l) j))) (forest.relabel-get s b l i x has-i)
+                ∙ ap (λ o. holds (equal (some (cond (eqb x s) b x)) o)) (forest.relabel-get s b l j y has-j)
+                ∙ merged s b x y apart_
+                ∙ sym (ap (λ o. Joined l o (get_elem? l j) (some s) (some b)) has-i
+                    ∙ ap (λ o. Joined l (some x) o (some s) (some b)) has-j)))
+
+joins-picked : (l : List ℕ) (i j ra rb : ℕ) (less : Bool) → ra ≢ rb
+    → together (cond less (relabel ra rb l) (relabel rb ra l)) i j
+        ≡ Joined l (get_elem? l i) (get_elem? l j) (some ra) (some rb)
+joins-picked l i j ra rb true other = relabelled ra rb l i j other
+joins-picked l i j ra rb false other =
+    relabelled rb ra l i j (λ e. other (sym e))
+    ∙ swapped (holds (equal (get_elem? l i) (get_elem? l j))) (holds (equal (get_elem? l i) (some rb)))
+        (holds (equal (get_elem? l j) (some ra))) (holds (equal (get_elem? l i) (some ra)))
+        (holds (equal (get_elem? l j) (some rb)))
+
+joins-of : (l : List ℕ) (i j : ℕ) (oa ob : Option ℕ)
+    → together (union_of oa ob l) i j ≡ Joined l (get_elem? l i) (get_elem? l j) oa ob
+joins-of l i j none ob =
+    sym (form-is {p = together l i j} {r = holds (equal (get_elem? l j) ob)} {t = holds (equal (get_elem? l j) none)}
+            refl (to-none (get_elem? l i)) refl refl (to-none (get_elem? l j))
+        ∙ form-unrelated (together l i j) (holds (equal (get_elem? l j) ob)) (holds (equal (get_elem? l i) ob)))
+joins-of l i j (some ra) none =
+    sym (form-is {p = together l i j} {q = holds (equal (get_elem? l i) (some ra))} {t = holds (equal (get_elem? l j) (some ra))}
+            refl refl (to-none (get_elem? l j)) (to-none (get_elem? l i)) refl
+        ∙ form-half (together l i j) (holds (equal (get_elem? l i) (some ra))) (holds (equal (get_elem? l j) (some ra))))
+joins-of l i j (some ra) (some rb) =
+    forest.either ra rb
+        (λ is. ap (λ v. together v i j) (forest.taken ra rb l _ is)
+            ∙ same-class ra (get_elem? l i) (get_elem? l j)
+            ∙ ap (λ r. Joined l (get_elem? l i) (get_elem? l j) (some ra) (some r)) is)
+        (λ other. let joined : join ra rb l ≡ cond (ltb (members ra l) (members rb l)) (relabel ra rb l) (relabel rb ra l) =
+                forest.skipped ra rb l _ other in
+            ap (λ v. together v i j) joined ∙ joins-picked l i j ra rb (ltb (members ra l) (members rb l)) other)
+
+pub joins : (l : List ℕ) (a b i j : ℕ)
+    → together (union l a b) i j
+        ≡ form (together l i j) (together l i a) (together l j b) (together l i b) (together l j a)
+joins l a b i j = joins-of l i j (get_elem? l a) (get_elem? l b)
+
+pub climbed : (p : List ℕ) (r g : ℕ) → Forest p → r < length p → at p r ≢ r → g ≡ at p (at p r)
+    → (g < length (set p r g)) × Forest (set p r g) × (length (set p r g) ≡ length p)
+        × (labels (set p r g) ≡ labels p) × (root (set p r g) g ≡ root p r)
+climbed p r g shape inside moves is =
+    let gg = at p (at p r) in
+    let grand : gg < length p = shape.0 (at p r) (shape.0 r inside) in
+    let proved : (gg < length (set p r gg)) × Forest (set p r gg) × (length (set p r gg) ≡ length p)
+            × (labels (set p r gg) ≡ labels p) × (root (set p r gg) gg ≡ root p r) =
+        ( omega only (grand, length-set p r gg)
+        , halve-shape p r shape inside moves
+        , length-set p r gg
+        , halve-labels p r shape inside moves
+        , halve-root p r shape inside moves gg grand ∙ halve-target p r shape inside ) in
+    subst (λ v. (v < length (set p r v)) × Forest (set p r v) × (length (set p r v) ≡ length p)
+        × (labels (set p r v) ≡ labels p) × (root (set p r v) v ≡ root p r)) (sym is) proved
+
+pub climb-smaller : (p : List ℕ) (r g : ℕ) → Forest p → r < length p → at p r ≢ r → g ≡ at p (at p r)
+    → depth (set p r g) (length (set p r g)) g < depth p (length p) r
+climb-smaller p r g shape inside moves is =
+    subst (λ v. depth (set p r v) (length (set p r v)) v < depth p (length p) r) (sym is)
+        (halve-smaller p r shape inside moves)
+
+abbrev pub Picked : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Picked p ra rb big small = Roots p small big × (join ra rb (labels p) ≡ relabel small big (labels p))
+
+pub picked-first : (p : List ℕ) (ra rb v w big small : ℕ) → (ra < length p) × (at p ra ≡ ra)
+    → (rb < length p) × (at p rb ≡ rb) → ra ≢ rb → v ≡ members ra (labels p) → w ≡ members rb (labels p)
+    → w ≤ v → big ≡ ra → small ≡ rb → Picked p ra rb big small
+unfolding Picked Roots
+picked-first p ra rb v w big small a b differ va wb le is-big is-small =
+    ( ( omega only (is-small, b.0), omega only (is-big, a.0)
+      , ap (at p) is-small ∙ b.1 ∙ sym is-small
+      , ap (at p) is-big ∙ a.1 ∙ sym is-big
+      , λ e. differ (sym is-big ∙ sym e ∙ is-small) )
+    , forest.skipped ra rb (labels p) _ differ
+        ∙ ap (λ c. cond c (relabel ra rb (labels p)) (relabel rb ra (labels p)))
+            ((ltb-eq-false_iff (members ra (labels p)) (members rb (labels p))).1 (omega only (va, wb, le)))
+        ∙ ap (λ t. relabel t ra (labels p)) (sym is-small)
+        ∙ ap (λ t. relabel small t (labels p)) (sym is-big) )
+
+pub picked-second : (p : List ℕ) (ra rb v w big small : ℕ) → (ra < length p) × (at p ra ≡ ra)
+    → (rb < length p) × (at p rb ≡ rb) → ra ≢ rb → v ≡ members ra (labels p) → w ≡ members rb (labels p)
+    → v < w → big ≡ rb → small ≡ ra → Picked p ra rb big small
+unfolding Picked Roots
+picked-second p ra rb v w big small a b differ va wb lt is-big is-small =
+    ( ( omega only (is-small, a.0), omega only (is-big, b.0)
+      , ap (at p) is-small ∙ a.1 ∙ sym is-small
+      , ap (at p) is-big ∙ b.1 ∙ sym is-big
+      , λ e. differ (sym is-small ∙ e ∙ is-big) )
+    , forest.skipped ra rb (labels p) _ differ
+        ∙ ap (λ c. cond c (relabel ra rb (labels p)) (relabel rb ra (labels p)))
+            ((ltb-eq-true_iff (members ra (labels p)) (members rb (labels p))).1 (omega only (va, wb, lt)))
+        ∙ ap (λ t. relabel t rb (labels p)) (sym is-small)
+        ∙ ap (λ t. relabel small t (labels p)) (sym is-big) )
+
+pub union-is : (l : List ℕ) (a b ra rb : ℕ) → get_elem? l a ≡ some ra → get_elem? l b ≡ some rb
+    → union l a b ≡ join ra rb l
+union-is l a b ra rb ga gb =
+    ap (λ o. union_of o (get_elem? l b) l) ga ∙ ap (λ o. union_of (some ra) o l) gb

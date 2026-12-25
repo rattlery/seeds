@@ -1,0 +1,612 @@
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use ltb, ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use drop, get_elem?, length, set, take
+from Rattle.core.specs.Numbers.Bits use big_endian, of_big_endian
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Logic use ◌≢◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+use Rattle.sha1.specs.Sha1 as twin
+
+pub length-append : (a b : List ℕ) → length (a ++ b) ≡ length a + length b
+length-append [] b = omega
+length-append (x ∷ xs) b = omega only (length-append xs b)
+
+pub take-all : (n : ℕ) (list : List ℕ) → length list ≤ n → take n list ≡ list
+take-all zero [] small = refl
+take-all zero (item ∷ rest) small = absurd omega
+take-all (suc n) [] small = refl
+take-all (suc n) (item ∷ rest) small = ap (λ it. item ∷ it) (take-all n rest (omega only small))
+
+pub length-take : (n : ℕ) (list : List ℕ) → n ≤ length list → length (take n list) ≡ n
+length-take zero list small = refl
+length-take (suc n) [] small = absurd omega
+length-take (suc n) (item ∷ rest) small = omega only (length-take n rest (omega only small))
+
+pub length-set : (list : List ℕ) (i value : ℕ) → length (set list i value) ≡ length list
+length-set [] i value = refl
+length-set (item ∷ rest) zero value = refl
+length-set (item ∷ rest) (suc i) value = omega only (length-set rest i value)
+
+pub take-set-next : (list : List ℕ) (i value : ℕ) → i < length list
+    → take (suc i) (set list i value) ≡ take i list ++ [ value ]
+take-set-next [] i value small = absurd omega
+take-set-next (item ∷ rest) zero value small = refl
+take-set-next (item ∷ rest) (suc i) value small =
+    ap (λ it. item ∷ it) (take-set-next rest i value (omega only small))
+
+pub take-next : (list : List ℕ) (i value : ℕ) → get_elem? list i ≡ some value
+    → take (suc i) list ≡ take i list ++ [ value ]
+take-next [] i value found = absurd (cc only found)
+take-next (item ∷ rest) zero value found =
+    let same : item ≡ value = cc only found in
+    ap (λ it. [ it ]) same
+take-next (item ∷ rest) (suc i) value found =
+    ap (λ it. item ∷ it) (take-next rest i value found)
+
+pub get-take : (n : ℕ) (list : List ℕ) (i : ℕ) → i < n → get_elem? (take n list) i ≡ get_elem? list i
+get-take zero list i small = absurd omega
+get-take (suc n) [] i small = refl
+get-take (suc n) (item ∷ rest) zero small = refl
+get-take (suc n) (item ∷ rest) (suc i) small = get-take n rest i (omega only small)
+
+pub at-found : (list : List ℕ) (i value : ℕ) → get_elem? list i ≡ some value → twin.at list i ≡ value
+at-found list i value found = ap twin.or_zero found
+
+pub drop-append : (n : ℕ) (a b : List ℕ) → n ≤ length a → drop n (a ++ b) ≡ drop n a ++ b
+drop-append zero a b small = refl
+drop-append (suc n) [] b small = absurd omega
+drop-append (suc n) (x ∷ xs) b small = drop-append n xs b (omega only small)
+
+pub take-append : (n : ℕ) (a b : List ℕ) → n ≤ length a → take n (a ++ b) ≡ take n a
+take-append zero a b small = refl
+take-append (suc n) [] b small = absurd omega
+take-append (suc n) (x ∷ xs) b small = ap (λ it. x ∷ it) (take-append n xs b (omega only small))
+
+pub drop-all : (n : ℕ) (a : List ℕ) → length a ≤ n → drop n a ≡ []
+drop-all zero [] small = refl
+drop-all zero (x ∷ xs) small = absurd omega
+drop-all (suc n) [] small = refl
+drop-all (suc n) (x ∷ xs) small = drop-all n xs (omega only small)
+
+pub length-drop : (n : ℕ) (a : List ℕ) → n ≤ length a → length (drop n a) ≡ length a - n
+length-drop zero a small = omega
+length-drop (suc n) [] small = absurd omega
+length-drop (suc n) (x ∷ xs) small = omega only (length-drop n xs (omega only small))
+
+pub words-step : (w block : List ℕ) (t v : ℕ) → t < 16 → t < length w → v ≡ twin.word block t
+    → take t w ++ twin.words (16 - t) t block ≡ twin.words 16 0 block
+    → take (t + 1) (set w t v) ++ twin.words (16 - (t + 1)) (t + 1) block ≡ twin.words 16 0 block
+words-step w block t v small inside value kept =
+    let next : t + 1 ≡ suc t = omega in
+    let count : 16 - t ≡ suc (16 - suc t) = omega in
+    let written : take (suc t) (set w t v) ≡ take t w ++ [ v ] = take-set-next w t v inside in
+    let whole : take (suc t) (set w t v) ++ twin.words (16 - suc t) (suc t) block
+        ≡ twin.words 16 0 block =
+      ap (λ it. it ++ twin.words (16 - suc t) (suc t) block) written
+      ∙ append_assoc (take t w) [ v ] (twin.words (16 - suc t) (suc t) block)
+      ∙ ap (λ it. take t w ++ (it ∷ twin.words (16 - suc t) (suc t) block)) value
+      ∙ sym (ap (λ it. take t w ++ twin.words it t block) count)
+      ∙ kept in
+    ap (λ it. take it (set w t v) ++ twin.words (16 - it) it block) next ∙ whole
+
+pub words-end : (w block : List ℕ) (t : ℕ) → t ≡ 16
+    → take t w ++ twin.words (16 - t) t block ≡ twin.words 16 0 block
+    → twin.extend (80 - t) (take t w) ≡ twin.schedule block
+words-end w block t ended kept =
+    let none-left : 16 - t ≡ 0 = omega in
+    let rest : 80 - t ≡ 64 = omega in
+    let whole : take t w ≡ twin.words 16 0 block =
+      sym (append-nil (take t w))
+      ∙ sym (ap (λ it. take t w ++ twin.words it t block) none-left)
+      ∙ kept in
+    ap (λ it. twin.extend it (take t w)) rest ∙ ap (twin.extend 64) whole
+
+pub following-take : (w : List ℕ) (t x3 x8 x14 x16 : ℕ) → 16 ≤ t → t ≤ length w
+    → get_elem? w (t - 3) ≡ some x3 → get_elem? w (t - 8) ≡ some x8
+    → get_elem? w (t - 14) ≡ some x14 → get_elem? w (t - 16) ≡ some x16
+    → twin.following (take t w) ≡ twin.rotl 1 (bit_xor (bit_xor (bit_xor x3 x8) x14) x16)
+following-take w t x3 x8 x14 x16 low inside f3 f8 f14 f16 =
+    let size : length (take t w) ≡ t = length-take t w inside in
+    let get : (i v : ℕ) → i < t → get_elem? w i ≡ some v → twin.at (take t w) i ≡ v =
+      λ i v small found. at-found (take t w) i v (get-take t w i small ∙ found) in
+    let a3 : twin.at (take t w) (length (take t w) - 3) ≡ x3 =
+      ap (λ it. twin.at (take t w) (it - 3)) size ∙ get (t - 3) x3 (omega) f3 in
+    let a8 : twin.at (take t w) (length (take t w) - 8) ≡ x8 =
+      ap (λ it. twin.at (take t w) (it - 8)) size ∙ get (t - 8) x8 (omega) f8 in
+    let a14 : twin.at (take t w) (length (take t w) - 14) ≡ x14 =
+      ap (λ it. twin.at (take t w) (it - 14)) size ∙ get (t - 14) x14 (omega) f14 in
+    let a16 : twin.at (take t w) (length (take t w) - 16) ≡ x16 =
+      ap (λ it. twin.at (take t w) (it - 16)) size ∙ get (t - 16) x16 (omega) f16 in
+    ap (λ it. twin.rotl 1 (bit_xor (bit_xor (bit_xor it (twin.at (take t w) (length (take t w) - 8)))
+        (twin.at (take t w) (length (take t w) - 14))) (twin.at (take t w) (length (take t w) - 16)))) a3
+    ∙ ap (λ it. twin.rotl 1 (bit_xor (bit_xor (bit_xor x3 it)
+        (twin.at (take t w) (length (take t w) - 14))) (twin.at (take t w) (length (take t w) - 16)))) a8
+    ∙ ap (λ it. twin.rotl 1 (bit_xor (bit_xor (bit_xor x3 x8) it)
+        (twin.at (take t w) (length (take t w) - 16)))) a14
+    ∙ ap (λ it. twin.rotl 1 (bit_xor (bit_xor (bit_xor x3 x8) x14) it)) a16
+
+pub extend-step : (w : List ℕ) (t v : ℕ) → t < 80 → t < length w → v ≡ twin.following (take t w)
+    → twin.extend (80 - (t + 1)) (take (t + 1) (set w t v)) ≡ twin.extend (80 - t) (take t w)
+extend-step w t v small inside value =
+    let next : t + 1 ≡ suc t = omega in
+    let count : 80 - t ≡ suc (80 - suc t) = omega in
+    let written : take (suc t) (set w t v) ≡ take t w ++ [ twin.following (take t w) ] =
+      take-set-next w t v inside ∙ ap (λ it. take t w ++ [ it ]) value in
+    ap (λ it. twin.extend (80 - it) (take it (set w t v))) next
+    ∙ ap (twin.extend (80 - suc t)) written
+    ∙ sym (ap (λ it. twin.extend it (take t w)) count)
+
+pub rounds-step : (t w : ℕ) (v next words : List ℕ) → t < 80
+    → get_elem? words t ≡ some w → twin.turn t v w ≡ next
+    → twin.rounds (80 - (t + 1)) (t + 1) next words ≡ twin.rounds (80 - t) t v words
+rounds-step t w v next words small word turned =
+    let after : t + 1 ≡ suc t = omega in
+    let count : 80 - t ≡ suc (80 - suc t) = omega in
+    let unrolled : twin.rounds (suc (80 - suc t)) t v words
+        ≡ twin.rounds (80 - suc t) (suc t) next words =
+      ap (λ it. twin.rounds (80 - suc t) (suc t) (twin.turn t v it) words) (at-found words t w word)
+      ∙ ap (λ it. twin.rounds (80 - suc t) (suc t) it words) turned in
+    ap (λ it. twin.rounds (80 - it) it next words) after
+    ∙ sym unrolled
+    ∙ sym (ap (λ it. twin.rounds it t v words) count)
+
+pub five : (h : List ℕ) (a b c d e : ℕ) → length h ≡ 5
+    → get_elem? h 0 ≡ some a → get_elem? h 1 ≡ some b → get_elem? h 2 ≡ some c → get_elem? h 3 ≡ some d
+    → get_elem? h 4 ≡ some e → [ a, b, c, d, e ] ≡ h
+five [] a b c d e size pa pb pc pd pe = absurd omega
+five (_ ∷ []) a b c d e size pa pb pc pd pe = absurd omega
+five (_ ∷ (_ ∷ [])) a b c d e size pa pb pc pd pe = absurd omega
+five (_ ∷ (_ ∷ (_ ∷ []))) a b c d e size pa pb pc pd pe = absurd omega
+five (_ ∷ (_ ∷ (_ ∷ (_ ∷ [])))) a b c d e size pa pb pc pd pe = absurd omega
+five (_ ∷ _ ∷ _ ∷ _ ∷ _ ∷ _ ∷ _) a b c d e size pa pb pc pd pe = absurd omega
+five [ h0, h1, h2, h3, h4 ] a b c d e size pa pb pc pd pe = grind
+
+pub added : (h : List ℕ) (a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 : ℕ) → length h ≡ 5
+    → get_elem? h 0 ≡ some x0 → r0 ≡ twin.add x0 a
+    → get_elem? (set h 0 r0) 1 ≡ some x1 → r1 ≡ twin.add x1 b
+    → get_elem? (set (set h 0 r0) 1 r1) 2 ≡ some x2 → r2 ≡ twin.add x2 c
+    → get_elem? (set (set (set h 0 r0) 1 r1) 2 r2) 3 ≡ some x3 → r3 ≡ twin.add x3 d
+    → get_elem? (set (set (set (set h 0 r0) 1 r1) 2 r2) 3 r3) 4 ≡ some x4 → r4 ≡ twin.add x4 e
+    → set (set (set (set (set h 0 r0) 1 r1) 2 r2) 3 r3) 4 r4 ≡ twin.sums h [ a, b, c, d, e ]
+added [] a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added (_ ∷ []) a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added (_ ∷ (_ ∷ [])) a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added (_ ∷ (_ ∷ (_ ∷ []))) a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added (_ ∷ (_ ∷ (_ ∷ (_ ∷ [])))) a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added (_ ∷ _ ∷ _ ∷ _ ∷ _ ∷ _ ∷ _) a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = absurd omega
+added [ h0, h1, h2, h3, h4 ] a b c d e r0 r1 r2 r3 r4 x0 x1 x2 x3 x4 size p0 q0 p1 q1 p2 q2 p3 q3 p4 q4 = grind
+
+pub push-short : (byte n : ℕ) (state buf : List ℕ) → n + 1 < 64
+    → twin.push byte (state, buf, n) ≡ (state, set buf n byte, n + 1)
+push-short byte n state buf small =
+    let here : ltb n 64 ≡ true = (ltb-eq-true_iff n 64).1 (omega) in
+    let after : ltb (n + 1) 64 ≡ true = (ltb-eq-true_iff (n + 1) 64).1 small in
+    let filled : twin.filled n ≡ n + 1 = ap (λ it. cond it (n + 1) n) here in
+    ap (λ it. twin.flush (ltb it 64) state (twin.stored byte state buf n) it) filled
+    ∙ ap (λ it. twin.flush it state (twin.stored byte state buf n) (n + 1)) after
+    ∙ ap (λ it. (state, cond it (set buf n byte) buf, n + 1)) here
+
+pub push-full : (byte : ℕ) (state buf : List ℕ)
+    → twin.push byte (state, buf, 63) ≡ (twin.compress state (set buf 63 byte), set buf 63 byte, 0)
+push-full byte state buf = refl
+
+pub blocks-append : (q : ℕ) (h m more : List ℕ) → q * 64 ≤ length m
+    → twin.blocks q h (m ++ more) ≡ twin.blocks q h m
+blocks-append zero h m more small = refl
+blocks-append (suc q) h m more small =
+    let head : take 64 (m ++ more) ≡ take 64 m = take-append 64 m more (omega only small) in
+    let tail : drop 64 (m ++ more) ≡ drop 64 m ++ more = drop-append 64 m more (omega only small) in
+    let size = length-drop 64 m (omega only small) in
+    ap (λ it. twin.blocks q (twin.compress h it) (drop 64 (m ++ more))) head
+    ∙ ap (λ it. twin.blocks q (twin.compress h (take 64 m)) it) tail
+    ∙ blocks-append q (twin.compress h (take 64 m)) (drop 64 m) more (omega only (small, size))
+
+drop-drop : (a b : ℕ) (m : List ℕ) → drop a (drop b m) ≡ drop (b + a) m
+drop-drop a zero m =
+    let same : 0 + a ≡ a = omega in
+    sym (ap (λ it. drop it m) same)
+drop-drop a (suc b) [] =
+    drop-all a [] (omega) ∙ sym (drop-all (suc b + a) [] (omega))
+drop-drop a (suc b) (x ∷ xs) =
+    let same : suc b + a ≡ suc (b + a) = omega in
+    drop-drop a b xs ∙ sym (ap (λ it. drop it (x ∷ xs)) same)
+
+blocks-last : (q : ℕ) (h m : List ℕ)
+    → twin.blocks (suc q) h m ≡ twin.compress (twin.blocks q h m) (take 64 (drop (q * 64) m))
+blocks-last zero h m = refl
+blocks-last (suc q) h m =
+    let same : 64 + q * 64 ≡ suc q * 64 = omega in
+    blocks-last q (twin.compress h (take 64 m)) (drop 64 m)
+    ∙ ap (λ it. twin.compress (twin.blocks q (twin.compress h (take 64 m)) (drop 64 m)) (take 64 it))
+      (drop-drop (q * 64) 64 m ∙ ap (λ it. drop it m) same)
+
+pub Holds : List ℕ → List ℕ → List ℕ → ℕ → Type 0
+Holds seen state buf n =
+    (n ≡ length seen % 64)
+    × (state ≡ twin.blocks (length seen / 64) twin.initial seen)
+    × (take n buf ≡ drop (length seen / 64 * 64) seen)
+    × (length buf ≡ 64)
+
+holds-short : (seen state buf : List ℕ) (n byte : ℕ) → n + 1 < 64 → Holds seen state buf n
+    → Holds (seen ++ [ byte ]) state (set buf n byte) (n + 1)
+unfolding Holds
+holds-short seen state buf n byte small holds =
+    let size : length (seen ++ [ byte ]) ≡ length seen + 1 = length-append seen [ byte ] in
+    let q : length (seen ++ [ byte ]) / 64 ≡ length seen / 64 = omega only (size, holds.0, small) in
+    let first : n + 1 ≡ length (seen ++ [ byte ]) % 64 = omega only (size, holds.0, small) in
+    let inside : n < length buf = omega only (small, holds.3) in
+    let second : state ≡ twin.blocks (length (seen ++ [ byte ]) / 64) twin.initial (seen ++ [ byte ]) =
+      holds.1
+      ∙ sym (blocks-append (length seen / 64) twin.initial seen [ byte ] (omega))
+      ∙ sym (ap (λ it. twin.blocks it twin.initial (seen ++ [ byte ])) q) in
+    let written : take (suc n) (set buf n byte) ≡ take n buf ++ [ byte ] = take-set-next buf n byte inside in
+    let next : n + 1 ≡ suc n = omega in
+    let third : take (n + 1) (set buf n byte) ≡ drop (length (seen ++ [ byte ]) / 64 * 64) (seen ++ [ byte ]) =
+      ap (λ it. take it (set buf n byte)) next
+      ∙ written
+      ∙ ap (λ it. it ++ [ byte ]) holds.2
+      ∙ sym (drop-append (length seen / 64 * 64) seen [ byte ] (omega))
+      ∙ sym (ap (λ it. drop (it * 64) (seen ++ [ byte ])) q) in
+    (first, second, third, length-set buf n byte ∙ holds.3)
+
+holds-full : (seen state buf : List ℕ) (byte : ℕ) → Holds seen state buf 63
+    → Holds (seen ++ [ byte ]) (twin.compress state (set buf 63 byte)) (set buf 63 byte) 0
+unfolding Holds
+holds-full seen state buf byte holds =
+    let size : length (seen ++ [ byte ]) ≡ length seen + 1 = length-append seen [ byte ] in
+    let at63 : length seen % 64 ≡ 63 = sym holds.0 in
+    let q : length (seen ++ [ byte ]) / 64 ≡ suc (length seen / 64) = omega only (size, at63) in
+    let first : 0 ≡ length (seen ++ [ byte ]) % 64 = omega only (size, at63) in
+    let room : length (set buf 63 byte) ≡ 64 = length-set buf 63 byte ∙ holds.3 in
+    let written : take 64 (set buf 63 byte) ≡ take 63 buf ++ [ byte ] =
+      take-set-next buf 63 byte (omega only holds.3) in
+    let tail : drop (length seen / 64 * 64) (seen ++ [ byte ]) ≡ set buf 63 byte =
+      drop-append (length seen / 64 * 64) seen [ byte ] (omega)
+      ∙ sym (ap (λ it. it ++ [ byte ]) holds.2)
+      ∙ sym written
+      ∙ take-all 64 (set buf 63 byte) (omega only room) in
+    let block : take 64 (drop (length seen / 64 * 64) (seen ++ [ byte ])) ≡ set buf 63 byte =
+      ap (take 64) tail ∙ take-all 64 (set buf 63 byte) (omega only room) in
+    let second : twin.compress state (set buf 63 byte)
+        ≡ twin.blocks (length (seen ++ [ byte ]) / 64) twin.initial (seen ++ [ byte ]) =
+      ap (λ it. twin.compress it (set buf 63 byte))
+        (holds.1 ∙ sym (blocks-append (length seen / 64) twin.initial seen [ byte ] (omega)))
+      ∙ sym (ap (twin.compress (twin.blocks (length seen / 64) twin.initial (seen ++ [ byte ]))) block)
+      ∙ sym (blocks-last (length seen / 64) twin.initial (seen ++ [ byte ]))
+      ∙ sym (ap (λ it. twin.blocks it twin.initial (seen ++ [ byte ])) q) in
+    let third : take 0 (set buf 63 byte) ≡ drop (length (seen ++ [ byte ]) / 64 * 64) (seen ++ [ byte ]) =
+      sym (drop-all (length (seen ++ [ byte ]) / 64 * 64) (seen ++ [ byte ])
+        (omega only (size, q, at63))) in
+    (first, second, third, room)
+
+holds-push : (seen state buf : List ℕ) (n byte : ℕ) → Holds seen state buf n
+    → Holds (seen ++ [ byte ]) (twin.push byte (state, buf, n)).0 (twin.push byte (state, buf, n)).1
+        (twin.push byte (state, buf, n)).2
+unfolding Holds
+holds-push seen state buf n byte holds =
+    go (ltb (n + 1) 64) refl
+  where
+    go : (short : Bool) → ltb (n + 1) 64 ≡ short
+        → Holds (seen ++ [ byte ]) (twin.push byte (state, buf, n)).0 (twin.push byte (state, buf, n)).1
+            (twin.push byte (state, buf, n)).2
+    go true is =
+        let small : n + 1 < 64 = (ltb-eq-true_iff (n + 1) 64).0 is in
+        let same = push-short byte n state buf small in
+        subst (λ it. Holds (seen ++ [ byte ]) it.0 it.1 it.2) (sym same)
+          (holds-short seen state buf n byte small holds)
+    go false is =
+        let large : 64 ≤ n + 1 = (ltb-eq-false_iff (n + 1) 64).0 is in
+        let last : n ≡ 63 = omega only (large, holds.0) in
+        let before : Holds seen state buf 63 = subst (λ it. Holds seen state buf it) last holds in
+        let same : twin.push byte (state, buf, n)
+            ≡ (twin.compress state (set buf 63 byte), set buf 63 byte, 0) =
+          ap (λ it. twin.push byte (state, buf, it)) last ∙ push-full byte state buf in
+        subst (λ it. Holds (seen ++ [ byte ]) it.0 it.1 it.2) (sym same)
+          (holds-full seen state buf byte before)
+
+holds-feed : (input seen : List ℕ) (t : twin.Hasher) → Holds seen t.0 t.1 t.2
+    → Holds (seen ++ input) (twin.feed input t).0 (twin.feed input t).1 (twin.feed input t).2
+holds-feed [] seen t holds =
+    subst (λ it. Holds it t.0 t.1 t.2) (sym (append-nil seen)) holds
+holds-feed (byte ∷ rest) seen t holds =
+    let one = holds-push seen t.0 t.1 t.2 byte holds in
+    subst (λ it. Holds it (twin.feed (byte ∷ rest) t).0 (twin.feed (byte ∷ rest) t).1
+        (twin.feed (byte ∷ rest) t).2)
+      (append_assoc seen [ byte ] rest)
+      (holds-feed rest (seen ++ [ byte ]) (twin.push byte t) one)
+
+feed-append : (a b : List ℕ) (t : twin.Hasher)
+    → twin.feed (a ++ b) t ≡ twin.feed b (twin.feed a t)
+feed-append [] b t = refl
+feed-append (x ∷ xs) b t = feed-append xs b (twin.push x t)
+
+push-count : (byte : ℕ) (state buf : List ℕ) (n : ℕ) → n < 64
+    → (twin.push byte (state, buf, n)).2 ≡ (n + 1) % 64
+push-count byte state buf n small =
+    go (ltb (n + 1) 64) refl
+  where
+    go : (short : Bool) → ltb (n + 1) 64 ≡ short → (twin.push byte (state, buf, n)).2 ≡ (n + 1) % 64
+    go true is =
+        let below : n + 1 < 64 = (ltb-eq-true_iff (n + 1) 64).0 is in
+        ap (λ it. it.2) (push-short byte n state buf below) ∙ (omega only below)
+    go false is =
+        let large : 64 ≤ n + 1 = (ltb-eq-false_iff (n + 1) 64).0 is in
+        let last : n ≡ 63 = omega only (large, small) in
+        ap (λ it. (twin.push byte (state, buf, it)).2) last
+        ∙ ap (λ it. it.2) (push-full byte state buf)
+        ∙ (omega only last)
+
+pub length-field : (x : ℕ) → big_endian 8 (x % 18446744073709551616) ≡ big_endian 8 x
+length-field x =
+    let b0 : x % 18446744073709551616 / 2 ^ (8 * 0) % 256 ≡ x / 2 ^ (8 * 0) % 256 = omega in
+    let b1 : x % 18446744073709551616 / 2 ^ (8 * 1) % 256 ≡ x / 2 ^ (8 * 1) % 256 = omega in
+    let b2 : x % 18446744073709551616 / 2 ^ (8 * 2) % 256 ≡ x / 2 ^ (8 * 2) % 256 = omega in
+    let b3 : x % 18446744073709551616 / 2 ^ (8 * 3) % 256 ≡ x / 2 ^ (8 * 3) % 256 = omega in
+    let b4 : x % 18446744073709551616 / 2 ^ (8 * 4) % 256 ≡ x / 2 ^ (8 * 4) % 256 = omega in
+    let b5 : x % 18446744073709551616 / 2 ^ (8 * 5) % 256 ≡ x / 2 ^ (8 * 5) % 256 = omega in
+    let b6 : x % 18446744073709551616 / 2 ^ (8 * 6) % 256 ≡ x / 2 ^ (8 * 6) % 256 = omega in
+    let b7 : x % 18446744073709551616 / 2 ^ (8 * 7) % 256 ≡ x / 2 ^ (8 * 7) % 256 = omega in
+    grind only (b0, b1, b2, b3, b4, b5, b6, b7)
+
+pub whole-message : (input : List ℕ) (t : twin.Hasher) (total : ℕ) → Holds input t.0 t.1 t.2
+    → total ≡ length input % 18446744073709551616
+    → twin.finish t total ≡ twin.sha1 input
+unfolding Holds
+whole-message input t total fed counted =
+    let count : t.2 ≡ length input % 64 = fed.0 in
+    let one = twin.push 128 t in
+    let after : one.2 ≡ (t.2 + 1) % 64 = push-count 128 t.0 t.1 t.2 (omega only count) in
+    let gap : (120 - one.2) % 64 ≡ (119 - length input % 64) % 64 = omega only (after, count) in
+    let field : big_endian 8 (total * 8 % 18446744073709551616) ≡ big_endian 8 (8 * length input) =
+      let same : total * 8 % 18446744073709551616 ≡ 8 * length input % 18446744073709551616 =
+        omega only (counted) in
+      ap (big_endian 8) same ∙ length-field (8 * length input) in
+    let zeros = twin.zeros ((119 - length input % 64) % 64) in
+    let ending = big_endian 8 (8 * length input) in
+    let joined : twin.feed (big_endian 8 (total * 8 % 18446744073709551616)) (twin.zero_fill one)
+        ≡ twin.feed (twin.padding (length input)) t =
+      ap (λ it. twin.feed it (twin.zero_fill one)) field
+      ∙ ap (λ it. twin.feed ending (twin.feed (twin.zeros it) one)) gap
+      ∙ sym (feed-append zeros ending one) in
+    let done = holds-feed (twin.padding (length input)) input t fed in
+    ap (λ it. twin.digest it.0) joined ∙ ap twin.digest done.1
+
+pub fill-step : (state buf : List ℕ) (n : ℕ) → n < 64 → n ≢ 56
+    → twin.zero_fill (twin.push 0 (state, buf, n)) ≡ twin.zero_fill (state, buf, n)
+fill-step state buf n small other =
+    let one = twin.push 0 (state, buf, n) in
+    let after : one.2 ≡ (n + 1) % 64 = push-count 0 state buf n small in
+    let gap : (120 - n) % 64 ≡ suc ((120 - one.2) % 64) = omega only (after, small, other) in
+    sym (ap (λ it. twin.feed (twin.zeros it) (state, buf, n)) gap)
+
+pub push-bounded : (byte : ℕ) (state buf : List ℕ) (n : ℕ) → n < 64
+    → (twin.push byte (state, buf, n)).2 < 64
+push-bounded byte state buf n small =
+    omega only (push-count byte state buf n small)
+
+pub push-any : (byte : ℕ) (state buf : List ℕ) (n : ℕ) → (twin.push byte (state, buf, n)).2 < 64
+push-any byte state buf n =
+    go (ltb n 64) refl
+  where
+    go : (room : Bool) → ltb n 64 ≡ room → (twin.push byte (state, buf, n)).2 < 64
+    go true is = push-bounded byte state buf n ((ltb-eq-true_iff n 64).0 is)
+    go false is =
+        let large : 64 ≤ n = (ltb-eq-false_iff n 64).0 is in
+        let filled : twin.filled n ≡ n = ap (λ it. cond it (n + 1) n) is in
+        let same : twin.push byte (state, buf, n) ≡ (twin.compress state buf, buf, 0) =
+          ap (λ it. twin.flush (ltb it 64) state (twin.stored byte state buf n) it) filled
+          ∙ ap (λ it. twin.flush it state (twin.stored byte state buf n) n) is
+          ∙ ap (λ it. (twin.compress state (cond it (set buf n byte) buf), cond it (set buf n byte) buf, 0)) is in
+        omega only (ap (λ it. it.2) same)
+
+laws-flushed : (state state2 buf1 : List ℕ) (n1 n2 : ℕ)
+    → (64 ≤ n1 → (state2 ≡ twin.compress state buf1) × (n2 ≡ 0))
+    → (n1 < 64 → (state2 ≡ state) × (n2 ≡ n1))
+    → twin.flush (ltb n1 64) state buf1 n1 ≡ (state2, buf1, n2)
+laws-flushed state state2 buf1 n1 n2 full partial =
+    choose (ltb n1 64) refl
+  where
+    choose : (under : Bool) → ltb n1 64 ≡ under → twin.flush (ltb n1 64) state buf1 n1 ≡ (state2, buf1, n2)
+    choose true is =
+        let kept = partial ((ltb-eq-true_iff n1 64).0 is) in
+        ap (λ it. twin.flush it state buf1 n1) is
+        ∙ ap (λ it. (it, buf1, n1)) (sym kept.0)
+        ∙ ap (λ it. (state2, buf1, it)) (sym kept.1)
+    choose false is =
+        let done = full ((ltb-eq-false_iff n1 64).0 is) in
+        ap (λ it. twin.flush it state buf1 n1) is
+        ∙ ap (λ it. (it, buf1, 0)) (sym done.0)
+        ∙ ap (λ it. (state2, buf1, it)) (sym done.1)
+
+pub push-update : (byte n n1 n2 : ℕ) (state state2 buf buf1 : List ℕ)
+    → (n < 64 → (buf1 ≡ set buf n byte) × (n1 ≡ n + 1))
+    → (64 ≤ n → (buf1 ≡ buf) × (n1 ≡ n))
+    → (64 ≤ n1 → (state2 ≡ twin.compress state buf1) × (n2 ≡ 0))
+    → (n1 < 64 → (state2 ≡ state) × (n2 ≡ n1))
+    → twin.push byte (state, buf, n) ≡ (state2, buf1, n2)
+push-update byte n n1 n2 state state2 buf buf1 room no-room full partial =
+    go (ltb n 64) refl
+  where
+    go : (here : Bool) → ltb n 64 ≡ here → twin.push byte (state, buf, n) ≡ (state2, buf1, n2)
+    go true is =
+        let small : n < 64 = (ltb-eq-true_iff n 64).0 is in
+        let wrote = room small in
+        let filled : twin.filled n ≡ n1 = ap (λ it. cond it (n + 1) n) is ∙ sym wrote.1 in
+        let kept : twin.stored byte state buf n ≡ buf1 =
+          ap (λ it. cond it (set buf n byte) buf) is ∙ sym wrote.0 in
+        ap (λ it. twin.flush (ltb it 64) state (twin.stored byte state buf n) it) filled
+        ∙ ap (λ it. twin.flush (ltb n1 64) state it n1) kept
+        ∙ laws-flushed state state2 buf1 n1 n2 full partial
+    go false is =
+        let large : 64 ≤ n = (ltb-eq-false_iff n 64).0 is in
+        let skipped = no-room large in
+        let filled : twin.filled n ≡ n1 = ap (λ it. cond it (n + 1) n) is ∙ sym skipped.1 in
+        let kept : twin.stored byte state buf n ≡ buf1 =
+          ap (λ it. cond it (set buf n byte) buf) is ∙ sym skipped.0 in
+        ap (λ it. twin.flush (ltb it 64) state (twin.stored byte state buf n) it) filled
+        ∙ ap (λ it. twin.flush (ltb n1 64) state it n1) kept
+        ∙ laws-flushed state state2 buf1 n1 n2 full partial
+pub digest-get : (words : List ℕ) (i w : ℕ) → get_elem? words (i / 4) ≡ some w
+    → get_elem? (twin.digest words) i ≡ get_elem? (big_endian 4 w) (i % 4)
+digest-get [] i w found = absurd (cc only found)
+digest-get (x ∷ rest) zero w found =
+    let same : x ≡ w = cc only found in
+    ap (λ it. get_elem? (big_endian 4 it) 0) same
+digest-get (x ∷ rest) (suc zero) w found =
+    let same : x ≡ w = cc only found in
+    ap (λ it. get_elem? (big_endian 4 it) 1) same
+digest-get (x ∷ rest) (suc (suc zero)) w found =
+    let same : x ≡ w = cc only found in
+    ap (λ it. get_elem? (big_endian 4 it) 2) same
+digest-get (x ∷ rest) (suc (suc (suc zero))) w found =
+    let same : x ≡ w = cc only found in
+    ap (λ it. get_elem? (big_endian 4 it) 3) same
+digest-get (x ∷ rest) (suc (suc (suc (suc j)))) w found =
+    let quarter : suc (suc (suc (suc j))) / 4 ≡ suc (j / 4) = omega in
+    let part : suc (suc (suc (suc j))) % 4 ≡ j % 4 = omega in
+    digest-get rest j w (sym (ap (get_elem? (x ∷ rest)) quarter) ∙ found)
+    ∙ sym (ap (get_elem? (big_endian 4 w)) part)
+
+pub digest-size : (words : List ℕ) → length (twin.digest words) ≡ 4 * length words
+digest-size [] = refl
+digest-size (x ∷ rest) = omega only (digest-size rest)
+
+pub hex-found : (n v : ℕ) → n < 16
+    → get_elem? [ 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102 ] n ≡ some v
+    → (v ≡ twin.hex_digit n) × (v < 128)
+hex-found zero v small found = grind
+hex-found (suc zero) v small found = grind
+hex-found (suc (suc zero)) v small found = grind
+hex-found (suc (suc (suc zero))) v small found = grind
+hex-found (suc (suc (suc (suc zero)))) v small found = grind
+hex-found (suc (suc (suc (suc (suc zero))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc zero)))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc zero))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc zero))))))))))))))) v small found = grind
+hex-found (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc n)))))))))))))))) v small found =
+    absurd omega
+
+pub hex-step : (s input : List ℕ) (i byte : ℕ) → get_elem? input i ≡ some byte
+    → s ++ twin.to_hex (drop i input) ≡ twin.to_hex input
+    → ((s ++ [ twin.hex_digit (byte / 16) ]) ++ [ twin.hex_digit (byte % 16) ])
+        ++ twin.to_hex (drop (i + 1) input)
+      ≡ twin.to_hex input
+unfolding twin.to_hex
+hex-step s input i byte found kept =
+    let rest = twin.to_hex (drop (i + 1) input) in
+    let first = twin.hex_digit (byte / 16) in
+    let second = twin.hex_digit (byte % 16) in
+    append_assoc (s ++ [ first ]) [ second ] rest
+    ∙ append_assoc s [ first ] (second ∷ rest)
+    ∙ sym (ap (λ it. s ++ twin.to_hex it) (drop_next input i found))
+    ∙ kept
+
+pub hex-size : (bytes : List ℕ) → length (twin.to_hex bytes) ≡ 2 * length bytes
+unfolding twin.to_hex
+hex-size [] = refl
+hex-size (byte ∷ rest) = omega only (hex-size rest)
+
+pub word-of : (block : List ℕ) (t b0 b1 b2 b3 : ℕ)
+    → get_elem? block (t * 4) ≡ some b0 → get_elem? block (t * 4 + 1) ≡ some b1
+    → get_elem? block (t * 4 + 2) ≡ some b2 → get_elem? block (t * 4 + 3) ≡ some b3
+    → of_big_endian [ b0, b1, b2, b3 ] ≡ twin.word block t
+word-of block t b0 b1 b2 b3 f0 f1 f2 f3 =
+    let p0 = at-found block (t * 4) b0 f0 in
+    let p1 = at-found block (t * 4 + 1) b1 f1 in
+    let p2 = at-found block (t * 4 + 2) b2 f2 in
+    let p3 = at-found block (t * 4 + 3) b3 f3 in
+    let spelled : of_big_endian [ b0, b1, b2, b3 ]
+        ≡ b0 * 16777216 + (b1 * 65536 + (b2 * 256 + (b3 * 1 + 0))) = refl in
+    omega only (spelled, p0, p1, p2, p3)
+
+pub turned : (t a b c d e w f k r5 r30 s1 s2 s3 na : ℕ)
+    → f ≡ twin.mix t b c d → k ≡ twin.constant t → r5 ≡ twin.rotl 5 a → r30 ≡ twin.rotl 30 b
+    → s1 ≡ (r5 + f) % 4294967296 → s2 ≡ (s1 + e) % 4294967296 → s3 ≡ (s2 + k) % 4294967296
+    → na ≡ (s3 + w) % 4294967296
+    → twin.turn t [ a, b, c, d, e ] w ≡ [ na, a, r30, c, d ]
+turned t a b c d e w f k r5 r30 s1 s2 s3 na pf pk p5 p30 q1 q2 q3 q4 =
+    let one : (twin.rotl 5 a + twin.mix t b c d + e + twin.constant t + w) % 4294967296 ≡ na =
+      omega only (pf, pk, p5, q1, q2, q3, q4) in
+    ap (λ it. [ it, a, twin.rotl 30 b, c, d ]) one
+    ∙ ap (λ it. [ na, a, it, c, d ]) (sym p30)
+
+pub read : (list : List ℕ) (i : ℕ) → i < length list → (v : ℕ) × (get_elem? list i ≡ some v)
+read [] i small = absurd omega
+read (item ∷ rest) zero small = (item, refl)
+read (item ∷ rest) (suc i) small = read rest i (omega only small)
+
+pub fresh-holds : twin.Holds [] twin.initial (twin.zeros 64) 0 0
+fresh-holds = record { hashed = refl; rest = refl; count = refl; room = refl; size = refl }
+
+pub stream-step : (seen input state buf : List ℕ) (n total : ℕ) → twin.Holds seen state buf n total
+    → twin.Holds (seen ++ input) (twin.feed input (state, buf, n)).0 (twin.feed input (state, buf, n)).1
+        (twin.feed input (state, buf, n)).2 ((total + length input) % 18446744073709551616)
+unfolding Holds
+stream-step seen input state buf n total held =
+    let before : Holds seen state buf n = (held.count, held.hashed, held.rest, held.room) in
+    let fed = holds-feed input seen (state, buf, n) before in
+    let size : (total + length input) % 18446744073709551616
+        ≡ length (seen ++ input) % 18446744073709551616 =
+      omega only (held.size, length-append seen input) in
+    record { hashed = fed.1; rest = fed.2; count = fed.0; room = fed.3; size = size }
+
+pub finished : (seen state buf : List ℕ) (n total : ℕ) → twin.Holds seen state buf n total
+    → twin.finish (state, buf, n) total ≡ twin.sha1 seen
+unfolding Holds
+finished seen state buf n total held =
+    whole-message seen (state, buf, n) total (held.count, held.hashed, held.rest, held.room) held.size
+
+pub first : (t b c d : ℕ) → t < 20 → (twin.mix t b c d ≡ twin.ch b c d) × (twin.constant t ≡ 1518500249)
+first t b c d low =
+    let one : ltb t 20 ≡ true = (ltb-eq-true_iff t 20).1 low in
+    (ap (λ q. cond q (twin.ch b c d) (cond (ltb t 40) (twin.parity b c d)
+        (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d)))) one,
+      ap (λ q. cond q 1518500249 (cond (ltb t 40) 1859775393 (cond (ltb t 60) 2400959708 3395469782))) one)
+
+pub second : (t b c d : ℕ) → 20 ≤ t → t < 40
+    → (twin.mix t b c d ≡ twin.parity b c d) × (twin.constant t ≡ 1859775393)
+second t b c d low high =
+    let one : ltb t 20 ≡ false = (ltb-eq-false_iff t 20).1 low in
+    let two : ltb t 40 ≡ true = (ltb-eq-true_iff t 40).1 high in
+    (ap (λ q. cond q (twin.ch b c d) (cond (ltb t 40) (twin.parity b c d)
+        (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d)))) one
+      ∙ ap (λ q. cond q (twin.parity b c d) (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d))) two,
+      ap (λ q. cond q 1518500249 (cond (ltb t 40) 1859775393 (cond (ltb t 60) 2400959708 3395469782))) one
+      ∙ ap (λ q. cond q 1859775393 (cond (ltb t 60) 2400959708 3395469782)) two)
+
+pub third : (t b c d : ℕ) → 40 ≤ t → t < 60
+    → (twin.mix t b c d ≡ twin.maj b c d) × (twin.constant t ≡ 2400959708)
+third t b c d low high =
+    let one : ltb t 20 ≡ false = (ltb-eq-false_iff t 20).1 (omega) in
+    let two : ltb t 40 ≡ false = (ltb-eq-false_iff t 40).1 low in
+    let three : ltb t 60 ≡ true = (ltb-eq-true_iff t 60).1 high in
+    (ap (λ q. cond q (twin.ch b c d) (cond (ltb t 40) (twin.parity b c d)
+        (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d)))) one
+      ∙ ap (λ q. cond q (twin.parity b c d) (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d))) two
+      ∙ ap (λ q. cond q (twin.maj b c d) (twin.parity b c d)) three,
+      ap (λ q. cond q 1518500249 (cond (ltb t 40) 1859775393 (cond (ltb t 60) 2400959708 3395469782))) one
+      ∙ ap (λ q. cond q 1859775393 (cond (ltb t 60) 2400959708 3395469782)) two
+      ∙ ap (λ q. cond q 2400959708 3395469782) three)
+
+pub fourth : (t b c d : ℕ) → 60 ≤ t → (twin.mix t b c d ≡ twin.parity b c d) × (twin.constant t ≡ 3395469782)
+fourth t b c d low =
+    let one : ltb t 20 ≡ false = (ltb-eq-false_iff t 20).1 (omega) in
+    let two : ltb t 40 ≡ false = (ltb-eq-false_iff t 40).1 (omega) in
+    let three : ltb t 60 ≡ false = (ltb-eq-false_iff t 60).1 low in
+    (ap (λ q. cond q (twin.ch b c d) (cond (ltb t 40) (twin.parity b c d)
+        (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d)))) one
+      ∙ ap (λ q. cond q (twin.parity b c d) (cond (ltb t 60) (twin.maj b c d) (twin.parity b c d))) two
+      ∙ ap (λ q. cond q (twin.maj b c d) (twin.parity b c d)) three,
+      ap (λ q. cond q 1518500249 (cond (ltb t 40) 1859775393 (cond (ltb t 60) 2400959708 3395469782))) one
+      ∙ ap (λ q. cond q 1859775393 (cond (ltb t 60) 2400959708 3395469782)) two
+      ∙ ap (λ q. cond q 2400959708 3395469782) three)

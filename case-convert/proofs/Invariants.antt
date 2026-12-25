@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌-◌
+from native.Bool use eqb
+from native.List use drop, length
+from std.Bool use ◌&&◌
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.case_convert.crate.given {𝓁} as given
+use Rattle.case_convert.specs.Cases as twin
+use Rattle.case_convert.crate.proofs.CaseLaws as laws
+
+abbrev pub split : given.split-given
+split = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.words ++ laws.pending now.cur (drop now.i now.b.now) ≡ twin.words now.b.now);
+}
+
+abbrev pub copy : given.copy-given
+copy = record {
+  loop-i-measure = λ now. length now.word - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.word.now) × (now.out ++ drop now.i now.word.now ≡ now.word.now);
+}
+
+abbrev pub words : given.words-given
+words = record {
+  loop-i-measure = λ now. length now.parts - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.parts) × (now.out ++ drop now.i now.parts ≡ now.parts);
+}
+
+abbrev pub styled : given.styled-given
+styled = record {
+  loop-k-measure = λ now. length now.word - now.k;
+  loop-k = λ now.
+      (now.k ≤ length now.word.now)
+      × (now.out ++ twin.styled now.all_upper (now.cap && eqb now.k 0) (drop now.k now.word.now)
+          ≡ now.args.out ++ twin.styled now.all_upper now.cap now.word.now);
+}
+
+abbrev pub join : given.join-given
+join = record {
+  loop-w-measure = λ now. length now.parts - now.w;
+  loop-w = λ now.
+      (now.w ≤ length now.parts)
+      × (now.out
+            ++ laws.left (twin.separator now.sep) now.cap_first now.cap_rest now.all_upper now.w
+                (drop now.w now.parts)
+          ≡ twin.join (twin.separator now.sep)
+              (twin.cased now.cap_first now.cap_rest now.all_upper now.parts));
+}

@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from native.List use drop, length, take
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.ascii.crate.given {𝓁} as given
+use Rattle.ascii.specs.Ascii as ascii
+
+abbrev pub is_ascii : given.is_ascii-given
+is_ascii = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (ascii.all_ascii (drop now.i now.bytes.now) ≡ ascii.all_ascii now.bytes.now);
+}
+
+abbrev pub to_lower : given.to_lower-given
+to_lower = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.out ++ ascii.lower_all (drop now.i now.bytes.now) ≡ ascii.lower_all now.bytes.now);
+}
+
+abbrev pub to_upper : given.to_upper-given
+to_upper = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.out ++ ascii.upper_all (drop now.i now.bytes.now) ≡ ascii.upper_all now.bytes.now);
+}
+
+abbrev pub eq_ignore_case : given.eq_ignore_case-given
+eq_ignore_case = record {
+  loop-i-measure = λ now. length now.a - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.a.now)
+      × (length now.a.now ≡ length now.b.now)
+      × (ascii.same_ignoring_case (drop now.i now.a.now) (drop now.i now.b.now)
+          ≡ ascii.same_ignoring_case now.a.now now.b.now);
+}
+
+abbrev pub leading : given.leading-given
+leading = record {
+  loop-start-measure = λ now. length now.b - now.start;
+  loop-start = λ now.
+      (now.start ≤ length now.b.now)
+      × (ascii.without_leading (drop now.start now.b.now) ≡ ascii.without_leading now.b.now);
+}
+
+abbrev pub end_after : given.end_after-given
+end_after = record {
+  loop-end-measure = λ now. now.end;
+  loop-end = λ now.
+      (now.start ≤ now.end)
+      × (now.end ≤ length now.b.now)
+      × (ascii.without_trailing (take (now.end - now.start) (drop now.start now.b.now))
+          ≡ ascii.without_trailing (drop now.start now.b.now));
+}
+
+abbrev pub make_lower : given.make_lower-given
+make_lower = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes-initial.old)
+      × (now.bytes.old
+          ≡ ascii.lower_all (take now.i now.bytes-initial.old) ++ drop now.i now.bytes-initial.old);
+}
+
+abbrev pub to_lower_str : given.to_lower_str-given
+to_lower_str = record {
+  loop-c = λ now. now.out ++ ascii.lower_all now.c-iterator ≡ ascii.lower_all now.s.now;
+}
+
+abbrev pub make_upper : given.make_upper-given
+make_upper = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes-initial.old)
+      × (now.bytes.old
+          ≡ ascii.upper_all (take now.i now.bytes-initial.old) ++ drop now.i now.bytes-initial.old);
+}
+
+abbrev pub to_upper_str : given.to_upper_str-given
+to_upper_str = record {
+  loop-c = λ now. now.out ++ ascii.upper_all now.c-iterator ≡ ascii.upper_all now.s.now;
+}

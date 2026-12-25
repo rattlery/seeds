@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 pub enum ParseError {
     Empty,
@@ -11,102 +12,111 @@ pub enum ParseError {
     Overflow,
 }
 
-const UNITS: [(&str, u64); 6] = [
-    ("w", 604_800_000),
-    ("d", 86_400_000),
-    ("h", 3_600_000),
-    ("m", 60_000),
-    ("s", 1_000),
-    ("ms", 1),
-];
+ghost { use Rattle.duration.specs.Duration as twin };
+ghost { from native.List use drop, length };
+ghost { from std.List use ◌++◌ };
+ghost { from Rattle.core.specs.Numbers.Decimal use value_after };
 
-fn unit_at(b: &[u8], i: usize) -> Option<(usize, usize)> {
-    let mut u: usize = 0;
-    while u < UNITS.len() {
-        let name = UNITS[u].0.as_bytes();
-        if i + name.len() <= b.len() {
-            let mut same = true;
-            let mut k: usize = 0;
-            while k < name.len() {
-                if b[i + k] != name[k] {
-                    same = false;
-                }
-                k += 1;
-            }
-            let longer = u == 3 && i + 1 < b.len() && b[i + 1] == b's';
-            if same && !longer {
-                return Some((u, name.len()));
-            }
+fn read_number(b: &[u8], from: usize) -> Option<(u128, usize)>
+    requires { from ≤ length b.now }
+    ensures over { result ≡ None → 18446744073709551615 < value_after 0 (twin.digits (drop from b.now)) }
+    ensures read { (v j : ℕ) → result ≡ Some((v, j)) → v ≡ value_after 0 (twin.digits (drop from b.now)) × v ≤ 18446744073709551615 × j ≡ from + length (twin.digits (drop from b.now)) × j ≤ length b.now × drop j b.now ≡ twin.after (drop from b.now) }
+{
+    let mut whole: u128 = 0;
+    let mut i = from;
+    while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
+        whole = whole * 10 + (b[i] - b'0') as u128;
+        if whole > u64::MAX as u128 {
+            return None;
         }
-        u += 1;
+        i += 1;
     }
-    None
+    Some((whole, i))
 }
 
-pub fn parse(input: &str) -> Result<u64, ParseError> {
+fn unit_at(b: &[u8], i: usize) -> Option<(usize, u128, usize)>
+    requires { i ≤ length b.now }
+    ensures value { result ≡ twin.unit_of (drop i b.now) }
+    ensures bounds { (u size len : ℕ) → result ≡ Some((u, size, len)) → u ≤ 5 × size ≤ 604800000 × 1 ≤ len × len ≤ 2 × i + len ≤ length b.now }
+{
+    if i == b.len() {
+        return None;
+    }
+    match b[i] {
+        b'w' => Some((0, 604_800_000, 1)),
+        b'd' => Some((1, 86_400_000, 1)),
+        b'h' => Some((2, 3_600_000, 1)),
+        b'm' => {
+            if i + 1 < b.len() && b[i + 1] == b's' {
+                Some((5, 1, 2))
+            } else {
+                Some((3, 60_000, 1))
+            }
+        }
+        b's' => Some((4, 1_000, 1)),
+        _ => None,
+    }
+}
+
+pub fn parse(input: &str) -> Result<u64, ParseError>
+    ensures accepts { (v : ℕ) → result ≡ Ok(v) → twin.parsed input.now ≡ Some(v) }
+    ensures complete { (v : ℕ) → twin.parsed input.now ≡ Some(v) → result ≡ Ok(v) }
+    ensures undoes { (ms : ℕ) → ms ≤ 18446744073709551615 → input.now ≡ twin.formatted ms → result ≡ Ok(ms) }
+{
     let b = input.as_bytes();
     if b.is_empty() {
         return Err(ParseError::Empty);
     }
-    let mut total: u64 = 0;
+    let mut total: u128 = 0;
     let mut i: usize = 0;
-    let mut last: usize = 0;
-    let mut seen_any = false;
+    let mut least: usize = 0;
     while i < b.len() {
-        let start = i;
-        let mut n: u64 = 0;
-        while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
-            n = match n.checked_mul(10) {
-                Some(v) => match v.checked_add((b[i] - b'0') as u64) {
-                    Some(w) => w,
-                    None => return Err(ParseError::Overflow),
-                },
-                None => return Err(ParseError::Overflow),
-            };
-            i += 1;
-        }
-        if i == start {
+        let (n, end) = match read_number(b, i) {
+            Some(read) => read,
+            None => return Err(ParseError::Overflow),
+        };
+        if end == i {
             return Err(ParseError::BadNumber);
         }
-        let (u, len) = match unit_at(b, i) {
-            Some(r) => r,
+        let (u, size, len) = match unit_at(b, end) {
+            Some(unit) => unit,
             None => return Err(ParseError::BadUnit),
         };
-        if seen_any && u <= last {
+        if u < least {
             return Err(ParseError::OutOfOrder);
         }
-        let part = match n.checked_mul(UNITS[u].1) {
-            Some(v) => v,
-            None => return Err(ParseError::Overflow),
-        };
-        total = match total.checked_add(part) {
-            Some(v) => v,
-            None => return Err(ParseError::Overflow),
-        };
-        seen_any = true;
-        last = u;
-        i += len;
+        total += n * size;
+        if total > u64::MAX as u128 {
+            return Err(ParseError::Overflow);
+        }
+        least = u + 1;
+        i = end + len;
     }
-    Ok(total)
+    Ok(total as u64)
 }
 
-pub fn format(ms: u64) -> String {
+fn piece(out: &mut String, count: u64, name: &str)
+    ensures value { out.new ≡ out.old ++ twin.piece count name.now }
+{
+    if count > 0 {
+        out.push_str(count.to_string().as_str());
+        out.push_str(name);
+    }
+}
+
+pub fn format(ms: u64) -> String
+    ensures value { result ≡ twin.formatted ms }
+{
     if ms == 0 {
         return String::from("0s");
     }
-    let mut rest = ms;
     let mut out = String::new();
-    let mut u: usize = 0;
-    while u < UNITS.len() {
-        let size = UNITS[u].1;
-        let count = rest / size;
-        if count > 0 {
-            out.push_str(count.to_string().as_str());
-            out.push_str(UNITS[u].0);
-            rest -= count * size;
-        }
-        u += 1;
-    }
+    piece(&mut out, ms / 604_800_000, "w");
+    piece(&mut out, ms % 604_800_000 / 86_400_000, "d");
+    piece(&mut out, ms % 86_400_000 / 3_600_000, "h");
+    piece(&mut out, ms % 3_600_000 / 60_000, "m");
+    piece(&mut out, ms % 60_000 / 1_000, "s");
+    piece(&mut out, ms % 1_000, "ms");
     out
 }
 
@@ -114,6 +124,7 @@ pub fn format(ms: u64) -> String {
 mod tests {
     use super::*;
 
+    #[partial]
     fn p(s: &str) -> Option<u64> {
         match parse(s) {
             Ok(v) => Some(v),
@@ -122,6 +133,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_values() {
         assert!(p("1h30m15s") == Some(5_415_000));
         assert!(p("250ms") == Some(250));
@@ -138,6 +150,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip() {
         let mut ms: u64 = 0;
         while ms < 5_000_000_000_000 {
@@ -154,6 +167,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn format_is_canonical() {
         let mut ms: u64 = 1;
         while ms < 10_000_000_000 {
@@ -175,6 +189,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(matches!(parse(""), Err(ParseError::Empty)));
         assert!(matches!(parse("h"), Err(ParseError::BadNumber)));
@@ -190,6 +205,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_overflow() {
         assert!(matches!(parse("18446744073709551616ms"), Err(ParseError::Overflow)));
         assert!(matches!(parse("99999999999999999w"), Err(ParseError::Overflow)));
@@ -206,7 +222,7 @@ pub fn secs_to_ms(s: u64) -> u64
 }
 
 pub fn minute_part(s: u64) -> u64
-    ensures { result ≤ 59 }
+    ensures { result ≡ s / 60 % 60 }
 {
     s / 60 % 60
 }

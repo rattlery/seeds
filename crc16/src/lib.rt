@@ -2,15 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
-fn msb(data: &[u8], init: u16) -> u16 {
+ghost { use Rattle.crc16.specs.Crc as twin };
+
+fn msb(data: &[u8], init: u16) -> u16
+    ensures value { result ≡ twin.remainder 0x1021 init data.now }
+{
     let mut crc = init;
     let mut i: usize = 0;
     while i < data.len() {
         crc ^= (data[i] as u16) << 8;
-        let mut bit = 0;
+        let mut bit: u32 = 0;
         while bit < 8 {
-            if crc & 0x8000 != 0 {
+            if crc >= 0x8000 {
                 crc = (crc << 1) ^ 0x1021;
             } else {
                 crc <<= 1;
@@ -22,14 +27,16 @@ fn msb(data: &[u8], init: u16) -> u16 {
     crc
 }
 
-fn lsb(data: &[u8], init: u16) -> u16 {
+fn lsb(data: &[u8], init: u16) -> u16
+    ensures value { result ≡ twin.reflected_remainder 0xA001 init data.now }
+{
     let mut crc = init;
     let mut i: usize = 0;
     while i < data.len() {
         crc ^= data[i] as u16;
-        let mut bit = 0;
+        let mut bit: u32 = 0;
         while bit < 8 {
-            if crc & 1 != 0 {
+            if crc % 2 != 0 {
                 crc = (crc >> 1) ^ 0xA001;
             } else {
                 crc >>= 1;
@@ -41,19 +48,27 @@ fn lsb(data: &[u8], init: u16) -> u16 {
     crc
 }
 
-pub fn ccitt_false(data: &[u8]) -> u16 {
+pub fn ccitt_false(data: &[u8]) -> u16
+    ensures value { result ≡ twin.remainder 0x1021 0xFFFF data.now }
+{
     msb(data, 0xFFFF)
 }
 
-pub fn xmodem(data: &[u8]) -> u16 {
+pub fn xmodem(data: &[u8]) -> u16
+    ensures value { result ≡ twin.remainder 0x1021 0 data.now }
+{
     msb(data, 0x0000)
 }
 
-pub fn arc(data: &[u8]) -> u16 {
+pub fn arc(data: &[u8]) -> u16
+    ensures value { result ≡ twin.reflected_remainder 0xA001 0 data.now }
+{
     lsb(data, 0x0000)
 }
 
-pub fn modbus(data: &[u8]) -> u16 {
+pub fn modbus(data: &[u8]) -> u16
+    ensures value { result ≡ twin.reflected_remainder 0xA001 0xFFFF data.now }
+{
     lsb(data, 0xFFFF)
 }
 
@@ -61,6 +76,7 @@ pub fn modbus(data: &[u8]) -> u16 {
 mod tests {
     use super::*;
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -72,6 +88,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn check_values() {
         assert!(ccitt_false(b"123456789") == 0x29B1);
         assert!(xmodem(b"123456789") == 0x31C3);
@@ -80,6 +97,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_is_init() {
         assert!(ccitt_false(b"") == 0xFFFF);
         assert!(xmodem(b"") == 0);
@@ -88,6 +106,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn appended_checksum_gives_zero() {
         let mut len = 0;
         while len < 40 {
@@ -117,6 +136,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn single_bit_flips_are_caught() {
         let d = sample(24);
         let w1 = ccitt_false(&d);
@@ -137,14 +157,16 @@ mod tests {
 }
 
 pub fn low_byte(x: u32) -> u32
-    ensures { result ≤ 255 }
+    ensures value { result ≡ x % 256 }
+    ensures small { result ≤ 255 }
 {
     x % 256
 }
 
 pub fn high_byte(x: u32) -> u32
     requires { x ≤ 65535 }
-    ensures { result ≤ 255 }
+    ensures value { result ≡ x / 256 }
+    ensures small { result ≤ 255 }
 {
     x / 256
 }

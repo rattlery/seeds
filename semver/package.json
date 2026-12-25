@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/semver","version":"0.3.1","description":"Semantic Versioning 2.0.0: strict parse, ordering, bumps and simple requirement matching.","keywords":["semver","versioning","parser"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/semver","version":"0.3.2","description":"Semantic Versioning 2.0.0: strict parse, ordering, bumps and simple requirement matching.","keywords":["semver","versioning","parser"],"license":"Apache-2.0","deps":[]}

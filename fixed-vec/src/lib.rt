@@ -2,34 +2,61 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+use core::marker::Model;
+
+ghost { use Rattle.fixed_vec.specs.FixedVec as twin };
+ghost { from native.Bool use ltb };
 
 pub struct FixedVec<T> {
     items: Vec<T>,
     cap: usize,
+    ghost fits: { length items ≤ cap },
+}
+
+impl<T> Model for FixedVec<T> {
+    ghost Value = { twin.State T };
+    ghost FixedVec = { λ items cap. record { cap = cap; items = items } };
 }
 
 impl<T> FixedVec<T> {
-    pub fn new(cap: usize) -> FixedVec<T> {
+    pub fn new(cap: usize) -> FixedVec<T>
+        ensures value { result ≡ twin.empty cap }
+    {
         FixedVec { items: Vec::new(), cap }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn len(&self) -> usize
+        ensures value { result ≡ length self.now.items }
+        ensures within { result ≤ self.now.cap }
+    {
         self.items.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool
+        ensures value { result ≡ eqb (length self.now.items) 0 }
+    {
         self.items.len() == 0
     }
 
-    pub fn capacity(&self) -> usize {
+    pub fn capacity(&self) -> usize
+        ensures value { result ≡ self.now.cap }
+    {
         self.cap
     }
 
-    pub fn is_full(&self) -> bool {
+    pub fn is_full(&self) -> bool
+        ensures value { result ≡ twin.is_full self.now }
+    {
         self.items.len() >= self.cap
     }
 
-    pub fn push(&mut self, item: T) -> Result<(), T> {
+    pub fn push(&mut self, item: T) -> Result<(), T>
+        ensures value { result ≡ twin.push_result self.old item }
+        ensures contents { self.new ≡ twin.push self.old item }
+        ensures refused { (back : _) → result ≡ Err back → (back ≡ item) × (self.new ≡ self.old) }
+    {
         if self.is_full() {
             return Err(item);
         }
@@ -37,11 +64,18 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
-    pub fn pop(&mut self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<T>
+        ensures value { result ≡ twin.last self.old.items }
+        ensures contents { self.new ≡ twin.pop self.old }
+    {
         self.items.pop()
     }
 
-    pub fn insert(&mut self, index: usize, item: T) -> Result<(), T> {
+    pub fn insert(&mut self, index: usize, item: T) -> Result<(), T>
+        ensures value { result ≡ twin.insert_result self.old index item }
+        ensures contents { self.new ≡ twin.insert self.old index item }
+        ensures refused { (back : _) → result ≡ Err back → (back ≡ item) × (self.new ≡ self.old) }
+    {
         if self.is_full() || index > self.items.len() {
             return Err(item);
         }
@@ -49,22 +83,31 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
-    pub fn remove(&mut self, index: usize) -> Option<T> {
+    pub fn remove(&mut self, index: usize) -> Option<T>
+        ensures value { result ≡ twin.nth self.old index }
+        ensures contents { self.new ≡ twin.remove self.old index }
+    {
         if index >= self.items.len() {
             return None;
         }
         Some(self.items.remove(index))
     }
 
-    pub fn get(&self, index: usize) -> Option<&T> {
+    pub fn get(&self, index: usize) -> Option<&T>
+        ensures value { result ≡ twin.get self.now index }
+    {
         self.items.get(index)
     }
 
-    pub fn as_slice(&self) -> &[T] {
+    pub fn as_slice(&self) -> &[T]
+        ensures value { result.now ≡ self.now.items }
+    {
         self.items.as_slice()
     }
 
-    pub fn clear(&mut self) {
+    pub fn clear(&mut self)
+        ensures contents { self.new ≡ twin.empty self.old.cap }
+    {
         self.items.clear();
     }
 }
@@ -74,6 +117,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[partial]
     fn matches_vec_model() {
         let cap: usize = 5;
         let mut v: FixedVec<u32> = FixedVec::new(cap);
@@ -113,6 +157,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn full_push_returns_item() {
         let mut v: FixedVec<u32> = FixedVec::new(1);
         assert!(v.push(7).is_ok());
@@ -124,6 +169,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn capacity_zero() {
         let mut v: FixedVec<u32> = FixedVec::new(0);
         assert!(matches!(v.push(1), Err(1)));
@@ -133,6 +179,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn clear_keeps_capacity() {
         let mut v: FixedVec<u32> = FixedVec::new(3);
         assert!(v.push(1).is_ok());
@@ -142,15 +189,16 @@ mod tests {
 }
 
 pub fn has_room(len: usize, cap: usize) -> bool
-    ensures { result ≡ true → len < cap }
+    ensures value { result ≡ ltb len cap }
 {
     len < cap
 }
 
 pub fn room_left(len: usize, cap: usize) -> usize
-    requires { len ≤ cap }
+    requires within_cap { len ≤ cap }
     ensures room_left_1 { result ≤ cap }
     ensures room_left_2 { len + result ≡ cap }
+    ensures room_left_value { result ≡ cap - len }
 {
     cap - len
 }

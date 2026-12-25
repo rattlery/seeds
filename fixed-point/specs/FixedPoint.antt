@@ -1,0 +1,56 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use ltb
+from RattleIntegers.Integer use floor_div, leb_ℤ, ltb_ℤ, neg_ℤ, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌*ℤ◌, ◌/ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+
+abbrev pub in_range : ℤ → Bool
+in_range v = cond (leb_ℤ (neg_ℤ (pos 2147483648)) v) (ltb_ℤ v (pos 2147483648)) false
+
+abbrev pub fit : {A : Type 0} → (ℤ → A) → ℤ → Option A
+fit make v = cond (in_range v) (some (make v)) none
+
+abbrev pub is_zero : ℤ → Bool
+is_zero b = cond (leb_ℤ b (pos 0)) (leb_ℤ (pos 0) b) false
+
+abbrev pub unless_zero : {A : Type 0} → ℤ → Option A → Option A
+unless_zero den answer = cond (is_zero den) none answer
+
+abbrev pub scale : ℕ
+scale = 65536
+
+abbrev pub scaled : ℤ → ℤ
+scaled v = v *ℤ pos scale
+
+abbrev pub sum : ℤ → ℤ → ℤ
+sum a b = a +ℤ b
+
+abbrev pub difference : ℤ → ℤ → ℤ
+difference a b = a -ℤ b
+
+abbrev pub product : ℤ → ℤ → ℤ
+product a b = floor_div (a *ℤ b +ℤ pos 32768) scale
+
+abbrev pub quotient : ℤ → ℤ → ℤ
+quotient a b = scaled a /ℤ b
+
+abbrev pub floor : ℤ → ℤ
+floor raw = floor_div raw scale
+
+abbrev pub ceil : ℤ → ℤ
+ceil raw = neg_ℤ (floor_div (neg_ℤ raw) scale)
+
+abbrev pub round : ℤ → ℤ
+round raw = floor_div (raw +ℤ pos 32768) scale
+
+abbrev pub IsFloor : ℤ → ℤ → Type 0
+IsFloor raw f = (scaled f ≤ℤ raw) × (raw <ℤ scaled (f +ℤ pos 1))
+
+abbrev pub IsCeil : ℤ → ℤ → Type 0
+IsCeil raw c = (scaled (c -ℤ pos 1) <ℤ raw) × (raw ≤ℤ scaled c)
+
+abbrev pub IsRound : ℤ → ℤ → Type 0
+IsRound raw r = (scaled r -ℤ pos 32768 ≤ℤ raw) × (raw <ℤ scaled r +ℤ pos 32768)
+
+abbrev pub smaller_sum : ℕ → ℕ → ℕ
+smaller_sum a b = cond (ltb (a + b) 18446744073709551615) (a + b) 18446744073709551615

@@ -1,0 +1,78 @@
+from Prim.Native.Nat use bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from native.Bits use bit_or-div-two-pow, bit_or-mod-two-pow, bit_or-zero, bit_or_comm
+from std.List use List, [], ◌++◌, ◌∷◌, append-nil
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.adler32.specs.Adler32 as twin
+
+total-congruent : (x y : ℕ) (bytes : List ℕ) → x % 65521 ≡ y % 65521
+    → twin.total x bytes % 65521 ≡ twin.total y bytes % 65521
+total-congruent x y [] same = same
+total-congruent x y (octet ∷ rest) same =
+    total-congruent (x + octet) (y + octet) rest (omega only (same))
+
+running-congruent : (s t x y : ℕ) (bytes : List ℕ) → s % 65521 ≡ t % 65521 → x % 65521 ≡ y % 65521
+    → twin.running s x bytes % 65521 ≡ twin.running t y bytes % 65521
+running-congruent s t x y [] sums same = sums
+running-congruent s t x y (octet ∷ rest) sums same =
+    running-congruent (s + (x + octet)) (t + (y + octet)) (x + octet) (y + octet) rest
+      (omega only (sums, same)) (omega only (same))
+
+reduced : (x : ℕ) → x % 65521 % 65521 ≡ x % 65521
+reduced x = omega
+
+pub step-a : (a octet : ℕ) (rest : List ℕ)
+    → twin.after_a ((a + octet) % 65521) rest ≡ twin.after_a a (octet ∷ rest)
+step-a a octet [] = refl
+step-a a octet (next ∷ rest) =
+    total-congruent ((a + octet) % 65521) (a + octet) (next ∷ rest) (reduced (a + octet))
+
+pub step-b : (b a octet : ℕ) (rest : List ℕ)
+    → twin.after_b ((b + (a + octet) % 65521) % 65521) ((a + octet) % 65521) rest
+      ≡ twin.after_b b a (octet ∷ rest)
+step-b b a octet [] =
+    let same : (b + (a + octet) % 65521) % 65521 ≡ (b + (a + octet)) % 65521 = omega in
+    same
+step-b b a octet (next ∷ rest) =
+    running-congruent ((b + (a + octet) % 65521) % 65521) (b + (a + octet))
+      ((a + octet) % 65521) (a + octet) (next ∷ rest) (omega) (reduced (a + octet))
+
+total-append : (x : ℕ) (head tail : List ℕ)
+    → twin.total x (head ++ tail) ≡ twin.total (twin.total x head) tail
+total-append x [] tail = refl
+total-append x (octet ∷ rest) tail = total-append (x + octet) rest tail
+
+running-append : (s x : ℕ) (head tail : List ℕ)
+    → twin.running s x (head ++ tail)
+      ≡ twin.running (twin.running s x head) (twin.total x head) tail
+running-append s x [] tail = refl
+running-append s x (octet ∷ rest) tail = running-append (s + (x + octet)) (x + octet) rest tail
+
+pub stream-a : (seen bytes : List ℕ)
+    → twin.after_a (twin.s1 seen) bytes ≡ twin.s1 (seen ++ bytes)
+stream-a seen [] = sym (ap twin.s1 (append-nil seen))
+stream-a seen (octet ∷ rest) =
+    total-congruent (twin.s1 seen) (twin.total 1 seen) (octet ∷ rest) (reduced (twin.total 1 seen))
+    ∙ sym (ap (λ it. it % 65521) (total-append 1 seen (octet ∷ rest)))
+
+pub stream-b : (seen bytes : List ℕ)
+    → twin.after_b (twin.s2 seen) (twin.s1 seen) bytes ≡ twin.s2 (seen ++ bytes)
+stream-b seen [] = sym (ap twin.s2 (append-nil seen))
+stream-b seen (octet ∷ rest) =
+    running-congruent (twin.s2 seen) (twin.running 0 1 seen) (twin.s1 seen) (twin.total 1 seen)
+      (octet ∷ rest) (reduced (twin.running 0 1 seen)) (reduced (twin.total 1 seen))
+    ∙ sym (ap (λ it. it % 65521) (running-append 0 1 seen (octet ∷ rest)))
+
+pub joined : (b a : ℕ) → b < 65536 → a < 65536 → twin.join b a ≡ b * 65536 + a
+joined b a b-small a-small =
+    let high : b * 65536 % 4294967296 ≡ b * 65536 = omega in
+    let under : bit_or (b * 65536) a % 65536 ≡ a =
+      bit_or-mod-two-pow 16 (b * 65536) a
+      ∙ ap (λ it. bit_or it (a % 65536)) (let z : b * 65536 % 65536 ≡ 0 = omega in z)
+      ∙ bit_or_comm 0 (a % 65536) ∙ bit_or-zero (a % 65536)
+      ∙ (let same : a % 65536 ≡ a = omega in same) in
+    let over : bit_or (b * 65536) a / 65536 ≡ b =
+      bit_or-div-two-pow 16 (b * 65536) a
+      ∙ ap (bit_or (b * 65536 / 65536)) (let z : a / 65536 ≡ 0 = omega in z)
+      ∙ bit_or-zero (b * 65536 / 65536)
+      ∙ (let same : b * 65536 / 65536 ≡ b = omega in same) in
+    ap (λ it. bit_or it a) high ∙ omega only (under, over)

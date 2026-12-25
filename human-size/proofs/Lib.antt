@@ -1,3 +1,549 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod HumanSizeLaws
+from Rattle.human_size.crate.needs use
+    format_with-loop-unit-preserved-goal, format_with-returns-goal, format_binary-returns-goal,
+    format_decimal-returns-goal,
+    lower_at-returns-then-i-len-goal, lower_at-returns-goal, multiplier-returns-goal, skip_spaces-loop-i-preserved-goal, skip_spaces-returns-clause-rest-goal, trim_end-loop-end-preserved-goal, trim_end-returns-clause-kept-goal, read_whole-returns-then-whole-truncating_cast-goal, read_whole-loop-i-preserved-goal, read_whole-returns-goal, read_fraction-loop-i-preserved-goal, read_fraction-returns-goal, parse_size-returns-then-end-fstart-goal, parse_size-skip_spaces-unit_start-requires-goal, parse_size-returns-in-None-2-goal, parse_size-returns-then-total-truncating_cast-goal, parse_size-returns-goal,
+    format_with-div-allowed-goal, format_with-div-whole-allowed-goal, format_with-mul-allowed-goal,
+    read_fraction-mul-allowed-goal, read_fraction-add-frac-allowed-goal, read_fraction-mul-scale-allowed-goal,
+    read_fraction-returns-clause-bounded-goal,
+    parse-returns-clause-binary-goal, parse-returns-clause-decimal-goal
+use Rattle.human_size.crate.proofs.HumanSizeLaws as laws
+use Rattle.human_size.specs.HumanSize as twin
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌-◌, ◌+◌, ◌/◌, ◌≤◌, ◌<◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+from Prim.Native.Nat use ◌^◌, ◌%◌
+from native.Nat use one-le-pow, pow-le-pow_left, pow-le-pow_right, pow-suc
+from native.List use drop, get_elem?, length, take
+from std.List use [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from Rattle.core.specs.Numbers.Decimal use of_natural, value_after
+from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
+from std.Option use some
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub format_with-loop-unit-preserved {𝓁} : format_with-loop-unit-preserved-goal {𝓁}
+format_with-loop-unit-preserved known = grind only (
+    laws.step known.args.base known.args.n known.loop-unit.unit known.loop-unit.scale
+      known.if-unit-lt6.is known.if-div-base.is known.loop-unit.invariant.2,
+    known.unit.is, known.scale.is, known.loop-unit.invariant.1, known.if-unit-lt6.is)
+
+pub format_with-returns {𝓁} : format_with-returns-goal {𝓁}
+format_with-returns known name found =
+    let n = known.args.n in
+    let base = known.args.base in
+    let u = known.loop-unit.unit in
+    let scale = known.loop-unit.scale in
+    let over : (6 ≤ u) ⊎ (n / scale < base) =
+      elim known.not-then-unit-lt6.branch [
+        | inl way ↦ inl (omega only way.if-unit-lt6.is)
+        | inr way ↦ inr (omega only way.if-div-base.is)
+      ] in
+    let p : twin.power 6 base n ≡ u =
+      laws.done base n u scale known.loop-unit.invariant.0 over known.loop-unit.invariant.2 in
+    let same : name ≡ known.element-units.value =
+      cc only (found, known.element-units.is, ap (get_elem? known.args.units.now) p) in
+    let size : scale ≡ base ^ u = known.loop-unit.invariant.1 in
+    let whole : known.to_string-out.result ≡ of_natural (n / scale) =
+      known.to_string-out.ensures.value ∙ ap of_natural known.whole.is in
+    let front : known.after-if-unit-gt0.out
+          ≡ of_natural (n / scale) ++ twin.fraction u (twin.tenths n scale) =
+      elim known.after-if-unit-gt0.branch [
+        | inl way ↦
+            let tenth : way.to_string.result ≡ of_natural (twin.tenths n scale) =
+              way.to_string.ensures.value ∙ ap of_natural known.tenth.is in
+            let dotted : way.borrow-push_str.new
+                  ≡ (of_natural (n / scale) ++ (46 ∷ [])) ++ of_natural (twin.tenths n scale) =
+              way.push_str.ensures.value
+              ∙ ap (λ o. o ++ way.as_str.result.now) (way.push.ensures.value ∙ ap (λ o. o ++ (46 ∷ [])) whole)
+              ∙ ap (λ t. (of_natural (n / scale) ++ (46 ∷ [])) ++ t) (way.as_str.ensures.value ∙ tenth) in
+            way.out-is ∙ dotted
+            ∙ append_assoc (of_natural (n / scale)) (46 ∷ []) (of_natural (twin.tenths n scale))
+            ∙ ap (λ t. of_natural (n / scale) ++ t)
+                (sym (laws.shown u (twin.tenths n scale) (omega only way.if-unit-gt0.is)
+                  (omega only (way.if-tenth-gt0.is, known.tenth.is))))
+        | inr way ↦
+            let none : twin.fraction u (twin.tenths n scale) ≡ [] =
+              elim way.not-then-unit-gt0.branch [
+                | inl low ↦ laws.no-unit u (twin.tenths n scale) (omega only low.if-unit-gt0.is)
+                | inr zero-tenth ↦ laws.no-tenth u (twin.tenths n scale)
+                    (omega only (zero-tenth.if-tenth-gt0.is, known.tenth.is))
+              ] in
+            way.out-is ∙ whole ∙ sym (append-nil (of_natural (n / scale)))
+            ∙ ap (λ t. of_natural (n / scale) ++ t) (sym none)
+      ] in
+    let all : known.borrow-push_str-2.new
+          ≡ of_natural (n / scale) ++ (twin.fraction u (twin.tenths n scale) ++ (32 ∷ name.now)) =
+      known.push_str-2.ensures.value
+      ∙ ap (λ o. o ++ known.element-units.value.now) known.push-2.ensures.value
+      ∙ ap (λ t. (known.after-if-unit-gt0.out ++ (32 ∷ [])) ++ t) (ap (λ e. e.now) (sym same))
+      ∙ laws.assemble known.after-if-unit-gt0.out (of_natural (n / scale)) name.now (n / scale) u
+          (twin.tenths n scale) front in
+    all
+    ∙ ap (λ s. of_natural (n / s) ++ (twin.fraction u (twin.tenths n s) ++ (32 ∷ name.now))) size
+    ∙ ap (λ k. twin.written n (base ^ k) k name.now) (sym p)
+
+pub format_binary-returns {𝓁} : format_binary-returns-goal {𝓁}
+format_binary-returns known = grind
+
+pub format_decimal-returns {𝓁} : format_decimal-returns-goal {𝓁}
+format_decimal-returns known = grind
+
+pub lower_at-returns-then-i-len {𝓁} : lower_at-returns-then-i-len-goal {𝓁}
+lower_at-returns-then-i-len known =
+    sym (laws.byte_past known.args.i known.args.unit.now
+      (omega only (known.if-i-len.is, known.len.ensures.value)))
+
+pub lower_at-returns {𝓁} : lower_at-returns-goal {𝓁}
+lower_at-returns known =
+    let c = known.element-unit.value in
+    let at = laws.byte_found known.args.i c known.args.unit.now known.element-unit.is in
+    let low : known.after-if-c-ge65.value ≡ twin.lower_byte c =
+      elim known.after-if-c-ge65.branch [
+        | inl way ↦ grind only (way.if-c-ge65.is, way.if-c-le90.is, way.value-is)
+        | inr way ↦ elim way.not-then-c-ge65.branch [
+            | inl under ↦ grind only (under.if-c-ge65.is, way.value-is)
+            | inr over ↦ grind only (over.if-c-ge65.is, over.if-c-le90.is, way.value-is)
+          ]
+      ] in
+    low ∙ sym at
+
+pub multiplier-returns {𝓁} : multiplier-returns-goal {𝓁}
+multiplier-returns known =
+    let m = twin.lower known.args.unit.now in
+    let size : known.len.result ≡ length m =
+      known.len.ensures.value ∙ sym (laws.lower_length known.args.unit.now) in
+    known.unit_code.ensures.value
+    ∙ ap (λ n. twin.coded n known.lower_at.result known.lower_at-2.result known.lower_at-3.result) size
+    ∙ ap (λ a. twin.coded (length m) a known.lower_at-2.result known.lower_at-3.result) known.lower_at.ensures.value
+    ∙ ap (λ c. twin.coded (length m) (twin.byte_at 0 m) c known.lower_at-3.result) known.lower_at-2.ensures.value
+    ∙ ap (twin.coded (length m) (twin.byte_at 0 m) (twin.byte_at 1 m)) known.lower_at-3.ensures.value
+    ∙ laws.coded_is m
+
+pub skip_spaces-loop-i-preserved {𝓁} : skip_spaces-loop-i-preserved-goal {𝓁}
+skip_spaces-loop-i-preserved known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let next : known.i.result ≡ suc i = omega only known.i.is in
+    let found : get_elem? b i ≡ some 32 = known.element-b.is ∙ ap some known.if-b-eq32.is in
+    (omega only (known.if-i-len.is, known.len.ensures.value, known.i.is),
+      ap (λ j. twin.skip (drop j b)) next ∙ sym (laws.space_step i b found) ∙ known.loop-i.invariant.1)
+
+pub skip_spaces-returns-clause-rest {𝓁} : skip_spaces-returns-clause-rest-goal {𝓁}
+skip_spaces-returns-clause-rest known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let stop : twin.skip (drop i b) ≡ drop i b =
+      elim known.not-then-i-len.branch [
+        | inl way ↦ laws.space_end i b (omega only (way.if-i-len.is, known.len.ensures.value))
+        | inr way ↦ laws.space_stop i way.element-b.value b way.element-b.is way.if-b-eq32.is
+      ] in
+    sym stop ∙ known.loop-i.invariant.1
+
+pub trim_end-loop-end-preserved {𝓁} : trim_end-loop-end-preserved-goal {𝓁}
+trim_end-loop-end-preserved known =
+    let b = known.args.b.now in
+    let e = known.loop-end.end in
+    let found : get_elem? b (e - 1) ≡ some 32 = known.element-b.is ∙ ap some known.if-b-eq32.is in
+    let back : suc (e - 1) ≡ e = omega only known.if-end-from.is in
+    (omega only (known.if-end-from.is, known.end.is),
+      omega only (known.loop-end.invariant.1, known.end.is),
+      ap (λ j. twin.blank (drop j b)) known.end.is ∙ laws.blank_step (e - 1) b found
+        ∙ ap (λ j. twin.blank (drop j b)) back ∙ known.loop-end.invariant.2)
+
+pub trim_end-returns-clause-kept {𝓁} : trim_end-returns-clause-kept-goal {𝓁}
+trim_end-returns-clause-kept known =
+    let b = known.args.b.now in
+    let e = known.loop-end.end in
+    let from = known.args.from in
+    elim known.not-then-end-from.branch [
+      | inl way ↦ laws.trim_none from e b known.loop-end.invariant.0 way.if-end-from.is
+          known.loop-end.invariant.2
+      | inr way ↦ laws.trim_some from e way.element-b.value b way.if-end-from.is way.element-b.is
+          way.if-b-eq32.is known.loop-end.invariant.2
+    ]
+
+pub read_whole-returns-then-whole-truncating_cast {𝓁} : read_whole-returns-then-whole-truncating_cast-goal {𝓁}
+read_whole-returns-then-whole-truncating_cast known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let start = known.args.start in
+    let step = laws.digit_step i c b known.element-b.is known.if-b-ge48.is known.if-b-le57.is in
+    let rest = twin.digits (drop (suc i) b) in
+    let added : known.add-whole.result ≡ known.loop-i.whole * 10 + (c - 48) =
+      grind only (known.mul.ensures.value, known.add-whole.ensures.value) in
+    let value : value_after 0 (twin.digits (drop start b)) ≡ value_after known.add-whole.result rest =
+      sym known.loop-i.invariant.2 ∙ ap (value_after known.loop-i.whole) step
+      ∙ ap (λ w. value_after w rest) (sym added) in
+    let grows = value_grows known.add-whole.result rest in
+    sym (laws.whole_over start (twin.digits (drop start b))
+      (omega only (grows, value, known.if-whole-truncating_cast.is)))
+
+pub read_whole-loop-i-preserved {𝓁} : read_whole-loop-i-preserved-goal {𝓁}
+read_whole-loop-i-preserved known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let start = known.args.start in
+    let step = laws.digit_step i c b known.element-b.is known.if-b-ge48.is known.if-b-le57.is in
+    let next : known.i.result ≡ suc i = omega only known.i.is in
+    let rest = twin.digits (drop (suc i) b) in
+    let added : known.add-whole.result ≡ known.loop-i.whole * 10 + (c - 48) =
+      grind only (known.mul.ensures.value, known.add-whole.ensures.value) in
+    let value : value_after 0 (twin.digits (drop start b)) ≡ value_after known.add-whole.result rest =
+      sym known.loop-i.invariant.2 ∙ ap (value_after known.loop-i.whole) step
+      ∙ ap (λ w. value_after w rest) (sym added) in
+    let moved : twin.digits (drop known.i.result b) ≡ rest = ap (λ j. twin.digits (drop j b)) next in
+    let count : length (twin.digits (drop i b)) ≡ suc (length rest) = ap length step in
+    (omega only (known.if-i-len.is, known.len.ensures.value, known.i.is),
+      known.if-whole-truncating_cast.is,
+      ap (value_after known.add-whole.result) moved ∙ sym value,
+      omega only (known.loop-i.invariant.3, count, ap length moved, known.i.is))
+
+pub read_whole-returns {𝓁} : read_whole-returns-goal {𝓁}
+read_whole-returns known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let start = known.args.start in
+    let stop : twin.digits (drop i b) ≡ [] =
+      elim known.not-then-i-len.branch [
+        | inl way ↦ laws.digit_end i b (omega only (way.if-i-len.is, known.len.ensures.value))
+        | inr (inl way) ↦ laws.digit_stop i way.element-b.value b way.element-b.is (inl way.if-b-ge48.is)
+        | inr (inr way) ↦ laws.digit_stop i way.element-b.value b way.element-b.is (inr way.if-b-le57.is)
+      ] in
+    let value : value_after 0 (twin.digits (drop start b)) ≡ known.loop-i.whole =
+      sym known.loop-i.invariant.2 ∙ ap (value_after known.loop-i.whole) stop in
+    let count : length (twin.digits (drop i b)) ≡ 0 = ap length stop in
+    sym (laws.whole_fits start known.loop-i.whole i (twin.digits (drop start b))
+      known.loop-i.invariant.1 value (omega only (known.loop-i.invariant.3, count)))
+
+pub read_fraction-loop-i-preserved {𝓁} : read_fraction-loop-i-preserved-goal {𝓁}
+read_fraction-loop-i-preserved known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let start = known.args.start in
+    let step = laws.digit_step i c b known.element-b.is known.if-b-ge48.is known.if-b-le57.is in
+    let next : known.i.result ≡ suc i = omega only known.i.is in
+    let rest = twin.digits (drop (suc i) b) in
+    let moved : twin.digits (drop known.i.result b) ≡ rest = ap (λ j. twin.digits (drop j b)) next in
+    let count : length (twin.digits (drop i b)) ≡ suc (length rest) = ap length step in
+    let frac = known.loop-i.frac in
+    let scale = known.loop-i.scale in
+    let places = known.loop-i.places in
+    let new = known.if-places-lt18 in
+    let so-far : laws.fold frac scale (18 - places) (c ∷ rest)
+          ≡ laws.fold 0 1 18 (twin.digits (drop start b)) =
+      ap (laws.fold frac scale (18 - places)) (sym step) ∙ known.loop-i.invariant.2 in
+    let kept : (new.places ≤ 18)
+          × (laws.fold new.frac new.scale (18 - new.places) rest
+              ≡ laws.fold frac scale (18 - places) (c ∷ rest))
+          × (new.scale ≡ 10 ^ new.places)
+          × (new.frac < new.scale) =
+      elim new.branch [
+        | inl way ↦
+            let f : new.frac ≡ frac * 10 + (c - 48) =
+              way.frac-is ∙ grind only (way.mul.ensures.value, way.add-frac.ensures.value) in
+            let s : new.scale ≡ scale * 10 = way.scale-is ∙ grind only (way.mul-scale.ensures.value) in
+            let p : new.places ≡ places + 1 = omega only (way.places-is, way.places.is) in
+            let grown : new.scale ≡ 10 ^ new.places =
+              s ∙ ap (λ x. x * 10) known.loop-i.invariant.4 ∙ sym (pow-suc 10 places)
+              ∙ ap (λ n. 10 ^ n) (let q : suc places ≡ new.places = omega only (p) in q) in
+            let under : new.frac < new.scale =
+              omega only (f, s, known.loop-i.invariant.5, known.if-b-le57.is) in
+            (omega only (p, way.if-places-lt18.is),
+              ap (λ x. laws.fold x new.scale (18 - new.places) rest) f
+              ∙ ap (λ x. laws.fold (frac * 10 + (c - 48)) x (18 - new.places) rest) s
+              ∙ ap (λ x. laws.fold (frac * 10 + (c - 48)) (scale * 10) (18 - x) rest) p
+              ∙ sym (laws.fold_step frac scale places c rest way.if-places-lt18.is),
+              grown, under)
+        | inr way ↦
+            (omega only (way.places-is, known.loop-i.invariant.1),
+              ap (λ x. laws.fold x new.scale (18 - new.places) rest) way.frac-is
+              ∙ ap (λ x. laws.fold frac x (18 - new.places) rest) way.scale-is
+              ∙ ap (λ x. laws.fold frac scale (18 - x) rest) way.places-is
+              ∙ sym (laws.fold_done frac scale places c rest way.if-places-lt18.is),
+              way.scale-is ∙ known.loop-i.invariant.4 ∙ ap (λ n. 10 ^ n) (sym way.places-is),
+              omega only (way.frac-is, way.scale-is, known.loop-i.invariant.5))
+      ] in
+    (omega only (known.if-i-len.is, known.len.ensures.value, known.i.is),
+      kept.0,
+      ap (laws.fold new.frac new.scale (18 - new.places)) moved ∙ kept.1 ∙ so-far,
+      omega only (known.loop-i.invariant.3, count, ap length moved, known.i.is),
+      kept.2,
+      kept.3)
+
+pub read_fraction-returns {𝓁} : read_fraction-returns-goal {𝓁}
+read_fraction-returns known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let start = known.args.start in
+    let frac = known.loop-i.frac in
+    let scale = known.loop-i.scale in
+    let stop : twin.digits (drop i b) ≡ [] =
+      elim known.not-then-i-len.branch [
+        | inl way ↦ laws.digit_end i b (omega only (way.if-i-len.is, known.len.ensures.value))
+        | inr (inl way) ↦ laws.digit_stop i way.element-b.value b way.element-b.is (inl way.if-b-ge48.is)
+        | inr (inr way) ↦ laws.digit_stop i way.element-b.value b way.element-b.is (inr way.if-b-le57.is)
+      ] in
+    let folded : (frac, scale) ≡ laws.fold 0 1 18 (twin.digits (drop start b)) =
+      sym (laws.fold_empty frac scale (18 - known.loop-i.places))
+      ∙ ap (laws.fold frac scale (18 - known.loop-i.places)) (sym stop) ∙ known.loop-i.invariant.2 in
+    let count : length (twin.digits (drop i b)) ≡ 0 = ap length stop in
+    laws.fraction_is start frac scale i (twin.digits (drop start b)) folded
+      (omega only (known.loop-i.invariant.3, count))
+
+pub parse_size-returns-then-end-fstart {𝓁} : parse_size-returns-then-end-fstart-goal {𝓁}
+parse_size-returns-then-end-fstart known =
+    let b = known.as_bytes-b.result.now in
+    let text = known.args.input.now in
+    let start = known.skip_spaces-start.result in
+    let whole = known.in-Some.field-0.0 in
+    let i0 = known.in-Some.field-0.1 in
+    let skipped : drop start b ≡ twin.skip text =
+      known.skip_spaces-start.ensures.rest ∙ ap twin.skip known.as_bytes-b.ensures.same in
+    let read : twin.whole_read start (twin.digits (drop start b)) ≡ some (whole, i0) =
+      sym known.read_whole.ensures.value ∙ known.in-Some.is in
+    let head : twin.parsed text ≡ twin.after_whole whole (drop i0 b) =
+      laws.parsed_whole start whole i0 text b skipped read known.if-i-start.is in
+    let found : get_elem? b i0 ≡ some 46 = known.element-b.is ∙ ap some known.if-b-eq46.is in
+    let fstart = known.fstart.result in
+    let next : fstart ≡ suc i0 = omega only known.fstart.is in
+    let end : known.read_fraction-value.result.2
+          ≡ fstart + length (twin.digits (drop fstart b)) =
+      ap (λ t. t.2) known.read_fraction-value.ensures.value in
+    let count : length (twin.digits (drop fstart b)) ≡ 0 = omega only (end, known.if-end-fstart.is) in
+    let none : twin.digits (drop (suc i0) b) ≡ [] =
+      ap (λ s. twin.digits (drop s b)) (sym next) ∙ grind only (count) in
+    head ∙ laws.pointless whole i0 b found none
+
+pub parse_size-skip_spaces-unit_start-requires {𝓁} : parse_size-skip_spaces-unit_start-requires-goal {𝓁}
+parse_size-skip_spaces-unit_start-requires known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.skip_spaces-start.result in
+    let i0 = known.in-Some.field-0.1 in
+    let read : twin.whole_read start (twin.digits (drop start b)) ≡ some (known.in-Some.field-0.0, i0) =
+      sym known.read_whole.ensures.value ∙ known.in-Some.is in
+    elim known.after-if-i-len.branch [
+      | inl way ↦
+          let end : way.read_fraction-value.result.2
+                ≡ way.fstart.result + length (twin.digits (drop way.fstart.result b)) =
+            ap (λ t. t.2) way.read_fraction-value.ensures.value in
+          let within = laws.run_within way.fstart.result b
+            (omega only (way.fstart.is, way.if-i-len.is, known.len-2.ensures.value)) in
+          omega only (end, within, way.i-is)
+      | inr way ↦
+          let end : i0 ≡ start + length (twin.digits (drop start b)) = grind in
+          let within = laws.run_within start b known.skip_spaces-start.ensures.within in
+          omega only (end, within, way.i-is)
+    ]
+
+pub parse_size-returns-in-None-2 {𝓁} : parse_size-returns-in-None-2-goal {𝓁}
+parse_size-returns-in-None-2 known =
+    let b = known.as_bytes-b.result.now in
+    let text = known.args.input.now in
+    let start = known.skip_spaces-start.result in
+    let whole = known.in-Some.field-0.0 in
+    let i0 = known.in-Some.field-0.1 in
+    let skipped : drop start b ≡ twin.skip text =
+      known.skip_spaces-start.ensures.rest ∙ ap twin.skip known.as_bytes-b.ensures.same in
+    let read : twin.whole_read start (twin.digits (drop start b)) ≡ some (whole, i0) =
+      sym known.read_whole.ensures.value ∙ known.in-Some.is in
+    let head : twin.parsed text ≡ twin.after_whole whole (drop i0 b) =
+      laws.parsed_whole start whole i0 text b skipped read known.if-i-start.is in
+    let frac = known.after-if-i-len.frac in
+    let scale = known.after-if-i-len.scale in
+    let i = known.after-if-i-len.i in
+    let middle : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole frac scale (drop i b) =
+      elim known.after-if-i-len.branch [
+        | inl way ↦
+            let found : get_elem? b i0 ≡ some 46 = way.element-b.is ∙ ap some way.if-b-eq46.is in
+            laws.fraction_part whole i0 way.fstart.result frac scale i b found
+              (omega only way.fstart.is)
+              (ap (λ f. (f, scale, i)) way.frac-is ∙ ap (λ s. (way.read_fraction-value.result.0, s, i)) way.scale-is
+                ∙ ap (λ e. (way.read_fraction-value.result.0, way.read_fraction-value.result.1, e)) way.i-is
+                ∙ way.read_fraction-value.ensures.value)
+              (λ same. way.if-end-fstart.is (sym way.i-is ∙ same))
+        | inr way ↦
+            let none : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole 0 1 (drop i0 b) =
+              elim way.not-then-i-len.branch [
+                | inl past ↦ laws.plain_end whole i0 b
+                    (omega only (past.if-i-len.is, known.len-2.ensures.value, known.as_bytes-b.ensures.same))
+                | inr other ↦ laws.plain whole i0 other.element-b.value b other.element-b.is other.if-b-eq46.is
+              ] in
+            none
+            ∙ ap (λ f. twin.with_unit whole f 1 (drop i0 b)) (sym way.frac-is)
+            ∙ ap (λ s. twin.with_unit whole frac s (drop i0 b)) (sym way.scale-is)
+            ∙ ap (λ n. twin.with_unit whole frac scale (drop n b)) (sym way.i-is)
+      ] in
+    let tail : twin.with_unit whole frac scale (drop i b) ≡ twin.counted whole frac scale known.multiplier.result =
+      laws.unit_part whole frac scale i known.skip_spaces-unit_start.result known.trim_end-end.result
+        b known.checked_subslice.result.now known.multiplier.result
+        known.skip_spaces-unit_start.ensures.rest known.trim_end-end.ensures.kept
+        known.checked_subslice.ensures.picks known.multiplier.ensures.value in
+    let all = head ∙ middle ∙ tail in
+    all ∙ ap (twin.counted whole frac scale) known.in-None-multiplier.is
+
+pub parse_size-returns-then-total-truncating_cast {𝓁} : parse_size-returns-then-total-truncating_cast-goal {𝓁}
+parse_size-returns-then-total-truncating_cast known =
+    let b = known.as_bytes-b.result.now in
+    let text = known.args.input.now in
+    let start = known.skip_spaces-start.result in
+    let whole = known.in-Some.field-0.0 in
+    let i0 = known.in-Some.field-0.1 in
+    let skipped : drop start b ≡ twin.skip text =
+      known.skip_spaces-start.ensures.rest ∙ ap twin.skip known.as_bytes-b.ensures.same in
+    let read : twin.whole_read start (twin.digits (drop start b)) ≡ some (whole, i0) =
+      sym known.read_whole.ensures.value ∙ known.in-Some.is in
+    let head : twin.parsed text ≡ twin.after_whole whole (drop i0 b) =
+      laws.parsed_whole start whole i0 text b skipped read known.if-i-start.is in
+    let frac = known.after-if-i-len.frac in
+    let scale = known.after-if-i-len.scale in
+    let i = known.after-if-i-len.i in
+    let middle : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole frac scale (drop i b) =
+      elim known.after-if-i-len.branch [
+        | inl way ↦
+            let found : get_elem? b i0 ≡ some 46 = way.element-b.is ∙ ap some way.if-b-eq46.is in
+            laws.fraction_part whole i0 way.fstart.result frac scale i b found
+              (omega only way.fstart.is)
+              (ap (λ f. (f, scale, i)) way.frac-is ∙ ap (λ s. (way.read_fraction-value.result.0, s, i)) way.scale-is
+                ∙ ap (λ e. (way.read_fraction-value.result.0, way.read_fraction-value.result.1, e)) way.i-is
+                ∙ way.read_fraction-value.ensures.value)
+              (λ same. way.if-end-fstart.is (sym way.i-is ∙ same))
+        | inr way ↦
+            let none : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole 0 1 (drop i0 b) =
+              elim way.not-then-i-len.branch [
+                | inl past ↦ laws.plain_end whole i0 b
+                    (omega only (past.if-i-len.is, known.len-2.ensures.value, known.as_bytes-b.ensures.same))
+                | inr other ↦ laws.plain whole i0 other.element-b.value b other.element-b.is other.if-b-eq46.is
+              ] in
+            none
+            ∙ ap (λ f. twin.with_unit whole f 1 (drop i0 b)) (sym way.frac-is)
+            ∙ ap (λ s. twin.with_unit whole frac s (drop i0 b)) (sym way.scale-is)
+            ∙ ap (λ n. twin.with_unit whole frac scale (drop n b)) (sym way.i-is)
+      ] in
+    let tail : twin.with_unit whole frac scale (drop i b) ≡ twin.counted whole frac scale known.multiplier.result =
+      laws.unit_part whole frac scale i known.skip_spaces-unit_start.result known.trim_end-end.result
+        b known.checked_subslice.result.now known.multiplier.result
+        known.skip_spaces-unit_start.ensures.rest known.trim_end-end.ensures.kept
+        known.checked_subslice.ensures.picks known.multiplier.ensures.value in
+    let all = head ∙ middle ∙ tail in
+    let size = known.in-Some-multiplier.field-0 in
+    let sum : known.add-total.result ≡ whole * size + frac * size / scale =
+      grind only (known.mul.ensures.value, known.mul-2.ensures.value, known.div.ensures.value,
+        known.add-total.ensures.value) in
+    let sized = all ∙ ap (twin.counted whole frac scale) known.in-Some-multiplier.is in
+    sized ∙ laws.counted_over whole frac scale size known.add-total.result sum known.if-total-truncating_cast.is
+
+pub parse_size-returns {𝓁} : parse_size-returns-goal {𝓁}
+parse_size-returns known =
+    let b = known.as_bytes-b.result.now in
+    let text = known.args.input.now in
+    let start = known.skip_spaces-start.result in
+    let whole = known.in-Some.field-0.0 in
+    let i0 = known.in-Some.field-0.1 in
+    let skipped : drop start b ≡ twin.skip text =
+      known.skip_spaces-start.ensures.rest ∙ ap twin.skip known.as_bytes-b.ensures.same in
+    let read : twin.whole_read start (twin.digits (drop start b)) ≡ some (whole, i0) =
+      sym known.read_whole.ensures.value ∙ known.in-Some.is in
+    let head : twin.parsed text ≡ twin.after_whole whole (drop i0 b) =
+      laws.parsed_whole start whole i0 text b skipped read known.if-i-start.is in
+    let frac = known.after-if-i-len.frac in
+    let scale = known.after-if-i-len.scale in
+    let i = known.after-if-i-len.i in
+    let middle : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole frac scale (drop i b) =
+      elim known.after-if-i-len.branch [
+        | inl way ↦
+            let found : get_elem? b i0 ≡ some 46 = way.element-b.is ∙ ap some way.if-b-eq46.is in
+            laws.fraction_part whole i0 way.fstart.result frac scale i b found
+              (omega only way.fstart.is)
+              (ap (λ f. (f, scale, i)) way.frac-is ∙ ap (λ s. (way.read_fraction-value.result.0, s, i)) way.scale-is
+                ∙ ap (λ e. (way.read_fraction-value.result.0, way.read_fraction-value.result.1, e)) way.i-is
+                ∙ way.read_fraction-value.ensures.value)
+              (λ same. way.if-end-fstart.is (sym way.i-is ∙ same))
+        | inr way ↦
+            let none : twin.after_whole whole (drop i0 b) ≡ twin.with_unit whole 0 1 (drop i0 b) =
+              elim way.not-then-i-len.branch [
+                | inl past ↦ laws.plain_end whole i0 b
+                    (omega only (past.if-i-len.is, known.len-2.ensures.value, known.as_bytes-b.ensures.same))
+                | inr other ↦ laws.plain whole i0 other.element-b.value b other.element-b.is other.if-b-eq46.is
+              ] in
+            none
+            ∙ ap (λ f. twin.with_unit whole f 1 (drop i0 b)) (sym way.frac-is)
+            ∙ ap (λ s. twin.with_unit whole frac s (drop i0 b)) (sym way.scale-is)
+            ∙ ap (λ n. twin.with_unit whole frac scale (drop n b)) (sym way.i-is)
+      ] in
+    let tail : twin.with_unit whole frac scale (drop i b) ≡ twin.counted whole frac scale known.multiplier.result =
+      laws.unit_part whole frac scale i known.skip_spaces-unit_start.result known.trim_end-end.result
+        b known.checked_subslice.result.now known.multiplier.result
+        known.skip_spaces-unit_start.ensures.rest known.trim_end-end.ensures.kept
+        known.checked_subslice.ensures.picks known.multiplier.ensures.value in
+    let all = head ∙ middle ∙ tail in
+    let size = known.in-Some-multiplier.field-0 in
+    let sum : known.add-total.result ≡ whole * size + frac * size / scale =
+      grind only (known.mul.ensures.value, known.mul-2.ensures.value, known.div.ensures.value,
+        known.add-total.ensures.value) in
+    let sized = all ∙ ap (twin.counted whole frac scale) known.in-Some-multiplier.is in
+    sized ∙ laws.counted_fits whole frac scale size known.add-total.result sum known.if-total-truncating_cast.is
+
+pub parse-returns-clause-binary {𝓁} : parse-returns-clause-binary-goal {𝓁}
+parse-returns-clause-binary known n text small exact =
+    laws.agree known.parse_size.result known.args.input.now n known.parse_size.ensures.value
+      (ap twin.parsed text ∙ laws.binary_reads n small exact)
+
+pub parse-returns-clause-decimal {𝓁} : parse-returns-clause-decimal-goal {𝓁}
+parse-returns-clause-decimal known n text small exact =
+    laws.agree known.parse_size.result known.args.input.now n known.parse_size.ensures.value
+      (ap twin.parsed text ∙ laws.decimal_reads n small exact)
+
+pub format_with-div-allowed {𝓁} : format_with-div-allowed-goal {𝓁}
+format_with-div-allowed known = λ zero.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    absurd (omega only (zero, known.loop-unit.invariant.1, some-scale))
+
+pub format_with-div-whole-allowed {𝓁} : format_with-div-whole-allowed-goal {𝓁}
+format_with-div-whole-allowed known = λ zero.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    absurd (omega only (zero, known.loop-unit.invariant.1, some-scale))
+
+pub format_with-mul-allowed {𝓁} : format_with-mul-allowed-goal {𝓁}
+format_with-mul-allowed known = λ over.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    let by-base : known.args.base ^ known.loop-unit.unit ≤ 1024 ^ known.loop-unit.unit =
+      pow-le-pow_left known.requires.small known.loop-unit.unit in
+    let by-unit : 1024 ^ known.loop-unit.unit ≤ 1024 ^ 6 =
+      pow-le-pow_right (omega) known.loop-unit.invariant.0 in
+    let top : known.loop-unit.scale ≤ 1152921504606846976 =
+      omega only (known.loop-unit.invariant.1, by-base, by-unit) in
+    let under : known.args.n % known.loop-unit.scale < known.loop-unit.scale =
+      omega only (known.loop-unit.invariant.1, some-scale) in
+    absurd (omega only (over, under, top))
+
+pub read_fraction-mul-allowed {𝓁} : read_fraction-mul-allowed-goal {𝓁}
+read_fraction-mul-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5))
+
+pub read_fraction-add-frac-allowed {𝓁} : read_fraction-add-frac-allowed-goal {𝓁}
+read_fraction-add-frac-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5, known.mul.ensures.value, known.ranges-b))
+
+pub read_fraction-mul-scale-allowed {𝓁} : read_fraction-mul-scale-allowed-goal {𝓁}
+read_fraction-mul-scale-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5))
+
+pub read_fraction-returns-clause-bounded {𝓁} : read_fraction-returns-clause-bounded-goal {𝓁}
+read_fraction-returns-clause-bounded known =
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    omega only (top, known.loop-i.invariant.4, known.loop-i.invariant.5)

@@ -1,0 +1,8 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌-◌
+from Rattle.sorted_map.crate.given use impl-SortedMap-K-V-find-given
+from native.List use length
+
+abbrev pub impl-SortedMap-K-V-find {𝓁} : (generics : _) → impl-SortedMap-K-V-find-given {𝓁, _} generics
+impl-SortedMap-K-V-find generics = record { loop-lo-measure = λ now. now.hi - now.lo; loop-lo = λ now. now.lo ≤ length now.fields_of-self.entries; }

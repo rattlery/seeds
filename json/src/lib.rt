@@ -2,9 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use std::string::String;
 use std::vec::Vec;
+
+ghost { use Rattle.json.specs.Json as twin };
+ghost { from native.List use drop, get_elem?, length };
+ghost { from native.Bool use leb };
+ghost { from std.Bool use cond };
 
 pub enum Value {
     Null,
@@ -34,11 +40,18 @@ pub struct ParseError {
 
 pub const MAX_DEPTH: usize = 128;
 
-fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError> {
+fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
+    ensures fails { elim result [ Ok _ ↦ ⊥ | Err _ ↦ ⊤ ] }
+{
     Err(ParseError { kind, offset })
 }
 
-pub fn parse(input: &str) -> Result<Value, ParseError> {
+pub fn parse(input: &str) -> Result<Value, ParseError>
+    ensures value { elim result [ Ok _ ↦ twin.Document input.now | Err _ ↦ ⊤ ] }
+    ensures reads { (text : _) → twin.Utf8 text → input.now ≡ twin.quoted text → result ≡ Ok (types.Value.String text) }
+    ensures means { elim result [ Ok v ↦ twin.Reads input.now v | Err _ ↦ ⊤ ] }
+    ensures complete { twin.Padded twin.Accepted input.now → elim result [ Ok _ ↦ ⊤ | Err _ ↦ ⊥ ] }
+{
     let mut p = Parser { bytes: input.as_bytes(), pos: 0 };
     p.skip_ws();
     let v = p.value(0)?;
@@ -55,22 +68,40 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    fn peek(&self) -> Option<u8> {
-        self.bytes.get(self.pos).copied()
+    fn peek(&self) -> Option<u8>
+    ensures exact { result ≡ get_elem? self.now.bytes.now self.now.pos }
+    ensures bound { (c : ℕ) → result ≡ Some c → self.now.pos < length self.now.bytes.now }
+    {
+        if self.pos < self.bytes.len() {
+            Some(self.bytes[self.pos])
+        } else {
+            None
+        }
     }
 
-    fn advance(&mut self) {
+    fn advance(&mut self)
+    requires { self.old.pos < length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures step { self.new.pos ≡ self.old.pos + 1 }
+    {
         self.pos = self.pos.saturating_add(1);
     }
 
-    fn unexpected<T>(&self) -> Result<T, ParseError> {
+    fn unexpected<T>(&self) -> Result<T, ParseError>
+    ensures fails { elim result [ Ok _ ↦ ⊥ | Err _ ↦ ⊤ ] }
+    {
         match self.peek() {
             Some(_) => err(ErrorKind::UnexpectedByte, self.pos),
             None => err(ErrorKind::UnexpectedEnd, self.pos),
         }
     }
 
-    fn skip_ws(&mut self) {
+    fn skip_ws(&mut self)
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures spaces { (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (twin.every twin.is_space (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) }
+    ensures stops { (c : ℕ) (t : List ℕ) → drop self.new.pos self.old.bytes.now ≡ c ∷ t → twin.is_space c ≡ false }
+    {
         while let Some(c) = self.peek() {
             if c == b' ' || c == b'\t' || c == b'\n' || c == b'\r' {
                 self.advance();
@@ -80,19 +111,32 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn literal(&mut self, word: &[u8]) -> Result<(), ParseError> {
+    fn literal(&mut self, word: &[u8]) -> Result<(), ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures spelled { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (twin.between self.old.bytes.now self.old.pos self.new.pos ≡ word.now) | Err _ ↦ ⊤ ] }
+    ensures whole { (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ word.now ++ rest → (result ≡ Ok tt) × (self.new.pos ≡ self.old.pos + length word.now) }
+    {
         let mut i = 0;
         while i < word.len() {
             match self.peek() {
                 Some(c) if c == word[i] => self.advance(),
                 _ => return self.unexpected(),
             }
-            i = i.saturating_add(1);
+            i += 1;
         }
         Ok(())
     }
 
-    fn value(&mut self, depth: usize) -> Result<Value, ParseError> {
+    fn value(&mut self, depth: usize) -> Result<Value, ParseError>
+    requires { depth ≤ 128 }
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok (types.Value.String text)) × (self.new.pos ≡ length self.old.bytes.now) }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Value (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ twin.Means (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) v | Err _ ↦ ⊤ ] }
+    ensures whole { (w rest : List ℕ) → twin.Accepted w → twin.Stops rest → drop self.old.pos self.old.bytes.now ≡ w ++ rest → elim result [ Ok _ ↦ self.new.pos ≡ self.old.pos + length w | Err _ ↦ ⊥ ] }
+    {
         match self.peek() {
             Some(b'n') => {
                 self.literal(b"null")?;
@@ -117,20 +161,27 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn array(&mut self, depth: usize) -> Result<Value, ParseError> {
+    fn array(&mut self, depth: usize) -> Result<Value, ParseError>
+    requires { depth ≤ 128 }
+    requires { get_elem? self.old.bytes.now self.old.pos ≡ Some 91 }
+    requires { self.old.pos < length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (depth < 128) × twin.Container 91 93 (twin.Padded (twin.Value (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ (items : types.Value-list) × (v ≡ types.Value.Array items) × twin.Elements 91 93 (twin.Around (twin.Means (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) (types.Value-list-view items) | Err _ ↦ ⊤ ] }
+    {
         if depth >= MAX_DEPTH {
             return err(ErrorKind::TooDeep, self.pos);
         }
         self.advance();
         let mut items: Vec<Value> = Vec::new();
         self.skip_ws();
-        if self.peek() == Some(b']') {
+        if let Some(b']') = self.peek() {
             self.advance();
             return Ok(Value::Array(items));
         }
         loop {
             self.skip_ws();
-            let v = self.value(depth.saturating_add(1))?;
+            let v = self.value(depth + 1)?;
             items.push(v);
             self.skip_ws();
             match self.peek() {
@@ -144,30 +195,39 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn object(&mut self, depth: usize) -> Result<Value, ParseError> {
+    fn object(&mut self, depth: usize) -> Result<Value, ParseError>
+    requires { depth ≤ 128 }
+    requires { get_elem? self.old.bytes.now self.old.pos ≡ Some 123 }
+    requires { self.old.pos < length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (depth < 128) × twin.Container 123 125 (twin.Member (twin.Value (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ (members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × twin.Elements 123 125 (twin.Pair (twin.Means (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) (types.Value-Object-pair-list-view members) | Err _ ↦ ⊤ ] }
+    {
         if depth >= MAX_DEPTH {
             return err(ErrorKind::TooDeep, self.pos);
         }
         self.advance();
         let mut members: Vec<(String, Value)> = Vec::new();
         self.skip_ws();
-        if self.peek() == Some(b'}') {
+        if let Some(b'}') = self.peek() {
             self.advance();
             return Ok(Value::Object(members));
         }
         loop {
             self.skip_ws();
-            if self.peek() != Some(b'"') {
-                return self.unexpected();
+            match self.peek() {
+                Some(b'"') => {}
+                _ => return self.unexpected(),
             }
             let key = self.string()?;
             self.skip_ws();
-            if self.peek() != Some(b':') {
-                return self.unexpected();
+            match self.peek() {
+                Some(b':') => {}
+                _ => return self.unexpected(),
             }
             self.advance();
             self.skip_ws();
-            let v = self.value(depth.saturating_add(1))?;
+            let v = self.value(depth + 1)?;
             members.push((key, v));
             self.skip_ws();
             match self.peek() {
@@ -181,7 +241,14 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn string(&mut self) -> Result<String, ParseError> {
+    fn string(&mut self) -> Result<String, ParseError>
+    requires { get_elem? self.old.bytes.now self.old.pos ≡ Some 34 }
+    requires { self.old.pos < length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok text) × (self.new.pos ≡ length self.old.bytes.now) }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Text (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures decoded { elim result [ Ok s ↦ twin.Quote (twin.between self.old.bytes.now self.old.pos self.new.pos) s | Err _ ↦ ⊤ ] }
+    {
         let start = self.pos;
         self.advance();
         let mut out: Vec<u8> = Vec::new();
@@ -210,7 +277,13 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn escape(&mut self, out: &mut Vec<u8>) -> Result<(), ParseError> {
+    fn escape(&mut self, out: &mut Vec<u8>) -> Result<(), ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures undone { (b : ℕ) (rest : List ℕ) → 92 ∷ drop self.old.pos self.old.bytes.now ≡ twin.esc b ++ rest → (result ≡ Ok tt) × (out.new ≡ out.old ++ (b ∷ [])) × (drop self.new.pos self.old.bytes.now ≡ rest) }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Body (92 ∷ twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures decoded { elim result [ Ok _ ↦ (d : List ℕ) × (out.new ≡ out.old ++ d) × twin.Piece (92 ∷ twin.between self.old.bytes.now self.old.pos self.new.pos) d | Err _ ↦ ⊤ ] }
+    {
         let at = self.pos;
         let c = match self.peek() {
             Some(c) => c,
@@ -231,12 +304,14 @@ impl<'a> Parser<'a> {
                 let mut code = hi;
                 if hi >= 0xD800 && hi <= 0xDBFF {
                     let pair_at = self.pos;
-                    if self.peek() != Some(b'\\') {
-                        return err(ErrorKind::BadUnicode, pair_at);
+                    match self.peek() {
+                        Some(b'\\') => {}
+                        _ => return err(ErrorKind::BadUnicode, pair_at),
                     }
                     self.advance();
-                    if self.peek() != Some(b'u') {
-                        return err(ErrorKind::BadUnicode, pair_at);
+                    match self.peek() {
+                        Some(b'u') => {}
+                        _ => return err(ErrorKind::BadUnicode, pair_at),
                     }
                     self.advance();
                     let lo = self.hex4()?;
@@ -260,30 +335,47 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn hex4(&mut self) -> Result<u32, ParseError> {
-        let mut v: u32 = 0;
-        let mut n: u32 = 0;
-        while n < 4 {
-            let d: u32 = match self.peek() {
-                Some(c @ b'0'..=b'9') => (c - b'0') as u32,
-                Some(c @ b'a'..=b'f') => (c - b'a') as u32 + 10,
-                Some(c @ b'A'..=b'F') => (c - b'A') as u32 + 10,
-                Some(_) => return err(ErrorKind::BadEscape, self.pos),
-                None => return err(ErrorKind::UnexpectedEnd, self.pos),
-            };
-            v = (v << 4) | d;
-            self.advance();
-            n = n.saturating_add(1);
-        }
-        Ok(v)
+    fn hex_one(&mut self) -> Result<u32, ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok d ↦ (self.new.pos ≡ self.old.pos + 1) × (self.new.pos ≤ length self.old.bytes.now) × (d < 16) × (twin.every twin.is_hex (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) | Err _ ↦ ⊤ ] }
+    ensures exact { (c : ℕ) (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ c ∷ rest → twin.is_hex c ≡ true → (result ≡ Ok (twin.hexval c)) × (self.new.pos ≡ self.old.pos + 1) }
+    {
+        let d: u32 = match self.peek() {
+            Some(c @ b'0'..=b'9') => (c - b'0') as u32,
+            Some(c @ b'a'..=b'f') => (c - b'a') as u32 + 10,
+            Some(c @ b'A'..=b'F') => (c - b'A') as u32 + 10,
+            Some(_) => return err(ErrorKind::BadEscape, self.pos),
+            None => return err(ErrorKind::UnexpectedEnd, self.pos),
+        };
+        self.advance();
+        Ok(d)
     }
 
-    fn digits(&mut self) -> usize {
+    fn hex4(&mut self) -> Result<u32, ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (self.new.pos ≡ self.old.pos + 4) × (twin.every twin.is_hex (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) | Err _ ↦ ⊤ ] }
+    ensures exact { (a b c d : ℕ) (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ a ∷ b ∷ c ∷ d ∷ rest → twin.is_hex a ≡ true → twin.is_hex b ≡ true → twin.is_hex c ≡ true → twin.is_hex d ≡ true → (result ≡ Ok (twin.hexval a * 4096 + twin.hexval b * 256 + twin.hexval c * 16 + twin.hexval d)) × (self.new.pos ≡ self.old.pos + 4) }
+    {
+        let a = self.hex_one()?;
+        let b = self.hex_one()?;
+        let c = self.hex_one()?;
+        let d = self.hex_one()?;
+        Ok(a * 4096 + b * 256 + c * 16 + d)
+    }
+
+    fn digits(&mut self) -> usize
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures counted { (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (result ≡ self.new.pos - self.old.pos) × (twin.every twin.is_digit (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) }
+    ensures stops { (c : ℕ) (t : List ℕ) → drop self.new.pos self.old.bytes.now ≡ c ∷ t → twin.is_digit c ≡ false }
+    {
         let mut n: usize = 0;
         while let Some(c) = self.peek() {
             if c >= b'0' && c <= b'9' {
                 self.advance();
-                n = n.saturating_add(1);
+                n += 1;
             } else {
                 break;
             }
@@ -291,27 +383,34 @@ impl<'a> Parser<'a> {
         n
     }
 
-    fn number(&mut self) -> Result<Value, ParseError> {
+    fn number(&mut self) -> Result<Value, ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Number (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures number { elim result [ Ok v ↦ (f : _) × (v ≡ types.Value.Number f) | Err _ ↦ ⊤ ] }
+    ensures whole { (w rest : List ℕ) → twin.Number w → twin.Finite w → twin.Stops rest → drop self.old.pos self.old.bytes.now ≡ w ++ rest → elim result [ Ok _ ↦ self.new.pos ≡ self.old.pos + length w | Err _ ↦ ⊥ ] }
+    {
         let start = self.pos;
-        if self.peek() == Some(b'-') {
+        if let Some(b'-') = self.peek() {
             self.advance();
         }
         match self.peek() {
             Some(b'0') => self.advance(),
             Some(b'1'..=b'9') => {
+                self.advance();
                 self.digits();
             }
             _ => return err(ErrorKind::BadNumber, self.pos),
         }
-        if self.peek() == Some(b'.') {
+        if let Some(b'.') = self.peek() {
             self.advance();
             if self.digits() == 0 {
                 return err(ErrorKind::BadNumber, self.pos);
             }
         }
-        if self.peek() == Some(b'e') || self.peek() == Some(b'E') {
+        if let Some(b'e' | b'E') = self.peek() {
             self.advance();
-            if self.peek() == Some(b'+') || self.peek() == Some(b'-') {
+            if let Some(b'+' | b'-') = self.peek() {
                 self.advance();
             }
             if self.digits() == 0 {
@@ -334,14 +433,22 @@ impl<'a> Parser<'a> {
 }
 
 impl Value {
-    pub fn to_string(&self) -> String {
+    pub fn to_string(&self) -> String
+    ensures quoted { (text : _) → self.now ≡ types.Value.String text → result ≡ twin.quoted text }
+    ensures null { self.now ≡ types.Value.Null → result ≡ [ 110, 117, 108, 108 ] }
+    ensures truth { (b : Bool) → self.now ≡ types.Value.Bool b → result ≡ cond b [ 116, 114, 117, 101 ] [ 102, 97, 108, 115, 101 ] }
+    {
         let mut out = String::new();
         write_value(self, &mut out);
         out
     }
 }
 
-fn write_value(v: &Value, out: &mut String) {
+fn write_value(v: &Value, out: &mut String)
+ensures quoted { (text : _) → v.now ≡ types.Value.String text → out.new ≡ out.old ++ twin.quoted text }
+ensures null { v.now ≡ types.Value.Null → out.new ≡ out.old ++ [ 110, 117, 108, 108 ] }
+ensures truth { (b : Bool) → v.now ≡ types.Value.Bool b → out.new ≡ out.old ++ cond b [ 116, 114, 117, 101 ] [ 102, 97, 108, 115, 101 ] }
+{
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
@@ -383,15 +490,20 @@ fn write_value(v: &Value, out: &mut String) {
     }
 }
 
-fn hex_digit(n: u32) -> char {
-    let digits = b"0123456789abcdef";
-    match digits.get((n & 15) as usize) {
-        Some(&b) => b as char,
-        None => '0',
+fn hex_digit(n: u32) -> char
+ensures exact { result ≡ twin.hexc (n % 16) }
+{
+    let d = (n % 16) as u8;
+    if d < 10 {
+        (b'0' + d) as char
+    } else {
+        (b'a' + d - 10) as char
     }
 }
 
-fn write_string(s: &str, out: &mut String) {
+fn write_string(s: &str, out: &mut String)
+ensures quoted { out.new ≡ out.old ++ twin.quoted s.now }
+{
     out.push('"');
     for ch in s.chars() {
         match ch {
@@ -417,6 +529,7 @@ fn write_string(s: &str, out: &mut String) {
 mod tests {
     use super::*;
 
+    #[partial]
     fn err_of(s: &str) -> Option<ParseError> {
         match parse(s) {
             Err(e) => Some(e),
@@ -424,6 +537,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn num(s: &str) -> f64 {
         match parse(s) {
             Ok(Value::Number(f)) => f,
@@ -431,6 +545,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn text(s: &str) -> String {
         match parse(s) {
             Ok(Value::String(t)) => t,
@@ -438,6 +553,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn same(a: &Value, b: &Value) -> bool {
         match (a, b) {
             (Value::Null, Value::Null) => true,
@@ -470,6 +586,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn roundtrip(v: &Value) -> bool {
         match parse(&v.to_string()) {
             Ok(w) => same(v, &w),
@@ -477,6 +594,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn nested(n: usize) -> String {
         let mut s = String::new();
         for _ in 0..n {
@@ -488,6 +606,7 @@ mod tests {
         s
     }
 
+    #[partial]
     fn nested_obj(n: usize) -> String {
         let mut s = String::new();
         for _ in 0..n {
@@ -501,6 +620,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn literals() {
         assert!(matches!(parse("null"), Ok(Value::Null)));
         assert!(matches!(parse("true"), Ok(Value::Bool(true))));
@@ -511,6 +631,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numbers_valid() {
         assert!(num("0") == 0.0);
         assert!(num("-0").to_bits() == (-0.0f64).to_bits());
@@ -526,6 +647,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numbers_invalid() {
         assert!(matches!(err_of("-"), Some(ParseError { kind: ErrorKind::BadNumber, offset: 1 })));
         assert!(matches!(err_of("1."), Some(ParseError { kind: ErrorKind::BadNumber, offset: 2 })));
@@ -539,6 +661,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn string_escapes() {
         assert!(text(r#""""#) == "");
         assert!(text(r#""abc""#) == "abc");
@@ -552,6 +675,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn string_errors() {
         assert!(matches!(err_of("\"abc"), Some(ParseError { kind: ErrorKind::UnexpectedEnd, offset: 4 })));
         assert!(matches!(err_of("\"a\nb\""), Some(ParseError { kind: ErrorKind::ControlCharacter, offset: 2 })));
@@ -563,6 +687,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn structure_errors() {
         assert!(matches!(err_of(""), Some(ParseError { kind: ErrorKind::UnexpectedEnd, offset: 0 })));
         assert!(matches!(err_of("[1,]"), Some(ParseError { kind: ErrorKind::UnexpectedByte, offset: 3 })));
@@ -576,6 +701,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn whitespace() {
         assert!(matches!(parse(" \t\r\n[ ] \n"), Ok(Value::Array(_))));
         assert!(matches!(err_of("\u{c}1"), Some(ParseError { kind: ErrorKind::UnexpectedByte, offset: 0 })));
@@ -583,6 +709,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn depth_limit() {
         assert!(parse(&nested(MAX_DEPTH)).is_ok());
         assert!(matches!(err_of(&nested(MAX_DEPTH + 1)), Some(ParseError { kind: ErrorKind::TooDeep, offset: 128 })));
@@ -592,6 +719,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn object_order_and_duplicates() {
         match parse(r#"{"b":1,"a":2,"b":3}"#) {
             Ok(Value::Object(m)) => {
@@ -607,6 +735,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_basics() {
         let v = Value::Array(vec![
             Value::Null,
@@ -626,6 +755,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_string_escapes() {
         assert!(Value::String(String::from("\u{1}\u{1f}")).to_string() == r#""\u0001\u001f""#);
         assert!(Value::String(String::from("\u{8}\u{c}\n\r\t")).to_string() == r#""\b\f\n\r\t""#);
@@ -634,12 +764,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_non_finite_as_null() {
         assert!(Value::Number(f64::INFINITY).to_string() == "null");
         assert!(Value::Number(f64::NAN).to_string() == "null");
     }
 
     #[test]
+    #[partial]
     fn exact_document_roundtrip() {
         let src = r#"{"a":[1,2,{"b":null}],"c":"x","d":true,"e":-0.5}"#;
         match parse(src) {
@@ -653,6 +785,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_ascii_characters() {
         let mut c: u32 = 0;
         while c < 128 {
@@ -667,6 +800,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_numbers() {
         let samples = [
             0.0,
@@ -688,6 +822,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_arrays_by_length() {
         let mut n: u32 = 0;
         while n < 40 {
@@ -703,6 +838,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_nested() {
         let mut v = Value::Null;
         let mut d: u32 = 0;
@@ -720,6 +856,7 @@ mod tests {
 
 pub fn is_space_byte(b: u8) -> bool
     ensures { result ≡ true → b ≤ 32 }
+    ensures exact { result ≡ twin.is_space b }
 {
     b == 32 || b == 9 || b == 10 || b == 13
 }
@@ -727,12 +864,14 @@ pub fn is_space_byte(b: u8) -> bool
 pub fn is_digit_byte(b: u8) -> bool
     ensures digit_lo { result ≡ true → 48 ≤ b }
     ensures digit_hi { result ≡ true → b ≤ 57 }
+    ensures exact { result ≡ twin.is_digit b }
 {
     b >= 48 && b <= 57
 }
 
 pub fn depth_ok(depth: u64, max: u64) -> bool
     ensures { result ≡ true → depth ≤ max }
+    ensures exact { result ≡ leb depth max }
 {
     depth <= max
 }

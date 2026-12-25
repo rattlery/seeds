@@ -1,0 +1,24 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use ltb
+from native.List use drop, get_elem?, length
+from RattleOwnership.References use RefValue
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+pub record Ring (A : Type 0) : Type 0 where
+  pub cap : ℕ
+  pub items : List A
+
+abbrev pub kept : {A : Type 0} → ℕ → List A → List A
+kept cap items = drop (length items - cap) items
+
+abbrev pub evicted : {A : Type 0} → ℕ → List A → Option A
+evicted cap items = cond (ltb cap (length items)) (get_elem? items 0) none
+
+abbrev pub advance : ℕ → ℕ → ℕ
+advance pos len = cond (ltb pos len) (pos + 1) pos
+
+abbrev pub lent : {A : Type 0} → Option A → Option (RefValue A)
+lent none = none
+lent (some item) = some (record { now = item })

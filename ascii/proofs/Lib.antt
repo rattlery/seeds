@@ -1,3 +1,405 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod AsciiLaws
+from Rattle.ascii.crate.needs use
+    end_after-loop-end-init-goal,
+    end_after-loop-end-preserved-goal,
+    end_after-returns-clause-kept-goal,
+    eq_ignore_case-loop-i-preserved-goal,
+    eq_ignore_case-returns-then-len-len-goal,
+    eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal,
+    is_ascii-loop-i-preserved-goal,
+    is_ascii-returns-then-bytes-ge128-goal,
+    leading-loop-start-preserved-goal,
+    leading-returns-clause-rest-goal,
+    make_lower-loop-i-preserved-goal,
+    make_lower-returns-goal,
+    make_lower-returns-clause-twice-goal,
+    make_upper-loop-i-preserved-goal,
+    make_upper-returns-goal,
+    make_upper-returns-clause-twice-goal,
+    to_lower-loop-i-preserved-goal,
+    to_lower-returns-goal,
+    to_lower-returns-clause-twice-goal,
+    to_lower_str-loop-c-preserved-goal,
+    to_lower_str-returns-goal,
+    to_lower_str-returns-clause-twice-goal,
+    to_upper-loop-i-preserved-goal,
+    to_upper-returns-goal,
+    to_upper-returns-clause-twice-goal,
+    to_upper_str-loop-c-preserved-goal,
+    to_upper_str-returns-goal,
+    to_upper_str-returns-clause-twice-goal,
+    trim-returns-goal,
+    trim_end_str-returns-goal,
+    trim_start_str-returns-goal,
+    trim_str-returns-goal
+use Rattle.ascii.crate.proofs.AsciiLaws as laws
+use Rattle.ascii.specs.Ascii as ascii
+use Rattle.core.specs.Text.Utf8 as utf8
+from std.Logic use inl, inr
+from Prim.Native.Nat use ◌+◌, ◌-◌
+from native.List use drop, length, take
+from std.Bool use false, true
+from std.List use map, [], ◌++◌, ◌∷◌
+from std.Path use subst
+from std.Option use some
+from native.List use get_elem?, set, take-length
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub is_ascii-loop-i-preserved {𝓁} : is_ascii-loop-i-preserved-goal {𝓁}
+is_ascii-loop-i-preserved known = (
+    omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value),
+    grind (drop_next known.args.bytes.now known.loop-i.i known.element-bytes.is,
+      known.loop-i.invariant.1, known.if-bytes-ge128.is, known.i.is))
+
+pub is_ascii-returns-then-bytes-ge128 {𝓁} : is_ascii-returns-then-bytes-ge128-goal {𝓁}
+is_ascii-returns-then-bytes-ge128 known = 
+    grind (drop_next known.args.bytes.now known.loop-i.i known.element-bytes.is,
+      known.loop-i.invariant.1, known.if-bytes-ge128.is)
+
+pub to_lower-loop-i-preserved {𝓁} : to_lower-loop-i-preserved-goal {𝓁}
+to_lower-loop-i-preserved known = 
+    let input = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let written : known.borrow-push.new ≡ known.loop-i.out ++ [ ascii.lower known.element-bytes.value ] =
+      known.push.ensures.value
+      ∙ ap (λ b. known.loop-i.out ++ [ b ]) known.to_lower_byte.ensures.value in
+    (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ out. out ++ map ascii.lower (drop known.i.result input)) written
+      ∙ ap (λ n. (known.loop-i.out ++ [ ascii.lower known.element-bytes.value ]) ++ map ascii.lower (drop n input)) known.i.is
+      ∙ laws.map-step ascii.lower input known.loop-i.out i known.element-bytes.value
+          known.element-bytes.is known.loop-i.invariant.1)
+
+pub to_lower-returns {𝓁} : to_lower-returns-goal {𝓁}
+to_lower-returns known = 
+    laws.map-end ascii.lower known.args.bytes.now known.loop-i.out known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value))
+      known.loop-i.invariant.1
+
+pub to_lower-returns-clause-twice {𝓁} : to_lower-returns-clause-twice-goal {𝓁}
+to_lower-returns-clause-twice known = 
+    let is = laws.map-end ascii.lower known.args.bytes.now known.loop-i.out known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value))
+      known.loop-i.invariant.1 in
+    ap (map ascii.lower) is ∙ laws.map-twice ascii.lower laws.lower-twice known.args.bytes.now ∙ sym is
+
+pub make_lower-loop-i-preserved {𝓁} : make_lower-loop-i-preserved-goal {𝓁}
+make_lower-loop-i-preserved known = 
+    let orig = known.args.bytes.old in
+    let i = known.loop-i.i in
+    (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value,
+        known.loop-i.bytes-keeps_length),
+      ap (set known.loop-i.bytes i) known.to_lower_byte-bytes.ensures.value
+      ∙ laws.set-step ascii.lower i orig known.loop-i.bytes known.element-bytes.value
+          known.loop-i.invariant.1 known.element-bytes.is
+      ∙ sym (ap (λ n. map ascii.lower (take n orig) ++ drop n orig) known.i.is))
+
+pub make_lower-returns {𝓁} : make_lower-returns-goal {𝓁}
+make_lower-returns known = 
+    known.end-bytes
+    ∙ laws.set-end ascii.lower known.loop-i.i known.args.bytes.old known.loop-i.bytes
+        (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
+        known.loop-i.invariant.1
+
+pub make_lower-returns-clause-twice {𝓁} : make_lower-returns-clause-twice-goal {𝓁}
+make_lower-returns-clause-twice known = 
+    let is = known.end-bytes
+      ∙ laws.set-end ascii.lower known.loop-i.i known.args.bytes.old known.loop-i.bytes
+          (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
+          known.loop-i.invariant.1 in
+    ap (map ascii.lower) is ∙ laws.map-twice ascii.lower laws.lower-twice known.args.bytes.old ∙ sym is
+
+pub to_lower_str-loop-c-preserved {𝓁} : to_lower_str-loop-c-preserved-goal {𝓁}
+to_lower_str-loop-c-preserved known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-Some.is known.next.ensures.value.lower in
+    let written : known.borrow-push.new
+          ≡ known.loop-c.out ++ utf8.encode (ascii.lower known.in-Some.field-0) =
+      known.push.ensures.value
+      ∙ ap (λ b. known.loop-c.out ++ utf8.encode b) known.to_lower_char.ensures.value in
+    ap (λ out. out ++ map ascii.lower known.borrow-next.new) written
+    ∙ laws.lower-text-step known.args.s.now known.loop-c.c-iterator known.borrow-next.new known.loop-c.out
+        known.in-Some.field-0 took.1 known.loop-c.invariant
+
+pub to_lower_str-returns {𝓁} : to_lower_str-returns-goal {𝓁}
+to_lower_str-returns known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-None.is known.next.ensures.value.lower in
+    let done = laws.text-end ascii.lower known.args.s.now known.loop-c.c-iterator known.loop-c.out
+        took.2 known.loop-c.invariant in
+    done
+
+pub to_lower_str-returns-clause-twice {𝓁} : to_lower_str-returns-clause-twice-goal {𝓁}
+to_lower_str-returns-clause-twice known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-None.is known.next.ensures.value.lower in
+    let done = laws.text-end ascii.lower known.args.s.now known.loop-c.c-iterator known.loop-c.out
+        took.2 known.loop-c.invariant in
+    ap (map ascii.lower) done ∙ laws.map-twice ascii.lower laws.lower-twice known.args.s.now ∙ sym done
+
+pub to_upper-loop-i-preserved {𝓁} : to_upper-loop-i-preserved-goal {𝓁}
+to_upper-loop-i-preserved known = 
+    let input = known.args.bytes.now in
+    let i = known.loop-i.i in
+    let written : known.borrow-push.new ≡ known.loop-i.out ++ [ ascii.upper known.element-bytes.value ] =
+      known.push.ensures.value
+      ∙ ap (λ b. known.loop-i.out ++ [ b ]) known.to_upper_byte.ensures.value in
+    (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value),
+      ap (λ out. out ++ map ascii.upper (drop known.i.result input)) written
+      ∙ ap (λ n. (known.loop-i.out ++ [ ascii.upper known.element-bytes.value ]) ++ map ascii.upper (drop n input)) known.i.is
+      ∙ laws.map-step ascii.upper input known.loop-i.out i known.element-bytes.value
+          known.element-bytes.is known.loop-i.invariant.1)
+
+pub to_upper-returns {𝓁} : to_upper-returns-goal {𝓁}
+to_upper-returns known = 
+    laws.map-end ascii.upper known.args.bytes.now known.loop-i.out known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value))
+      known.loop-i.invariant.1
+
+pub to_upper-returns-clause-twice {𝓁} : to_upper-returns-clause-twice-goal {𝓁}
+to_upper-returns-clause-twice known = 
+    let is = laws.map-end ascii.upper known.args.bytes.now known.loop-i.out known.loop-i.i
+      (omega only (known.loop-i-test.is, known.len.ensures.value))
+      known.loop-i.invariant.1 in
+    ap (map ascii.upper) is ∙ laws.map-twice ascii.upper laws.upper-twice known.args.bytes.now ∙ sym is
+
+pub make_upper-loop-i-preserved {𝓁} : make_upper-loop-i-preserved-goal {𝓁}
+make_upper-loop-i-preserved known = 
+    let orig = known.args.bytes.old in
+    let i = known.loop-i.i in
+    (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value,
+        known.loop-i.bytes-keeps_length),
+      ap (set known.loop-i.bytes i) known.to_upper_byte-bytes.ensures.value
+      ∙ laws.set-step ascii.upper i orig known.loop-i.bytes known.element-bytes.value
+          known.loop-i.invariant.1 known.element-bytes.is
+      ∙ sym (ap (λ n. map ascii.upper (take n orig) ++ drop n orig) known.i.is))
+
+pub make_upper-returns {𝓁} : make_upper-returns-goal {𝓁}
+make_upper-returns known = 
+    known.end-bytes
+    ∙ laws.set-end ascii.upper known.loop-i.i known.args.bytes.old known.loop-i.bytes
+        (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
+        known.loop-i.invariant.1
+
+pub make_upper-returns-clause-twice {𝓁} : make_upper-returns-clause-twice-goal {𝓁}
+make_upper-returns-clause-twice known = 
+    let is = known.end-bytes
+      ∙ laws.set-end ascii.upper known.loop-i.i known.args.bytes.old known.loop-i.bytes
+          (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
+          known.loop-i.invariant.1 in
+    ap (map ascii.upper) is ∙ laws.map-twice ascii.upper laws.upper-twice known.args.bytes.old ∙ sym is
+
+pub to_upper_str-loop-c-preserved {𝓁} : to_upper_str-loop-c-preserved-goal {𝓁}
+to_upper_str-loop-c-preserved known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-Some.is known.next.ensures.value.lower in
+    let written : known.borrow-push.new
+          ≡ known.loop-c.out ++ utf8.encode (ascii.upper known.in-Some.field-0) =
+      known.push.ensures.value
+      ∙ ap (λ b. known.loop-c.out ++ utf8.encode b) known.to_upper_char.ensures.value in
+    ap (λ out. out ++ map ascii.upper known.borrow-next.new) written
+    ∙ laws.upper-text-step known.args.s.now known.loop-c.c-iterator known.borrow-next.new known.loop-c.out
+        known.in-Some.field-0 took.1 known.loop-c.invariant
+
+pub to_upper_str-returns {𝓁} : to_upper_str-returns-goal {𝓁}
+to_upper_str-returns known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-None.is known.next.ensures.value.lower in
+    let done = laws.text-end ascii.upper known.args.s.now known.loop-c.c-iterator known.loop-c.out
+        took.2 known.loop-c.invariant in
+    done
+
+pub to_upper_str-returns-clause-twice {𝓁} : to_upper_str-returns-clause-twice-goal {𝓁}
+to_upper_str-returns-clause-twice known = 
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
+        known.in-None.is known.next.ensures.value.lower in
+    let done = laws.text-end ascii.upper known.args.s.now known.loop-c.c-iterator known.loop-c.out
+        took.2 known.loop-c.invariant in
+    ap (map ascii.upper) done ∙ laws.map-twice ascii.upper laws.upper-twice known.args.s.now ∙ sym done
+
+pub eq_ignore_case-returns-then-len-len {𝓁} : eq_ignore_case-returns-then-len-len-goal {𝓁}
+eq_ignore_case-returns-then-len-len known = 
+    laws.sizes-differ known.args.a.now known.args.b.now (λ same. absurd (known.if-len-len.is
+      (omega only (known.len.ensures.value, known.len-2.ensures.value, same))))
+
+pub eq_ignore_case-returns-then-to_lower_byte-to_lower_byte {𝓁} : eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal {𝓁}
+eq_ignore_case-returns-then-to_lower_byte-to_lower_byte known = 
+    laws.same-refused known.args.a.now known.args.b.now known.loop-i.i
+      known.element-a.value known.element-b.value known.element-a.is known.element-b.is
+      (λ same. absurd (known.if-to_lower_byte-to_lower_byte.is
+        (known.to_lower_byte.ensures.value ∙ same ∙ sym known.to_lower_byte-2.ensures.value)))
+      known.loop-i.invariant.2
+
+pub eq_ignore_case-loop-i-preserved {𝓁} : eq_ignore_case-loop-i-preserved-goal {𝓁}
+eq_ignore_case-loop-i-preserved known = 
+    let same : ascii.lower known.element-a.value ≡ ascii.lower known.element-b.value =
+      sym known.to_lower_byte.ensures.value ∙ known.if-to_lower_byte-to_lower_byte.is
+      ∙ known.to_lower_byte-2.ensures.value in
+    (omega only (known.i.is, known.loop-i-test.is, known.len-3.ensures.value),
+      known.loop-i.invariant.1,
+      ap (λ n. ascii.same_ignoring_case (drop n known.args.a.now) (drop n known.args.b.now)) known.i.is
+      ∙ laws.same-step known.args.a.now known.args.b.now known.loop-i.i
+          known.element-a.value known.element-b.value known.element-a.is known.element-b.is
+          same known.loop-i.invariant.2)
+
+pub leading-loop-start-preserved {𝓁} : leading-loop-start-preserved-goal {𝓁}
+leading-loop-start-preserved known = 
+    let space : ascii.is_whitespace known.element-b.value ≡ true =
+      sym known.is_whitespace.ensures.value ∙ known.if-is_whitespace.is in
+    (omega only (known.start.is, known.if-start-len.is, known.len.ensures.value),
+      ap (λ n. ascii.without_leading (drop n known.args.b.now)) known.start.is
+      ∙ laws.leading-step known.args.b.now known.loop-start.start known.element-b.value
+          known.element-b.is space known.loop-start.invariant.1)
+
+pub leading-returns-clause-rest {𝓁} : leading-returns-clause-rest-goal {𝓁}
+leading-returns-clause-rest known = elim known.not-then-start-len.branch [
+      | inl way ↦
+          laws.leading-end known.args.b.now known.loop-start.start
+            (omega only (way.if-start-len.is, known.len.ensures.value))
+            known.loop-start.invariant.1
+      | inr way ↦
+          laws.leading-stop known.args.b.now known.loop-start.start way.element-b.value
+            way.element-b.is
+            (sym way.is_whitespace.ensures.value ∙ way.if-is_whitespace.is)
+            known.loop-start.invariant.1
+    ]
+
+pub end_after-loop-end-init {𝓁} : end_after-loop-end-init-goal {𝓁}
+end_after-loop-end-init known = (
+    omega only (known.requires, known.len-end.ensures.value),
+    omega only (known.len-end.ensures.value),
+    ap ascii.without_trailing
+      (sym (laws.drop-take known.args.start known.len-end.result known.args.b.now)
+        ∙ ap (λ n. drop known.args.start (take n known.args.b.now)) known.len-end.ensures.value
+        ∙ ap (drop known.args.start) (take-length known.args.b.now)))
+
+pub end_after-loop-end-preserved {𝓁} : end_after-loop-end-preserved-goal {𝓁}
+end_after-loop-end-preserved known = 
+    let s = known.args.start in
+    let e = known.loop-end.end in
+    let text = drop s known.args.b.now in
+    let found : get_elem? text (e - 1 - s) ≡ some known.element-b.value =
+      laws.get-drop s (e - 1 - s) known.args.b.now
+        (ap (get_elem? known.args.b.now) (laws.num (s + (e - 1 - s)) (e - 1) (omega only (known.if-end-start.is)))
+          ∙ known.element-b.is) in
+    let space : ascii.is_whitespace known.element-b.value ≡ true =
+      sym known.is_whitespace.ensures.value ∙ known.if-is_whitespace.is in
+    let fewer : ascii.without_trailing (take (e - 1 - s + 1) text)
+          ≡ ascii.without_trailing (take (e - 1 - s) text) =
+      laws.trailing-drop text (e - 1 - s) known.element-b.value found space in
+    (omega only (known.end.is, known.if-end-start.is),
+      omega only (known.end.is, known.loop-end.invariant.1),
+      ap (λ n. ascii.without_trailing (take (n - s) text)) known.end.is
+      ∙ sym fewer
+      ∙ ap (λ n. ascii.without_trailing (take n text))
+          (laws.num (e - 1 - s + 1) (e - s) (omega only (known.if-end-start.is)))
+      ∙ known.loop-end.invariant.2)
+
+pub end_after-returns-clause-kept {𝓁} : end_after-returns-clause-kept-goal {𝓁}
+end_after-returns-clause-kept known = 
+    let s = known.args.start in
+    let e = known.loop-end.end in
+    let text = drop s known.args.b.now in
+    elim known.not-then-end-start.branch [
+      | inl way ↦
+          let none : e - s ≡ 0 = omega only (way.if-end-start.is) in
+          ap (λ n. take n text) none
+          ∙ sym (ap (λ n. ascii.without_trailing (take n text)) none)
+          ∙ known.loop-end.invariant.2
+      | inr way ↦
+          let found : get_elem? text (e - 1 - s) ≡ some way.element-b.value =
+            laws.get-drop s (e - 1 - s) known.args.b.now
+              (ap (get_elem? known.args.b.now) (laws.num (s + (e - 1 - s)) (e - 1) (omega only (way.if-end-start.is)))
+                ∙ way.element-b.is) in
+          let whole : e - 1 - s + 1 ≡ e - s = omega only (way.if-end-start.is) in
+          let kept = laws.trailing-keep text (e - 1 - s) way.element-b.value found
+              (sym way.is_whitespace.ensures.value ∙ way.if-is_whitespace.is) in
+          sym (ap (λ n. take n text) whole)
+          ∙ sym kept
+          ∙ ap (λ n. ascii.without_trailing (take n text)) whole
+          ∙ known.loop-end.invariant.2
+    ]
+
+pub trim-returns {𝓁} : trim-returns-goal {𝓁}
+trim-returns known = 
+    let b = known.args.b.now in
+    let s = known.leading-start.result in
+    let e = known.end_after.result in
+    let done : drop s (take e b) ≡ ascii.trim b =
+      laws.drop-take s e b ∙ known.end_after.ensures.kept
+      ∙ ap ascii.without_trailing known.leading-start.ensures.rest in
+    elim known.match-get.branch [
+      | inl way ↦
+          ap (λ v. v.now) way.value-is
+          ∙ laws.got-some known.get.result known.get.ensures.value way.in-Some.is ∙ done
+      | inr way ↦
+          absurd (laws.got-none known.get.result known.get.ensures.value way.in-None.is
+            (known.end_after.ensures.above, known.end_after.ensures.below))
+    ]
+
+pub trim_start_str-returns {𝓁} : trim_start_str-returns-goal {𝓁}
+trim_start_str-returns known = 
+    let b = known.as_bytes.result.now in
+    let same = known.as_bytes.ensures.same in
+    let s = known.leading.result in
+    let done : drop s known.args.s.now ≡ ascii.without_leading known.args.s.now =
+      sym (ap (drop s) same) ∙ known.leading.ensures.rest ∙ ap ascii.without_leading same in
+    elim known.match-get.branch [
+      | inl way ↦
+          ap (λ v. v.now) way.value-is
+          ∙ laws.got-some known.get.result known.get.ensures.value way.in-Some.is ∙ done
+      | inr way ↦
+          absurd (laws.got-none known.get.result known.get.ensures.value way.in-None.is
+            (laws.start-boundary known.args.s.now s known.as_bytes.ensures.is_utf8
+              (omega only (known.leading.ensures.within, ap length same)) done))
+    ]
+
+pub trim_end_str-returns {𝓁} : trim_end_str-returns-goal {𝓁}
+trim_end_str-returns known = 
+    let same = known.as_bytes.ensures.same in
+    let e = known.end_after.result in
+    let text = known.args.s.now in
+    let kept : take (e - 0) (drop 0 text) ≡ ascii.without_trailing (drop 0 text) =
+      sym (ap (λ l. take (e - 0) (drop 0 l)) same) ∙ known.end_after.ensures.kept
+      ∙ ap (λ l. ascii.without_trailing (drop 0 l)) same in
+    let done : take e text ≡ ascii.without_trailing text =
+      ap (λ n. take n text) (laws.num e (e - 0) omega) ∙ kept in
+    elim known.match-get.branch [
+      | inl way ↦
+          ap (λ v. v.now) way.value-is
+          ∙ laws.got-some known.get.result known.get.ensures.value way.in-Some.is ∙ done
+      | inr way ↦
+          absurd (laws.got-none known.get.result known.get.ensures.value way.in-None.is
+            (laws.end-boundary text 0 e omega
+              (omega only (known.end_after.ensures.below, ap length same)) kept))
+    ]
+
+pub trim_str-returns {𝓁} : trim_str-returns-goal {𝓁}
+trim_str-returns known = 
+    let same = known.as_bytes.ensures.same in
+    let same-2 = known.as_bytes-2.ensures.same in
+    let text = known.args.s.now in
+    let s = known.leading-start.result in
+    let e = known.end_after.result in
+    let rest : drop s text ≡ ascii.without_leading text =
+      sym (ap (drop s) same) ∙ known.leading-start.ensures.rest ∙ ap ascii.without_leading same in
+    let kept : take (e - s) (drop s text) ≡ ascii.without_trailing (drop s text) =
+      sym (ap (λ l. take (e - s) (drop s l)) same-2) ∙ known.end_after.ensures.kept
+      ∙ ap (λ l. ascii.without_trailing (drop s l)) same-2 in
+    let done : drop s (take e text) ≡ ascii.trim text =
+      laws.drop-take s e text ∙ kept ∙ ap ascii.without_trailing rest in
+    let start-ok = laws.start-boundary text s known.as_bytes.ensures.is_utf8
+        (omega only (known.leading-start.ensures.within, ap length same)) rest in
+    let end-ok = laws.end-boundary text s e known.end_after.ensures.above
+        (omega only (known.end_after.ensures.below, ap length same-2)) kept in
+    elim known.match-get.branch [
+      | inl way ↦
+          ap (λ v. v.now) way.value-is
+          ∙ laws.got-some known.get.result known.get.ensures.value way.in-Some.is ∙ done
+      | inr way ↦
+          absurd (laws.got-none known.get.result known.get.ensures.value way.in-None.is
+            (known.end_after.ensures.above, start-ok, end-ok))
+    ]

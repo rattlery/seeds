@@ -1,3 +1,83 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Laws
+from Prim.Native.Nat use ◌-◌, ◌<◌
+from Rattle.binary_heap.crate.needs use
+    impl-MinHeap-T-into_sorted_vec-loop-heap-init-goal,
+    impl-MinHeap-T-into_sorted_vec-loop-heap-preserved-goal,
+    impl-MinHeap-T-into_sorted_vec-loop-heap-smaller-goal,
+    impl-MinHeap-T-into_sorted_vec-returns-goal, impl-MinHeap-T-pop-loop-smallest-init-goal,
+    impl-MinHeap-T-pop-loop-smallest-preserved-goal, impl-MinHeap-T-pop-returns-goal,
+    impl-MinHeap-T-pop-returns-then-is_empty-clause-contents-goal,
+    impl-MinHeap-T-push-loop-i-init-goal, impl-MinHeap-T-push-loop-i-preserved-goal
+use Rattle.binary_heap.crate.proofs.Laws as laws
+use Rattle.binary_heap.specs.MinHeap as twin
+from native.List use length
+from std.List use ◌++◌
+use std.List.Perm
+from std.Path use ap, subst⁻¹, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-MinHeap-T-push-loop-i-init {𝓁} : impl-MinHeap-T-push-loop-i-init-goal {𝓁}
+impl-MinHeap-T-push-loop-i-init generics known =
+    (laws.appended known.fields_of-self.is known.push.ensures.value, grind)
+
+pub impl-MinHeap-T-push-loop-i-preserved {𝓁} : impl-MinHeap-T-push-loop-i-preserved-goal {𝓁}
+impl-MinHeap-T-push-loop-i-preserved generics known =
+    (Perm.trans
+      (laws.moved known.deref_mut.result known.loop-i.i known.parent.result
+        known.deref_mut.ensures.before known.deref_mut.ensures.after known.swap.ensures.value)
+      known.loop-i.invariant.0,
+     grind)
+
+pub impl-MinHeap-T-pop-returns-then-is_empty-clause-contents {𝓁}
+    : impl-MinHeap-T-pop-returns-then-is_empty-clause-contents-goal {𝓁}
+impl-MinHeap-T-pop-returns-then-is_empty-clause-contents generics known =
+    let empty : length known.fields_of-self.data ≡ 0 =
+      grind only (known.is_empty.ensures.value, known.if-is_empty.is) in
+    laws.nothing known.args.self.old (ap length known.fields_of-self.is ∙ empty) known.end-self
+
+pub impl-MinHeap-T-pop-loop-smallest-init {𝓁} : impl-MinHeap-T-pop-loop-smallest-init-goal {𝓁}
+impl-MinHeap-T-pop-loop-smallest-init generics known =
+    ((laws.popped known.deref_mut.result known.last.result known.fields_of-self.is
+      known.deref_mut.ensures.before known.deref_mut.ensures.after
+      (known.last.is ∙ ap (λ n. n - 1) known.len.ensures.value)
+      known.swap.ensures.value known.pop-out.ensures.last known.pop-out.ensures.rest).1,
+     (omega), (grind), (grind))
+
+pub impl-MinHeap-T-pop-loop-smallest-preserved {𝓁} : impl-MinHeap-T-pop-loop-smallest-preserved-goal {𝓁}
+impl-MinHeap-T-pop-loop-smallest-preserved generics known =
+    (Perm.trans
+      (laws.moved known.deref_mut-2.result known.loop-smallest.i known.after-if-r-n.smallest
+        known.deref_mut-2.ensures.before known.deref_mut-2.ensures.after known.swap-2.ensures.value)
+      known.loop-smallest.invariant.0,
+     (grind), (grind), (grind))
+
+pub impl-MinHeap-T-pop-returns {𝓁} : impl-MinHeap-T-pop-returns-goal {𝓁}
+impl-MinHeap-T-pop-returns generics known =
+    (laws.popped known.deref_mut.result known.last.result known.fields_of-self.is
+      known.deref_mut.ensures.before known.deref_mut.ensures.after
+      (known.last.is ∙ ap (λ n. n - 1) known.len.ensures.value)
+      known.swap.ensures.value known.pop-out.ensures.last known.pop-out.ensures.rest).0
+
+pub impl-MinHeap-T-into_sorted_vec-loop-heap-init {𝓁} : impl-MinHeap-T-into_sorted_vec-loop-heap-init-goal {𝓁}
+impl-MinHeap-T-into_sorted_vec-loop-heap-init generics known =
+    subst⁻¹ (λ out. twin.Same (out ++ known.args.self) known.args.self) known.new-out.ensures.value Perm.rfl
+
+pub impl-MinHeap-T-into_sorted_vec-loop-heap-preserved {𝓁}
+    : impl-MinHeap-T-into_sorted_vec-loop-heap-preserved-goal {𝓁}
+impl-MinHeap-T-into_sorted_vec-loop-heap-preserved generics known =
+    subst⁻¹ (λ out. twin.Same (out ++ known.borrow-pop.new) known.args.self) known.push.ensures.value
+      (laws.taken known.loop-heap.out known.loop-heap.heap known.borrow-pop.new
+        (sym known.pop.ensures.value ∙ known.in-Some.is) known.pop.ensures.contents
+        known.loop-heap.invariant)
+
+pub impl-MinHeap-T-into_sorted_vec-returns {𝓁} : impl-MinHeap-T-into_sorted_vec-returns-goal {𝓁}
+impl-MinHeap-T-into_sorted_vec-returns generics known =
+    laws.emptied known.loop-heap.out known.loop-heap.heap
+      (sym known.pop.ensures.value ∙ known.in-None.is) known.loop-heap.invariant
+
+pub impl-MinHeap-T-into_sorted_vec-loop-heap-smaller {𝓁} : impl-MinHeap-T-into_sorted_vec-loop-heap-smaller-goal {𝓁}
+impl-MinHeap-T-into_sorted_vec-loop-heap-smaller generics known =
+    laws.shorter known.loop-heap.heap known.borrow-pop.new
+      (sym known.pop.ensures.value ∙ known.in-Some.is) known.pop.ensures.contents

@@ -1,0 +1,43 @@
+from Prim.Native.Nat use bit_xor, ℕ, suc, zero, ◌%◌, ◌-◌, ◌/◌
+from native.List use get_elem?
+from std.Option use Option, none, some
+from std.List use List, [], ◌∷◌
+
+abbrev pub reduce : ℕ → ℕ → ℕ → ℕ
+reduce zero poly quotient = quotient
+reduce (suc _) poly quotient = bit_xor quotient poly
+
+abbrev pub shift : ℕ → ℕ → ℕ
+shift poly register = reduce (register % 2) poly (register / 2)
+
+abbrev pub shifts : ℕ → ℕ → ℕ → ℕ
+shifts zero poly register = register
+shifts (suc count) poly register = shifts count poly (shift poly register)
+
+abbrev pub feed : ℕ → ℕ → ℕ → ℕ → ℕ
+feed zero poly register octet = register
+feed (suc count) poly register octet =
+    feed count poly (shift poly (bit_xor register (octet % 2))) (octet / 2)
+
+abbrev pub remainder : ℕ → ℕ → List ℕ → ℕ
+remainder poly register [] = register
+remainder poly register (octet ∷ rest) = remainder poly (feed 8 poly register octet) rest
+
+abbrev pub crc : ℕ → ℕ → List ℕ → ℕ
+crc poly previous message = 4294967295 - remainder poly (4294967295 - previous) message
+
+abbrev pub entries : ℕ → ℕ → ℕ → List ℕ
+entries poly first zero = []
+entries poly first (suc count) = shifts 8 poly first ∷ entries poly (suc first) count
+
+abbrev pub table : ℕ → List ℕ
+table poly = entries poly 0 256
+
+abbrev pub or_zero : Option ℕ → ℕ
+or_zero none = 0
+or_zero (some value) = value
+
+abbrev pub by_table : List ℕ → ℕ → List ℕ → ℕ
+by_table table register [] = register
+by_table table register (octet ∷ rest) =
+    by_table table (bit_xor (or_zero (get_elem? table (bit_xor register octet % 256))) (register / 256)) rest

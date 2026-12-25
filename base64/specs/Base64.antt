@@ -1,0 +1,123 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub AreBytes : List ℕ → Type 0
+AreBytes [] = Unit {0}
+AreBytes (byte ∷ rest) = byte < 256 × AreBytes rest
+
+abbrev pub digit : Bool → ℕ → ℕ
+digit url v = cond (ltb v 26) (v + 65) (
+    cond (ltb v 52) (v + 71) (
+      cond (ltb v 62) (v - 4) (cond (eqb v 62) (cond url 45 43) (cond url 95 47))))
+
+abbrev pub chars2 : Bool → ℕ → List ℕ
+chars2 url n = digit url (n / 64 % 64) ∷ digit url (n % 64) ∷ []
+
+abbrev pub chars3 : Bool → ℕ → List ℕ
+chars3 url n = digit url (n / 4096 % 64) ∷ digit url (n / 64 % 64) ∷ digit url (n % 64) ∷ []
+
+abbrev pub chars4 : Bool → ℕ → List ℕ
+chars4 url n = digit url (n / 262144 % 64) ∷ digit url (n / 4096 % 64) ∷ digit url (n / 64 % 64)
+    ∷ digit url (n % 64) ∷ []
+
+abbrev pub padding : Bool → List ℕ → List ℕ
+padding pad text = cond pad text []
+
+abbrev pub encode : Bool → Bool → List ℕ → List ℕ
+encode url pad [] = []
+encode url pad (a ∷ []) = chars2 url (a * 16) ++ padding pad (61 ∷ 61 ∷ [])
+encode url pad (a ∷ b ∷ []) = chars3 url ((a * 256 + b) * 4) ++ padding pad (61 ∷ [])
+encode url pad (a ∷ b ∷ c ∷ rest) = chars4 url (a * 65536 + b * 256 + c) ++ encode url pad rest
+
+abbrev pub inside : ℕ → ℕ → ℕ → Bool
+inside c low high = cond (ltb c low) false (ltb c high)
+
+abbrev pub value_of : Bool → ℕ → Option ℕ
+value_of url c = cond (inside c 65 91) (some (c - 65)) (
+    cond (inside c 97 123) (some (c - 71)) (
+      cond (inside c 48 58) (some (c + 4)) (
+        cond (eqb c (cond url 45 43)) (some 62) (cond (eqb c (cond url 95 47)) (some 63) none))))
+
+abbrev pub join : Option ℕ → ℕ → Option ℕ → Option ℕ
+join none _ _ = none
+join (some _) _ none = none
+join (some a) w (some b) = some (a * w + b)
+
+abbrev pub two : Bool → List ℕ → Option ℕ
+two url (a ∷ b ∷ _) = join (value_of url a) 64 (value_of url b)
+two _ _ = none
+
+abbrev pub three : Bool → List ℕ → Option ℕ
+three url (a ∷ b ∷ c ∷ _) = join (two url (a ∷ b ∷ [])) 64 (value_of url c)
+three _ _ = none
+
+abbrev pub four : Bool → List ℕ → Option ℕ
+four url (a ∷ b ∷ c ∷ d ∷ _) = join (two url (a ∷ b ∷ [])) 4096 (two url (c ∷ d ∷ []))
+four _ _ = none
+
+abbrev pub bytes1 : ℕ → List ℕ
+bytes1 n = n % 256 ∷ []
+
+abbrev pub bytes2 : ℕ → List ℕ
+bytes2 n = n / 256 % 256 ∷ n % 256 ∷ []
+
+abbrev pub bytes3 : ℕ → List ℕ
+bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
+
+abbrev pub last : ℕ → (ℕ → List ℕ) → Option ℕ → Option (List ℕ)
+last _ _ none = none
+last unused bytes (some n) = cond (eqb (n % unused) 0) (some (bytes (n / unused))) none
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+abbrev pub full : Option ℕ → Option (List ℕ) → Option (List ℕ)
+full none _ = none
+full (some n) rest = onto (bytes3 n) rest
+
+abbrev pub decode_body : Bool → List ℕ → Option (List ℕ)
+decode_body url [] = some []
+decode_body url (a ∷ []) = none
+decode_body url (a ∷ b ∷ []) = last 16 bytes1 (two url (a ∷ b ∷ []))
+decode_body url (a ∷ b ∷ c ∷ []) = last 4 bytes2 (three url (a ∷ b ∷ c ∷ []))
+decode_body url (a ∷ b ∷ c ∷ d ∷ rest) =
+    full (four url (a ∷ b ∷ c ∷ d ∷ [])) (decode_body url rest)
+
+abbrev pub keep : ℕ → List ℕ → List ℕ
+keep c [] = cond (eqb c 61) [] (c ∷ [])
+keep c (next ∷ rest) = c ∷ next ∷ rest
+
+abbrev pub unpadded : List ℕ → List ℕ
+unpadded [] = []
+unpadded (c ∷ rest) = keep c (unpadded rest)
+
+abbrev pub checked : Bool → List ℕ → Option (List ℕ)
+checked false _ = none
+checked true text = some text
+
+abbrev pub body : Bool → List ℕ → Option (List ℕ)
+body false text = checked (cond (eqb (length text % 4) 1) false true) text
+body true text = checked
+    (cond (eqb (length text % 4) 0) (ltb (length text - length (unpadded text)) 3) false)
+    (unpadded text)
+
+abbrev pub run : Bool → Option (List ℕ) → Option (List ℕ)
+run url none = none
+run url (some text) = decode_body url text
+
+abbrev pub decode : Bool → Bool → List ℕ → Option (List ℕ)
+decode url pad text = run url (body pad text)
+
+abbrev pub quads : ℕ → ℕ
+quads n = (n + 2) / 3
+
+abbrev pub decoded_max : ℕ → ℕ
+decoded_max n = n / 4 * 3
+
+abbrev pub padding_for : ℕ → ℕ
+padding_for n = (3 - n % 3) % 3

@@ -1,0 +1,1175 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+use Rattle.ini.specs.Ini as twin
+from Rattle.ini.specs.Ini use window
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Lemmas.Text.Str use before_ascii, test_ascii, test_cut
+from Rattle.core.specs.Text.Str use is_utf8
+from native.Bool use eqb, ltb
+from native.List use drop, get_elem?, length, lengths, set, take
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub left : List ℕ → ℕ → List (List ℕ)
+left b start = cond (ltb start (suc (length b))) (twin.lines (drop start b)) []
+
+pub eqb-yes : (x y : ℕ) → x ≡ y → eqb x y ≡ true
+eqb-yes x y is = grind
+
+pub eqb-no : (x y : ℕ) → ¬ (x ≡ y) → eqb x y ≡ false
+eqb-no x y is = grind
+
+pub past-end : {A : Type 0} (l : List A) (i : ℕ) → length l ≤ i → drop i l ≡ []
+past-end [] zero over = refl
+past-end [] (suc i) over = refl
+past-end (first ∷ rest) zero over = absurd omega
+past-end (first ∷ rest) (suc i) over = past-end rest i (omega only over)
+
+pub same-length : (a b : List ℕ) → ¬ (length a ≡ length b) → twin.same a b ≡ false
+same-length [] [] other = absurd (other refl)
+same-length [] (y ∷ b) other = refl
+same-length (x ∷ a) [] other = refl
+same-length (x ∷ a) (y ∷ b) other =
+    ap (λ t. eqb x y && t) (same-length a b (λ is. other (ap suc is))) ∙ gone (eqb x y)
+  where
+    gone : (t : Bool) → t && false ≡ false
+    gone false = refl
+    gone true = refl
+
+pub same-differ : (x y : ℕ) (a b : List ℕ) → ¬ (x ≡ y) → twin.same (x ∷ a) (y ∷ b) ≡ false
+same-differ x y a b other = ap (λ t. t && twin.same a b) (eqb-no x y other)
+
+pub same-step : (x y : ℕ) (a b : List ℕ) → x ≡ y → twin.same (x ∷ a) (y ∷ b) ≡ twin.same a b
+same-step x y a b is = ap (λ t. t && twin.same a b) (eqb-yes x y is)
+
+pub same-snoc : (a b : List ℕ) (x y : ℕ) → length a ≡ length b → x ≡ y
+    → twin.same (a ++ (x ∷ [])) (b ++ (y ∷ [])) ≡ twin.same a b
+same-snoc [] [] x y sizes is = same-step x y [] [] is
+same-snoc [] (h ∷ b) x y sizes is = absurd (cc only sizes)
+same-snoc (g ∷ a) [] x y sizes is = absurd (cc only sizes)
+same-snoc (g ∷ a) (h ∷ b) x y sizes is = ap (λ t. eqb g h && t) (same-snoc a b x y (cc only sizes) is)
+
+pub same-snoc-differ : (a b : List ℕ) (x y : ℕ) → length a ≡ length b → ¬ (x ≡ y)
+    → twin.same (a ++ (x ∷ [])) (b ++ (y ∷ [])) ≡ false
+same-snoc-differ [] [] x y sizes other = same-differ x y [] [] other
+same-snoc-differ [] (h ∷ b) x y sizes other = absurd (cc only sizes)
+same-snoc-differ (g ∷ a) [] x y sizes other = absurd (cc only sizes)
+same-snoc-differ (g ∷ a) (h ∷ b) x y sizes other =
+    ap (λ t. eqb g h && t) (same-snoc-differ a b x y (cc only sizes) other) ∙ gone (eqb g h)
+  where
+    gone : (t : Bool) → t && false ≡ false
+    gone false = refl
+    gone true = refl
+
+pub head-of : {A : Type 0} (l : List A) (i : ℕ) (x : A) → get_elem? l i ≡ some x
+    → drop i l ≡ x ∷ drop (i + 1) l
+head-of l i x found = drop_next l i found
+
+pub index-of-drop : {A : Type 0} (l : List A) (a n : ℕ) (x : A) → get_elem? l (a + n) ≡ some x
+    → get_elem? (drop a l) n ≡ some x
+index-of-drop l zero n x found = ap (λ i. get_elem? l i) (same-n n) ∙ found
+  where
+    same-n : (m : ℕ) → m ≡ 0 + m
+    same-n m = omega
+index-of-drop [] (suc a) n x found = absurd (cc only found)
+index-of-drop (first ∷ l) (suc a) n x found =
+    index-of-drop l a n x (ap (λ i. get_elem? (first ∷ l) i) (shift a) ∙ found)
+  where
+    shift : (m : ℕ) → suc (m + n) ≡ suc m + n
+    shift m = omega
+
+pub first-snoc : {A : Type 0} (l : List A) (n : ℕ) (x : A) → get_elem? l n ≡ some x
+    → twin.first (suc n) l ≡ twin.first n l ++ (x ∷ [])
+first-snoc [] n x found = absurd (cc only found)
+first-snoc (y ∷ l) zero x found = ap (λ v. v ∷ []) (some-is found)
+  where
+    some-is : some y ≡ some x → y ≡ x
+    some-is is = cc only is
+first-snoc (y ∷ l) (suc n) x found = ap (λ t. y ∷ t) (first-snoc l n x found)
+
+pub first-length : {A : Type 0} (l : List A) (n : ℕ) (x : A) → get_elem? l n ≡ some x
+    → length (twin.first n l) ≡ n
+first-length [] n x found = absurd (cc only found)
+first-length (y ∷ l) zero x found = refl
+first-length (y ∷ l) (suc n) x found = ap suc (first-length l n x found)
+
+pub first-all : {A : Type 0} (l : List A) → twin.first (length l) l ≡ l
+first-all [] = refl
+first-all (x ∷ l) = ap (λ t. x ∷ t) (first-all l)
+
+pub window-step : (b : List ℕ) (a hi c : ℕ) → a < hi → get_elem? b a ≡ some c
+    → window b a hi ≡ c ∷ window b (a + 1) hi
+window-step b a hi c below found =
+    let one : hi - a ≡ suc (hi - (a + 1)) = omega only below in
+    ap (λ n. twin.first n (drop a b)) one
+    ∙ ap (λ l. twin.first (suc (hi - (a + 1))) l) (drop_next b a found)
+
+pub window-empty : (b : List ℕ) (a hi : ℕ) → hi ≤ a → window b a hi ≡ []
+window-empty b a hi over =
+    let none-left : hi - a ≡ 0 = omega only over in
+    ap (λ n. twin.first n (drop a b)) none-left
+
+pub window-snoc : (b : List ℕ) (a z c : ℕ) → a < z → get_elem? b (z - 1) ≡ some c
+    → (window b a z ≡ window b a (z - 1) ++ (c ∷ []))
+      × (length (window b a (z - 1)) ≡ (z - 1) - a)
+window-snoc b a z c below found =
+    let at : a + ((z - 1) - a) ≡ z - 1 = omega only below in
+    let here : get_elem? (drop a b) ((z - 1) - a) ≡ some c =
+      index-of-drop b a ((z - 1) - a) c (ap (λ i. get_elem? b i) at ∙ found) in
+    let one : z - a ≡ suc ((z - 1) - a) = omega only below in
+    (ap (λ n. twin.first n (drop a b)) one ∙ first-snoc (drop a b) ((z - 1) - a) c here,
+      first-length (drop a b) ((z - 1) - a) c here)
+
+pub kept-space : (s : List ℕ) (c : ℕ) → twin.is_space c ≡ true → twin.kept (s ++ (c ∷ [])) ≡ twin.kept s
+kept-space [] c space = ap (λ t. cond (eqb 0 0 && t) 0 (suc 0)) space
+kept-space (x ∷ s) c space =
+    ap (λ n. cond (eqb n 0 && twin.is_space x) 0 (suc n)) (kept-space s c space)
+
+pub kept-solid : (s : List ℕ) (c : ℕ) → twin.is_space c ≡ false
+    → twin.kept (s ++ (c ∷ [])) ≡ suc (length s)
+kept-solid [] c solid = ap (λ t. cond (eqb 0 0 && t) 0 (suc 0)) solid
+kept-solid (x ∷ s) c solid =
+    ap (λ n. cond (eqb n 0 && twin.is_space x) 0 (suc n)) (kept-solid s c solid)
+    ∙ ap (λ t. cond (t && twin.is_space x) 0 (suc (suc (length s))))
+        (eqb-no (suc (length s)) 0 (λ is. absurd (cc only is)))
+
+pub trim-leading : (c : ℕ) (w : List ℕ) → twin.is_space c ≡ true
+    → twin.leading (c ∷ w) ≡ suc (twin.leading w)
+trim-leading c w space = ap (λ t. cond t (suc (twin.leading w)) 0) space
+
+pub trim-solid : (c : ℕ) (w : List ℕ) → twin.is_space c ≡ false → twin.leading (c ∷ w) ≡ 0
+trim-solid c w solid = ap (λ t. cond t (suc (twin.leading w)) 0) solid
+
+pub until-other : (c : ℕ) (w : List ℕ) → ¬ (c ≡ 61)
+    → twin.before_equals (c ∷ w) ≡ suc (twin.before_equals w)
+until-other c w other = ap (λ t. cond t 0 (suc (twin.before_equals w))) (eqb-no c 61 other)
+
+pub until-equals : (c : ℕ) (w : List ℕ) → c ≡ 61 → twin.before_equals (c ∷ w) ≡ 0
+until-equals c w is = ap (λ t. cond t 0 (suc (twin.before_equals w))) (eqb-yes c 61 is)
+
+pub latest-yes : (s : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ) (k : List ℕ)
+    → twin.same x.0 k ≡ true → twin.latest (s ++ (x ∷ [])) k ≡ some x.1
+latest-yes [] x k is = ap (λ t. cond t (some x.1) none) is
+latest-yes (y ∷ s) x k is =
+    ap (λ o. twin.or_else o (cond (twin.same y.0 k) (some y.1) none)) (latest-yes s x k is)
+
+pub latest-no : (s : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ) (k : List ℕ)
+    → twin.same x.0 k ≡ false → twin.latest (s ++ (x ∷ [])) k ≡ twin.latest s k
+latest-no [] x k is = ap (λ t. cond t (some x.1) none) is
+latest-no (y ∷ s) x k is =
+    ap (λ o. twin.or_else o (cond (twin.same y.0 k) (some y.1) none)) (latest-no s x k is)
+
+drop-nil : (n : ℕ) → drop {A = List (List ℕ × List ℕ)} n [] ≡ []
+drop-nil zero = refl
+drop-nil (suc n) = refl
+
+pub tail-drop : (e : List (List (List ℕ × List ℕ))) (i : ℕ)
+    → twin.tail_entries (drop i e) ≡ drop (i + 1) e
+tail-drop [] zero = refl
+tail-drop [] (suc i) = sym (drop-nil (suc i + 1))
+tail-drop (x ∷ e) zero = refl
+tail-drop (x ∷ e) (suc i) = tail-drop e i ∙ ap (λ n. drop n (x ∷ e)) (shift i)
+  where
+    shift : (m : ℕ) → suc (m + 1) ≡ suc m + 1
+    shift m = omega
+
+pub head-drop : (e : List (List (List ℕ × List ℕ))) (i : ℕ) (l : List (List ℕ × List ℕ))
+    → get_elem? e i ≡ some l → twin.head_entries (drop i e) ≡ l
+head-drop e i l found = ap twin.head_entries (drop_next e i found)
+
+pub blank-name : (n : List ℕ) (r : List (List ℕ)) → length n ≡ 0
+    → twin.sections (n ∷ r) ≡ twin.sections r
+blank-name [] r is = refl
+blank-name (c ∷ n) r is = absurd (cc only is)
+
+pub full-name : (n : List ℕ) (r : List (List ℕ)) → ¬ (length n ≡ 0)
+    → twin.sections (n ∷ r) ≡ n ∷ twin.sections r
+full-name [] r other = absurd (other refl)
+full-name (c ∷ n) r other = refl
+
+pub either : (t : Bool) → (t ≡ true) ⊎ (t ≡ false)
+either true = inl refl
+either false = inr refl
+
+pub same-eq : (a b : List ℕ) → twin.same a b ≡ true → a ≡ b
+same-eq [] [] is = refl
+same-eq [] (y ∷ b) is = absurd (cc only is)
+same-eq (x ∷ a) [] is = absurd (cc only is)
+same-eq (x ∷ a) (y ∷ b) is =
+    let ways : (x ≡ y) ⊎ ¬ (x ≡ y) = omega in
+    elim ways [
+      | inl head ↦
+          let rest = same-eq a b (sym (same-step x y a b head) ∙ is) in
+          (λ k. head k ∷ rest k)
+      | inr other ↦ absurd (cc only (sym (same-differ x y a b other) ∙ is))
+    ]
+
+pub same-self : (a : List ℕ) → twin.same a a ≡ true
+same-self [] = refl
+same-self (x ∷ a) = same-step x x a a refl ∙ same-self a
+
+pub same-other : (a b : List ℕ) → ¬ (a ≡ b) → twin.same a b ≡ false
+same-other a b other =
+    elim (either (twin.same a b)) [
+      | inl found ↦ absurd (other (same-eq a b found))
+      | inr missing ↦ missing
+    ]
+
+pub first-take : (n : ℕ) (l : List ℕ) → length l ≤ n → twin.first n l ≡ l
+first-take zero [] over = refl
+first-take zero (x ∷ l) over = absurd (omega only over)
+first-take (suc n) [] over = refl
+first-take (suc n) (x ∷ l) over = ap (λ t. x ∷ t) (first-take n l (omega only over))
+
+pub first-size : (n : ℕ) (l : List ℕ) → n ≤ length l → length (twin.first n l) ≡ n
+first-size zero l fits = refl
+first-size (suc n) [] fits = absurd (omega only fits)
+first-size (suc n) (x ∷ l) fits = ap suc (first-size n l (omega only fits))
+
+pub first-first : (n m : ℕ) (l : List ℕ) → n ≤ m → twin.first n (twin.first m l) ≡ twin.first n l
+first-first zero m l fits = refl
+first-first (suc n) zero l fits = absurd (omega only fits)
+first-first (suc n) (suc m) [] fits = refl
+first-first (suc n) (suc m) (x ∷ l) fits = ap (λ t. x ∷ t) (first-first n m l (omega only fits))
+
+pub drop-first : (n m : ℕ) (l : List ℕ) → drop n (twin.first m l) ≡ twin.first (m - n) (drop n l)
+drop-first zero m l = (λ k. twin.first (keep m k) l)
+  where
+    keep : (x : ℕ) → x ≡ x - 0
+    keep x = omega
+drop-first (suc n) zero l = ap (λ t. twin.first t (drop (suc n) l)) (none n)
+  where
+    none : (x : ℕ) → 0 ≡ 0 - suc x
+    none x = omega
+drop-first (suc n) (suc m) [] = sym (empty (suc m - suc n))
+  where
+    empty : (x : ℕ) → twin.first {A = ℕ} x (drop (suc n) []) ≡ []
+    empty zero = refl
+    empty (suc x) = refl
+drop-first (suc n) (suc m) (x ∷ l) = drop-first n m l ∙ ap (λ t. twin.first t (drop n l)) (less m n)
+  where
+    less : (a b : ℕ) → a - b ≡ suc a - suc b
+    less a b = omega
+
+pub drop-drop : (n m : ℕ) (l : List ℕ) → drop m (drop n l) ≡ drop (n + m) l
+drop-drop zero m l = ap (λ t. drop t l) (same-n m)
+  where
+    same-n : (x : ℕ) → x ≡ 0 + x
+    same-n x = omega
+drop-drop (suc n) m [] = empty m ∙ sym (empty (suc n + m))
+  where
+    empty : (x : ℕ) → drop {A = ℕ} x [] ≡ []
+    empty zero = refl
+    empty (suc x) = refl
+drop-drop (suc n) m (x ∷ l) = drop-drop n m l ∙ ap (λ t. drop t (x ∷ l)) (shift n m)
+  where
+    shift : (a b : ℕ) → suc (a + b) ≡ suc a + b
+    shift a b = omega
+
+pub drop-size : (n : ℕ) (l : List ℕ) → n ≤ length l → length (drop n l) ≡ length l - n
+drop-size zero l fits = keep (length l)
+  where
+    keep : (x : ℕ) → x ≡ x - 0
+    keep x = omega
+drop-size (suc n) [] fits = absurd (omega only fits)
+drop-size (suc n) (x ∷ l) fits = drop-size n l (omega only fits) ∙ less (length l) n
+  where
+    less : (a b : ℕ) → a - b ≡ suc a - suc b
+    less a b = omega
+
+pub window-size : (b : List ℕ) (lo hi : ℕ) → lo ≤ hi → hi ≤ length b → length (window b lo hi) ≡ hi - lo
+window-size b lo hi order fits =
+    first-size (hi - lo) (drop lo b)
+      (omega only (order, fits, drop-size lo b (omega only (order, fits))))
+
+pub window-skip : (b : List ℕ) (lo hi n : ℕ) → drop n (window b lo hi) ≡ window b (lo + n) hi
+window-skip b lo hi n =
+    drop-first n (hi - lo) (drop lo b)
+    ∙ ap (twin.first (hi - lo - n)) (drop-drop lo n b)
+    ∙ ap (λ t. twin.first t (drop (lo + n) b)) (less hi lo n)
+  where
+    less : (h l m : ℕ) → h - l - m ≡ h - (l + m)
+    less h l m = omega
+
+pub window-take : (b : List ℕ) (lo hi n : ℕ) → lo + n ≤ hi → window b lo (lo + n) ≡ twin.first n (window b lo hi)
+window-take b lo hi n fits =
+    ap (λ t. twin.first t (drop lo b)) (back lo n)
+    ∙ sym (first-first n (hi - lo) (drop lo b) (omega only fits))
+  where
+    back : (a m : ℕ) → a + m - a ≡ m
+    back a m = omega
+
+pub leading-fits : (w : List ℕ) → twin.leading w ≤ length w
+leading-fits [] = omega
+leading-fits (c ∷ w) =
+    elim (either (twin.is_space c)) [
+      | inl space ↦
+          let is = trim-leading c w space in
+          let rest = leading-fits w in
+          let size : length (c ∷ w) ≡ suc (length w) = refl in
+          omega only (is, rest, size)
+      | inr solid ↦
+          let is = trim-solid c w solid in
+          omega only is
+    ]
+
+pub kept-fits : (w : List ℕ) → twin.kept w ≤ length w
+kept-fits [] = omega
+kept-fits (c ∷ w) =
+    let rest = kept-fits w in
+    let size : length (c ∷ w) ≡ suc (length w) = refl in
+    let step : twin.kept (c ∷ w) ≤ suc (twin.kept w) =
+      bounded (eqb (twin.kept w) 0 && twin.is_space c) (suc (twin.kept w)) in
+    omega only (step, rest, size)
+  where
+    bounded : (t : Bool) (n : ℕ) → cond t 0 n ≤ n
+    bounded true n = omega
+    bounded false n = omega
+
+pub trim-window : (b : List ℕ) (lo hi : ℕ) → lo ≤ hi → hi ≤ length b
+    → (lo ≤ (twin.bounds b lo hi).0)
+      × ((twin.bounds b lo hi).0 ≤ (twin.bounds b lo hi).1)
+      × ((twin.bounds b lo hi).1 ≤ hi)
+      × (window b (twin.bounds b lo hi).0 (twin.bounds b lo hi).1 ≡ twin.trim (window b lo hi))
+trim-window b lo hi order fits =
+    let w = window b lo hi in
+    let n = twin.leading w in
+    let d = drop n w in
+    let m = twin.kept d in
+    let size : length w ≡ hi - lo = window-size b lo hi order fits in
+    let lead : n ≤ length w = leading-fits w in
+    let rest : length d ≡ length w - n = drop-size n w lead in
+    let held : m ≤ length d = kept-fits d in
+    let top : lo + n + m ≤ hi = omega only (size, lead, rest, held, order) in
+    let here : d ≡ window b (lo + n) hi = window-skip b lo hi n in
+    (omega only,
+      omega only,
+      top,
+      window-take b (lo + n) hi m top ∙ ap (twin.first m) (sym here))
+
+pub utf8-drop-ascii : (c : ℕ) (rest : List ℕ) → c < 128 → is_utf8 (c ∷ rest) ≡ true → is_utf8 rest ≡ true
+utf8-drop-ascii c rest small is = sym (test_ascii c rest small) ∙ is
+
+pub utf8-cut : (text : List ℕ) (i c : ℕ) → is_utf8 text ≡ true → get_elem? text i ≡ some c → c < 128
+    → (is_utf8 (take i text) ≡ true) × (is_utf8 (drop i text) ≡ true)
+utf8-cut text i c is found small = test_cut i text is (before_ascii text i c found small)
+
+pub utf8-past : (text : List ℕ) (i c : ℕ) → is_utf8 text ≡ true → get_elem? text i ≡ some c → c < 128
+    → is_utf8 (drop (suc i) text) ≡ true
+utf8-past text i c is found small =
+    let here : drop i text ≡ c ∷ drop (i + 1) text = head-of text i c found in
+    let after : drop (i + 1) text ≡ drop (suc i) text = ap (λ n. drop n text) (next i) in
+    ap is_utf8 (sym after)
+    ∙ utf8-drop-ascii c (drop (i + 1) text) small (ap is_utf8 (sym here) ∙ (utf8-cut text i c is found small).1)
+  where
+    next : (n : ℕ) → n + 1 ≡ suc n
+    next n = omega
+
+pub first-is-take : (n : ℕ) (l : List ℕ) → twin.first n l ≡ take n l
+first-is-take zero l = refl
+first-is-take (suc n) [] = refl
+first-is-take (suc n) (x ∷ l) = ap (λ t. x ∷ t) (first-is-take n l)
+
+pub take-snoc : (l : List ℕ) (n x : ℕ) → get_elem? l n ≡ some x → take (suc n) l ≡ take n l ++ (x ∷ [])
+take-snoc l n x found =
+    sym (first-is-take (suc n) l) ∙ first-snoc l n x found ∙ ap (λ t. t ++ (x ∷ [])) (first-is-take n l)
+
+pub take-sizes : (a b : List ℕ) (n : ℕ) → length a ≡ length b → length (take n a) ≡ length (take n b)
+take-sizes a b zero sizes = refl
+take-sizes [] [] (suc n) sizes = refl
+take-sizes [] (y ∷ b) (suc n) sizes = absurd (cc only sizes)
+take-sizes (x ∷ a) [] (suc n) sizes = absurd (cc only sizes)
+take-sizes (x ∷ a) (y ∷ b) (suc n) sizes = ap suc (take-sizes a b n (cc only sizes))
+
+pub take-all : (l : List ℕ) (n : ℕ) → n ≡ length l → take n l ≡ l
+take-all l n is = ap (λ m. take m l) is ∙ sym (first-is-take (length l) l) ∙ first-all l
+
+pub utf8-first : (text : List ℕ) (i c : ℕ) → is_utf8 text ≡ true → get_elem? text i ≡ some c → c < 128
+    → is_utf8 (twin.first i text) ≡ true
+utf8-first text i c is found small = ap is_utf8 (first-is-take i text) ∙ (utf8-cut text i c is found small).0
+
+pub space-small : (c : ℕ) → twin.is_space c ≡ true → c < 128
+space-small c is = grind
+
+pub utf8-lead : (w : List ℕ) → is_utf8 w ≡ true → is_utf8 (drop (twin.leading w) w) ≡ true
+utf8-lead [] is = is
+utf8-lead (c ∷ w) is =
+    elim (either (twin.is_space c)) [
+      | inl space ↦
+          ap (λ n. is_utf8 (drop n (c ∷ w))) (trim-leading c w space)
+          ∙ utf8-lead w (utf8-drop-ascii c w (space-small c space) is)
+      | inr solid ↦ ap (λ n. is_utf8 (drop n (c ∷ w))) (trim-solid c w solid) ∙ is
+    ]
+
+abbrev pub Cut : List ℕ → Type 0
+Cut w = (twin.first (twin.kept w) w ≡ w)
+    ⊎ ((c : ℕ) × (get_elem? w (twin.kept w) ≡ some c) × (twin.is_space c ≡ true))
+
+pub kept-cut : (w : List ℕ) → Cut w
+kept-cut [] = inl refl
+kept-cut (c ∷ w) =
+    elim (either (eqb (twin.kept w) 0 && twin.is_space c)) [
+      | inl gone ↦
+          let zero-kept : twin.kept (c ∷ w) ≡ 0 = ap (λ t. cond t 0 (suc (twin.kept w))) gone in
+          let space : twin.is_space c ≡ true = right (eqb (twin.kept w) 0) (twin.is_space c) gone in
+          inr (c, ap (λ n. get_elem? (c ∷ w) n) zero-kept, space)
+      | inr stays ↦
+          let more : twin.kept (c ∷ w) ≡ suc (twin.kept w) = ap (λ t. cond t 0 (suc (twin.kept w))) stays in
+          elim (kept-cut w) [
+            | inl all ↦ inl (ap (λ n. twin.first n (c ∷ w)) more ∙ ap (λ t. c ∷ t) all)
+            | inr stop ↦ inr (stop.0, ap (λ n. get_elem? (c ∷ w) n) more ∙ stop.1, stop.2)
+          ]
+    ]
+  where
+    right : (s t : Bool) → s && t ≡ true → t ≡ true
+    right true t is = is
+    right false t is = absurd (cc only is)
+
+pub utf8-tail : (w : List ℕ) → is_utf8 w ≡ true → is_utf8 (twin.first (twin.kept w) w) ≡ true
+utf8-tail w is =
+    elim (kept-cut w) [
+      | inl all ↦ ap is_utf8 all ∙ is
+      | inr stop ↦ utf8-first w (twin.kept w) stop.0 is stop.1 (space-small stop.0 stop.2)
+    ]
+
+pub utf8-trim : (w : List ℕ) → is_utf8 w ≡ true → is_utf8 (twin.trim w) ≡ true
+utf8-trim w is = utf8-tail (drop (twin.leading w) w) (utf8-lead w is)
+
+pub upto-ten : (l : List ℕ) (c : ℕ) → c ≡ 10 → twin.upto (c ∷ l) ≡ 0
+upto-ten l c is = ap (λ t. cond t 0 (suc (twin.upto l))) (eqb-yes c 10 is)
+
+pub upto-other : (l : List ℕ) (c : ℕ) → ¬ (c ≡ 10) → twin.upto (c ∷ l) ≡ suc (twin.upto l)
+upto-other l c other = ap (λ t. cond t 0 (suc (twin.upto l))) (eqb-no c 10 other)
+
+abbrev pub Stops : List ℕ → Type 0
+Stops l = ((twin.upto l ≡ length l)) ⊎ (get_elem? l (twin.upto l) ≡ some 10)
+
+pub upto-stops : (l : List ℕ) → Stops l
+upto-stops [] = inl refl
+upto-stops (c ∷ l) =
+    let ways : (c ≡ 10) ⊎ ¬ (c ≡ 10) = omega in
+    elim ways [
+      | inl ten ↦
+          inr (ap (λ n. get_elem? (c ∷ l) n) (upto-ten l c ten) ∙ ap some ten)
+      | inr other ↦
+          let more = upto-other l c other in
+          elim (upto-stops l) [
+            | inl all ↦ inl (more ∙ ap suc all)
+            | inr stop ↦ inr (ap (λ n. get_elem? (c ∷ l) n) more ∙ stop)
+          ]
+    ]
+
+pub upto-fits : (l : List ℕ) → twin.upto l ≤ length l
+upto-fits [] = omega
+upto-fits (c ∷ l) =
+    let ways : (c ≡ 10) ⊎ ¬ (c ≡ 10) = omega in
+    elim ways [
+      | inl ten ↦ omega only (upto-ten l c ten)
+      | inr other ↦
+          let size : length (c ∷ l) ≡ suc (length l) = refl in
+          omega only (upto-other l c other, upto-fits l, size)
+    ]
+
+abbrev pub later : List ℕ → List (List ℕ)
+later [] = []
+later (c ∷ l) = cond (eqb c 10) (twin.lines l) (later l)
+
+pub lines-split : (l : List ℕ) → twin.lines l ≡ twin.first (twin.upto l) l ∷ later l
+lines-split [] = refl
+lines-split (c ∷ l) =
+    let ways : (c ≡ 10) ⊎ ¬ (c ≡ 10) = omega in
+    elim ways [
+      | inl ten ↦
+          ap (λ t. cond t ([] ∷ twin.lines l) (twin.glue c (twin.lines l))) (eqb-yes c 10 ten)
+          ∙ sym (ap (λ n. twin.first n (c ∷ l) ∷ later (c ∷ l)) (upto-ten l c ten)
+              ∙ ap (λ t. [] ∷ cond t (twin.lines l) (later l)) (eqb-yes c 10 ten))
+      | inr other ↦
+          ap (λ t. cond t ([] ∷ twin.lines l) (twin.glue c (twin.lines l))) (eqb-no c 10 other)
+          ∙ ap (twin.glue c) (lines-split l)
+          ∙ sym (ap (λ n. twin.first n (c ∷ l) ∷ later (c ∷ l)) (upto-other l c other)
+              ∙ ap (λ t. (c ∷ twin.first (twin.upto l) l) ∷ cond t (twin.lines l) (later l)) (eqb-no c 10 other))
+    ]
+
+pub later-none : (l : List ℕ) → twin.upto l ≡ length l → later l ≡ []
+later-none [] all = refl
+later-none (c ∷ l) all =
+    let size : length (c ∷ l) ≡ suc (length l) = refl in
+    let ways : (c ≡ 10) ⊎ ¬ (c ≡ 10) = omega in
+    elim ways [
+      | inl ten ↦ absurd (omega only (all, upto-ten l c ten, size))
+      | inr other ↦
+          let fewer : twin.upto l ≡ length l = omega only (all, upto-other l c other, size) in
+          ap (λ t. cond t (twin.lines l) (later l)) (eqb-no c 10 other) ∙ later-none l fewer
+    ]
+
+pub later-some : (l : List ℕ) → get_elem? l (twin.upto l) ≡ some 10
+    → later l ≡ twin.lines (drop (suc (twin.upto l)) l)
+later-some [] found = absurd (cc only found)
+later-some (c ∷ l) found =
+    let ways : (c ≡ 10) ⊎ ¬ (c ≡ 10) = omega in
+    elim ways [
+      | inl ten ↦
+          ap (λ t. cond t (twin.lines l) (later l)) (eqb-yes c 10 ten)
+          ∙ sym (ap (λ n. twin.lines (drop (suc n) (c ∷ l))) (upto-ten l c ten))
+      | inr other ↦
+          let more = upto-other l c other in
+          let inner : get_elem? l (twin.upto l) ≡ some 10 =
+            ap (λ n. get_elem? (c ∷ l) n) (sym more) ∙ found in
+          ap (λ t. cond t (twin.lines l) (later l)) (eqb-no c 10 other)
+          ∙ later-some l inner
+          ∙ sym (ap (λ n. twin.lines (drop (suc n) (c ∷ l))) more)
+    ]
+
+pub lt-yes : (a b : ℕ) → a < b → ltb a b ≡ true
+lt-yes a b is = grind
+
+pub lt-no : (a b : ℕ) → ¬ (a < b) → ltb a b ≡ false
+lt-no a b is = grind
+
+pub position-hit : (name n : List ℕ) (rest : List (List ℕ)) → twin.same n name ≡ true
+    → twin.position name (n ∷ rest) ≡ 0
+position-hit name n rest is = ap (λ t. cond t 0 (suc (twin.position name rest))) is
+
+pub position-miss : (name n : List ℕ) (rest : List (List ℕ)) → twin.same n name ≡ false
+    → twin.position name (n ∷ rest) ≡ suc (twin.position name rest)
+position-miss name n rest is = ap (λ t. cond t 0 (suc (twin.position name rest))) is
+
+pub position-last : (name : List ℕ) (names : List (List ℕ)) → twin.position name names ≡ length names
+    → twin.position name (names ++ (name ∷ [])) ≡ length names
+position-last name [] all = position-hit name name [] (same-self name)
+position-last name (n ∷ names) all =
+    let size : length (n ∷ names) ≡ suc (length names) = refl in
+    elim (either (twin.same n name)) [
+      | inl hit ↦ absurd (omega only (all, position-hit name n names hit, size))
+      | inr miss ↦
+          let fewer : twin.position name names ≡ length names =
+            omega only (all, position-miss name n names miss, size) in
+          position-miss name n (names ++ (name ∷ [])) miss
+          ∙ ap suc (position-last name names fewer)
+    ]
+
+pub add-found : (name : List ℕ) (names : List (List ℕ)) → twin.position name names < length names
+    → twin.add_names name names ≡ names
+add-found name names found =
+    ap (λ t. cond t names (names ++ (name ∷ []))) (lt-yes (twin.position name names) (length names) found)
+
+pub add-missing : (name : List ℕ) (names : List (List ℕ)) → twin.position name names ≡ length names
+    → twin.add_names name names ≡ names ++ (name ∷ [])
+add-missing name names all =
+    ap (λ t. cond t names (names ++ (name ∷ [])))
+      (lt-no (twin.position name names) (length names) (λ is. absurd (omega only (is, all))))
+
+pub tables-found : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    → twin.position name names < length names → twin.add_tables name names tables ≡ tables
+tables-found name names tables found =
+    ap (λ t. cond t tables (tables ++ ([] ∷ []))) (lt-yes (twin.position name names) (length names) found)
+
+pub tables-missing : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    → twin.position name names ≡ length names → twin.add_tables name names tables ≡ tables ++ ([] ∷ [])
+tables-missing name names tables all =
+    ap (λ t. cond t tables (tables ++ ([] ∷ [])))
+      (lt-no (twin.position name names) (length names) (λ is. absurd (omega only (is, all))))
+
+pub closes-snoc : (m : List ℕ) (d : ℕ) → twin.closes (m ++ (d ∷ [])) ≡ eqb d 93
+closes-snoc [] d = refl
+closes-snoc (c ∷ []) d = refl
+closes-snoc (c ∷ e ∷ m) d = closes-snoc (e ∷ m) d
+
+pub inside-snoc : (m : List ℕ) (d : ℕ) → twin.inside (m ++ (d ∷ [])) ≡ m
+inside-snoc [] d = refl
+inside-snoc (c ∷ []) d = refl
+inside-snoc (c ∷ e ∷ m) d = ap (λ t. c ∷ t) (inside-snoc (e ∷ m) d)
+
+pub get-snoc : (m : List ℕ) (d : ℕ) → get_elem? (m ++ (d ∷ [])) (length m) ≡ some d
+get-snoc [] d = refl
+get-snoc (c ∷ m) d = get-snoc m d
+
+pub first-front : (m l : List ℕ) → twin.first (length m) (m ++ l) ≡ m
+first-front [] l = refl
+first-front (c ∷ m) l = ap (λ t. c ∷ t) (first-front m l)
+
+pub equals-fits : (w : List ℕ) → twin.before_equals w ≤ length w
+equals-fits [] = omega
+equals-fits (c ∷ w) =
+    let size : length (c ∷ w) ≡ suc (length w) = refl in
+    let ways : (c ≡ 61) ⊎ ¬ (c ≡ 61) = omega in
+    elim ways [
+      | inl is ↦ omega only (until-equals c w is)
+      | inr other ↦ omega only (until-other c w other, equals-fits w, size)
+    ]
+
+pub equals-at : (w : List ℕ) → twin.before_equals w < length w → get_elem? w (twin.before_equals w) ≡ some 61
+equals-at [] below =
+    let size : length {A = ℕ} [] ≡ 0 = refl in
+    absurd (omega only (below, size))
+equals-at (c ∷ w) below =
+    let size : length (c ∷ w) ≡ suc (length w) = refl in
+    let ways : (c ≡ 61) ⊎ ¬ (c ≡ 61) = omega in
+    elim ways [
+      | inl is ↦ ap (λ n. get_elem? (c ∷ w) n) (until-equals c w is) ∙ ap some is
+      | inr other ↦
+          let more = until-other c w other in
+          ap (λ n. get_elem? (c ∷ w) n) more ∙ equals-at w (omega only (below, more, size))
+    ]
+
+pub read-empty : (b : List ℕ) (lo hi : ℕ) → hi ≤ lo → twin.classify (window b lo hi) ≡ twin.blank_line
+read-empty b lo hi over = ap twin.classify (window-empty b lo hi over)
+
+pub read-comment : (b : List ℕ) (lo hi c : ℕ) → lo < hi → get_elem? b lo ≡ some c → twin.comment c ≡ true
+    → twin.classify (window b lo hi) ≡ twin.blank_line
+read-comment b lo hi c below found is =
+    ap twin.classify (window-step b lo hi c below found)
+    ∙ ap (λ t. cond t twin.blank_line
+        (cond (eqb c 91) (twin.read_header (window b (lo + 1) hi)) (twin.read_pair (c ∷ window b (lo + 1) hi)))) is
+
+pub read-bracket : (b : List ℕ) (lo hi c : ℕ) → lo < hi → get_elem? b lo ≡ some c → c ≡ 91
+    → twin.classify (window b lo hi) ≡ twin.read_header (window b (lo + 1) hi)
+read-bracket b lo hi c below found is =
+    let comment : twin.comment c ≡ false = grind in
+    ap twin.classify (window-step b lo hi c below found)
+    ∙ ap (λ t. cond t twin.blank_line
+        (cond (eqb c 91) (twin.read_header (window b (lo + 1) hi)) (twin.read_pair (c ∷ window b (lo + 1) hi)))) comment
+    ∙ ap (λ t. cond t (twin.read_header (window b (lo + 1) hi)) (twin.read_pair (c ∷ window b (lo + 1) hi)))
+        (eqb-yes c 91 is)
+
+pub read-plain : (b : List ℕ) (lo hi c : ℕ) → lo < hi → get_elem? b lo ≡ some c → twin.comment c ≡ false
+    → ¬ (c ≡ 91) → twin.classify (window b lo hi) ≡ twin.read_pair (window b lo hi)
+read-plain b lo hi c below found comment other =
+    let split = window-step b lo hi c below found in
+    ap twin.classify split
+    ∙ ap (λ t. cond t twin.blank_line
+        (cond (eqb c 91) (twin.read_header (window b (lo + 1) hi)) (twin.read_pair (c ∷ window b (lo + 1) hi)))) comment
+    ∙ ap (λ t. cond t (twin.read_header (window b (lo + 1) hi)) (twin.read_pair (c ∷ window b (lo + 1) hi)))
+        (eqb-no c 91 other)
+    ∙ ap twin.read_pair (sym split)
+
+pub last-of : (b : List ℕ) (lo hi d : ℕ) → lo + 1 < hi → get_elem? b (hi - 1) ≡ some d
+    → window b (lo + 1) hi ≡ window b (lo + 1) (hi - 1) ++ (d ∷ [])
+last-of b lo hi d more found = (window-snoc b (lo + 1) hi d more found).0
+
+pub read-unclosed : (b : List ℕ) (lo hi c d : ℕ) → lo < hi → get_elem? b lo ≡ some c → c ≡ 91
+    → get_elem? b (hi - 1) ≡ some d → ¬ (d ≡ 93) → twin.classify (window b lo hi) ≡ twin.unclosed
+read-unclosed b lo hi c d below found is last other =
+    let not-closed : twin.closes (window b (lo + 1) hi) ≡ false =
+      (let ways : (lo + 1 < hi) ⊎ (hi ≤ lo + 1) = omega in
+      elim ways [
+        | inl more ↦
+            ap twin.closes (last-of b lo hi d more last)
+            ∙ closes-snoc (window b (lo + 1) (hi - 1)) d
+            ∙ eqb-no d 93 other
+        | inr short ↦ ap twin.closes (window-empty b (lo + 1) hi short)
+      ]) in
+    read-bracket b lo hi c below found is
+    ∙ ap (λ t. cond t (twin.header (twin.trim (twin.inside (window b (lo + 1) hi)))) twin.unclosed) not-closed
+
+pub read-closed : (b : List ℕ) (lo hi c d : ℕ) → lo < hi → get_elem? b lo ≡ some c → c ≡ 91
+    → get_elem? b (hi - 1) ≡ some d → d ≡ 93 → is_utf8 (window b lo hi) ≡ true
+    → (lo + 1 ≤ hi - 1)
+      × (twin.classify (window b lo hi) ≡ twin.header (twin.trim (window b (lo + 1) (hi - 1))))
+      × (is_utf8 (window b (lo + 1) (hi - 1)) ≡ true)
+read-closed b lo hi c d below found is last closing valid =
+    let ways : (lo + 1 < hi) ⊎ (hi ≤ lo + 1) = omega in
+    let more : lo + 1 < hi =
+      elim ways [
+        | inl yes-more ↦ yes-more
+        | inr short ↦
+            let same-place : hi - 1 ≡ lo = omega only (below, short) in
+            let clash : some c ≡ some d = sym found ∙ ap (λ i. get_elem? b i) (sym same-place) ∙ last in
+            let c-d : c ≡ d = cc only clash in
+            absurd (omega only (c-d, is, closing))
+      ] in
+    let split = last-of b lo hi d more last in
+    let m = window b (lo + 1) (hi - 1) in
+    let shut : twin.closes (window b (lo + 1) hi) ≡ true =
+      ap twin.closes split ∙ closes-snoc m d ∙ eqb-yes d 93 closing in
+    let name : twin.inside (window b (lo + 1) hi) ≡ m = ap twin.inside split ∙ inside-snoc m d in
+    let tail : is_utf8 (m ++ (d ∷ [])) ≡ true =
+      ap is_utf8 (sym split)
+      ∙ utf8-drop-ascii c (window b (lo + 1) hi) (omega only is)
+          (ap is_utf8 (sym (window-step b lo hi c below found)) ∙ valid) in
+    let inner : is_utf8 m ≡ true =
+      ap is_utf8 (sym (first-front m (d ∷ [])))
+      ∙ utf8-first (m ++ (d ∷ [])) (length m) d tail (get-snoc m d) (omega only closing) in
+    (omega only more,
+      read-bracket b lo hi c below found is
+      ∙ ap (λ t. cond t (twin.header (twin.trim (twin.inside (window b (lo + 1) hi)))) twin.unclosed) shut
+      ∙ ap (λ l. twin.header (twin.trim l)) name,
+      inner)
+
+pub read-unsplit : (b : List ℕ) (lo hi : ℕ) → lo ≤ hi → hi ≤ length b → twin.separator b lo hi ≡ hi
+    → twin.read_pair (window b lo hi) ≡ twin.no_equals
+read-unsplit b lo hi order fits at =
+    let w = window b lo hi in
+    let n = twin.before_equals w in
+    let size : length w ≡ hi - lo = window-size b lo hi order fits in
+    let pos : lo + n ≡ hi = at in
+    let none : ltb n (length w) ≡ false = lt-no n (length w) (λ is. absurd (omega only (is, size, pos))) in
+    ap (λ t. cond t (twin.keyed (twin.trim (twin.first n w)) (twin.trim (drop (suc n) w))) twin.no_equals) none
+
+pub read-split : (b : List ℕ) (lo hi sep : ℕ) → lo ≤ hi → hi ≤ length b → twin.separator b lo hi ≡ sep
+    → ¬ (sep ≡ hi) → is_utf8 (window b lo hi) ≡ true
+    → (lo ≤ sep)
+      × (sep + 1 ≤ hi)
+      × (twin.read_pair (window b lo hi)
+          ≡ twin.keyed (twin.trim (window b lo sep)) (twin.trim (window b (sep + 1) hi)))
+      × (is_utf8 (window b lo sep) ≡ true)
+      × (is_utf8 (window b (sep + 1) hi) ≡ true)
+read-split b lo hi sep order fits at other valid =
+    let w = window b lo hi in
+    let n = twin.before_equals w in
+    let size : length w ≡ hi - lo = window-size b lo hi order fits in
+    let pos : lo + n ≡ sep = at in
+    let held : n ≤ length w = equals-fits w in
+    let below : n < length w = omega only (held, size, pos, other, order) in
+    let found = equals-at w below in
+    let key : window b lo sep ≡ twin.first n w =
+      ap (window b lo) (sym pos) ∙ window-take b lo hi n (omega only (below, size)) in
+    let next : suc n + lo ≡ sep + 1 = omega only pos in
+    let shift : lo + suc n ≡ sep + 1 = omega only pos in
+    let value : drop (suc n) w ≡ window b (sep + 1) hi =
+      window-skip b lo hi (suc n) ∙ ap (λ m. window b m hi) shift in
+    (omega only pos,
+      omega only (pos, below, size, order),
+      ap (λ t. cond t (twin.keyed (twin.trim (twin.first n w)) (twin.trim (drop (suc n) w))) twin.no_equals)
+          (lt-yes n (length w) below)
+      ∙ (λ k. twin.keyed (twin.trim ((sym key) k)) (twin.trim (value k))),
+      ap is_utf8 key ∙ utf8-first w n 61 valid found omega,
+      ap is_utf8 (sym value) ∙ utf8-past w n 61 valid found omega)
+
+pub line-facts : (b : List ℕ) (start end : ℕ) → start ≤ end → end ≤ length b
+    → twin.upto (drop start b) ≡ end - start + twin.upto (drop end b)
+    → (length b ≤ end) ⊎ (get_elem? b end ≡ some 10)
+    → is_utf8 (drop start b) ≡ true
+    → (left b start ≡ window b start end ∷ left b (end + 1))
+      × (is_utf8 (window b start end) ≡ true)
+      × (is_utf8 (drop (end + 1) b) ≡ true)
+line-facts b start end order fits count stop valid =
+    let l = drop start b in
+    let u = twin.upto l in
+    let none : twin.upto (drop end b) ≡ 0 =
+      elim stop [
+        | inl over ↦ ap twin.upto (past-end b end over)
+        | inr ten ↦ ap twin.upto (head-of b end 10 ten) ∙ upto-ten (drop (end + 1) b) 10 refl
+      ] in
+    let is-u : u ≡ end - start = omega only (count, none) in
+    let size : length l ≡ length b - start = drop-size start b (omega only (order, fits)) in
+    let held : u ≤ length l = upto-fits l in
+    let line : twin.first u l ≡ window b start end = ap (λ n. twin.first n l) is-u in
+    let began : left b start ≡ twin.lines l =
+      ap (λ t. cond t (twin.lines l) []) (lt-yes start (suc (length b)) (omega only (order, fits))) in
+    let split : left b start ≡ window b start end ∷ later l =
+      began ∙ lines-split l ∙ ap (λ t. t ∷ later l) line in
+    elim (upto-stops l) [
+      | inl all ↦
+          let ends : end ≡ length b = omega only (all, is-u, size, order, fits) in
+          let done : left b (end + 1) ≡ [] =
+            ap (λ t. cond t (twin.lines (drop (end + 1) b)) [])
+              (lt-no (end + 1) (suc (length b)) (λ is. absurd (omega only (is, ends)))) in
+          (split ∙ ap (λ t. window b start end ∷ t) (later-none l all ∙ sym done),
+            ap is_utf8 (sym line ∙ first-take u l (omega only all)) ∙ valid,
+            ap is_utf8 (past-end b (end + 1) (omega only ends)))
+      | inr ten ↦
+          let below : u < length l =
+            lt-of l u 10 ten in
+          let inside : end < length b = omega only (below, is-u, size, order) in
+          let at : start + suc u ≡ end + 1 = omega only (is-u, order) in
+          let rest : drop (suc u) l ≡ drop (end + 1) b =
+            drop-drop start (suc u) b ∙ ap (λ n. drop n b) at in
+          let more : left b (end + 1) ≡ twin.lines (drop (end + 1) b) =
+            ap (λ t. cond t (twin.lines (drop (end + 1) b)) [])
+              (lt-yes (end + 1) (suc (length b)) (omega only inside)) in
+          (split ∙ ap (λ t. window b start end ∷ t) (later-some l ten ∙ ap twin.lines rest ∙ sym more),
+            ap is_utf8 (sym line) ∙ utf8-first l u 10 valid ten omega,
+            ap is_utf8 (sym rest) ∙ utf8-past l u 10 valid ten omega)
+    ]
+  where
+    lt-of : (l : List ℕ) (i x : ℕ) → get_elem? l i ≡ some x → i < length l
+    lt-of [] i x found = absurd (cc only found)
+    lt-of (y ∷ l) zero x found =
+        let size : length (y ∷ l) ≡ suc (length l) = refl in
+        omega only size
+    lt-of (y ∷ l) (suc i) x found =
+        let size : length (y ∷ l) ≡ suc (length l) = refl in
+        omega only (lt-of l i x found, size)
+
+pub trimmed-line : (b : List ℕ) (start end lo hi : ℕ) → start ≤ end → end ≤ length b
+    → lo ≡ (twin.bounds b start end).0 → hi ≡ (twin.bounds b start end).1
+    → is_utf8 (window b start end) ≡ true
+    → (lo ≤ hi)
+      × (hi ≤ length b)
+      × (twin.read (window b start end) ≡ twin.classify (window b lo hi))
+      × (is_utf8 (window b lo hi) ≡ true)
+trimmed-line b start end lo hi order fits is-lo is-hi valid =
+    let facts = trim-window b start end order fits in
+    let same : window b lo hi ≡ twin.trim (window b start end) =
+      (λ k. window b (is-lo k) (is-hi k)) ∙ facts.3 in
+    (omega only (is-lo, is-hi, facts.1),
+      omega only (is-hi, facts.2, fits),
+      ap twin.classify (sym same),
+      ap is_utf8 same ∙ utf8-trim (window b start end) valid)
+
+pub position-fits : (name : List ℕ) (names : List (List ℕ)) → twin.position name names ≤ length names
+position-fits name [] = omega
+position-fits name (n ∷ names) =
+    let size : length (n ∷ names) ≡ suc (length names) = refl in
+    elim (either (twin.same n name)) [
+      | inl hit ↦ omega only (position-hit name n names hit)
+      | inr miss ↦ omega only (position-miss name n names miss, position-fits name names, size)
+    ]
+
+pub snoc-length : {A : Type 0} (l : List A) (x : A) → length (l ++ (x ∷ [])) ≡ suc (length l)
+snoc-length [] x = refl
+snoc-length (y ∷ l) x = ap suc (snoc-length l x)
+
+get-new : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s k : List ℕ)
+    → length names ≡ length tables
+    → twin.get (names ++ (name ∷ [])) (tables ++ ([] ∷ [])) s k ≡ twin.get names tables s k
+get-new name [] [] s k sizes =
+    elim (either (twin.same name s)) [
+      | inl hit ↦ ap (λ t. cond t (twin.latest [] k) (twin.get [] [] s k)) hit
+      | inr miss ↦ ap (λ t. cond t (twin.latest [] k) (twin.get [] [] s k)) miss
+    ]
+get-new name [] (t ∷ tables) s k sizes = absurd (cc only sizes)
+get-new name (n ∷ names) [] s k sizes = absurd (cc only sizes)
+get-new name (n ∷ names) (t ∷ tables) s k sizes =
+    ap (λ o. cond (twin.same n s) (twin.latest t k) o) (get-new name names tables s k (cc only sizes))
+
+pub get-add : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    → length names ≡ length tables
+    → ((s k : List ℕ) → twin.get (twin.add_names name names) (twin.add_tables name names tables) s k
+          ≡ twin.get names tables s k)
+      × (length (twin.add_names name names) ≡ length (twin.add_tables name names tables))
+      × (twin.position name (twin.add_names name names) < length (twin.add_names name names))
+get-add name names tables sizes =
+    let held = position-fits name names in
+    let ways : (twin.position name names < length names) ⊎ (twin.position name names ≡ length names) =
+      omega in
+    elim ways [
+      | inl found ↦
+          let n = add-found name names found in
+          let t = tables-found name names tables found in
+          ((λ s k. (λ i. twin.get (n i) (t i) s k)),
+            ap length n ∙ sizes ∙ sym (ap length t),
+            (let here : twin.position name (twin.add_names name names) ≡ twin.position name names =
+               ap (twin.position name) n in
+             let size : length (twin.add_names name names) ≡ length names = ap length n in
+             omega only (here, size, found)))
+      | inr all ↦
+          let n = add-missing name names all in
+          let t = tables-missing name names tables all in
+          ((λ s k. (λ i. twin.get (n i) (t i) s k) ∙ get-new name names tables s k sizes),
+            ap length n ∙ snoc-length names name ∙ ap suc sizes ∙ sym (snoc-length tables []) ∙ sym (ap length t),
+            (let here : twin.position name (twin.add_names name names) ≡ length names =
+               ap (twin.position name) n ∙ position-last name names all in
+             let size : length (twin.add_names name names) ≡ suc (length names) =
+               ap length n ∙ snoc-length names name in
+             omega only (here, size)))
+    ]
+
+
+abbrev pub noted : Bool → Bool → List ℕ → Option (List ℕ) → Option (List ℕ)
+noted here hit value before = cond here (cond hit (some value) before) before
+
+pub get-push : (sec : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    (i : ℕ) (e : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ) (s k : List ℕ)
+    → length names ≡ length tables → i ≡ twin.position sec names → get_elem? tables i ≡ some e
+    → twin.get names (set tables i (e ++ (x ∷ []))) s k
+        ≡ noted (twin.same sec s) (twin.same x.0 k) x.1 (twin.get names tables s k)
+get-push sec [] [] i e x s k sizes at found = absurd (cc only found)
+get-push sec [] (t ∷ tables) i e x s k sizes at found = absurd (cc only sizes)
+get-push sec (n ∷ names) [] i e x s k sizes at found = absurd (cc only sizes)
+get-push sec (n ∷ names) (t ∷ tables) i e x s k sizes at found =
+    elim (either (twin.same n sec)) [
+      | inl hit ↦
+          let zeroth : i ≡ 0 = at ∙ position-hit sec n names hit in
+          let is-e : t ≡ e = cc only (ap (λ j. get_elem? (t ∷ tables) j) (sym zeroth) ∙ found) in
+          let named : n ≡ sec = same-eq n sec hit in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ (e ++ (x ∷ [])) ∷ tables =
+            ap (λ j. set (t ∷ tables) j (e ++ (x ∷ []))) zeroth in
+          let table : twin.latest (e ++ (x ∷ [])) k
+              ≡ cond (twin.same x.0 k) (some x.1) (twin.latest e k) =
+            elim (either (twin.same x.0 k)) [
+              | inl yes-key ↦
+                  latest-yes e x k yes-key
+                  ∙ sym (ap (λ b. cond b (some x.1) (twin.latest e k)) yes-key)
+              | inr no-key ↦
+                  latest-no e x k no-key ∙ sym (ap (λ b. cond b (some x.1) (twin.latest e k)) no-key)
+            ] in
+          let asked : twin.same n s ≡ twin.same sec s = ap (λ m. twin.same m s) named in
+          ap (λ u. twin.get (n ∷ names) u s k) pushed
+          ∙ elim (either (twin.same n s)) [
+              | inl same-s ↦
+                  ap (λ b. cond b (twin.latest (e ++ (x ∷ [])) k) (twin.get names tables s k)) same-s
+                  ∙ table
+                  ∙ sym ((λ j. noted ((sym asked ∙ same-s) j) (twin.same x.0 k) x.1
+                            (cond (same-s j) (twin.latest (is-e j) k) (twin.get names tables s k))))
+              | inr other-s ↦
+                  ap (λ b. cond b (twin.latest (e ++ (x ∷ [])) k) (twin.get names tables s k)) other-s
+                  ∙ sym (ap (λ b. noted b (twin.same x.0 k) x.1 (twin.get (n ∷ names) (t ∷ tables) s k))
+                          (sym asked ∙ other-s)
+                        ∙ ap (λ b. cond b (twin.latest t k) (twin.get names tables s k)) other-s)
+            ]
+      | inr miss ↦
+          let j = twin.position sec names in
+          let next : i ≡ suc j = at ∙ position-miss sec n names miss in
+          let found-later : get_elem? tables j ≡ some e =
+            ap (λ m. get_elem? (t ∷ tables) m) (sym next) ∙ found in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ t ∷ set tables j (e ++ (x ∷ [])) =
+            ap (λ m. set (t ∷ tables) m (e ++ (x ∷ []))) next in
+          let later-get = get-push sec names tables j e x s k (cc only sizes) refl found-later in
+          ap (λ u. twin.get (n ∷ names) u s k) pushed
+          ∙ elim (either (twin.same n s)) [
+              | inl same-s ↦
+                  let named : n ≡ s = same-eq n s same-s in
+                  let elsewhere : twin.same sec s ≡ false =
+                    same-other sec s (λ is. absurd (cc only
+                      (sym (same-self n) ∙ ap (twin.same n) (named ∙ sym is) ∙ miss))) in
+                  ap (λ b. cond b (twin.latest t k) (twin.get names (set tables j (e ++ (x ∷ []))) s k)) same-s
+                  ∙ sym (ap (λ b. noted b (twin.same x.0 k) x.1 (twin.get (n ∷ names) (t ∷ tables) s k)) elsewhere
+                        ∙ ap (λ b. cond b (twin.latest t k) (twin.get names tables s k)) same-s)
+              | inr other-s ↦
+                  ap (λ b. cond b (twin.latest t k) (twin.get names (set tables j (e ++ (x ∷ []))) s k)) other-s
+                  ∙ later-get
+                  ∙ sym (ap (noted (twin.same sec s) (twin.same x.0 k) x.1)
+                          (ap (λ b. cond b (twin.latest t k) (twin.get names tables s k)) other-s))
+            ]
+    ]
+
+pub nil-of : (l : List ℕ) → eqb (length l) 0 ≡ true → l ≡ []
+nil-of [] is = refl
+nil-of (c ∷ l) is = absurd (grind only (is, lengths))
+
+pub keyed-some : (key value : List ℕ) → eqb (length key) 0 ≡ false → twin.keyed key value ≡ twin.pair key value
+keyed-some [] value is = absurd (grind only (is, lengths))
+keyed-some (c ∷ key) value is = refl
+
+pub set-length : {A : Type 0} (l : List A) (i : ℕ) (x : A) → length (set l i x) ≡ length l
+set-length [] i x = refl
+set-length (y ∷ l) zero x = refl
+set-length (y ∷ l) (suc i) x = ap suc (set-length l i x)
+
+abbrev pub Unique : List (List ℕ) → Type 0
+Unique [] = Unit
+Unique (n ∷ names) = (twin.position n names ≡ length names) × Unique names
+
+absent-snoc : (n name : List ℕ) (names : List (List ℕ)) → twin.position n names ≡ length names
+    → twin.same name n ≡ false → twin.position n (names ++ (name ∷ [])) ≡ length (names ++ (name ∷ []))
+absent-snoc n name [] absent other = ap (λ t. cond t 0 (suc 0)) other
+absent-snoc n name (m ∷ names) absent other =
+    elim (either (twin.same m n)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit n m names hit) ∙ absent))
+      | inr miss ↦
+          position-miss n m (names ++ (name ∷ [])) miss
+          ∙ ap suc (absent-snoc n name names (cc only (sym (position-miss n m names miss) ∙ absent)) other)
+    ]
+
+unique-snoc : (name : List ℕ) (names : List (List ℕ)) → Unique names
+    → twin.position name names ≡ length names → Unique (names ++ (name ∷ []))
+unique-snoc name [] unique absent = (refl, unique)
+unique-snoc name (n ∷ names) unique absent =
+    elim (either (twin.same n name)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit name n names hit) ∙ absent))
+      | inr miss ↦
+          let other : twin.same name n ≡ false =
+            same-other name n (λ is. absurd (cc only
+              (sym (same-self n) ∙ ap (twin.same n) (sym is) ∙ miss))) in
+          (absent-snoc n name names unique.0 other,
+            unique-snoc name names unique.1 (cc only (sym (position-miss name n names miss) ∙ absent)))
+    ]
+
+pub unique-add : (name : List ℕ) (names : List (List ℕ)) → Unique names → Unique (twin.add_names name names)
+unique-add name names unique =
+    let held = position-fits name names in
+    let ways : (twin.position name names < length names) ⊎ (twin.position name names ≡ length names) =
+      omega in
+    elim ways [
+      | inl found ↦ subst Unique (sym (add-found name names found)) unique
+      | inr all ↦ subst Unique (sym (add-missing name names all)) (unique-snoc name names unique all)
+    ]
+
+keys-absent : (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → twin.position s names ≡ length names → twin.keys names tables s ≡ []
+keys-absent [] tables s absent = refl
+keys-absent (n ∷ names) tables s absent =
+    elim (either (twin.same n s)) [
+      | inl hit ↦ absurd (cc only (sym (position-hit s n names hit) ∙ absent))
+      | inr miss ↦
+          ap (λ b. cond b (twin.keys_of (twin.head_entries tables)) [] ++ twin.keys names (twin.tail_entries tables) s) miss
+          ∙ keys-absent names (twin.tail_entries tables) s (cc only (sym (position-miss s n names miss) ∙ absent))
+    ]
+
+keys-new : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → length names ≡ length tables
+    → twin.keys (names ++ (name ∷ [])) (tables ++ ([] ∷ [])) s ≡ twin.keys names tables s
+keys-new name [] [] s sizes =
+    elim (either (twin.same name s)) [
+      | inl hit ↦ ap (λ b. cond b [] [] ++ []) hit
+      | inr miss ↦ ap (λ b. cond b [] [] ++ []) miss
+    ]
+keys-new name [] (t ∷ tables) s sizes = absurd (cc only sizes)
+keys-new name (n ∷ names) [] s sizes = absurd (cc only sizes)
+keys-new name (n ∷ names) (t ∷ tables) s sizes =
+    ap (λ l. cond (twin.same n s) (twin.keys_of t) [] ++ l) (keys-new name names tables s (cc only sizes))
+
+pub keys-add : (name : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ))) (s : List ℕ)
+    → length names ≡ length tables
+    → twin.keys (twin.add_names name names) (twin.add_tables name names tables) s ≡ twin.keys names tables s
+keys-add name names tables s sizes =
+    let held = position-fits name names in
+    let ways : (twin.position name names < length names) ⊎ (twin.position name names ≡ length names) =
+      omega in
+    elim ways [
+      | inl found ↦
+          let n = add-found name names found in
+          let t = tables-found name names tables found in
+          (λ i. twin.keys (n i) (t i) s)
+      | inr all ↦
+          let n = add-missing name names all in
+          let t = tables-missing name names tables all in
+          (λ i. twin.keys (n i) (t i) s) ∙ keys-new name names tables s sizes
+    ]
+
+keys-of-snoc : (e : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ)
+    → twin.keys_of (e ++ (x ∷ [])) ≡ twin.keys_of e ++ (x.0 ∷ [])
+keys-of-snoc [] x = refl
+keys-of-snoc (y ∷ e) x = ap (λ l. y.0 ∷ l) (keys-of-snoc e x)
+
+abbrev pub collected : Bool → List ℕ → List (List ℕ) → List (List ℕ)
+collected here key before = cond here (before ++ (key ∷ [])) before
+
+pub keys-push : (sec : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    (i : ℕ) (e : List (List ℕ × List ℕ)) (x : List ℕ × List ℕ) (s : List ℕ)
+    → Unique names → length names ≡ length tables → i ≡ twin.position sec names → get_elem? tables i ≡ some e
+    → twin.keys names (set tables i (e ++ (x ∷ []))) s
+        ≡ collected (twin.same sec s) x.0 (twin.keys names tables s)
+keys-push sec [] [] i e x s unique sizes at found = absurd (cc only found)
+keys-push sec [] (t ∷ tables) i e x s unique sizes at found = absurd (cc only sizes)
+keys-push sec (n ∷ names) [] i e x s unique sizes at found = absurd (cc only sizes)
+keys-push sec (n ∷ names) (t ∷ tables) i e x s unique sizes at found =
+    elim (either (twin.same n sec)) [
+      | inl hit ↦
+          let zeroth : i ≡ 0 = at ∙ position-hit sec n names hit in
+          let is-e : t ≡ e = cc only (ap (λ j. get_elem? (t ∷ tables) j) (sym zeroth) ∙ found) in
+          let named : n ≡ sec = same-eq n sec hit in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ (e ++ (x ∷ [])) ∷ tables =
+            ap (λ j. set (t ∷ tables) j (e ++ (x ∷ []))) zeroth in
+          let asked : twin.same n s ≡ twin.same sec s = ap (λ m. twin.same m s) named in
+          ap (λ u. twin.keys (n ∷ names) u s) pushed
+          ∙ elim (either (twin.same n s)) [
+              | inl same-s ↦
+                  let is-s : n ≡ s = same-eq n s same-s in
+                  let none-later : twin.keys names tables s ≡ [] =
+                    keys-absent names tables s (subst (λ m. twin.position m names ≡ length names) is-s unique.0) in
+                  let before : twin.keys (n ∷ names) (t ∷ tables) s ≡ twin.keys_of e =
+                    ap (λ b. cond b (twin.keys_of t) [] ++ twin.keys names tables s) same-s
+                    ∙ ap (λ l. twin.keys_of t ++ l) none-later
+                    ∙ append-nil (twin.keys_of t)
+                    ∙ ap twin.keys_of is-e in
+                  ap (λ b. cond b (twin.keys_of (e ++ (x ∷ []))) [] ++ twin.keys names tables s) same-s
+                  ∙ ap (λ l. twin.keys_of (e ++ (x ∷ [])) ++ l) none-later
+                  ∙ append-nil (twin.keys_of (e ++ (x ∷ [])))
+                  ∙ keys-of-snoc e x
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) (sym asked ∙ same-s)
+                        ∙ ap (λ l. l ++ (x.0 ∷ [])) before)
+              | inr other-s ↦
+                  ap (λ b. cond b (twin.keys_of (e ++ (x ∷ []))) [] ++ twin.keys names tables s) other-s
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) (sym asked ∙ other-s)
+                        ∙ ap (λ b. cond b (twin.keys_of t) [] ++ twin.keys names tables s) other-s)
+            ]
+      | inr miss ↦
+          let j = twin.position sec names in
+          let next : i ≡ suc j = at ∙ position-miss sec n names miss in
+          let found-later : get_elem? tables j ≡ some e =
+            ap (λ m. get_elem? (t ∷ tables) m) (sym next) ∙ found in
+          let pushed : set (t ∷ tables) i (e ++ (x ∷ [])) ≡ t ∷ set tables j (e ++ (x ∷ [])) =
+            ap (λ m. set (t ∷ tables) m (e ++ (x ∷ []))) next in
+          let later = keys-push sec names tables j e x s unique.1 (cc only sizes) refl found-later in
+          ap (λ u. twin.keys (n ∷ names) u s) pushed
+          ∙ ap (λ l. cond (twin.same n s) (twin.keys_of t) [] ++ l) later
+          ∙ elim (either (twin.same sec s)) [
+              | inl same-s ↦
+                  let elsewhere : twin.same n s ≡ false =
+                    same-other n s (λ is. absurd (cc only
+                      (sym (same-self n) ∙ ap (twin.same n) (is ∙ sym (same-eq sec s same-s)) ∙ miss))) in
+                  ap (λ b. cond (twin.same n s) (twin.keys_of t) [] ++ collected b x.0 (twin.keys names tables s)) same-s
+                  ∙ ap (λ b. cond b (twin.keys_of t) [] ++ (twin.keys names tables s ++ (x.0 ∷ []))) elsewhere
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) same-s
+                        ∙ ap (λ b. (cond b (twin.keys_of t) [] ++ twin.keys names tables s) ++ (x.0 ∷ [])) elsewhere)
+              | inr other-s ↦
+                  ap (λ b. cond (twin.same n s) (twin.keys_of t) [] ++ collected b x.0 (twin.keys names tables s)) other-s
+                  ∙ sym (ap (λ b. collected b x.0 (twin.keys (n ∷ names) (t ∷ tables) s)) other-s)
+            ]
+    ]
+
+abbrev pub Kept : (input b : List ℕ) (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    (current n next : ℕ) → Type 0
+Kept input b names tables current n next =
+    (sec : List ℕ)
+    × (current ≡ twin.position sec names)
+    × (current < length names)
+    × (length names ≡ length tables)
+    × ((s k : List ℕ) → twin.lookup s k input ≡ twin.walk s k sec (twin.get names tables s k) (left b next))
+    × (twin.fault input ≡ twin.fault_from n (left b next))
+    × Unique names
+    × (twin.declared input ≡ twin.declare_all names (left b next))
+    × ((s : List ℕ) → twin.listed s input ≡ twin.list_walk s sec (twin.keys names tables s) (left b next))
+
+pub advance : (input b w sec sec' : List ℕ) (start next n m : ℕ)
+    (names : List (List ℕ)) (tables : List (List (List ℕ × List ℕ)))
+    (names' : List (List ℕ)) (tables' : List (List (List ℕ × List ℕ)))
+    (current : ℕ) (line : twin.Line)
+    → ((s k : List ℕ) → twin.lookup s k input ≡ twin.walk s k sec (twin.get names tables s k) (left b start))
+    → twin.fault input ≡ twin.fault_from n (left b start)
+    → left b start ≡ w ∷ left b next
+    → twin.read w ≡ line
+    → twin.complaint line ≡ none
+    → twin.enter line sec ≡ sec'
+    → ((s k : List ℕ) → twin.note s k sec line (twin.get names tables s k) ≡ twin.get names' tables' s k)
+    → current ≡ twin.position sec' names'
+    → current < length names'
+    → length names' ≡ length tables'
+    → m ≡ n + 1
+    → Unique names'
+    → twin.declared input ≡ twin.declare_all names (left b start)
+    → twin.declare names line ≡ names'
+    → ((s : List ℕ) → twin.listed s input ≡ twin.list_walk s sec (twin.keys names tables s) (left b start))
+    → ((s : List ℕ) → twin.collect s sec line (twin.keys names tables s) ≡ twin.keys names' tables' s)
+    → Kept input b names' tables' current m next
+advance input b w sec sec' start next n m names tables names' tables' current line looked faulted split is fine entered noted-is at below sizes more
+    unique declared grown listed collected-is =
+    (sec',
+      at,
+      below,
+      sizes,
+      (λ s k. looked s k
+          ∙ ap (twin.walk s k sec (twin.get names tables s k)) split
+          ∙ ap (λ l. twin.walk s k (twin.enter l sec) (twin.note s k sec l (twin.get names tables s k)) (left b next)) is
+          ∙ (λ i. twin.walk s k (entered i) (noted-is s k i) (left b next))),
+      faulted
+        ∙ ap (twin.fault_from n) split
+        ∙ ap (λ l. twin.stop (twin.complaint l) n (twin.fault_from (n + 1) (left b next))) is
+        ∙ ap (λ c. twin.stop c n (twin.fault_from (n + 1) (left b next))) fine
+        ∙ ap (λ j. twin.fault_from j (left b next)) (sym more),
+      unique,
+      declared
+        ∙ ap (twin.declare_all names) split
+        ∙ ap (λ l. twin.declare_all (twin.declare names l) (left b next)) is
+        ∙ ap (λ l. twin.declare_all l (left b next)) grown,
+      (λ s. listed s
+          ∙ ap (twin.list_walk s sec (twin.keys names tables s)) split
+          ∙ ap (λ l. twin.list_walk s (twin.enter l sec) (twin.collect s sec l (twin.keys names tables s)) (left b next)) is
+          ∙ (λ i. twin.list_walk s (entered i) (collected-is s i) (left b next))))
+
+pub refused : (input b w : List ℕ) (start next n kind : ℕ) (line : twin.Line)
+    → twin.fault input ≡ twin.fault_from n (left b start)
+    → left b start ≡ w ∷ left b next
+    → twin.read w ≡ line
+    → twin.complaint line ≡ some kind
+    → twin.fault input ≡ some (kind, n)
+refused input b w start next n kind line faulted split is bad =
+    faulted
+    ∙ ap (twin.fault_from n) split
+    ∙ ap (λ l. twin.stop (twin.complaint l) n (twin.fault_from (n + 1) (left b next))) is
+    ∙ ap (λ c. twin.stop c n (twin.fault_from (n + 1) (left b next))) bad

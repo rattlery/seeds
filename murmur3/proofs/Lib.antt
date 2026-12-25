@@ -1,3 +1,143 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Murmur3Laws
+from Rattle.murmur3.crate.needs use murmur3_32-loop-i-preserved-goal, murmur3_32-returns-goal
+use Rattle.murmur3.crate.proofs.Murmur3Laws as laws
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.List use drop, get_elem?, length
+from std.Logic use inl, inr
+from std.Option use some
+from std.List use [], ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.murmur3.specs.Murmur3 as twin
+from native.Bits use zero-bit_xor
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub murmur3_32-loop-i-preserved {𝓁} : murmur3_32-loop-i-preserved-goal {𝓁}
+murmur3_32-loop-i-preserved known =
+    let bytes = known.args.data.now in
+    let i = known.loop-i.i in
+    let h = known.loop-i.h in
+    let x = known.element-data.value in
+    let y = known.element-data-2.value in
+    let z = known.element-data-3.value in
+    let u = known.element-data-4.value in
+    let word : known.k.result ≡ x + y * 256 + z * 65536 + u * 16777216 =
+      known.k.is ∙ laws.little-endian x y z u known.ranges-data.value known.ranges-data-2.value
+        known.ranges-data-3.value known.ranges-data-4.value in
+    let mixed : known.wrapping_mul-k-2.result ≡ twin.scramble known.k.result =
+      laws.scrambled known.k.result known.wrapping_mul-k.result known.rotate_left-k.result
+        known.wrapping_mul-k-2.result known.wrapping_mul-k.ensures.value known.rotate_left-k.ensures.value
+        known.wrapping_mul-k-2.ensures.value in
+    let crossed : known.h.result ≡ bit_xor h (twin.scramble known.k.result) =
+      known.h.is ∙ ap (bit_xor h) mixed in
+    let turned : known.rotate_left-h.result ≡ twin.rotl 13 (bit_xor h (twin.scramble known.k.result)) =
+      known.rotate_left-h.ensures.value ∙ ap (twin.rotl 13) crossed in
+    let five : known.wrapping_mul.result
+        ≡ twin.mul (twin.rotl 13 (bit_xor h (twin.scramble known.k.result))) 5 =
+      known.wrapping_mul.ensures.value ∙ ap (λ p. twin.mul p 5) turned in
+    let new : known.wrapping_add-h.result ≡ twin.mix_block h known.k.result =
+      known.wrapping_add-h.ensures.value ∙ ap (λ p. (p + 3864292196) % 4294967296) five in
+    let next : 4 * known.i.result ≡ known.j.result + 4 = omega only (known.i.is, known.j.is) in
+    let step = laws.body-step bytes h known.j.result (4 * known.i.result) x y z u known.k.result
+      next known.element-data.is known.element-data-2.is known.element-data-3.is known.element-data-4.is word in
+    let here : 4 * i ≡ known.j.result = omega only (known.j.is) in
+    (omega only (known.loop-i-test.is, known.i.is, known.blocks.is, known.len.ensures.value),
+      ap (λ v. twin.body v (drop (4 * known.i.result) bytes)) new
+      ∙ sym step
+      ∙ ap (λ m. twin.body h (drop m bytes)) (sym here)
+      ∙ known.loop-i.invariant.1)
+
+pub murmur3_32-returns {𝓁} : murmur3_32-returns-goal {𝓁}
+murmur3_32-returns known =
+    let bytes = known.args.data.now in
+    let seed = known.args.seed in
+    let t = known.t.result in
+    let h = known.loop-i.h in
+    let rest = drop t bytes in
+    let size : length rest ≡ known.rem.result =
+      laws.length-drop t bytes ∙ (omega only (known.rem.is, known.len-2.ensures.value)) in
+    let small : known.rem.result < 4 =
+      omega only (known.rem.is, known.len-2.ensures.value, known.t.is, known.blocks.is, known.len.ensures.value) in
+    let all : known.loop-i.i ≡ known.blocks.result = omega only (known.loop-i-test.is, known.loop-i.invariant.0, known.blocks.is, known.len.ensures.value) in
+    let here : 4 * known.loop-i.i ≡ t = omega only (all, known.t.is) in
+    let folded : h ≡ twin.body seed bytes =
+      sym (laws.body-short h rest (omega only (size, small)))
+      ∙ ap (λ m. twin.body h (drop m bytes)) (sym here)
+      ∙ known.loop-i.invariant.1 in
+    let at : (i : ℕ) → get_elem? rest i ≡ get_elem? bytes (t + i) = λ i. laws.get-drop t i bytes in
+    let ended : known.if-rem-ge1.h ≡ twin.tail h rest =
+      elim known.if-rem-ge1.branch [
+        | inl one ↦
+            let a = one.element-data.value in
+            let first : get_elem? rest 0 ≡ some a =
+              at 0 ∙ ap (get_elem? bytes) (omega) ∙ one.element-data.is in
+            let mixed : one.wrapping_mul-k-then-rem-ge1-2.result ≡ twin.scramble one.k.result =
+              laws.scrambled one.k.result one.wrapping_mul-k-then-rem-ge1.result one.rotate_left-k-then-rem-ge1.result
+                one.wrapping_mul-k-then-rem-ge1-2.result one.wrapping_mul-k-then-rem-ge1.ensures.value
+                one.rotate_left-k-then-rem-ge1.ensures.value one.wrapping_mul-k-then-rem-ge1-2.ensures.value in
+            let code : known.if-rem-ge1.h ≡ bit_xor h (twin.scramble one.k.result) =
+              one.h-is ∙ one.h.is ∙ ap (bit_xor h) mixed in
+            let key : twin.tail h rest ≡ bit_xor h (twin.scramble one.k.result) =
+              elim known.if-rem-ge2.branch [
+                | inl two ↦
+                    let b = two.element-data.value in
+                    let second : get_elem? rest 1 ≡ some b = at 1 ∙ two.element-data.is in
+                    let shifted : (b * 2 ^ 8) % 2 ^ 32 ≡ b * 256 = omega only (two.ranges-data.value) in
+                    elim known.if-rem-ge3.branch [
+                      | inl three ↦
+                          let c = three.element-data.value in
+                          let third : get_elem? rest 2 ≡ some c = at 2 ∙ three.element-data.is in
+                          let high : (c * 2 ^ 16) % 2 ^ 32 ≡ c * 65536 = omega only (three.ranges-data.value) in
+                          let k3 : known.if-rem-ge3.k ≡ c * 65536 =
+                            three.k-is ∙ three.k.is ∙ ap (bit_xor 0) high ∙ zero-bit_xor (c * 65536) in
+                          let k2 : known.if-rem-ge2.k ≡ bit_xor (c * 65536) (b * 256) =
+                            two.k-is ∙ two.k.is ∙ laws.ap2 (λ p q. bit_xor p q) k3 shifted in
+                          let k1 : one.k.result ≡ bit_xor (bit_xor (c * 65536) (b * 256)) a =
+                            one.k.is ∙ ap (λ p. bit_xor p a) k2 in
+                          laws.tail-three h a b c rest
+                            (size ∙ (omega only (three.if-rem-ge3.is, small))) first second third
+                          ∙ sym (ap (λ p. bit_xor h (twin.scramble p)) k1)
+                      | inr three ↦
+                          let k2 : known.if-rem-ge2.k ≡ b * 256 =
+                            two.k-is ∙ two.k.is ∙ laws.ap2 (λ p q. bit_xor p q) three.k-is shifted ∙ zero-bit_xor (b * 256) in
+                          let k1 : one.k.result ≡ bit_xor (b * 256) a =
+                            one.k.is ∙ ap (λ p. bit_xor p a) k2 in
+                          laws.tail-two h a b rest
+                            (size ∙ (omega only (two.if-rem-ge2.is, three.if-rem-ge3.is))) first second
+                          ∙ sym (ap (λ p. bit_xor h (twin.scramble p)) k1)
+                    ]
+                | inr two ↦
+                    let none : known.if-rem-ge3.k ≡ 0 =
+                      elim known.if-rem-ge3.branch [
+                        | inl three ↦ absurd (omega only (three.if-rem-ge3.is, two.if-rem-ge2.is))
+                        | inr three ↦ three.k-is
+                      ] in
+                    let k1 : one.k.result ≡ a =
+                      one.k.is ∙ ap (λ p. bit_xor p a) (two.k-is ∙ none) ∙ zero-bit_xor a in
+                    laws.tail-one h a rest (size ∙ (omega only (one.if-rem-ge1.is, two.if-rem-ge2.is))) first
+                    ∙ sym (ap (λ p. bit_xor h (twin.scramble p)) k1)
+              ] in
+            code ∙ sym key
+        | inr one ↦
+            one.h-is ∙ sym (laws.tail-none h rest (size ∙ (omega only (one.if-rem-ge1.is))))
+      ] in
+    let count : 4 * (length bytes / 4) ≡ t = omega only (known.t.is, known.blocks.is, known.len.ensures.value) in
+    let before : known.h.result
+        ≡ bit_xor (twin.tail (twin.body seed bytes) (drop (4 * (length bytes / 4)) bytes)) (length bytes % 4294967296) =
+      known.h.is
+      ∙ laws.ap2 (λ p q. bit_xor p (q % 4294967296))
+          (ended ∙ ap (λ v. twin.tail v rest) folded ∙ ap (λ m. twin.tail (twin.body seed bytes) (drop m bytes)) (sym count))
+          known.len-3.ensures.value in
+    let one : known.h-2.result ≡ twin.shift_xor 16 known.h.result = known.h-2.is in
+    let two : known.wrapping_mul-h.result ≡ twin.mul (twin.shift_xor 16 known.h.result) 2246822507 =
+      known.wrapping_mul-h.ensures.value ∙ ap (λ p. twin.mul p 2246822507) one in
+    let three : known.h-3.result
+        ≡ twin.shift_xor 13 (twin.mul (twin.shift_xor 16 known.h.result) 2246822507) =
+      known.h-3.is ∙ ap (twin.shift_xor 13) two in
+    let four : known.wrapping_mul-h-2.result
+        ≡ twin.mul (twin.shift_xor 13 (twin.mul (twin.shift_xor 16 known.h.result) 2246822507)) 3266489909 =
+      known.wrapping_mul-h-2.ensures.value ∙ ap (λ p. twin.mul p 3266489909) three in
+    let five : known.h-4.result ≡ twin.final_mix known.h.result =
+      known.h-4.is ∙ ap (twin.shift_xor 16) four in
+    five ∙ ap twin.final_mix before

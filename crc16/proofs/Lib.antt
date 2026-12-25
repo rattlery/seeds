@@ -1,3 +1,110 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod CrcLaws
+from Rattle.crc16.crate.needs use
+    lsb-loop-bit-init-goal, lsb-loop-bit-preserved-goal, lsb-loop-i-preserved-goal, lsb-returns-goal,
+    msb-loop-bit-init-goal, msb-loop-bit-preserved-goal, msb-loop-i-preserved-goal, msb-returns-goal
+use Rattle.crc16.crate.proofs.CrcLaws as laws
+use Rattle.crc16.specs.Crc as twin
+from Prim.Native.Nat use bit_xor, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌%◌
+from native.List use drop
+from std.Path use ap, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use inl, inr
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub msb-loop-bit-init {𝓁} : msb-loop-bit-init-goal {𝓁}
+msb-loop-bit-init known =
+    let message = known.args.data.now in
+    let byte = known.element-data.value in
+    let fits : byte * 256 % 65536 ≡ byte * 256 = omega only (known.ranges-data.value) in
+    let entered : known.crc.result ≡ bit_xor known.loop-i.crc (byte * 256) =
+      known.crc.is ∙ ap (bit_xor known.loop-i.crc) fits in
+    let kept = laws.msb-enter 4129 message known.loop-i.i known.loop-i.crc byte
+        (twin.remainder 4129 known.args.init message) known.ranges-data.value known.element-data.is
+        known.loop-i.invariant.1 in
+    (omega,
+     omega only (known.loop-i-test.is, known.len.ensures.value),
+     ap (λ v. twin.remainder 4129 (twin.steps 4129 8 v) (drop (known.loop-i.i + 1) message)) entered
+       ∙ kept)
+
+pub msb-loop-bit-preserved {𝓁} : msb-loop-bit-preserved-goal {𝓁}
+msb-loop-bit-preserved known =
+    let next : known.if-crc-ge32768.crc ≡ twin.shift 4129 known.loop-bit.crc =
+      elim known.if-crc-ge32768.branch [
+          inl way ↦ way.crc-is ∙ laws.msb-set 4129 known.loop-bit.crc (omega only (known.ranges-loop-bit.crc)) way.if-crc-ge32768.is
+        | inr way ↦ way.crc-is ∙ way.crc-2.is
+            ∙ laws.msb-clear 4129 known.loop-bit.crc way.if-crc-ge32768.is
+      ] in
+    let kept = laws.msb-round 4129 known.loop-bit.bit known.loop-bit.crc known.if-crc-ge32768.crc
+        (twin.remainder 4129 known.args.init known.args.data.now)
+        (drop (known.loop-i.i + 1) known.args.data.now)
+        known.loop-bit-test.is next known.loop-bit.invariant.2 in
+    let same : known.bit.result ≡ known.loop-bit.bit + 1 = known.bit.is in
+    (omega only (known.loop-bit-test.is, same),
+     known.loop-bit.invariant.1,
+     ap (λ m. twin.remainder 4129
+            (twin.steps 4129 (8 - m) known.if-crc-ge32768.crc)
+            (drop (known.loop-i.i + 1) known.args.data.now)) same ∙ kept)
+
+pub msb-loop-i-preserved {𝓁} : msb-loop-i-preserved-goal {𝓁}
+msb-loop-i-preserved known =
+    let done = laws.msb-done 4129 known.loop-bit.bit known.loop-bit.crc
+        (twin.remainder 4129 known.args.init known.args.data.now)
+        (drop (known.loop-i.i + 1) known.args.data.now)
+        (omega only (known.loop-bit-test.is)) known.loop-bit.invariant.2 in
+    (omega only (known.loop-i-test.is, known.len.ensures.value, known.i.is),
+     ap (λ n. twin.remainder 4129 known.loop-bit.crc (drop n known.args.data.now)) known.i.is ∙ done)
+
+pub msb-returns {𝓁} : msb-returns-goal {𝓁}
+msb-returns known =
+    laws.msb-end 4129 known.args.data.now known.loop-i.i known.loop-i.crc
+        (twin.remainder 4129 known.args.init known.args.data.now)
+        (omega only (known.loop-i-test.is, known.len.ensures.value))
+        known.loop-i.invariant.1
+
+pub lsb-loop-bit-init {𝓁} : lsb-loop-bit-init-goal {𝓁}
+lsb-loop-bit-init known =
+    let message = known.args.data.now in
+    let byte = known.element-data.value in
+    let kept = laws.lsb-enter 40961 message known.loop-i.i known.loop-i.crc byte
+        (twin.reflected_remainder 40961 known.args.init message) known.ranges-data.value
+        known.element-data.is known.loop-i.invariant.1 in
+    (omega,
+     omega only (known.loop-i-test.is, known.len.ensures.value),
+     ap (λ v. twin.reflected_remainder 40961 (twin.reflected_steps 40961 8 v)
+            (drop (known.loop-i.i + 1) message)) known.crc.is ∙ kept)
+
+pub lsb-loop-bit-preserved {𝓁} : lsb-loop-bit-preserved-goal {𝓁}
+lsb-loop-bit-preserved known =
+    let next : known.if-rem-ne0.crc ≡ twin.reflected_shift 40961 known.loop-bit.crc =
+      elim known.if-rem-ne0.branch [
+          inl way ↦ way.crc-is ∙ laws.lsb-set 40961 known.loop-bit.crc (omega only (way.if-rem-ne0.is))
+        | inr way ↦ way.crc-is ∙ way.crc-2.is
+            ∙ laws.lsb-clear 40961 known.loop-bit.crc way.if-rem-ne0.is
+      ] in
+    let kept = laws.lsb-round 40961 known.loop-bit.bit known.loop-bit.crc known.if-rem-ne0.crc
+        (twin.reflected_remainder 40961 known.args.init known.args.data.now)
+        (drop (known.loop-i.i + 1) known.args.data.now)
+        known.loop-bit-test.is next known.loop-bit.invariant.2 in
+    let same : known.bit.result ≡ known.loop-bit.bit + 1 = known.bit.is in
+    (omega only (known.loop-bit-test.is, same),
+     known.loop-bit.invariant.1,
+     ap (λ m. twin.reflected_remainder 40961
+            (twin.reflected_steps 40961 (8 - m) known.if-rem-ne0.crc)
+            (drop (known.loop-i.i + 1) known.args.data.now)) same ∙ kept)
+
+pub lsb-loop-i-preserved {𝓁} : lsb-loop-i-preserved-goal {𝓁}
+lsb-loop-i-preserved known =
+    let done = laws.lsb-done 40961 known.loop-bit.bit known.loop-bit.crc
+        (twin.reflected_remainder 40961 known.args.init known.args.data.now)
+        (drop (known.loop-i.i + 1) known.args.data.now)
+        (omega only (known.loop-bit-test.is)) known.loop-bit.invariant.2 in
+    (omega only (known.loop-i-test.is, known.len.ensures.value, known.i.is),
+     ap (λ n. twin.reflected_remainder 40961 known.loop-bit.crc (drop n known.args.data.now)) known.i.is ∙ done)
+
+pub lsb-returns {𝓁} : lsb-returns-goal {𝓁}
+lsb-returns known =
+    laws.lsb-end 40961 known.args.data.now known.loop-i.i known.loop-i.crc
+        (twin.reflected_remainder 40961 known.args.init known.args.data.now)
+        (omega only (known.loop-i-test.is, known.len.ensures.value))
+        known.loop-i.invariant.1

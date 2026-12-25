@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that every `Fixed` operation is exact with its stated rounding, or `None` on overflow or division by zero.
+- The README shows the full package name, `github.com/rattlery/fixed-point`.
+
 ## 0.1.2
 
 - Adds topic keywords.

@@ -1,0 +1,8 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.fixed_vec.crate.given use FixedVec-is_parametric-goal
+
+pub FixedVec-is_parametric {𝓁} : FixedVec-is_parametric-goal {𝓁}
+FixedVec-is_parametric _ _ _ _ _ = (λ it. record { lower = record { fits = grind auto } },
+    λ it. record { lower = record { fits = grind auto } })

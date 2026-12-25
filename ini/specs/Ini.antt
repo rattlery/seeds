@@ -1,0 +1,225 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb, ltb
+from native.List use drop, length
+from RattleOwnership.References use RefValue
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub is_space : ℕ → Bool
+is_space c = eqb c 32 || eqb c 9 || eqb c 13
+
+abbrev pub first : {A : Type 0} → ℕ → List A → List A
+first zero l = []
+first (suc n) [] = []
+first (suc n) (c ∷ rest) = c ∷ first n rest
+
+abbrev pub leading : List ℕ → ℕ
+leading [] = 0
+leading (c ∷ rest) = cond (is_space c) (suc (leading rest)) 0
+
+abbrev pub kept : List ℕ → ℕ
+kept [] = 0
+kept (c ∷ rest) = cond (eqb (kept rest) 0 && is_space c) 0 (suc (kept rest))
+
+abbrev pub trim_span : List ℕ → ℕ → ℕ × ℕ
+trim_span l start = (start + leading l, start + leading l + kept (drop (leading l) l))
+
+abbrev pub window : List ℕ → ℕ → ℕ → List ℕ
+window b lo hi = first (hi - lo) (drop lo b)
+
+abbrev pub bounds : List ℕ → ℕ → ℕ → ℕ × ℕ
+bounds b lo hi = trim_span (window b lo hi) lo
+
+abbrev pub before_equals : List ℕ → ℕ
+before_equals [] = 0
+before_equals (c ∷ rest) = cond (eqb c 61) 0 (suc (before_equals rest))
+
+abbrev pub separator : List ℕ → ℕ → ℕ → ℕ
+separator b lo hi = lo + before_equals (window b lo hi)
+
+abbrev pub same : List ℕ → List ℕ → Bool
+same [] [] = true
+same (x ∷ a) (y ∷ b) = eqb x y && same a b
+same _ _ = false
+
+abbrev pub or_else : Option (List ℕ) → Option (List ℕ) → Option (List ℕ)
+or_else none other = other
+or_else (some v) other = some v
+
+abbrev pub latest : List (List ℕ × List ℕ) → List ℕ → Option (List ℕ)
+latest [] key = none
+latest (entry ∷ rest) key = or_else (latest rest key) (cond (same entry.0 key) (some entry.1) none)
+
+abbrev pub head_entries : List (List (List ℕ × List ℕ)) → List (List ℕ × List ℕ)
+head_entries [] = []
+head_entries (e ∷ _) = e
+
+abbrev pub tail_entries : List (List (List ℕ × List ℕ)) → List (List (List ℕ × List ℕ))
+tail_entries [] = []
+tail_entries (_ ∷ rest) = rest
+
+abbrev pub get : List (List ℕ) → List (List (List ℕ × List ℕ)) → List ℕ → List ℕ → Option (List ℕ)
+get [] entries section key = none
+get (name ∷ names) entries section key =
+    cond (same name section) (latest (head_entries entries) key)
+      (get names (tail_entries entries) section key)
+
+abbrev pub sections : List (List ℕ) → List (List ℕ)
+sections [] = []
+sections ([] ∷ rest) = sections rest
+sections ((c ∷ name) ∷ rest) = (c ∷ name) ∷ sections rest
+
+abbrev pub keys_of : List (List ℕ × List ℕ) → List (List ℕ)
+keys_of [] = []
+keys_of (entry ∷ rest) = entry.0 ∷ keys_of rest
+
+abbrev pub keys : List (List ℕ) → List (List (List ℕ × List ℕ)) → List ℕ → List (List ℕ)
+keys [] entries section = []
+keys (name ∷ names) entries section =
+    cond (same name section) (keys_of (head_entries entries)) []
+      ++ keys names (tail_entries entries) section
+
+abbrev pub viewed : Option (RefValue (List ℕ)) → Option (List ℕ)
+viewed none = none
+viewed (some text) = some text.now
+
+abbrev pub comment : ℕ → Bool
+comment c = eqb c 35 || eqb c 59
+
+abbrev pub blank : ℕ → Bool
+blank c = eqb c 32 || eqb c 9
+
+abbrev pub trim : List ℕ → List ℕ
+trim l = first (kept (drop (leading l) l)) (drop (leading l) l)
+
+abbrev pub upto : List ℕ → ℕ
+upto [] = 0
+upto (c ∷ rest) = cond (eqb c 10) 0 (suc (upto rest))
+
+abbrev pub glue : ℕ → List (List ℕ) → List (List ℕ)
+glue c [] = (c ∷ []) ∷ []
+glue c (line ∷ rest) = (c ∷ line) ∷ rest
+
+abbrev pub lines : List ℕ → List (List ℕ)
+lines [] = [] ∷ []
+lines (c ∷ rest) = cond (eqb c 10) ([] ∷ lines rest) (glue c (lines rest))
+
+pub data Line : Type 0 where
+  blank_line : Line
+  header : List ℕ → Line
+  pair : List ℕ → List ℕ → Line
+  unclosed : Line
+  no_equals : Line
+  no_key : Line
+
+abbrev pub closes : List ℕ → Bool
+closes [] = false
+closes (c ∷ []) = eqb c 93
+closes (c ∷ d ∷ rest) = closes (d ∷ rest)
+
+abbrev pub inside : List ℕ → List ℕ
+inside [] = []
+inside (c ∷ []) = []
+inside (c ∷ d ∷ rest) = c ∷ inside (d ∷ rest)
+
+abbrev pub keyed : List ℕ → List ℕ → Line
+keyed [] value = no_key
+keyed (c ∷ key) value = pair (c ∷ key) value
+
+abbrev pub read_pair : List ℕ → Line
+read_pair l = cond (ltb (before_equals l) (length l))
+    (keyed (trim (first (before_equals l) l)) (trim (drop (suc (before_equals l)) l)))
+    no_equals
+
+abbrev pub read_header : List ℕ → Line
+read_header rest = cond (closes rest) (header (trim (inside rest))) unclosed
+
+abbrev pub classify : List ℕ → Line
+classify [] = blank_line
+classify (c ∷ rest) = cond (comment c) blank_line (cond (eqb c 91) (read_header rest) (read_pair (c ∷ rest)))
+
+abbrev pub read : List ℕ → Line
+read line = classify (trim line)
+
+abbrev pub enter : Line → List ℕ → List ℕ
+enter (header name) section = name
+enter blank_line section = section
+enter (pair key value) section = section
+enter unclosed section = section
+enter no_equals section = section
+enter no_key section = section
+
+abbrev pub note : List ℕ → List ℕ → List ℕ → Line → Option (List ℕ) → Option (List ℕ)
+note s k section (pair key value) before = cond (same section s) (cond (same key k) (some value) before) before
+note s k section (header name) before = before
+note s k section blank_line before = before
+note s k section unclosed before = before
+note s k section no_equals before = before
+note s k section no_key before = before
+
+abbrev pub walk : List ℕ → List ℕ → List ℕ → Option (List ℕ) → List (List ℕ) → Option (List ℕ)
+walk s k section before [] = before
+walk s k section before (line ∷ rest) = walk s k (enter (read line) section) (note s k section (read line) before) rest
+
+abbrev pub lookup : List ℕ → List ℕ → List ℕ → Option (List ℕ)
+lookup s k input = walk s k [] none (lines input)
+
+abbrev pub complaint : Line → Option ℕ
+complaint unclosed = some 0
+complaint no_equals = some 1
+complaint no_key = some 2
+complaint blank_line = none
+complaint (header name) = none
+complaint (pair key value) = none
+
+abbrev pub stop : Option ℕ → ℕ → Option (ℕ × ℕ) → Option (ℕ × ℕ)
+stop (some kind) n later = some (kind, n)
+stop none n later = later
+
+abbrev pub fault_from : ℕ → List (List ℕ) → Option (ℕ × ℕ)
+fault_from n [] = none
+fault_from n (line ∷ rest) = stop (complaint (read line)) n (fault_from (n + 1) rest)
+
+abbrev pub fault : List ℕ → Option (ℕ × ℕ)
+fault input = fault_from 1 (lines input)
+
+abbrev pub position : List ℕ → List (List ℕ) → ℕ
+position name [] = 0
+position name (n ∷ rest) = cond (same n name) 0 (suc (position name rest))
+
+abbrev pub add_names : List ℕ → List (List ℕ) → List (List ℕ)
+add_names name names = cond (ltb (position name names) (length names)) names (names ++ (name ∷ []))
+
+abbrev pub add_tables : List ℕ → List (List ℕ) → List (List (List ℕ × List ℕ)) → List (List (List ℕ × List ℕ))
+add_tables name names tables = cond (ltb (position name names) (length names)) tables (tables ++ ([] ∷ []))
+
+abbrev pub declare : List (List ℕ) → Line → List (List ℕ)
+declare names (header name) = add_names name names
+declare names blank_line = names
+declare names (pair key value) = names
+declare names unclosed = names
+declare names no_equals = names
+declare names no_key = names
+
+abbrev pub declare_all : List (List ℕ) → List (List ℕ) → List (List ℕ)
+declare_all names [] = names
+declare_all names (line ∷ rest) = declare_all (declare names (read line)) rest
+
+abbrev pub declared : List ℕ → List (List ℕ)
+declared input = declare_all ([] ∷ []) (lines input)
+
+abbrev pub collect : List ℕ → List ℕ → Line → List (List ℕ) → List (List ℕ)
+collect s section (pair key value) before = cond (same section s) (before ++ (key ∷ [])) before
+collect s section (header name) before = before
+collect s section blank_line before = before
+collect s section unclosed before = before
+collect s section no_equals before = before
+collect s section no_key before = before
+
+abbrev pub list_walk : List ℕ → List ℕ → List (List ℕ) → List (List ℕ) → List (List ℕ)
+list_walk s section before [] = before
+list_walk s section before (line ∷ rest) = list_walk s (enter (read line) section) (collect s section (read line) before) rest
+
+abbrev pub listed : List ℕ → List ℕ → List (List ℕ)
+listed s input = list_walk s [] [] (lines input)

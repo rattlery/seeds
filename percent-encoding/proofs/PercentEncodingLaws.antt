@@ -1,0 +1,209 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.percent_encoding.specs.PercentEncoding use Allowed, allowed, decode, encode, escaped, hex, is_space, nibble, onto, piece, plain, prepend, unreserved
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.Bool use eqb, ltb
+from native.List use drop, get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from Rattle.core.specs.Text.Utf8 use encode as utf8
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Bytes : List ℕ → Type 0
+Bytes [] = Unit {0}
+Bytes (byte ∷ rest) = byte < 256 × Bytes rest
+
+pub appended : (out front prev next more : List ℕ)
+    → prev ≡ out ++ front → next ≡ prev ++ more → next ≡ out ++ (front ++ more)
+appended out front prev next more before pushed =
+    pushed ∙ ap (λ left. left ++ more) before ∙ append_assoc out front more
+
+pub at : (input : List ℕ) (i j x : ℕ)
+    → get_elem? input i ≡ some x → i + 1 ≡ j → drop i input ≡ x ∷ drop j input
+at input i j x found next = drop_next input i found ∙ ap (λ k. x ∷ drop k input) next
+
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → Bytes list
+bytes-of-items [] each = record {}
+bytes-of-items (byte ∷ rest) each =
+    (each 0 byte refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+pub encode-consumed : (form : Bool) (input out next front rest after : List ℕ)
+    → out ++ encode form rest ≡ encode form input
+    → next ≡ out ++ front
+    → front ++ encode form after ≡ encode form rest
+    → next ++ encode form after ≡ encode form input
+encode-consumed form input out next front rest after written pushed used =
+    ap (λ left. left ++ encode form after) pushed
+    ∙ append_assoc out front (encode form after)
+    ∙ ap (λ right. out ++ right) used
+    ∙ written
+
+eqb-sound : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb-sound a b is = grind
+
+differs : (c k : ℕ) → unreserved k ≡ false → unreserved c ≡ true → eqb c k ≡ false
+differs c k not is = go (eqb c k) refl
+  where
+    go : (a : Bool) → eqb c k ≡ a → eqb c k ≡ false
+    go false found = found
+    go true found =
+        absurd (cc only (sym not ∙ ap unreserved (sym (eqb-sound c k found)) ∙ is))
+
+nibble-hex : (v : ℕ) → v < 16 → nibble (hex v) ≡ some v
+nibble-hex v small = grind
+
+hex-kept : (v : ℕ) → v < 16 → unreserved (hex v) ≡ true
+hex-kept v small = grind
+
+pub truncated : (form : Bool) (rest : List ℕ) → length rest < 2 → decode form (37 ∷ rest) ≡ none
+truncated form [] short = refl
+truncated form (a ∷ []) short = refl
+truncated form (a ∷ b ∷ rest) short = absurd (omega only short)
+
+escaped-second : (high : Option ℕ) (rest : Option (List ℕ)) → escaped high none rest ≡ none
+escaped-second none rest = refl
+escaped-second (some high) rest = refl
+
+pub bad-first : (form : Bool) (c a b : ℕ) (rest : List ℕ) → c ≡ 37 → nibble a ≡ none
+    → decode form (c ∷ a ∷ b ∷ rest) ≡ none
+bad-first form c a b rest escape bad =
+    ap (λ x. decode form (x ∷ a ∷ b ∷ rest)) escape
+    ∙ ap (λ high. escaped high (nibble b) (decode form rest)) bad
+
+pub bad-second : (form : Bool) (c a b : ℕ) (rest : List ℕ) → c ≡ 37 → nibble b ≡ none
+    → decode form (c ∷ a ∷ b ∷ rest) ≡ none
+bad-second form c a b rest escape bad =
+    ap (λ x. decode form (x ∷ a ∷ b ∷ rest)) escape
+    ∙ ap (λ low. escaped (nibble a) low (decode form rest)) bad
+    ∙ escaped-second (nibble a) (decode form rest)
+
+pub escape-read : (form : Bool) (c a b high low : ℕ) (rest : List ℕ) → c ≡ 37
+    → nibble a ≡ some high → nibble b ≡ some low
+    → decode form (c ∷ a ∷ b ∷ rest) ≡ prepend (high * 16 + low) (decode form rest)
+escape-read form c a b high low rest escape first second =
+    ap (λ x. decode form (x ∷ a ∷ b ∷ rest)) escape
+    ∙ (λ i. escaped (first i) (second i) (decode form rest))
+
+pub plain-read : (form : Bool) (c : ℕ) (rest : List ℕ) → eqb c 37 ≡ false
+    → decode form (c ∷ rest) ≡ prepend (plain form c) (decode form rest)
+plain-read form c [] other = ap (λ t. cond t none (some (plain form c ∷ []))) other
+plain-read form c (a ∷ []) other =
+    ap (λ t. cond t none (prepend (plain form c) (decode form (a ∷ [])))) other
+plain-read form c (a ∷ b ∷ rest) other =
+    ap (λ t. cond t (escaped (nibble a) (nibble b) (decode form rest))
+        (prepend (plain form c) (decode form (a ∷ b ∷ rest)))) other
+
+pub onto-prepend : (out : List ℕ) (byte : ℕ) (rest : Option (List ℕ))
+    → onto (out ++ (byte ∷ [])) rest ≡ onto out (prepend byte rest)
+onto-prepend out byte none = refl
+onto-prepend out byte (some back) = ap some (append_assoc out (byte ∷ []) back)
+
+plain-kept : (form : Bool) (c : ℕ) → eqb c 43 ≡ false → plain form c ≡ c
+plain-kept false c other = refl
+plain-kept true c other = ap (λ t. cond t 32 c) other
+
+spaced : (form : Bool) (c : ℕ) → is_space form c ≡ true → (form ≡ true) × (c ≡ 32)
+spaced false c is = absurd (cc only is)
+spaced true c is = (refl, eqb-sound c 32 is)
+
+abbrev shape : Bool → Bool → ℕ → List ℕ
+shape kept space c = cond kept (c ∷ []) (
+    cond space (43 ∷ []) (37 ∷ hex (c / 16) ∷ hex (c % 16) ∷ []))
+
+round : (form : Bool) (c : ℕ) (tail rest : List ℕ) → c < 256 → decode form tail ≡ some rest
+    → (kept space : Bool) → unreserved c ≡ kept → is_space form c ≡ space
+    → decode form (shape kept space c ++ tail) ≡ some (c ∷ rest)
+round form c tail rest small back true space kept _ =
+    plain-read form c tail (differs c 37 refl kept)
+    ∙ ap (λ x. prepend x (decode form tail)) (plain-kept form c (differs c 43 refl kept))
+    ∙ ap (prepend c) back
+round form c tail rest small back false true _ space =
+    let both = spaced form c space in
+    plain-read form 43 tail refl
+    ∙ ap (λ f. prepend (plain f 43) (decode form tail)) both.0
+    ∙ ap (λ x. prepend x (decode form tail)) (sym both.1)
+    ∙ ap (prepend c) back
+round form c tail rest small back false false _ _ =
+    let whole : c / 16 * 16 + c % 16 ≡ c = omega only small in
+    escape-read form 37 (hex (c / 16)) (hex (c % 16)) (c / 16) (c % 16) tail refl
+        (nibble-hex (c / 16) omega) (nibble-hex (c % 16) omega)
+    ∙ ap (λ x. prepend x (decode form tail)) whole
+    ∙ ap (prepend c) back
+
+pub decode-encode : (form : Bool) (bytes : List ℕ) → Bytes bytes
+    → decode form (encode form bytes) ≡ some bytes
+decode-encode form [] _ = refl
+decode-encode form (c ∷ rest) are =
+    round form c (encode form rest) rest are.0 (decode-encode form rest are.1)
+        (unreserved c) (is_space form c) refl refl
+
+shape-allowed : (form : Bool) (c : ℕ) (tail : List ℕ) → c < 256 → Allowed form tail
+    → (kept space : Bool) → unreserved c ≡ kept → is_space form c ≡ space
+    → Allowed form (shape kept space c ++ tail)
+shape-allowed form c tail small after true space kept _ =
+    (ap (λ t. cond t true (cond (eqb c 37) true (cond form (eqb c 43) false))) kept, after)
+shape-allowed form c tail small after false true _ space =
+    (ap (λ f. allowed f 43) (spaced form c space).0, after)
+shape-allowed form c tail small after false false _ _ =
+    let digit : (v : ℕ) → v < 16 → allowed form (hex v) ≡ true = λ v below.
+      ap (λ t. cond t true (cond (eqb (hex v) 37) true (cond form (eqb (hex v) 43) false))) (hex-kept v below) in
+    (refl, (digit (c / 16) omega, (digit (c % 16) omega, after)))
+
+pub allowed-encode : (form : Bool) (bytes : List ℕ) → Bytes bytes → Allowed form (encode form bytes)
+allowed-encode form [] _ = record {}
+allowed-encode form (c ∷ rest) are =
+    shape-allowed form c (encode form rest) are.0 (allowed-encode form rest are.1)
+        (unreserved c) (is_space form c) refl refl
+
+utf8-ascii : (c : ℕ) → c < 128 → utf8 c ≡ c ∷ []
+utf8-ascii c small = grind
+
+kept-ascii : (c : ℕ) → unreserved c ≡ true → c < 128
+kept-ascii c is = grind
+
+pub pushed-kept : (out next : List ℕ) (c : ℕ) → unreserved c ≡ true → next ≡ out ++ utf8 c → next ≡ out ++ (c ∷ [])
+pushed-kept out next c is pushed = pushed ∙ ap (λ t. out ++ t) (utf8-ascii c (kept-ascii c is))
+
+pub pushed-ascii : (out next : List ℕ) (c : ℕ) → c < 128 → next ≡ out ++ utf8 c → next ≡ out ++ (c ∷ [])
+pushed-ascii out next c small pushed = pushed ∙ ap (λ t. out ++ t) (utf8-ascii c small)
+
+pub hex-ascii : (v : ℕ) → v < 16 → hex v < 128
+hex-ascii v small = grind
+
+pub bad-hex : (form : Bool) (c a : ℕ) (tail : List ℕ) → c ≡ 37 → nibble a ≡ none → 1 ≤ length tail
+    → decode form (c ∷ a ∷ tail) ≡ none
+bad-hex form c a [] escape bad long = absurd (omega only long)
+bad-hex form c a (b ∷ rest) escape bad long = bad-first form c a b rest escape bad
+
+drop-nil : (n : ℕ) → drop {A = ℕ} n [] ≡ []
+drop-nil zero = refl
+drop-nil (suc n) = refl
+
+pub drop-drop : (l : List ℕ) (i k : ℕ) → drop k (drop i l) ≡ drop (i + k) l
+drop-drop l zero k =
+    let same : k ≡ 0 + k = omega in
+    ap (λ n. drop n l) same
+drop-drop [] (suc i) k = drop-nil k ∙ sym (drop-nil (suc i + k))
+drop-drop (x ∷ l) (suc i) k =
+    let next : suc i + k ≡ suc (i + k) = omega in
+    drop-drop l i k ∙ sym (ap (λ n. drop n (x ∷ l)) next)
+
+pub length-dropped : (l : List ℕ) (i : ℕ) → length (drop i l) ≡ length l - i
+length-dropped l zero = omega
+length-dropped [] (suc i) =
+    let none-left : 0 ≡ length {A = ℕ} [] - suc i = omega in
+    none-left
+length-dropped (x ∷ l) (suc i) =
+    let next : length l - i ≡ length (x ∷ l) - suc i = omega in
+    length-dropped l i ∙ next
+
+
+pub eqb-false : (a b : ℕ) → (¬ (a ≡ b)) → eqb a b ≡ false
+eqb-false a b apart = go (eqb a b) refl
+  where
+    go : (c : Bool) → eqb a b ≡ c → eqb a b ≡ false
+    go false is = is
+    go true is = absurd (apart (eqb-sound a b is))
+

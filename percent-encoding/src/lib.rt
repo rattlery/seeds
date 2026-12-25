@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { from native.List use drop };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { use Rattle.percent_encoding.specs.PercentEncoding as twin };
 
 pub enum DecodeError {
     TruncatedEscape,
@@ -9,95 +14,171 @@ pub enum DecodeError {
     InvalidUtf8,
 }
 
-const HEX: [u8; 16] = *b"0123456789ABCDEF";
-
-fn unreserved(c: u8) -> bool {
-    (c >= b'a' && c <= b'z')
-        || (c >= b'A' && c <= b'Z')
-        || (c >= b'0' && c <= b'9')
-        || c == b'-'
-        || c == b'.'
-        || c == b'_'
-        || c == b'~'
+fn unreserved(c: u8) -> bool
+    ensures { result ≡ twin.unreserved c }
+{
+    if c >= b'a' && c <= b'z' {
+        return true;
+    }
+    if c >= b'A' && c <= b'Z' {
+        return true;
+    }
+    if c >= b'0' && c <= b'9' {
+        return true;
+    }
+    if c == b'-' {
+        return true;
+    }
+    if c == b'.' {
+        return true;
+    }
+    if c == b'_' {
+        return true;
+    }
+    c == b'~'
 }
 
-fn encode_with(data: &[u8], form: bool) -> String {
+fn is_space(c: u8, form: bool) -> bool
+    ensures { result ≡ twin.is_space form c }
+{
+    if form {
+        return c == b' ';
+    }
+    false
+}
+
+fn push_piece(out: &mut String, c: u8, form: bool)
+    ensures { out.new ≡ out.old ++ twin.piece form c }
+{
+    if unreserved(c) {
+        out.push(c as char);
+        return;
+    }
+    if is_space(c, form) {
+        out.push('+');
+        return;
+    }
+    out.push('%');
+    out.push(hex_upper_digit(c / 16) as char);
+    out.push(hex_upper_digit(c % 16) as char);
+}
+
+fn encode_with(data: &[u8], form: bool) -> String
+    ensures { result ≡ twin.encode form data.now }
+{
     let mut out = String::new();
     let mut i: usize = 0;
     while i < data.len() {
-        let c = data[i];
-        if unreserved(c) {
-            out.push(c as char);
-        } else if form && c == b' ' {
-            out.push('+');
-        } else {
-            out.push('%');
-            out.push(HEX[(c >> 4) as usize] as char);
-            out.push(HEX[(c & 15) as usize] as char);
-        }
+        push_piece(&mut out, data[i], form);
         i += 1;
     }
     out
 }
 
-pub fn encode_component(data: &[u8]) -> String {
+pub fn encode_component(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode false data.now }
+    ensures alphabet { twin.Allowed false result }
+    ensures back { twin.decode false result ≡ Some data.now }
+{
     encode_with(data, false)
 }
 
-pub fn encode_form(data: &[u8]) -> String {
+pub fn encode_form(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode true data.now }
+    ensures alphabet { twin.Allowed true result }
+    ensures back { twin.decode true result ≡ Some data.now }
+{
     encode_with(data, true)
 }
 
-fn nibble(c: u8) -> Option<u8> {
-    match c {
-        b'0'..=b'9' => Some(c - b'0'),
-        b'a'..=b'f' => Some(c - b'a' + 10),
-        b'A'..=b'F' => Some(c - b'A' + 10),
-        _ => None,
+fn nibble(c: u8) -> Option<u8>
+    ensures value { result ≡ twin.nibble c }
+    ensures small { (v : ℕ) → result ≡ Some v → v < 16 }
+{
+    if c >= b'0' && c <= b'9' {
+        Some(c - b'0')
+    } else if c >= b'a' && c <= b'f' {
+        Some(c - b'a' + 10)
+    } else if c >= b'A' && c <= b'F' {
+        Some(c - b'A' + 10)
+    } else {
+        None
     }
 }
 
-fn decode_with(input: &str, form: bool) -> Result<Vec<u8>, DecodeError> {
+fn plain(c: u8, form: bool) -> u8
+    ensures { result ≡ twin.plain form c }
+{
+    if form {
+        if c == b'+' {
+            return b' ';
+        }
+    }
+    c
+}
+
+fn step(out: &mut Vec<u8>, b: &[u8], i: usize, form: bool) -> Result<usize, DecodeError>
+    requires { i < length b.now }
+    ensures value { elim result [ Ok next ↦ (i < next) × (next ≤ length b.now) × (twin.onto out.new (twin.decode form (drop next b.now)) ≡ twin.onto out.old (twin.decode form (drop i b.now))) | Err _ ↦ twin.decode form (drop i b.now) ≡ None ] }
+{
+    let c = b[i];
+    if c == b'%' {
+        if i + 2 >= b.len() {
+            return Err(DecodeError::TruncatedEscape);
+        }
+        let hi = match nibble(b[i + 1]) {
+            Some(v) => v,
+            None => return Err(DecodeError::InvalidEscape),
+        };
+        let lo = match nibble(b[i + 2]) {
+            Some(v) => v,
+            None => return Err(DecodeError::InvalidEscape),
+        };
+        out.push(hi * 16 + lo);
+        return Ok(i + 3);
+    }
+    out.push(plain(c, form));
+    Ok(i + 1)
+}
+
+fn decode_with(input: &str, form: bool) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode form input.now ≡ Some bytes | Err _ ↦ twin.decode form input.now ≡ None ] }
+{
     let b = input.as_bytes();
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < b.len() {
-        let c = b[i];
-        if c == b'%' {
-            if i + 2 >= b.len() {
-                return Err(DecodeError::TruncatedEscape);
-            }
-            let hi = match nibble(b[i + 1]) {
-                Some(v) => v,
-                None => return Err(DecodeError::InvalidEscape),
-            };
-            let lo = match nibble(b[i + 2]) {
-                Some(v) => v,
-                None => return Err(DecodeError::InvalidEscape),
-            };
-            out.push((hi << 4) | lo);
-            i += 3;
-        } else if form && c == b'+' {
-            out.push(b' ');
-            i += 1;
-        } else {
-            out.push(c);
-            i += 1;
-        }
+        let next = match step(&mut out, b, i, form) {
+            Ok(next) => next,
+            Err(e) => return Err(e),
+        };
+        i = next;
     }
     Ok(out)
 }
 
-pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode false input.now ≡ Some bytes | Err _ ↦ twin.decode false input.now ≡ None ] }
+{
     decode_with(input, false)
 }
 
-pub fn decode_form(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode_form(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode true input.now ≡ Some bytes | Err _ ↦ twin.decode true input.now ≡ None ] }
+{
     decode_with(input, true)
 }
 
-pub fn decode_string(input: &str) -> Result<String, DecodeError> {
-    let bytes = decode_with(input, false)?;
+pub fn decode_string(input: &str) -> Result<String, DecodeError>
+    ensures value { (text : _) → result ≡ Ok text → twin.decode false input.now ≡ Some text }
+    ensures refused {
+        elim result [ Ok _ ↦ Unit | Err _ ↦ (bytes : _) → twin.decode false input.now ≡ Some bytes → ¬ (IsUtf8 bytes) ]
+    }
+{
+    let bytes = match decode_with(input, false) {
+        Ok(bytes) => bytes,
+        Err(e) => return Err(e),
+    };
     match String::from_utf8(bytes) {
         Ok(s) => Ok(s),
         Err(_) => Err(DecodeError::InvalidUtf8),
@@ -108,6 +189,7 @@ pub fn decode_string(input: &str) -> Result<String, DecodeError> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -115,11 +197,13 @@ mod tests {
         }
     }
 
+    #[partial]
     fn upper_hex(c: u8) -> bool {
         (c >= b'0' && c <= b'9') || (c >= b'A' && c <= b'F')
     }
 
     #[test]
+    #[partial]
     fn every_byte_round_trips() {
         let mut b: usize = 0;
         while b < 256 {
@@ -131,6 +215,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn all_bytes_in_one_input() {
         let mut all: Vec<u8> = Vec::new();
         let mut b: usize = 0;
@@ -143,6 +228,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn output_alphabet_and_case() {
         let mut b: usize = 0;
         while b < 256 {
@@ -160,6 +246,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(encode_component(b"a b/c") == "a%20b%2Fc");
         assert!(encode_component(b"safe-._~09AZaz") == "safe-._~09AZaz");
@@ -172,6 +259,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_escapes() {
         assert!(matches!(decode("%"), Err(DecodeError::TruncatedEscape)));
         assert!(matches!(decode("%4"), Err(DecodeError::TruncatedEscape)));
@@ -184,6 +272,7 @@ mod tests {
 
 pub fn hex_upper_digit(v: u8) -> u8
     requires { v ≤ 15 }
+    ensures value { result ≡ twin.hex v }
     ensures hex_upper_digit_1 { 48 ≤ result }
     ensures hex_upper_digit_2 { result ≤ 70 }
 {
@@ -192,7 +281,8 @@ pub fn hex_upper_digit(v: u8) -> u8
 
 pub fn triplet_len(n: u64) -> u64
     requires { n ≤ 1152921504606846975 }
-    ensures { n ≤ result }
+    ensures value { result ≡ twin.triplet_len n }
+    ensures covers { n ≤ result }
 {
     n * 3
 }

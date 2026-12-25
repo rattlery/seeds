@@ -2,14 +2,28 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+use core::marker::Model;
+
+ghost { use Rattle.bitset.specs.BitSet as sets };
 
 pub struct BitSet {
     words: Vec<u64>,
     len: usize,
+
+    ghost fits: { sets.Fits words len },
+}
+
+impl Model for BitSet {
+    ghost Value = { sets.State };
+    ghost BitSet = { λ words len. record { size = len; has = sets.bit words } };
 }
 
 impl BitSet {
-    pub fn new(len: usize) -> BitSet {
+    pub fn new(len: usize) -> BitSet
+        ensures value { result ≡ sets.empty len }
+    {
         let n = len / 64 + if len % 64 != 0 { 1 } else { 0 };
         let mut words: Vec<u64> = Vec::new();
         let mut i: usize = 0;
@@ -20,22 +34,33 @@ impl BitSet {
         BitSet { words, len }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn len(&self) -> usize
+        ensures value { result ≡ self.now.size }
+    {
         self.len
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool
+        ensures value { result ≡ eqb self.now.size 0 }
+    {
         self.len == 0
     }
 
-    pub fn get(&self, i: usize) -> bool {
+    pub fn get(&self, i: usize) -> bool
+        ensures value { result ≡ self.now.has i }
+        ensures beyond { self.now.size ≤ i → result ≡ false }
+    {
         if i >= self.len {
             return false;
         }
         (self.words[i / 64] >> ((i % 64) as u32)) & 1 == 1
     }
 
-    pub fn set(&mut self, i: usize) -> bool {
+    pub fn set(&mut self, i: usize) -> bool
+        ensures value { result ≡ ltb i self.old.size }
+        ensures contents { self.new ≡ sets.insert self.old i }
+        ensures others { (j : ℕ) → (j ≡ i → ⊥) → self.new.has j ≡ self.old.has j }
+    {
         if i >= self.len {
             return false;
         }
@@ -43,7 +68,10 @@ impl BitSet {
         true
     }
 
-    pub fn clear(&mut self, i: usize) -> bool {
+    pub fn clear(&mut self, i: usize) -> bool
+        ensures value { result ≡ ltb i self.old.size }
+        ensures contents { self.new ≡ sets.remove self.old i }
+    {
         if i >= self.len {
             return false;
         }
@@ -51,7 +79,10 @@ impl BitSet {
         true
     }
 
-    pub fn toggle(&mut self, i: usize) -> bool {
+    pub fn toggle(&mut self, i: usize) -> bool
+        ensures value { result ≡ ltb i self.old.size }
+        ensures contents { self.new ≡ sets.flip self.old i }
+    {
         if i >= self.len {
             return false;
         }
@@ -59,7 +90,9 @@ impl BitSet {
         true
     }
 
-    pub fn count_ones(&self) -> usize {
+    pub fn count_ones(&self) -> usize
+        ensures value { result ≡ length (sets.members self.now) }
+    {
         let mut n: usize = 0;
         let mut i: usize = 0;
         while i < self.len {
@@ -71,7 +104,9 @@ impl BitSet {
         n
     }
 
-    pub fn ones(&self) -> Vec<usize> {
+    pub fn ones(&self) -> Vec<usize>
+        ensures value { result ≡ sets.members self.now }
+    {
         let mut out: Vec<usize> = Vec::new();
         let mut i: usize = 0;
         while i < self.len {
@@ -83,36 +118,45 @@ impl BitSet {
         out
     }
 
-    fn combine(&self, other: &BitSet, op: u8) -> BitSet {
-        let mut out = BitSet::new(self.len);
+    fn combine(&self, other: &BitSet, op: u8) -> BitSet
+        ensures value { result ≡ sets.combined self.now other.now op }
+    {
+        let n = self.words.len();
+        let rem = self.len % 64;
+        let mut words: Vec<u64> = Vec::new();
         let mut w: usize = 0;
-        while w < self.words.len() {
+        while w < n {
             let a = self.words[w];
             let b = if w < other.words.len() { other.words[w] } else { 0 };
-            out.words[w] = match op {
+            let mut v = match op {
                 0 => a | b,
                 1 => a & b,
                 _ => a & !b,
             };
+            if w == n - 1 && rem != 0 {
+                v &= (1u64 << (rem as u32)) - 1;
+            }
+            words.push(v);
             w += 1;
         }
-        let rem = self.len % 64;
-        if rem != 0 {
-            let last = out.words.len() - 1;
-            out.words[last] &= (1u64 << (rem as u32)) - 1;
-        }
-        out
+        BitSet { words, len: self.len }
     }
 
-    pub fn union(&self, other: &BitSet) -> BitSet {
+    pub fn union(&self, other: &BitSet) -> BitSet
+        ensures value { result ≡ sets.union self.now other.now }
+    {
         self.combine(other, 0)
     }
 
-    pub fn intersection(&self, other: &BitSet) -> BitSet {
+    pub fn intersection(&self, other: &BitSet) -> BitSet
+        ensures value { result ≡ sets.intersection self.now other.now }
+    {
         self.combine(other, 1)
     }
 
-    pub fn difference(&self, other: &BitSet) -> BitSet {
+    pub fn difference(&self, other: &BitSet) -> BitSet
+        ensures value { result ≡ sets.difference self.now other.now }
+    {
         self.combine(other, 2)
     }
 }
@@ -121,6 +165,7 @@ impl BitSet {
 mod tests {
     use super::*;
 
+    #[partial]
     fn model_of(len: usize, seed: usize) -> Vec<bool> {
         let mut m: Vec<bool> = Vec::new();
         let mut i: usize = 0;
@@ -131,6 +176,7 @@ mod tests {
         m
     }
 
+    #[partial]
     fn build(m: &Vec<bool>) -> BitSet {
         let mut b = BitSet::new(m.len());
         let mut i: usize = 0;
@@ -143,6 +189,7 @@ mod tests {
         b
     }
 
+    #[partial]
     fn agrees(b: &BitSet, m: &Vec<bool>) -> bool {
         if b.len() != m.len() {
             return false;
@@ -162,6 +209,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn matches_model_across_word_edges() {
         let lens: Vec<usize> = vec![0, 1, 63, 64, 65, 127, 128, 129, 200];
         let mut k = 0;
@@ -173,6 +221,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn clear_and_toggle() {
         let mut m = model_of(130, 1);
         let mut b = build(&m);
@@ -192,6 +241,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn ones_ascend() {
         let b = build(&model_of(200, 2));
         let o = b.ones();
@@ -203,6 +253,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn algebra_matches_model() {
         let ma = model_of(150, 1);
         let mb = model_of(150, 4);
@@ -224,6 +275,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn shorter_other_counts_as_zero() {
         let a = build(&model_of(100, 1));
         let b = build(&model_of(10, 1));
@@ -237,6 +289,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn out_of_range_changes_nothing() {
         let mut b = BitSet::new(10);
         assert!(!b.set(10));
@@ -250,13 +303,15 @@ mod tests {
 }
 
 pub fn word_index(bit: usize) -> usize
-    ensures { result ≤ bit }
+    ensures value { result ≡ bit / 64 }
+    ensures bound { result ≤ bit }
 {
     bit / 64
 }
 
 pub fn bit_offset(bit: usize) -> usize
-    ensures { result ≤ 63 }
+    ensures value { result ≡ bit % 64 }
+    ensures bound { result ≤ 63 }
 {
     bit % 64
 }

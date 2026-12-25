@@ -1,0 +1,46 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, leb
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Bool use Bool, false, true, cond
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (leb 48 c) (leb c 57) false
+
+abbrev pub digits : List ℕ → Bool
+digits [] = true
+digits (c ∷ rest) = cond (is_digit c) (digits rest) false
+
+abbrev pub weigh : Bool → ℕ → ℕ
+weigh true d = d * 2 / 10 + d * 2 % 10
+weigh false d = d
+
+abbrev pub other : Bool → Bool
+other true = false
+other false = true
+
+abbrev pub backwards : List ℕ → List ℕ
+backwards [] = []
+backwards (c ∷ rest) = backwards rest ++ (c ∷ [])
+
+abbrev pub total : Bool → List ℕ → ℕ
+total _ [] = 0
+total double (c ∷ rest) = weigh double (c - 48) + total (other double) rest
+
+abbrev pub checked : Bool → List ℕ → Option ℕ
+checked double bytes = cond (digits bytes) (some (total double (backwards bytes))) none
+
+abbrev pub long : List ℕ → Bool
+long (_ ∷ _ ∷ _) = true
+long _ = false
+
+abbrev pub valid : List ℕ → Bool
+valid bytes = cond (long bytes) (cond (digits bytes) (eqb (total false (backwards bytes) % 10) 0) false) false
+
+abbrev pub check : List ℕ → Option ℕ
+check [] = none
+check (c ∷ rest) = cond (digits (c ∷ rest)) (some ((10 - total true (backwards (c ∷ rest)) % 10) % 10)) none
+
+abbrev pub with_digit : List ℕ → Option ℕ → Option (List ℕ)
+with_digit bytes (some d) = some (bytes ++ ((48 + d) ∷ []))
+with_digit _ none = none

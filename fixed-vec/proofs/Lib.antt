@@ -1,3 +1,56 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Laws
+from Rattle.fixed_vec.crate.needs use
+    impl-FixedVec-T-get-returns-goal, impl-FixedVec-T-pop-returns-clause-contents-goal,
+    impl-FixedVec-T-pop-returns-goal, impl-FixedVec-T-remove-returns-clause-contents-goal,
+    impl-FixedVec-T-remove-returns-then-index-len-clause-contents-goal,
+    impl-FixedVec-T-remove-returns-then-index-len-goal
+use Rattle.fixed_vec.crate.proofs.Laws as laws
+use Rattle.fixed_vec.specs.FixedVec as twin
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-FixedVec-T-pop-returns {𝓁} : impl-FixedVec-T-pop-returns-goal {𝓁}
+impl-FixedVec-T-pop-returns generics known =
+    known.pop.ensures.last
+    ∙ sym (laws.last-get known.fields_of-self.items)
+    ∙ sym (ap (λ state. twin.last state.items) known.fields_of-self.is)
+
+pub impl-FixedVec-T-pop-returns-clause-contents {𝓁} : impl-FixedVec-T-pop-returns-clause-contents-goal {𝓁}
+impl-FixedVec-T-pop-returns-clause-contents generics known =
+    known.end-self
+    ∙ ap (λ items. record { cap = known.fields_of-self.cap; items = items })
+        (known.pop.ensures.rest ∙ sym (laws.init-take known.fields_of-self.items))
+    ∙ sym (ap twin.pop known.fields_of-self.is)
+
+pub impl-FixedVec-T-remove-returns-then-index-len {𝓁} : impl-FixedVec-T-remove-returns-then-index-len-goal {𝓁}
+impl-FixedVec-T-remove-returns-then-index-len generics known =
+    sym (laws.nth-past known.fields_of-self.items known.args.index
+          (omega only (known.if-index-len.is, known.len.ensures.value)))
+    ∙ sym (ap (λ state. twin.nth state known.args.index) known.fields_of-self.is)
+
+pub impl-FixedVec-T-remove-returns-then-index-len-clause-contents {𝓁}
+    : impl-FixedVec-T-remove-returns-then-index-len-clause-contents-goal {𝓁}
+impl-FixedVec-T-remove-returns-then-index-len-clause-contents generics known =
+    known.end-self
+    ∙ known.fields_of-self.is
+    ∙ ap (λ items. record { cap = known.fields_of-self.cap; items = items })
+        (sym (laws.without-past known.fields_of-self.items known.args.index
+              (omega only (known.if-index-len.is, known.len.ensures.value))))
+    ∙ sym (ap (λ state. twin.remove state known.args.index) known.fields_of-self.is)
+
+pub impl-FixedVec-T-remove-returns-clause-contents {𝓁} : impl-FixedVec-T-remove-returns-clause-contents-goal {𝓁}
+impl-FixedVec-T-remove-returns-clause-contents generics known =
+    known.end-self
+    ∙ ap (λ items. record { cap = known.fields_of-self.cap; items = items })
+        (known.remove.ensures.rest
+          ∙ sym (laws.without-splice known.fields_of-self.items known.args.index
+                  (omega only (known.if-index-len.is, known.len.ensures.value))))
+    ∙ sym (ap (λ state. twin.remove state known.args.index) known.fields_of-self.is)
+
+pub impl-FixedVec-T-get-returns {𝓁} : impl-FixedVec-T-get-returns-goal {𝓁}
+impl-FixedVec-T-get-returns generics known =
+    laws.found known.fields_of-self.items known.deref.result.now known.args.index known.get.result
+      known.deref.ensures.value known.get.ensures.value
+    ∙ sym (ap (λ state. twin.get state known.args.index) known.fields_of-self.is)

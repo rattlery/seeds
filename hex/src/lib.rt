@@ -2,13 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.hex.specs.Hex as twin };
 
 pub enum DecodeError {
     OddLength,
     InvalidByte,
 }
 
-fn digit(v: u8, upper: bool) -> char {
+fn digit(v: u8, upper: bool) -> char
+    requires { v ≤ 15 }
+    ensures { result ≡ twin.digit upper v }
+{
     let b = if v < 10 {
         b'0' + v
     } else if upper {
@@ -19,19 +25,24 @@ fn digit(v: u8, upper: bool) -> char {
     b as char
 }
 
-fn encode_with(data: &[u8], upper: bool) -> String {
+fn encode_with(data: &[u8], upper: bool) -> String
+    ensures { result ≡ twin.encode upper data.now }
+{
     let mut out = String::new();
     let mut i = 0;
     while i < data.len() {
         let b = data[i];
         out.push(digit(b >> 4, upper));
-        out.push(digit(b & 15, upper));
+        out.push(digit(b % 16, upper));
         i += 1;
     }
     out
 }
 
-fn nibble(b: u8) -> Option<u8> {
+fn nibble(b: u8) -> Option<u8>
+    ensures value { result ≡ twin.value_of b }
+    ensures small { (digit : ℕ) → result ≡ Some digit → digit ≤ 15 }
+{
     match b {
         b'0'..=b'9' => Some(b - b'0'),
         b'a'..=b'f' => Some(b - b'a' + 10),
@@ -40,15 +51,28 @@ fn nibble(b: u8) -> Option<u8> {
     }
 }
 
-pub fn encode_lower(data: &[u8]) -> String {
+pub fn encode_lower(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode false data.now }
+    ensures back { twin.decode result ≡ Some data.now }
+    ensures size { length result ≡ 2 * length data.now }
+{
     encode_with(data, false)
 }
 
-pub fn encode_upper(data: &[u8]) -> String {
+pub fn encode_upper(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode true data.now }
+    ensures back { twin.decode result ≡ Some data.now }
+    ensures size { length result ≡ 2 * length data.now }
+{
     encode_with(data, true)
 }
 
-pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode input.now ≡ Some bytes | Err _ ↦ twin.decode input.now ≡ None ] }
+    ensures size { (bytes : _) → result ≡ Ok bytes → length input.now ≡ 2 * length bytes }
+    ensures digits { (bytes : _) → result ≡ Ok bytes → twin.all_digits input.now ≡ true }
+    ensures odd { length input.now % 2 ≡ 1 → elim result [ Ok _ ↦ false | Err _ ↦ true ] ≡ true }
+{
     let bytes = input.as_bytes();
     let len = bytes.len();
     if len % 2 != 0 {
@@ -65,7 +89,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
             Some(v) => v,
             None => return Err(DecodeError::InvalidByte),
         };
-        out.push((hi << 4) | lo);
+        out.push(hi * 16 + lo);
         i += 2;
     }
     Ok(out)
@@ -75,6 +99,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -82,6 +107,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn sample(len: usize) -> Vec<u8> {
         let mut v = Vec::new();
         let mut i = 0;
@@ -93,6 +119,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty() {
         assert!(encode_lower(b"") == "");
         assert!(encode_upper(b"") == "");
@@ -100,6 +127,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(encode_lower(&[0xde, 0xad, 0xbe, 0xef]) == "deadbeef");
         assert!(encode_upper(&[0xde, 0xad, 0xbe, 0xef]) == "DEADBEEF");
@@ -110,6 +138,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_vectors() {
         assert!(encode_upper(b"f") == "66");
         assert!(encode_upper(b"fo") == "666F");
@@ -123,12 +152,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn decode_accepts_mixed_case() {
         assert!(same(decode("DeAdBeEf"), &[0xde, 0xad, 0xbe, 0xef]));
         assert!(same(decode("aBcD"), &[0xab, 0xcd]));
     }
 
     #[test]
+    #[partial]
     fn every_byte_against_table() {
         let lower = b"0123456789abcdef";
         let upper = b"0123456789ABCDEF";
@@ -146,6 +177,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_byte_round_trips() {
         let mut b = 0usize;
         while b < 256 {
@@ -157,6 +189,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip_all_lengths() {
         let mut len = 0;
         while len < 40 {
@@ -168,6 +201,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn encoded_length_is_double() {
         let mut len = 0;
         while len < 40 {
@@ -179,6 +213,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn lower_and_upper_differ_only_in_case() {
         let all = sample(200);
         let l = encode_lower(&all);
@@ -196,6 +231,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_odd_length() {
         assert!(matches!(decode("a"), Err(DecodeError::OddLength)));
         assert!(matches!(decode("abc"), Err(DecodeError::OddLength)));
@@ -203,6 +239,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_bytes() {
         assert!(matches!(decode("zz"), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode("0g"), Err(DecodeError::InvalidByte)));
@@ -215,6 +252,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn boundary_digits() {
         assert!(same(decode("09"), &[0x09]));
         assert!(same(decode("af"), &[0xaf]));

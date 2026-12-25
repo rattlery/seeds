@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+- Proves what every function returns: which bytes each class holds, and that case conversion, trimming and comparison touch only ASCII.
+- The README shows the full package name, `github.com/rattlery/ascii`.
+
 ## 0.4.1
 
 - Adds topic keywords.

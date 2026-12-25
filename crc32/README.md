@@ -2,7 +2,9 @@
 
 CRC-32 (IEEE 802.3, as in zlib and gzip) and CRC-32C (Castagnoli) with an incremental update API.
 
-Install: `rtly add github.com/rattlery/crc32`
+```
+rtly add github.com/rattlery/crc32
+```
 
 ```rust
 use crc32::{crc32, crc32c, Crc32, Variant};
@@ -18,14 +20,15 @@ let same = crc.value();
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
+
+It also proves that every checksum, whole, continued or fed through `Crc32`, is the value of bit by bit polynomial division with the reflected IEEE or Castagnoli polynomial, for every input, including the table lookups. Feeding the bytes in pieces gives the same result as one go. The empty input gives zero.
+
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
 
 Tested, not proved:
 
 - CRC-32 of "123456789" is 0xCBF43926 and CRC-32C is 0xE3069283.
 - CRC-32C matches the iSCSI vectors for 32 zero bytes, 32 0xFF bytes and 32 ascending bytes.
-- Incremental update equals one-shot at every split point and for every length up to 40 bytes.
-- Resuming from a finished value equals one-shot.
-- The empty input gives zero.
 
-Licence: Apache-2.0
+Licence: Apache-2.0.

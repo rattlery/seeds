@@ -1,0 +1,150 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from Rattle.uuid.specs.Uuid use
+    all_are, digit, octet, onto, read, value_of, write
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.List use drop, drop_of_length-le, get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub two-at : (text : List ℕ) (i h l : ℕ)
+    → get_elem? text i ≡ some h → get_elem? text (i + 1) ≡ some l
+    → drop i text ≡ h ∷ l ∷ drop (i + 2) text
+two-at text i h l first second =
+    let next : i + 1 + 1 ≡ i + 2 = omega in
+    drop_next text i first
+    ∙ ap (λ t. h ∷ t) (drop_next text (i + 1) second ∙ ap (λ n. l ∷ drop n text) next)
+
+pub byte-read : (shape : List Bool) (text : List ℕ) (i h l x y : ℕ)
+    → get_elem? text i ≡ some h → get_elem? text (i + 1) ≡ some l
+    → value_of h ≡ some x → value_of l ≡ some y
+    → read (false ∷ shape) (drop i text) ≡ onto [ x * 16 + y ] (read shape (drop (i + 2) text))
+byte-read shape text i h l x y first second high low =
+    ap (read (false ∷ shape)) (two-at text i h l first second)
+    ∙ ap (λ v. octet v (value_of l) (read shape (drop (i + 2) text))) high
+    ∙ ap (λ v. octet (some x) v (read shape (drop (i + 2) text))) low
+
+pub bad-high : (shape : List Bool) (text : List ℕ) (i h : ℕ)
+    → get_elem? text i ≡ some h → value_of h ≡ none
+    → read (false ∷ shape) (drop i text) ≡ none
+bad-high shape text i h first high =
+    ap (read (false ∷ shape)) (drop_next text i first) ∙ go (drop (i + 1) text)
+  where
+    go : (rest : List ℕ) → read (false ∷ shape) (h ∷ rest) ≡ none
+    go [] = refl
+    go (l ∷ t) = ap (λ v. octet v (value_of l) (read shape t)) high
+
+pub bad-low : (shape : List Bool) (text : List ℕ) (i h l : ℕ)
+    → get_elem? text i ≡ some h → get_elem? text (i + 1) ≡ some l
+    → value_of l ≡ none
+    → read (false ∷ shape) (drop i text) ≡ none
+bad-low shape text i h l first second low =
+    ap (read (false ∷ shape)) (two-at text i h l first second)
+    ∙ ap (λ v. octet (value_of h) v (read shape (drop (i + 2) text))) low
+    ∙ go (value_of h)
+  where
+    go : (high : Option ℕ) → octet high none (read shape (drop (i + 2) text)) ≡ none
+    go none = refl
+    go (some x) = refl
+
+pub hyphen-read : (shape : List Bool) (text : List ℕ) (i c : ℕ)
+    → get_elem? text i ≡ some c → c ≡ 45
+    → read (true ∷ shape) (drop i text) ≡ read shape (drop (i + 1) text)
+hyphen-read shape text i c found hyphen =
+    ap (read (true ∷ shape)) (drop_next text i found)
+    ∙ ap (λ d. cond (eqb d 45) (read shape (drop (i + 1) text)) none) hyphen
+
+pub not-hyphen : (shape : List Bool) (text : List ℕ) (i c : ℕ)
+    → get_elem? text i ≡ some c → (c ≡ 45 → ⊥)
+    → read (true ∷ shape) (drop i text) ≡ none
+not-hyphen shape text i c found other =
+    ap (read (true ∷ shape)) (drop_next text i found) ∙ go (drop (i + 1) text)
+  where
+    go : (rest : List ℕ) → read (true ∷ shape) (c ∷ rest) ≡ none
+    go rest = grind
+
+unfoldable pub width : List Bool → ℕ
+width [] = 0
+width (true ∷ shape) = width shape + 1
+width (false ∷ shape) = width shape + 2
+
+pub wrong-width : (shape : List Bool) (text : List ℕ)
+    → (length text ≡ width shape → ⊥) → read shape text ≡ none
+unfolding width
+wrong-width [] [] other = absurd (other refl)
+wrong-width [] (c ∷ t) other = refl
+wrong-width (true ∷ s) [] other = refl
+wrong-width (true ∷ s) (c ∷ t) other =
+    ap (λ r. cond (eqb c 45) r none) (wrong-width s t (λ same. other (grind only (same))))
+    ∙ go (eqb c 45) none refl
+  where
+    go : (b : Bool) (o : Option (List ℕ)) → o ≡ none → cond b o none ≡ none
+    go true o empty = empty
+    go false o empty = refl
+wrong-width (false ∷ s) [] other = refl
+wrong-width (false ∷ s) (h ∷ []) other = refl
+wrong-width (false ∷ s) (h ∷ l ∷ t) other =
+    ap (octet (value_of h) (value_of l)) (wrong-width s t (λ same. other (grind only (same))))
+    ∙ go (value_of h) (value_of l)
+  where
+    go : (x y : Option ℕ) → octet x y none ≡ none
+    go none y = refl
+    go (some x) none = refl
+    go (some x) (some y) = refl
+
+pub onto-onto : (a b : List ℕ) (x : Option (List ℕ)) → onto a (onto b x) ≡ onto (a ++ b) x
+onto-onto a b none = refl
+onto-onto a b (some y) = ap some (sym (append_assoc a b y))
+
+value-digit : (n : ℕ) → n < 16 → value_of (digit n) ≡ some n
+value-digit n small = grind
+
+unfoldable pub fits : List Bool → List ℕ → Type 0
+fits [] [] = Unit {0}
+fits [] (_ ∷ _) = ⊥
+fits (true ∷ shape) bytes = fits shape bytes
+fits (false ∷ _) [] = ⊥
+fits (false ∷ shape) (byte ∷ rest) = byte < 256 × fits shape rest
+
+pub read-write : (shape : List Bool) (bytes : List ℕ) → fits shape bytes
+    → read shape (write shape bytes) ≡ some bytes
+unfolding fits
+read-write [] [] _ = refl
+read-write [] (x ∷ r) no-room = absurd no-room
+read-write (true ∷ s) bytes room = read-write s bytes room
+read-write (false ∷ s) [] no-room = absurd no-room
+read-write (false ∷ s) (x ∷ r) (small, room) =
+    let tail = read s (write s r) in
+    let high : x / 16 < 16 = omega only (small) in
+    let low : x % 16 < 16 = omega in
+    let whole : x / 16 * 16 + x % 16 ≡ x = omega in
+    ap (λ v. octet v (value_of (digit (x % 16))) tail) (value-digit (x / 16) high)
+    ∙ ap (λ v. octet (some (x / 16)) v tail) (value-digit (x % 16) low)
+    ∙ ap (onto [ x / 16 * 16 + x % 16 ]) (read-write s r room)
+    ∙ ap (λ n. some (n ∷ r)) whole
+
+pub spelled-two : (now new o : List ℕ) (x y : ℕ)
+    → now ≡ o ++ [ x ] → new ≡ now ++ [ y ] → new ≡ o ++ x ∷ [ y ]
+spelled-two now new o x y first second =
+    second ∙ ap (λ l. l ++ [ y ]) first ∙ append_assoc o [ x ] [ y ]
+
+pub all-step : (x c i : ℕ) (bytes : List ℕ)
+    → get_elem? bytes i ≡ some c → c ≡ x
+    → all_are x (drop i bytes) ≡ all_are x (drop (i + 1) bytes)
+all-step x c i bytes found same =
+    let yes : eqb c x ≡ true = grind only (same) in
+    ap (all_are x) (drop_next bytes i found)
+    ∙ ap (λ b. cond b (all_are x (drop (i + 1) bytes)) false) yes
+
+pub all-stop : (x c i : ℕ) (bytes : List ℕ)
+    → get_elem? bytes i ≡ some c → (c ≡ x → ⊥)
+    → all_are x (drop i bytes) ≡ false
+all-stop x c i bytes found other =
+    let no : eqb c x ≡ false = grind only (other) in
+    ap (all_are x) (drop_next bytes i found)
+    ∙ ap (λ b. cond b (all_are x (drop (i + 1) bytes)) false) no
+
+pub all-end : (x i : ℕ) (bytes : List ℕ) → length bytes ≤ i → all_are x (drop i bytes) ≡ true
+all-end x i bytes ended = ap (all_are x) (drop_of_length-le bytes ended)

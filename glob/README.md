@@ -20,11 +20,14 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves that `matches` returns true exactly when a recursive definition of the pattern language says so, for every pattern and text: `*`, `?`, classes with ranges, negation and escapes, and an unclosed `[` as a literal, all matched by character. That definition is `specs/Glob.antt`.
+
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Matching agrees with a plain recursive reference for every pattern up to length 4 over `a`, `b`, `*` and `?` against every text up to length 5.
 - A pattern with no wildcards matches only itself, and `*` matches everything.
-- Classes support ranges, negation with `!` or `^` and escaped characters, and an unclosed `[` is a literal.
-- Matching is by character, so `?` matches one whole non-ASCII character, and long inputs run in linear-ish time without blowing up.
+- Two patterns with several stars give the right answer on a text of 3,000 characters.
 
 Licence: Apache-2.0.

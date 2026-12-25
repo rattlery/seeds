@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use eqb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub AreBytes : List ℕ → Type 0
+AreBytes [] = Unit {0}
+AreBytes (byte ∷ rest) = byte < 256 × AreBytes rest
+
+abbrev pub digit : ℕ → ℕ
+digit v = cond (ltb v 26) (v + 65) (v + 24)
+
+abbrev pub chars2 : ℕ → List ℕ
+chars2 n = digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
+
+abbrev pub chars4 : ℕ → List ℕ
+chars4 n = digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
+
+abbrev pub chars5 : ℕ → List ℕ
+chars5 n = digit (n / 1048576 % 32) ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32)
+    ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
+
+abbrev pub chars7 : ℕ → List ℕ
+chars7 n = digit (n / 1073741824 % 32) ∷ digit (n / 33554432 % 32) ∷ digit (n / 1048576 % 32)
+    ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32) ∷ digit (n % 32) ∷ []
+
+abbrev pub chars8 : ℕ → List ℕ
+chars8 n = digit (n / 34359738368 % 32) ∷ digit (n / 1073741824 % 32) ∷ digit (n / 33554432 % 32)
+    ∷ digit (n / 1048576 % 32) ∷ digit (n / 32768 % 32) ∷ digit (n / 1024 % 32) ∷ digit (n / 32 % 32)
+    ∷ digit (n % 32) ∷ []
+
+abbrev pub padding : Bool → List ℕ → List ℕ
+padding pad text = cond pad text []
+
+abbrev pub encode : Bool → List ℕ → List ℕ
+encode pad [] = []
+encode pad (a ∷ []) = chars2 (a * 4) ++ padding pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ 61 ∷ [])
+encode pad (a ∷ b ∷ []) = chars4 ((a * 256 + b) * 16) ++ padding pad (61 ∷ 61 ∷ 61 ∷ 61 ∷ [])
+encode pad (a ∷ b ∷ c ∷ []) = chars5 ((a * 65536 + b * 256 + c) * 2) ++ padding pad (61 ∷ 61 ∷ 61 ∷ [])
+encode pad (a ∷ b ∷ c ∷ d ∷ []) =
+    chars7 ((a * 16777216 + b * 65536 + c * 256 + d) * 8) ++ padding pad (61 ∷ [])
+encode pad (a ∷ b ∷ c ∷ d ∷ e ∷ rest) =
+    chars8 (a * 4294967296 + b * 16777216 + c * 65536 + d * 256 + e) ++ encode pad rest
+
+abbrev pub value_of : ℕ → Option ℕ
+value_of c = cond (ltb c 50) none (
+    cond (ltb c 56) (some (c - 24)) (
+      cond (ltb c 65) none (cond (ltb c 91) (some (c - 65)) none)))
+
+abbrev pub join : Option ℕ → ℕ → Option ℕ → Option ℕ
+join none _ _ = none
+join (some _) _ none = none
+join (some a) w (some b) = some (a * w + b)
+
+abbrev pub two : List ℕ → Option ℕ
+two (a ∷ b ∷ _) = join (value_of a) 32 (value_of b)
+two _ = none
+
+abbrev pub four : List ℕ → Option ℕ
+four (a ∷ b ∷ c ∷ d ∷ _) = join (two (a ∷ b ∷ [])) 1024 (two (c ∷ d ∷ []))
+four _ = none
+
+abbrev pub five : List ℕ → Option ℕ
+five (a ∷ b ∷ c ∷ d ∷ e ∷ _) = join (four (a ∷ b ∷ c ∷ d ∷ [])) 32 (value_of e)
+five _ = none
+
+abbrev pub seven : List ℕ → Option ℕ
+seven (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ _) = join (five (a ∷ b ∷ c ∷ d ∷ e ∷ [])) 1024 (two (f ∷ g ∷ []))
+seven _ = none
+
+abbrev pub eight : List ℕ → Option ℕ
+eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ _) =
+    join (four (a ∷ b ∷ c ∷ d ∷ [])) 1048576 (four (e ∷ f ∷ g ∷ h ∷ []))
+eight _ = none
+
+abbrev pub bytes1 : ℕ → List ℕ
+bytes1 n = n % 256 ∷ []
+
+abbrev pub bytes2 : ℕ → List ℕ
+bytes2 n = n / 256 % 256 ∷ n % 256 ∷ []
+
+abbrev pub bytes3 : ℕ → List ℕ
+bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
+
+abbrev pub bytes4 : ℕ → List ℕ
+bytes4 n = n / 16777216 % 256 ∷ n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
+
+abbrev pub bytes5 : ℕ → List ℕ
+bytes5 n = n / 4294967296 % 256 ∷ n / 16777216 % 256 ∷ n / 65536 % 256 ∷ n / 256 % 256
+    ∷ n % 256 ∷ []
+
+abbrev pub last : ℕ → (ℕ → List ℕ) → Option ℕ → Option (List ℕ)
+last _ _ none = none
+last unused bytes (some n) = cond (eqb (n % unused) 0) (some (bytes (n / unused))) none
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+abbrev pub full : Option ℕ → Option (List ℕ) → Option (List ℕ)
+full none _ = none
+full (some n) rest = onto (bytes5 n) rest
+
+abbrev pub decode_nopad : List ℕ → Option (List ℕ)
+decode_nopad [] = some []
+decode_nopad (a ∷ []) = none
+decode_nopad (a ∷ b ∷ []) = last 4 bytes1 (two (a ∷ b ∷ []))
+decode_nopad (a ∷ b ∷ c ∷ []) = none
+decode_nopad (a ∷ b ∷ c ∷ d ∷ []) = last 16 bytes2 (four (a ∷ b ∷ c ∷ d ∷ []))
+decode_nopad (a ∷ b ∷ c ∷ d ∷ e ∷ []) = last 2 bytes3 (five (a ∷ b ∷ c ∷ d ∷ e ∷ []))
+decode_nopad (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) = none
+decode_nopad (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) =
+    last 8 bytes4 (seven (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []))
+decode_nopad (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ rest) =
+    full (eight (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ [])) (decode_nopad rest)
+
+abbrev pub keep : ℕ → List ℕ → List ℕ
+keep c [] = cond (eqb c 61) [] (c ∷ [])
+keep c (next ∷ rest) = c ∷ next ∷ rest
+
+abbrev pub unpadded : List ℕ → List ℕ
+unpadded [] = []
+unpadded (c ∷ rest) = keep c (unpadded rest)
+
+abbrev pub wanted : ℕ → ℕ
+wanted used = cond (eqb (used % 8) 0) 0 (8 - used % 8)
+
+abbrev pub checked : Bool → List ℕ → Option (List ℕ)
+checked false _ = none
+checked true text = decode_nopad text
+
+abbrev pub decode_padded : List ℕ → Option (List ℕ)
+decode_padded text = checked
+    (cond (eqb (length text % 8) 0)
+      (eqb (length text - length (unpadded text)) (wanted (length (unpadded text))))
+      false)
+    (unpadded text)
+
+abbrev pub groups_of_five : ℕ → ℕ
+groups_of_five n = (n + 4) / 5
+
+abbrev pub index_ok : ℕ → Bool
+index_ok v = ltb v 32

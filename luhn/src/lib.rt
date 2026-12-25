@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
-fn digit(c: u8) -> Option<u32> {
+ghost { use Rattle.luhn.specs.Luhn as twin };
+
+fn digit(c: u8) -> Option<u32>
+    ensures value { result ≡ cond (twin.is_digit c) (Some (c - 48)) None }
+{
     if c >= b'0' && c <= b'9' {
         Some((c - b'0') as u32)
     } else {
@@ -11,8 +16,10 @@ fn digit(c: u8) -> Option<u32> {
     }
 }
 
-fn sum_from_right(b: &[u8], double_first: bool) -> Option<u32> {
-    let mut sum: u32 = 0;
+fn sum_from_right(b: &[u8], double_first: bool) -> Option<u128>
+    ensures value { result ≡ twin.checked double_first b.now }
+{
+    let mut sum: u128 = 0;
     let mut dbl = double_first;
     let mut i = b.len();
     while i > 0 {
@@ -24,13 +31,17 @@ fn sum_from_right(b: &[u8], double_first: bool) -> Option<u32> {
                 d -= 9;
             }
         }
-        sum += d;
+        sum += d as u128;
         dbl = !dbl;
     }
     Some(sum)
 }
 
-pub fn check_digit(payload: &str) -> Option<u8> {
+pub fn check_digit(payload: &str) -> Option<u8>
+    ensures value { result ≡ twin.check payload.now }
+    ensures works { (d : ℕ) → result ≡ Some d → twin.valid (payload.now ++ [ 48 + d ]) ≡ true }
+    ensures only { (d e : ℕ) → result ≡ Some d → e ≤ 9 → twin.valid (payload.now ++ [ 48 + e ]) ≡ true → e ≡ d }
+{
     let b = payload.as_bytes();
     if b.is_empty() {
         return None;
@@ -39,14 +50,19 @@ pub fn check_digit(payload: &str) -> Option<u8> {
     Some(((10 - sum % 10) % 10) as u8)
 }
 
-pub fn append(payload: &str) -> Option<String> {
+pub fn append(payload: &str) -> Option<String>
+    ensures value { result ≡ twin.with_digit payload.now (twin.check payload.now) }
+    ensures valid { (out : _) → result ≡ Some out → twin.valid out ≡ true }
+{
     let d = check_digit(payload)?;
     let mut out = String::from(payload);
     out.push((b'0' + d) as char);
     Some(out)
 }
 
-pub fn is_valid(number: &str) -> bool {
+pub fn is_valid(number: &str) -> bool
+    ensures value { result ≡ twin.valid number.now }
+{
     let b = number.as_bytes();
     if b.len() < 2 {
         return false;
@@ -61,6 +77,7 @@ pub fn is_valid(number: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[partial]
     fn payload(n: u64, len: usize) -> String {
         let mut digits: Vec<u8> = Vec::new();
         let mut v = n;
@@ -78,6 +95,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_numbers() {
         assert!(is_valid("79927398713"));
         assert!(is_valid("4539578763621486"));
@@ -91,6 +109,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn append_always_validates() {
         let mut n: u64 = 0;
         while n < 400 {
@@ -111,6 +130,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn single_digit_change_is_caught() {
         let valid = match append("123456789012345") {
             Some(v) => v,
@@ -138,6 +158,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn adjacent_swap_is_caught_except_09() {
         let valid = match append("98765432109876") {
             Some(v) => v,
@@ -161,6 +182,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(!is_valid(""));
         assert!(!is_valid("0"));
@@ -174,7 +196,7 @@ mod tests {
 
 pub fn double_digit(d: u8) -> u8
     requires { d ≤ 9 }
-    ensures { result ≤ 9 }
+    ensures value { result ≡ twin.weigh true d }
 {
     let x = d * 2;
     if x > 9 { x - 9 } else { x }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+- Proves that exactly the well-formed text of RFC 3629 is accepted and that decoding and encoding undo each other.
+- The README shows the full package name, `github.com/rattlery/utf8`.
+
 ## 0.4.1
 
 - Adds topic keywords.

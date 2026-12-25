@@ -1,0 +1,15 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌*◌, ◌/◌, ◌≤◌, ◌-◌
+from native.List use drop, length
+from std.Path use ◌≡◌
+use Rattle.murmur3.crate.given {𝓁} as given
+use Rattle.murmur3.specs.Murmur3 as twin
+
+abbrev pub murmur3_32 : given.murmur3_32-given
+murmur3_32 = record {
+  loop-i-measure = λ now. now.blocks - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.data.now / 4)
+      × (twin.body now.h (drop (4 * now.i) now.data.now) ≡ twin.body now.args.seed now.data.now);
+}

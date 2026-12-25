@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that every operation behaves like a plain set of numbers below the length.
+- The README shows the full package name, `github.com/rattlery/bitset`.
+
 ## 0.1.2
 
 - Adds topic keywords.

@@ -1,0 +1,33 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌^◌
+from RattleGenerated.Prelude use None, Option, Some
+from std.Path use ◌≡◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Bool use Bool, cond
+from native.Bool use eqb
+from native.List use get_elem?
+from std.Option use some
+from Rattle.core.specs.Numbers.Decimal use of_natural
+
+-- An address is four octets, the first the most significant (RFC 791).
+abbrev pub number : List ℕ → ℕ
+number (a ∷ b ∷ c ∷ d ∷ _) = a * 16777216 + b * 65536 + c * 256 + d
+number _ = 0
+
+abbrev pub octets : (v : ℕ) → List ℕ
+octets v = v / 16777216 % 256 ∷ v / 65536 % 256 ∷ v / 256 % 256 ∷ v % 256 ∷ []
+
+abbrev pub leading : (address : List ℕ) → (prefix : ℕ) → ℕ
+leading address prefix = number address / 2 ^ (32 - prefix)
+
+abbrev pub contains : (net : List ℕ) → (prefix : ℕ) → (address : List ℕ) → Option Bool
+contains net prefix address =
+    cond (eqb (prefix - 32) 0) (Some (eqb (leading net prefix) (leading address prefix))) None
+
+abbrev pub Ends : List ℕ → (at : ℕ) → Type 0
+Ends text at = (c : ℕ) → get_elem? text at ≡ some c → c ≡ 46
+
+-- Dotted decimal (RFC 1123, section 2.1), with no leading zeros.
+abbrev pub dotted : List ℕ → List ℕ
+dotted (a ∷ b ∷ c ∷ d ∷ _) =
+    of_natural a ++ (46 ∷ (of_natural b ++ (46 ∷ (of_natural c ++ (46 ∷ of_natural d)))))
+dotted _ = []

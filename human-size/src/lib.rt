@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.human_size.specs.HumanSize as twin };
+ghost { from native.List use drop, get_elem?, length, take };
 
 pub enum ParseError {
     Empty,
@@ -13,7 +17,11 @@ pub enum ParseError {
 const BIN: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
 const DEC: [&str; 7] = ["B", "kB", "MB", "GB", "TB", "PB", "EB"];
 
-fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String {
+fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String
+    requires positive { 0 < base }
+    requires small { base ≤ 1024 }
+    ensures { (name : _) → get_elem? units.now (twin.power 6 base n) ≡ Some name → result ≡ twin.written n (base ^ twin.power 6 base n) (twin.power 6 base n) name.now }
+{
     let mut unit: usize = 0;
     let mut scale: u64 = 1;
     while unit < 6 && n / scale >= base {
@@ -32,97 +40,197 @@ fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String {
     out
 }
 
-pub fn format_binary(n: u64) -> String {
+pub fn format_binary(n: u64) -> String
+    ensures value { result ≡ twin.binary n }
+{
     format_with(n, 1024, &BIN)
 }
 
-pub fn format_decimal(n: u64) -> String {
+pub fn format_decimal(n: u64) -> String
+    ensures value { result ≡ twin.decimal n }
+{
     format_with(n, 1000, &DEC)
 }
 
-fn multiplier(unit: &[u8]) -> Option<u128> {
-    let mut lower: Vec<u8> = Vec::new();
-    let mut i: usize = 0;
-    while i < unit.len() {
-        let c = unit[i];
-        lower.push(if c >= b'A' && c <= b'Z' { c + 32 } else { c });
-        i += 1;
+fn lower_at(unit: &[u8], i: usize) -> u8
+    ensures { result ≡ twin.byte_at i (twin.lower unit.now) }
+{
+    if i >= unit.len() {
+        return 0;
     }
-    let s = match String::from_utf8(lower) {
-        Ok(s) => s,
-        Err(_) => return None,
-    };
-    let (power, binary) = match s.as_str() {
-        "" | "b" => (0u32, true),
-        "k" | "kib" => (1, true),
-        "m" | "mib" => (2, true),
-        "g" | "gib" => (3, true),
-        "t" | "tib" => (4, true),
-        "p" | "pib" => (5, true),
-        "e" | "eib" => (6, true),
-        "kb" => (1, false),
-        "mb" => (2, false),
-        "gb" => (3, false),
-        "tb" => (4, false),
-        "pb" => (5, false),
-        "eb" => (6, false),
-        _ => return None,
-    };
-    let base: u128 = if binary { 1024 } else { 1000 };
-    let mut m: u128 = 1;
-    let mut k: u32 = 0;
-    while k < power {
-        m *= base;
-        k += 1;
+    let c = unit[i];
+    if c >= b'A' && c <= b'Z' {
+        c + 32
+    } else {
+        c
     }
-    Some(m)
 }
 
-pub fn parse(input: &str) -> Result<u64, ParseError> {
-    let b = input.as_bytes();
-    let mut i: usize = 0;
+fn binary_of(a: u8) -> Option<u128>
+    ensures { result ≡ twin.binary_of a }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
+{
+    if a == b'k' {
+        Some(1024)
+    } else if a == b'm' {
+        Some(1048576)
+    } else if a == b'g' {
+        Some(1073741824)
+    } else if a == b't' {
+        Some(1099511627776)
+    } else if a == b'p' {
+        Some(1125899906842624)
+    } else if a == b'e' {
+        Some(1152921504606846976)
+    } else {
+        None
+    }
+}
+
+fn decimal_of(a: u8) -> Option<u128>
+    ensures { result ≡ twin.decimal_of a }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
+{
+    if a == b'k' {
+        Some(1000)
+    } else if a == b'm' {
+        Some(1000000)
+    } else if a == b'g' {
+        Some(1000000000)
+    } else if a == b't' {
+        Some(1000000000000)
+    } else if a == b'p' {
+        Some(1000000000000000)
+    } else if a == b'e' {
+        Some(1000000000000000000)
+    } else {
+        None
+    }
+}
+
+fn unit_code(len: usize, a: u8, b: u8, c: u8) -> Option<u128>
+    ensures { result ≡ twin.coded len a b c }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
+{
+    if len == 0 {
+        Some(1)
+    } else if len == 1 {
+        if a == b'b' {
+            Some(1)
+        } else {
+            binary_of(a)
+        }
+    } else if len == 2 {
+        if b == b'b' {
+            decimal_of(a)
+        } else {
+            None
+        }
+    } else if len == 3 && b == b'i' && c == b'b' {
+        binary_of(a)
+    } else {
+        None
+    }
+}
+
+fn multiplier(unit: &[u8]) -> Option<u128>
+    ensures { result ≡ twin.multiplier unit.now }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
+{
+    unit_code(unit.len(), lower_at(unit, 0), lower_at(unit, 1), lower_at(unit, 2))
+}
+
+fn skip_spaces(b: &[u8], from: usize) -> usize
+    requires { from ≤ length b.now }
+    ensures rest { drop result b.now ≡ twin.skip (drop from b.now) }
+    ensures within { result ≤ length b.now }
+{
+    let mut i = from;
     while i < b.len() && b[i] == b' ' {
         i += 1;
     }
-    if i == b.len() {
-        return Err(ParseError::Empty);
+    i
+}
+
+fn trim_end(b: &[u8], from: usize) -> usize
+    requires { from ≤ length b.now }
+    ensures kept { take (result - from) (drop from b.now) ≡ twin.trim (drop from b.now) }
+    ensures low { from ≤ result }
+    ensures high { result ≤ length b.now }
+{
+    let mut end = b.len();
+    while end > from && b[end - 1] == b' ' {
+        end -= 1;
     }
+    end
+}
+
+fn read_whole(b: &[u8], start: usize) -> Option<(u128, usize)>
+    requires { start ≤ length b.now }
+    ensures { result ≡ twin.whole_read start (twin.digits (drop start b.now)) }
+{
     let mut whole: u128 = 0;
-    let start = i;
+    let mut i = start;
     while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
         whole = whole * 10 + (b[i] - b'0') as u128;
         if whole > u64::MAX as u128 {
-            return Err(ParseError::Overflow);
+            return None;
         }
         i += 1;
     }
+    Some((whole, i))
+}
+
+fn read_fraction(b: &[u8], start: usize) -> (u128, u128, usize)
+    requires { start ≤ length b.now }
+    ensures { result ≡ twin.fraction_read start (twin.digits (drop start b.now)) }
+    ensures bounded { result.0 < 1000000000000000000 }
+{
+    let mut frac: u128 = 0;
+    let mut scale: u128 = 1;
+    let mut places: u32 = 0;
+    let mut i = start;
+    while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
+        if places < 18 {
+            frac = frac * 10 + (b[i] - b'0') as u128;
+            scale *= 10;
+            places += 1;
+        }
+        i += 1;
+    }
+    (frac, scale, i)
+}
+
+fn parse_size(input: &str) -> Result<u64, ParseError>
+    ensures value { elim result [ Ok n ↦ twin.parsed input.now ≡ Some n | Err _ ↦ twin.parsed input.now ≡ None ] }
+{
+    let b = input.as_bytes();
+    let start = skip_spaces(b, 0);
+    if start == b.len() {
+        return Err(ParseError::Empty);
+    }
+    let (whole, mut i) = match read_whole(b, start) {
+        Some(read) => read,
+        None => return Err(ParseError::Overflow),
+    };
     if i == start {
         return Err(ParseError::BadNumber);
     }
     let mut frac: u128 = 0;
     let mut scale: u128 = 1;
     if i < b.len() && b[i] == b'.' {
-        i += 1;
-        let fstart = i;
-        while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
-            if scale < 1_000_000_000_000_000_000 {
-                frac = frac * 10 + (b[i] - b'0') as u128;
-                scale *= 10;
-            }
-            i += 1;
-        }
-        if i == fstart {
+        let fstart = i + 1;
+        let (value, unit, end) = read_fraction(b, fstart);
+        if end == fstart {
             return Err(ParseError::BadNumber);
         }
+        frac = value;
+        scale = unit;
+        i = end;
     }
-    while i < b.len() && b[i] == b' ' {
-        i += 1;
-    }
-    let mut end = b.len();
-    while end > i && b[end - 1] == b' ' {
-        end -= 1;
-    }
-    let mult = match multiplier(&b[i..end]) {
+    let unit_start = skip_spaces(b, i);
+    let end = trim_end(b, unit_start);
+    let mult = match multiplier(&b[unit_start..end]) {
         Some(m) => m,
         None => return Err(ParseError::BadUnit),
     };
@@ -133,10 +241,19 @@ pub fn parse(input: &str) -> Result<u64, ParseError> {
     Ok(total as u64)
 }
 
+pub fn parse(input: &str) -> Result<u64, ParseError>
+    ensures value { elim result [ Ok n ↦ twin.parsed input.now ≡ Some n | Err _ ↦ twin.parsed input.now ≡ None ] }
+    ensures binary { (n : ℕ) → input.now ≡ twin.binary n → n < 18446744073709551616 → n % (1024 ^ twin.binary_unit n) * 10 % (1024 ^ twin.binary_unit n) ≡ 0 → result ≡ Ok n }
+    ensures decimal { (n : ℕ) → input.now ≡ twin.decimal n → n < 18446744073709551616 → n % (1000 ^ twin.decimal_unit n) * 10 % (1000 ^ twin.decimal_unit n) ≡ 0 → result ≡ Ok n }
+{
+    parse_size(input)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[partial]
     fn p(s: &str) -> Option<u64> {
         match parse(s) {
             Ok(v) => Some(v),
@@ -144,6 +261,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn is_err(s: &str, want: u8) -> bool {
         match parse(s) {
             Ok(_) => false,
@@ -155,6 +273,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn formats() {
         assert!(format_binary(0) == "0 B");
         assert!(format_binary(1023) == "1023 B");
@@ -170,6 +289,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn largest_unit_for_every_power() {
         let names = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
         let mut scale: u64 = 1;
@@ -187,6 +307,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parse_of_format_whole_multiples_is_exact() {
         let mut scale_b: u64 = 1;
         let mut scale_d: u64 = 1;
@@ -213,6 +334,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rounding_error_is_small() {
         let mut n: u64 = 1;
         while n < 4000000000000 {
@@ -230,6 +352,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parses_forms() {
         assert!(p("1536") == Some(1536));
         assert!(p("1536 B") == Some(1536));
@@ -243,6 +366,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(is_err("", 0));
         assert!(is_err("   ", 0));
@@ -265,7 +389,7 @@ pub fn kib_to_bytes(n: u64) -> u64
 }
 
 pub fn whole_kib(n: u64) -> u64
-    ensures { result ≤ n }
+    ensures value { result ≡ n / 1024 }
 {
     n / 1024
 }

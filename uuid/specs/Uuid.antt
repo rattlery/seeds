@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from native.List use replicate
+from std.Option use Option, none, some
+
+abbrev pub value_of : ℕ → Option ℕ
+value_of c = cond (ltb c 48) none (
+    cond (ltb c 58) (some (c - 48)) (
+      cond (ltb c 65) none (
+        cond (ltb c 71) (some (c - 55))
+          (cond (ltb c 97) none (cond (ltb c 103) (some (c - 87)) none)))))
+
+abbrev pub digit : ℕ → ℕ
+digit value = cond (ltb value 10) (value + 48) (value + 87)
+
+abbrev pub filled : ℕ → List ℕ
+filled x = replicate 16 x
+
+-- RFC 9562, section 4: hex digits in groups of 8, 4, 4, 4 and 12 with hyphens between.
+abbrev pub form : List Bool
+form =
+    false ∷ false ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ true ∷
+    false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ false ∷ false ∷ [ false ]
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+abbrev pub octet : Option ℕ → Option ℕ → Option (List ℕ) → Option (List ℕ)
+octet none _ _ = none
+octet (some _) none _ = none
+octet (some high) (some low) rest = onto [ high * 16 + low ] rest
+
+abbrev pub read : List Bool → List ℕ → Option (List ℕ)
+read [] [] = some []
+read [] (_ ∷ _) = none
+read (true ∷ _) [] = none
+read (true ∷ shape) (c ∷ text) = cond (eqb c 45) (read shape text) none
+read (false ∷ _) [] = none
+read (false ∷ _) [ _ ] = none
+read (false ∷ shape) (high ∷ low ∷ text) = octet (value_of high) (value_of low) (read shape text)
+
+abbrev pub write : List Bool → List ℕ → List ℕ
+write [] _ = []
+write (true ∷ shape) bytes = 45 ∷ write shape bytes
+write (false ∷ _) [] = []
+write (false ∷ shape) (byte ∷ rest) = digit (byte / 16) ∷ digit (byte % 16) ∷ write shape rest
+
+abbrev pub parsed : List ℕ → Option (List ℕ)
+parsed text = read form text
+
+abbrev pub print : List ℕ → List ℕ
+print bytes = write form bytes
+
+abbrev pub all_are : ℕ → List ℕ → Bool
+all_are _ [] = true
+all_are x (byte ∷ rest) = cond (eqb byte x) (all_are x rest) false
+
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte [] _ = 0
+byte (x ∷ _) zero = x
+byte (_ ∷ rest) (suc i) = byte rest i
+
+abbrev pub timestamp : List ℕ → Option ℕ
+timestamp bytes =
+    cond (eqb (byte bytes 6 / 16) 7)
+      (some (byte bytes 0 * 1099511627776 + byte bytes 1 * 4294967296 + byte bytes 2 * 16777216
+        + byte bytes 3 * 65536 + byte bytes 4 * 256 + byte bytes 5))
+      none
+
+-- RFC 9562, section 5.4: version 4 in the high half of octet 6, variant 10 at the top of octet 8.
+abbrev pub v4 : List ℕ → List ℕ
+v4 r =
+    byte r 0 ∷ byte r 1 ∷ byte r 2 ∷ byte r 3 ∷ byte r 4 ∷ byte r 5 ∷
+    (64 + byte r 6 % 16) ∷ byte r 7 ∷ (128 + byte r 8 % 64) ∷
+    byte r 9 ∷ byte r 10 ∷ byte r 11 ∷ byte r 12 ∷ byte r 13 ∷ byte r 14 ∷ [ byte r 15 ]
+
+-- RFC 9562, section 5.7: a 48-bit millisecond count, most significant first, then version 7.
+abbrev pub v7 : ℕ → List ℕ → List ℕ
+v7 ms r =
+    (ms / 1099511627776 % 256) ∷ (ms / 4294967296 % 256) ∷ (ms / 16777216 % 256) ∷
+    (ms / 65536 % 256) ∷ (ms / 256 % 256) ∷ (ms % 256) ∷
+    (112 + byte r 0 % 16) ∷ byte r 1 ∷ (128 + byte r 2 % 64) ∷
+    byte r 3 ∷ byte r 4 ∷ byte r 5 ∷ byte r 6 ∷ byte r 7 ∷ byte r 8 ∷ [ byte r 9 ]

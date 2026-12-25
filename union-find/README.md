@@ -23,11 +23,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
-
-- `connected`, `count` and `size_of` match a plain component-labelling model on a long mixed sequence of unions.
-- `union` returns `true` exactly when it merges two different sets.
-- Out-of-range elements return `None` or `false` and change nothing.
-- A size of zero is allowed, and long chains stay fast and correct.
+It also proves that `new` starts with every element in a class of its own, `find` returns a representative of the class, `union` joins exactly the two classes and returns `true` exactly when they were different, and `connected`, `count` and `size_of` answer for those classes. `find`, `connected` and `size_of` never change the classes. An index out of range gives `None` or `false` and changes nothing. Every method of `UnionFind` returns without panicking, except `new`, which allocates.
 
 Licence: Apache-2.0.

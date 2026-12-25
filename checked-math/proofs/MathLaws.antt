@@ -1,0 +1,225 @@
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, ◌∣◌
+from native.Bits use log2_self-le, lt-log2_self, two-pow-le-two-pow, two-pow-lt-two-pow, two-pow-pos
+from native.Bool use eqb, eqb-eq-true_iff, ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from native.Gcd use gcd, gcd-dvd_left, gcd-dvd_right, dvd-gcd, Coprime-div-gcd, dvd_of_Coprime
+from native.Nat use
+    div-mul_cancel, dvd-mod_iff, dvd-mul_left, dvd-mul_right, dvd-zero, dvd_antisymm,
+    dvd_of_mul-dvd-mul_right, dvd_refl, mul-div_assoc, eq-zero_of_zero-dvd, le_of_dvd, le-div_iff_mul-le, mod-add-div, mul-le-mul,
+    mul-le-mul_right, mul-dvd-mul_left, mul_assoc, mul_comm, pow-add
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from Rattle.core.specs.Numbers.Int use SomeIf, TrueIf
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.checked_math.specs.Math as twin
+
+pub gcd-is : (a b : ℕ) → twin.IsGcd a b (gcd a b)
+gcd-is a b = (gcd-dvd_left a b, gcd-dvd_right a b, λ c p q. dvd-gcd c a b p q)
+
+pub gcd-step : (x y : ℕ) → gcd x y ≡ gcd y (x % y)
+gcd-step x y =
+    let g = gcd x y in
+    let h = gcd y (x % y) in
+    let forward : g ∣ h =
+      dvd-gcd g y (x % y) (gcd-dvd_right x y)
+        ((dvd-mod_iff g (gcd-dvd_right x y)).1 (gcd-dvd_left x y)) in
+    let back : h ∣ g =
+      dvd-gcd h x y ((dvd-mod_iff h (gcd-dvd_left y (x % y))).0 (gcd-dvd_right y (x % y)))
+        (gcd-dvd_left y (x % y)) in
+    dvd_antisymm forward back
+
+pub gcd-zero : (x : ℕ) → gcd x 0 ≡ x
+gcd-zero x = dvd_antisymm (gcd-dvd_left x 0) (dvd-gcd x x 0 (dvd_refl x) (dvd-zero x))
+
+pub gcd-below : (a b top : ℕ) → a < top → b < top → gcd a b < top
+gcd-below (suc a) b top small other =
+    let under : gcd (suc a) b ≤ suc a = le_of_dvd omega (gcd-dvd_left (suc a) b) in
+    omega only (under, small)
+gcd-below zero (suc b) top small other =
+    let under : gcd 0 (suc b) ≤ suc b = le_of_dvd omega (gcd-dvd_right 0 (suc b)) in
+    omega only (under, other)
+gcd-below zero zero top small other =
+    let none : gcd 0 0 ≡ 0 = gcd-zero 0 in
+    omega only (none, small)
+
+lcm-shared : (a b : ℕ) → a / gcd a b * b ≡ a * (b / gcd a b)
+lcm-shared a b =
+    let g = gcd a b in
+    let left : a / g * g ≡ a = div-mul_cancel g (gcd-dvd_left a b) in
+    let right : b / g * g ≡ b = div-mul_cancel g (gcd-dvd_right a b) in
+    ap (λ it. a / g * it) (sym right ∙ mul_comm (b / g) g)
+    ∙ sym (mul_assoc (a / g) g (b / g))
+    ∙ ap (λ it. it * (b / g)) left
+
+pub lcm-by-quotient : (a b : ℕ) → a / gcd a b * b ≡ twin.lcm a b
+lcm-by-quotient a b =
+    let g = gcd a b in
+    sym (ap (λ it. it / g) (mul_comm a b) ∙ mul-div_assoc g b (gcd-dvd_left a b) ∙ mul_comm b (a / g))
+
+lcm-least : (a b c : ℕ) → a ∣ c → b ∣ c → twin.lcm a b ∣ c
+lcm-least a zero c first second =
+    let none : c ≡ 0 = eq-zero_of_zero-dvd second in
+    subst (λ it. twin.lcm a 0 ∣ it) (sym none) (dvd-zero (twin.lcm a 0))
+lcm-least a (suc less) c first second =
+    let b = suc less in
+    let g = gcd a b in
+    let a-part = a / g in
+    let b-part = b / g in
+    let e = c / a in
+    let whole : e * a ≡ c = div-mul_cancel a first in
+    let left : a-part * g ≡ a = div-mul_cancel g (gcd-dvd_left a b) in
+    let right : b-part * g ≡ b = div-mul_cancel g (gcd-dvd_right a b) in
+    let positive : 0 < g =
+      let under = le_of_dvd {n = b} omega (gcd-dvd_right a b) in
+      go-positive g b-part b right omega in
+    let joined : e * a ≡ (a-part * e) * g =
+      ap (λ it. e * it) (sym left)
+      ∙ mul_comm e (a-part * g)
+      ∙ mul_assoc a-part g e
+      ∙ ap (λ it. a-part * it) (mul_comm g e)
+      ∙ sym (mul_assoc a-part e g) in
+    let scaled : b-part * g ∣ (a-part * e) * g =
+      subst (λ it. it ∣ (a-part * e) * g) (sym right)
+        (subst (λ it. b ∣ it) (sym whole ∙ joined) second) in
+    let smaller : b-part ∣ a-part * e = dvd_of_mul-dvd-mul_right {k = g} b-part positive scaled in
+    let gauss : b-part ∣ e =
+      dvd_of_Coprime a-part b-part e (Coprime-div-gcd a b omega) smaller in
+    let done : a * b-part ∣ c =
+      subst (λ it. a * b-part ∣ it) (mul_comm a e ∙ whole) (mul-dvd-mul_left b-part a gauss) in
+    subst (λ it. it ∣ c) (sym (lcm-shared a b) ∙ lcm-by-quotient a b) done
+  where
+    go-positive : (g part total : ℕ) → part * g ≡ total → 0 < total → 0 < g
+    go-positive zero part total is pos = absurd omega
+    go-positive (suc g) part total is pos = omega
+
+pub lcm-is : (a b : ℕ) → twin.IsLcm a b (twin.lcm a b)
+lcm-is a b =
+    let first : a ∣ twin.lcm a b =
+      subst (λ it. a ∣ it) (sym (lcm-shared a b) ∙ lcm-by-quotient a b)
+        (dvd-mul_right a (b / gcd a b)) in
+    let second : b ∣ twin.lcm a b =
+      subst (λ it. b ∣ it) (lcm-by-quotient a b) (dvd-mul_left b (a / gcd a b)) in
+    (first, second, λ c p q. lcm-least a b c p q)
+
+root-go : (n r : ℕ) (below : Bool) → ltb (suc n) ((r + 1) * (r + 1)) ≡ below
+    → r * r ≤ n → n < (r + 1) * (r + 1)
+    → twin.IsRoot (suc n) (cond below r (r + 1))
+root-go n r true is low high =
+    let under : suc n < (r + 1) * (r + 1) = (ltb-eq-true_iff (suc n) ((r + 1) * (r + 1))).0 is in
+    (omega only (low), under)
+root-go n r false is low high =
+    let over : (r + 1) * (r + 1) ≤ suc n = (ltb-eq-false_iff (suc n) ((r + 1) * (r + 1))).0 is in
+    let grown : (r + 1 + 1) * (r + 1 + 1) ≡ (r + 1) * (r + 1) + (r + 1) + (r + 1) + 1 = grind in
+    (over, omega only (grown, high))
+
+pub root-is : (n : ℕ) → twin.IsRoot n (twin.root n)
+root-is zero = (omega, omega)
+root-is (suc n) =
+    let ih = root-is n in
+    root-go n (twin.root n) (ltb (suc n) ((twin.root n + 1) * (twin.root n + 1))) refl ih.0 ih.1
+
+root-under : (r s n : ℕ) → r * r ≤ n → n < (s + 1) * (s + 1) → r ≤ s
+root-under r s n low high = under-go (ltb s r) refl
+  where
+    under-go : (b : Bool) → ltb s r ≡ b → r ≤ s
+    under-go false is = (ltb-eq-false_iff s r).0 is
+    under-go true is =
+        let above : s + 1 ≤ r = omega only ((ltb-eq-true_iff s r).0 is) in
+        let squares : (s + 1) * (s + 1) ≤ r * r = mul-le-mul above above in
+        absurd (omega only (squares, low, high))
+
+pub root-only : (n r : ℕ) → r * r ≤ n → n < (r + 1) * (r + 1) → r ≡ twin.root n
+root-only n r low high =
+    let it = root-is n in
+    let first = root-under r (twin.root n) n low it.1 in
+    let second = root-under (twin.root n) r n it.0 high in
+    omega only (first, second)
+
+pub some-value : {A : Type 0} (o : Option A) {H : Type 0} {v x : A}
+    → SomeIf o H v → o ≡ some x → H × (v ≡ x)
+some-value none got is = absurd (cc only is)
+some-value (some it) got is =
+    let same : it ≡ _ = cc only is in
+    (got.0, sym got.1 ∙ same)
+
+pub none-over : {A : Type 0} {value align : ℕ} (o : Option A) {v : A}
+    → SomeIf o (value + (align - 1) < 2 ^ 64) v → o ≡ none → 1 ≤ align → 2 ^ 64 ≤ value + align - 1
+none-over (some it) got is one = absurd (cc only is)
+none-over {value = value} {align = align} none got is one = go (ltb (value + (align - 1)) (2 ^ 64)) refl
+  where
+    go : (b : Bool) → ltb (value + (align - 1)) (2 ^ 64) ≡ b → 2 ^ 64 ≤ value + align - 1
+    go true low = absurd (got ((ltb-eq-true_iff (value + (align - 1)) (2 ^ 64)).0 low))
+    go false high =
+        let over = (ltb-eq-false_iff (value + (align - 1)) (2 ^ 64)).0 high in
+        omega only (over, one)
+
+pub capped-some : (top value : ℕ) → value ≤ top → twin.capped top value ≡ some value
+capped-some top value fits =
+    ap (λ b. cond b none (some value)) ((ltb-eq-false_iff top value).1 fits)
+
+pub capped-none : (top value : ℕ) → top < value → twin.capped top value ≡ none
+capped-none top value past =
+    ap (λ b. cond b none (some value)) ((ltb-eq-true_iff top value).1 past)
+
+pub capped-of : (o : Option ℕ) (v : ℕ) → SomeIf o (v < 18446744073709551616) v
+    → o ≡ twin.capped 18446744073709551615 v
+capped-of (some it) v got =
+    ap some got.1 ∙ sym (capped-some 18446744073709551615 v (omega only (got.0)))
+capped-of none v got = go (ltb v 18446744073709551616) refl
+  where
+    go : (b : Bool) → ltb v 18446744073709551616 ≡ b → none ≡ twin.capped 18446744073709551615 v
+    go true low = absurd (got ((ltb-eq-true_iff v 18446744073709551616).0 low))
+    go false high =
+        let over = (ltb-eq-false_iff v 18446744073709551616).0 high in
+        sym (capped-none 18446744073709551615 v (omega only (over)))
+
+exponent-under : (i j : ℕ) → 2 ^ i < 2 ^ j → i < j
+exponent-under i j less = under-go (ltb i j) refl
+  where
+    under-go : (b : Bool) → ltb i j ≡ b → i < j
+    under-go true is = (ltb-eq-true_iff i j).0 is
+    under-go false is =
+        let more = two-pow-le-two-pow j i ((ltb-eq-false_iff i j).0 is) in
+        absurd (omega only (more, less))
+
+pub pow2-yes : (n : ℕ) → (k : ℕ) × (n ≡ 2 ^ k) → twin.is_pow2 n ≡ true
+pow2-yes n power =
+    let k = power.0 in
+    let positive : 0 < n = omega only (two-pow-pos k, power.1) in
+    let low : 2 ^ log2 n < 2 ^ suc k =
+      let under = log2_self-le n positive in
+      let next = two-pow-lt-two-pow k (suc k) omega in
+      omega only (under, next, power.1) in
+    let high : 2 ^ k < 2 ^ suc (log2 n) =
+      let over = lt-log2_self n in omega only (over, power.1) in
+    let first = exponent-under (log2 n) (suc k) low in
+    let second = exponent-under k (suc (log2 n)) high in
+    let same : log2 n ≡ k = omega only (first, second) in
+    (eqb-eq-true_iff (2 ^ log2 n) n).1 (ap (λ it. 2 ^ it) same ∙ sym power.1)
+
+pub rounded-down : (value align : ℕ) → value - value % align ≡ value / align * align
+rounded-down value align =
+    let whole = mod-add-div value align in
+    let turned = mul_comm (value / align) align in
+    omega only (whole, turned)
+
+multiple-of-top : (k : ℕ) → 2 ^ k < 2 ^ 64 → (m : ℕ) × (m * 2 ^ k ≡ 2 ^ 64)
+multiple-of-top k small =
+    let under : k < 64 = exponent-under k 64 small in
+    let split : 64 - k + k ≡ 64 = omega only (under) in
+    (2 ^ (64 - k), sym (pow-add 2 (64 - k) k) ∙ ap (λ it. 2 ^ it) split)
+
+pub rounded-past : (e align : ℕ) → (k : ℕ) × (align ≡ 2 ^ k) → align < 2 ^ 64 → 2 ^ 64 ≤ e
+    → 2 ^ 64 ≤ e / align * align
+rounded-past e align power small over =
+    let k = power.0 in
+    let positive : 0 < align = omega only (two-pow-pos k, power.1) in
+    let multiple = multiple-of-top k (subst (λ it. it < 2 ^ 64) power.1 small) in
+    let m = multiple.0 in
+    let is : m * align ≡ 2 ^ 64 = ap (λ it. m * it) power.1 ∙ multiple.1 in
+    let under : m * align ≤ e = subst (λ it. it ≤ e) (sym is) over in
+    let fits : m ≤ e / align = (le-div_iff_mul-le {k = align} {x = m} {y = e} positive).1 under in
+    subst (λ it. it ≤ e / align * align) is (mul-le-mul_right align fits)
+
+pub holds : (result : Bool) {P : Type 0} → TrueIf result P → result ≡ true → P
+holds true got is = got
+holds false got is = absurd (cc only is)

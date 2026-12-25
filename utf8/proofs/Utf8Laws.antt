@@ -1,0 +1,665 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Utf8Laws ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from native.List use drop, get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌, append_assoc, append-nil
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.utf8.specs.Utf8 use AreScalars, Head, IsScalar, Scan, Tally, bad, boundary, broke, char,
+    counted, done, encode, encode_all, first, is_tail, prepend, scan, second_high, second_low,
+    stopped, tail_byte, tally, within
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub in-range : (low high b : ℕ) → low ≤ b → b ≤ high → within low high b ≡ true
+in-range low high b above below = grind
+
+pub below-range : (low high b : ℕ) → b < low → within low high b ≡ false
+below-range low high b under = grind
+
+pub above-range : (low high b : ℕ) → high < b → within low high b ≡ false
+above-range low high b over = grind
+
+pub range-of : (low high b : ℕ) → within low high b ≡ true → low ≤ b × b ≤ high
+range-of low high b is = (grind, grind)
+
+pub f-ascii : (a : ℕ) (r : List ℕ) → a < 128 → first (a ∷ r) ≡ char a 1
+f-ascii a r small = grind
+
+pub f-lead : (a : ℕ) (r : List ℕ) → 128 ≤ a → a < 194 → first (a ∷ r) ≡ bad 1
+f-lead a r high low = grind
+
+pub f-over : (a : ℕ) (r : List ℕ) → 244 < a → first (a ∷ r) ≡ bad 1
+f-over a r over = grind
+
+pub f-end1 : (a : ℕ) → 194 ≤ a → a ≤ 244 → first [ a ] ≡ bad 0
+f-end1 a low high = grind
+
+pub f-bad2 : (a b : ℕ) (r : List ℕ) → 194 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ false → first (a ∷ b ∷ r) ≡ bad 1
+f-bad2 a b r low high wrong = grind
+
+pub f-two : (a b : ℕ) (r : List ℕ) → 194 ≤ a → a < 224 → 128 ≤ b → b ≤ 191
+    → first (a ∷ b ∷ r) ≡ char ((a - 192) * 64 + (b - 128)) 2
+f-two a b r low high above below = grind
+
+pub f-end2 : (a b : ℕ) → 224 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ true → first [ a, b ] ≡ bad 0
+f-end2 a b low high right = grind
+
+pub f-bad3 : (a b c : ℕ) (r : List ℕ) → 224 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ false
+    → first (a ∷ b ∷ c ∷ r) ≡ bad 2
+f-bad3 a b c r low high right wrong = grind
+
+pub f-three : (a b c : ℕ) (r : List ℕ) → 224 ≤ a → a < 240
+    → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ true
+    → first (a ∷ b ∷ c ∷ r) ≡ char (((a - 224) * 64 + (b - 128)) * 64 + (c - 128)) 3
+f-three a b c r low high right tail = grind
+
+pub f-end3 : (a b c : ℕ) → 240 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ true → first [ a, b, c ] ≡ bad 0
+f-end3 a b c low high right tail = grind
+
+pub f-bad4 : (a b c d : ℕ) (r : List ℕ) → 240 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ true → is_tail d ≡ false
+    → first (a ∷ b ∷ c ∷ d ∷ r) ≡ bad 3
+f-bad4 a b c d r low high right tail wrong = grind
+
+pub f-four : (a b c d : ℕ) (r : List ℕ) → 240 ≤ a → a ≤ 244
+    → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ true → is_tail d ≡ true
+    → first (a ∷ b ∷ c ∷ d ∷ r)
+        ≡ char ((((a - 240) * 64 + (b - 128)) * 64 + (c - 128)) * 64 + (d - 128)) 4
+f-four a b c d r low high right tail tail-2 = grind
+
+pub side : (c k : ℕ) → c < k ⊎ k ≤ c
+side c zero = inr omega
+side zero (suc k) = inl omega
+side (suc c) (suc k) = elim (side c k) [
+  | inl under ↦ inl (omega only under)
+  | inr over ↦ inr (omega only over)
+]
+
+either : (t : Bool) → (t ≡ true) ⊎ (t ≡ false)
+either true = inl refl
+either false = inr refl
+
+enc1 : (c : ℕ) → c < 128 → encode c ≡ [ c ]
+enc1 c low = grind
+
+enc2 : (c : ℕ) → 128 ≤ c → c < 2048 → encode c ≡ [ 192 + c / 64, 128 + c % 64 ]
+enc2 c over under = grind
+
+enc3 : (c : ℕ) → 2048 ≤ c → c < 65536
+    → encode c ≡ [ 224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64 ]
+enc3 c over under = grind
+
+enc4 : (c : ℕ) → 65536 ≤ c
+    → encode c ≡ [ 240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64 ]
+enc4 c over = grind
+
+low-ok : (a b : ℕ) → 128 ≤ b → (a ≡ 224 → 160 ≤ b) → (a ≡ 240 → 144 ≤ b) → second_low a ≤ b
+low-ok a b tail narrow wide = grind
+
+high-ok : (a b : ℕ) → b ≤ 191 → (a ≡ 237 → b ≤ 159) → (a ≡ 244 → b ≤ 143) → b ≤ second_high a
+high-ok a b tail surrogate top = grind
+
+low-of : (a b : ℕ) → second_low a ≤ b → 128 ≤ b × (a ≡ 224 → 160 ≤ b) × (a ≡ 240 → 144 ≤ b)
+low-of a b above = (grind, λ is. grind, λ is. grind)
+
+high-of : (a b : ℕ) → b ≤ second_high a → b ≤ 191 × (a ≡ 237 → b ≤ 159) × (a ≡ 244 → b ≤ 143)
+high-of a b below = (grind, λ is. grind, λ is. grind)
+
+abbrev pub Good : (text : List ℕ) (v w : ℕ) → Type 0
+Good text v w = 1 ≤ w × w ≤ length text × IsScalar v × (text ≡ encode v ++ drop w text)
+
+abbrev value-of : Head → ℕ
+value-of (char v _) = v
+value-of (bad _) = 0
+
+abbrev width-of : Head → ℕ
+width-of (char _ w) = w
+width-of (bad _) = 0
+
+abbrev is-bad : Head → Bool
+is-bad (char _ _) = false
+is-bad (bad _) = true
+
+not-bad : (text : List ℕ) (n v w : ℕ) → first text ≡ bad n → first text ≡ char v w → ⊥
+not-bad text n v w known is = absurd (grind only (ap is-bad (sym known ∙ is), is-bad))
+
+close : (text : List ℕ) (u n v w : ℕ) → first text ≡ char u n → Good text u n → first text ≡ char v w
+    → Good text v w
+close text u n v w known good is =
+    let same : char u n ≡ char v w = sym known ∙ is in
+    subst (λ x. Good text x w) (ap value-of same) (subst (λ x. Good text u x) (ap width-of same) good)
+
+good1 : (a : ℕ) (r : List ℕ) → a < 128 → Good (a ∷ r) a 1
+good1 a r small =
+    (omega, omega, inl (omega only small), sym (ap (λ l. l ++ r) (enc1 a small)))
+
+good2 : (a b : ℕ) (r : List ℕ) → 194 ≤ a → a < 224 → 128 ≤ b → b ≤ 191
+    → Good (a ∷ b ∷ r) ((a - 192) * 64 + (b - 128)) 2
+good2 a b r low high above below =
+    let v = (a - 192) * 64 + (b - 128) in
+    let over : 128 ≤ v = omega in
+    let under : v < 2048 = omega in
+    let first-byte : 192 + v / 64 ≡ a = omega in
+    let second-byte : 128 + v % 64 ≡ b = omega in
+    let spelt : encode v ≡ [ a, b ] =
+      enc2 v over under ∙ (λ j. first-byte j ∷ second-byte j ∷ []) in
+    (omega, omega, inl (omega only under), sym (ap (λ l. l ++ r) spelt))
+
+good3 : (a b c : ℕ) (r : List ℕ) → 224 ≤ a → a < 240
+    → 128 ≤ b → b ≤ 191 → (a ≡ 224 → 160 ≤ b) → (a ≡ 237 → b ≤ 159) → 128 ≤ c → c ≤ 191
+    → Good (a ∷ b ∷ c ∷ r) (((a - 224) * 64 + (b - 128)) * 64 + (c - 128)) 3
+good3 a b c r low high above below narrow surrogate above-2 below-2 =
+    let v = ((a - 224) * 64 + (b - 128)) * 64 + (c - 128) in
+    let over : 2048 ≤ v = elim (side a 225) [
+      | inl least ↦ let wide = narrow (omega only (least, low)) in omega
+      | inr more ↦ omega
+    ] in
+    let under : v < 65536 = omega in
+    let first-byte : 224 + v / 4096 ≡ a = omega in
+    let second-byte : 128 + (v / 64) % 64 ≡ b = omega in
+    let third-byte : 128 + v % 64 ≡ c = omega in
+    let spelt : encode v ≡ [ a, b, c ] =
+      enc3 v over under ∙ (λ j. first-byte j ∷ second-byte j ∷ third-byte j ∷ []) in
+    let scalar : IsScalar v = elim (side a 237) [
+      | inl before ↦ inl omega
+      | inr from-ed ↦ elim (side a 238) [
+          | inl at-ed ↦ let short = surrogate (omega only (at-ed, from-ed)) in inl omega
+          | inr past ↦ inr (omega, omega)
+        ]
+    ] in
+    (omega, omega, scalar, sym (ap (λ l. l ++ r) spelt))
+
+good4 : (a b c d : ℕ) (r : List ℕ) → 240 ≤ a → a ≤ 244
+    → 128 ≤ b → b ≤ 191 → (a ≡ 240 → 144 ≤ b) → (a ≡ 244 → b ≤ 143)
+    → 128 ≤ c → c ≤ 191 → 128 ≤ d → d ≤ 191
+    → Good (a ∷ b ∷ c ∷ d ∷ r) ((((a - 240) * 64 + (b - 128)) * 64 + (c - 128)) * 64 + (d - 128)) 4
+good4 a b c d r low high above below wide top above-2 below-2 above-3 below-3 =
+    let v = (((a - 240) * 64 + (b - 128)) * 64 + (c - 128)) * 64 + (d - 128) in
+    let over : 65536 ≤ v = elim (side a 241) [
+      | inl least ↦ let far = wide (omega only (least, low)) in omega
+      | inr more ↦ omega
+    ] in
+    let under : v < 1114112 = elim (side a 244) [
+      | inl less ↦ omega
+      | inr most ↦ let near = top (omega only (most, high)) in omega
+    ] in
+    let first-byte : 240 + v / 262144 ≡ a = omega in
+    let second-byte : 128 + (v / 4096) % 64 ≡ b = omega in
+    let third-byte : 128 + (v / 64) % 64 ≡ c = omega in
+    let fourth-byte : 128 + v % 64 ≡ d = omega in
+    let spelt : encode v ≡ [ a, b, c, d ] =
+      enc4 v over ∙ (λ j. first-byte j ∷ second-byte j ∷ third-byte j ∷ fourth-byte j ∷ []) in
+    (omega, omega, inr (omega, omega), sym (ap (λ l. l ++ r) spelt))
+
+from-two : (a : ℕ) (r : List ℕ) (v w : ℕ) → 194 ≤ a → a < 224 → first (a ∷ r) ≡ char v w
+    → Good (a ∷ r) v w
+from-two a [] v w low high is =
+    absurd (not-bad [ a ] 0 v w (f-end1 a low (omega only high)) is)
+from-two a (b ∷ r) v w low high is = elim (either (within (second_low a) (second_high a) b)) [
+  | inr wrong ↦ absurd (not-bad (a ∷ b ∷ r) 1 v w (f-bad2 a b r low (omega only high) wrong) is)
+  | inl right ↦
+      let range = range-of (second_low a) (second_high a) b right in
+      let above = (low-of a b range.0).0 in
+      let below = (high-of a b range.1).0 in
+      close (a ∷ b ∷ r) ((a - 192) * 64 + (b - 128)) 2 v w
+        (f-two a b r low high above below) (good2 a b r low high above below) is
+]
+
+from-three : (a : ℕ) (r : List ℕ) (v w : ℕ) → 224 ≤ a → a < 240 → first (a ∷ r) ≡ char v w
+    → Good (a ∷ r) v w
+from-three a [] v w low high is =
+    absurd (not-bad [ a ] 0 v w (f-end1 a (omega only low) (omega only high)) is)
+from-three a (b ∷ r) v w low high is = elim (either (within (second_low a) (second_high a) b)) [
+  | inr wrong ↦ absurd (not-bad (a ∷ b ∷ r) 1 v w
+      (f-bad2 a b r (omega only low) (omega only high) wrong) is)
+  | inl right ↦ third r right is
+]
+  where
+    third : (s : List ℕ) → within (second_low a) (second_high a) b ≡ true
+        → first (a ∷ b ∷ s) ≡ char v w → Good (a ∷ b ∷ s) v w
+    third [] right is =
+        absurd (not-bad [ a, b ] 0 v w (f-end2 a b low (omega only high) right) is)
+    third (c ∷ s) right is = elim (either (is_tail c)) [
+      | inr wrong ↦ absurd (not-bad (a ∷ b ∷ c ∷ s) 2 v w
+          (f-bad3 a b c s low (omega only high) right wrong) is)
+      | inl tail ↦
+          let range = range-of (second_low a) (second_high a) b right in
+          let lows = low-of a b range.0 in
+          let highs = high-of a b range.1 in
+          let third-range = range-of 128 191 c tail in
+          close (a ∷ b ∷ c ∷ s) (((a - 224) * 64 + (b - 128)) * 64 + (c - 128)) 3 v w
+            (f-three a b c s low high right tail)
+            (good3 a b c s low high lows.0 highs.0 lows.1 highs.1 third-range.0 third-range.1) is
+    ]
+
+from-four : (a : ℕ) (r : List ℕ) (v w : ℕ) → 240 ≤ a → a ≤ 244 → first (a ∷ r) ≡ char v w
+    → Good (a ∷ r) v w
+from-four a [] v w low high is =
+    absurd (not-bad [ a ] 0 v w (f-end1 a (omega only low) high) is)
+from-four a (b ∷ r) v w low high is = elim (either (within (second_low a) (second_high a) b)) [
+  | inr wrong ↦ absurd (not-bad (a ∷ b ∷ r) 1 v w (f-bad2 a b r (omega only low) high wrong) is)
+  | inl right ↦ third r right is
+]
+  where
+    fourth : (c : ℕ) (s : List ℕ) → within (second_low a) (second_high a) b ≡ true → is_tail c ≡ true
+        → first (a ∷ b ∷ c ∷ s) ≡ char v w → Good (a ∷ b ∷ c ∷ s) v w
+    fourth c [] right tail is =
+        absurd (not-bad [ a, b, c ] 0 v w (f-end3 a b c low high right tail) is)
+    fourth c (d ∷ s) right tail is = elim (either (is_tail d)) [
+      | inr wrong ↦ absurd (not-bad (a ∷ b ∷ c ∷ d ∷ s) 3 v w
+          (f-bad4 a b c d s low high right tail wrong) is)
+      | inl tail-2 ↦
+          let range = range-of (second_low a) (second_high a) b right in
+          let lows = low-of a b range.0 in
+          let highs = high-of a b range.1 in
+          let third-range = range-of 128 191 c tail in
+          let fourth-range = range-of 128 191 d tail-2 in
+          close (a ∷ b ∷ c ∷ d ∷ s)
+            ((((a - 240) * 64 + (b - 128)) * 64 + (c - 128)) * 64 + (d - 128)) 4 v w
+            (f-four a b c d s low high right tail tail-2)
+            (good4 a b c d s low high lows.0 highs.0 lows.2 highs.2
+              third-range.0 third-range.1 fourth-range.0 fourth-range.1) is
+    ]
+    third : (s : List ℕ) → within (second_low a) (second_high a) b ≡ true
+        → first (a ∷ b ∷ s) ≡ char v w → Good (a ∷ b ∷ s) v w
+    third [] right is =
+        absurd (not-bad [ a, b ] 0 v w (f-end2 a b (omega only low) high right) is)
+    third (c ∷ s) right is = elim (either (is_tail c)) [
+      | inr wrong ↦ absurd (not-bad (a ∷ b ∷ c ∷ s) 2 v w
+          (f-bad3 a b c s (omega only low) high right wrong) is)
+      | inl tail ↦ fourth c s right tail is
+    ]
+
+pub first-char : (text : List ℕ) (v w : ℕ) → first text ≡ char v w → Good text v w
+first-char [] v w is = absurd (not-bad [] 0 v w refl is)
+first-char (a ∷ r) v w is = elim (side a 128) [
+  | inl small ↦ close (a ∷ r) a 1 v w (f-ascii a r small) (good1 a r small) is
+  | inr high ↦ elim (side a 194) [
+      | inl low ↦ absurd (not-bad (a ∷ r) 1 v w (f-lead a r high low) is)
+      | inr lead ↦ elim (side a 224) [
+          | inl two-bytes ↦ from-two a r v w lead two-bytes is
+          | inr more ↦ elim (side a 240) [
+              | inl three-bytes ↦ from-three a r v w more three-bytes is
+              | inr most ↦ elim (side a 245) [
+                  | inl four-bytes ↦ from-four a r v w most (omega only four-bytes) is
+                  | inr over ↦ absurd (not-bad (a ∷ r) 1 v w (f-over a r (omega only over)) is)
+                ]
+            ]
+        ]
+    ]
+]
+
+second-ok : (a b : ℕ) → 128 ≤ b → b ≤ 191 → (a ≡ 224 → 160 ≤ b) → (a ≡ 240 → 144 ≤ b)
+    → (a ≡ 237 → b ≤ 159) → (a ≡ 244 → b ≤ 143) → within (second_low a) (second_high a) b ≡ true
+second-ok a b above below narrow wide surrogate top =
+    in-range (second_low a) (second_high a) b
+      (low-ok a b above narrow wide) (high-ok a b below surrogate top)
+
+pub first-encode : (c : ℕ) (rest : List ℕ) → IsScalar c
+    → first (encode c ++ rest) ≡ char c (length (encode c))
+first-encode c rest scalar = elim (side c 128) [
+  | inl small ↦
+      let spelt = enc1 c small in
+      ap (λ l. first (l ++ rest)) spelt ∙ f-ascii c rest small
+      ∙ sym (ap (λ l. char c (length l)) spelt)
+  | inr high ↦ elim (side c 2048) [
+      | inl two-bytes ↦
+          let spelt = enc2 c high two-bytes in
+          let a = 192 + c / 64 in
+          let b = 128 + c % 64 in
+          let value : (a - 192) * 64 + (b - 128) ≡ c = omega in
+          ap (λ l. first (l ++ rest)) spelt
+          ∙ f-two a b rest omega omega omega omega
+          ∙ ap (λ x. char x 2) value
+          ∙ sym (ap (λ l. char c (length l)) spelt)
+      | inr more ↦ elim (side c 65536) [
+          | inl three-bytes ↦
+              let spelt = enc3 c more three-bytes in
+              let a = 224 + c / 4096 in
+              let b = 128 + (c / 64) % 64 in
+              let d = 128 + c % 64 in
+              let value : ((a - 224) * 64 + (b - 128)) * 64 + (d - 128) ≡ c = omega in
+              let right = second-ok a b omega omega (λ is. omega) (λ is. omega)
+                  (λ is. elim scalar [
+                      | inl under ↦ omega
+                      | inr over ↦ absurd (omega only (is, over))
+                    ])
+                  (λ is. omega) in
+              ap (λ l. first (l ++ rest)) spelt
+              ∙ f-three a b d rest omega omega right (in-range 128 191 d omega omega)
+              ∙ ap (λ x. char x 3) value
+              ∙ sym (ap (λ l. char c (length l)) spelt)
+          | inr most ↦
+              let below : c < 1114112 = elim scalar [
+                | inl under ↦ omega
+                | inr over ↦ omega only over.1
+              ] in
+              let spelt = enc4 c most in
+              let a = 240 + c / 262144 in
+              let b = 128 + (c / 4096) % 64 in
+              let d = 128 + (c / 64) % 64 in
+              let e = 128 + c % 64 in
+              let value : (((a - 240) * 64 + (b - 128)) * 64 + (d - 128)) * 64 + (e - 128) ≡ c =
+                omega in
+              let right = second-ok a b omega omega (λ is. omega) (λ is. omega) (λ is. omega)
+                  (λ is. omega) in
+              ap (λ l. first (l ++ rest)) spelt
+              ∙ f-four a b d e rest omega omega right
+                  (in-range 128 191 d omega omega) (in-range 128 191 e omega omega)
+              ∙ ap (λ x. char x 4) value
+              ∙ sym (ap (λ l. char c (length l)) spelt)
+        ]
+    ]
+]
+
+abbrev after : (at : ℕ) → List ℕ → Head → Scan
+after at rest (char v w) = prepend [ v ] (scan (w - 1) (suc at) rest)
+after at rest (bad n) = stopped at n
+
+scan-first : (at a : ℕ) (rest : List ℕ) → scan 0 at (a ∷ rest) ≡ after at rest (first (a ∷ rest))
+scan-first at a rest = go (first (a ∷ rest)) refl
+  where
+    go : (h : Head) → first (a ∷ rest) ≡ h → scan 0 at (a ∷ rest) ≡ after at rest (first (a ∷ rest))
+    go (char v w) known = grind only (scan, after, known)
+    go (bad n) known = grind only (scan, after, known)
+
+skip : (k at : ℕ) (text : List ℕ) → k ≤ length text → scan k at text ≡ scan 0 (at + k) (drop k text)
+skip zero at text _ =
+    let same : at ≡ at + 0 = omega in
+    ap (λ n. scan 0 n text) same
+skip (suc k) at [] short = absurd (omega only short)
+skip (suc k) at (x ∷ rest) fits =
+    let same : suc at + k ≡ at + suc k = omega in
+    skip k (suc at) rest (omega only fits) ∙ ap (λ n. scan 0 n (drop k rest)) same
+
+pub step : (at : ℕ) (text : List ℕ) (v w : ℕ) → first text ≡ char v w
+    → scan 0 at text ≡ prepend [ v ] (scan 0 (at + w) (drop w text))
+step at [] v w is = absurd (not-bad [] 0 v w refl is)
+step at (a ∷ rest) v w is = go w (first-char (a ∷ rest) v w is) is
+  where
+    go : (n : ℕ) → Good (a ∷ rest) v n → first (a ∷ rest) ≡ char v n
+        → scan 0 at (a ∷ rest) ≡ prepend [ v ] (scan 0 (at + n) (drop n (a ∷ rest)))
+    go zero good _ = absurd (omega only good.0)
+    go (suc n) good known =
+        let same : suc at + n ≡ at + suc n = omega in
+        let one : suc n - 1 ≡ n = omega in
+        scan-first at a rest
+        ∙ ap (after at rest) known
+        ∙ ap (λ m. prepend [ v ] (scan m (suc at) rest)) one
+        ∙ ap (prepend [ v ])
+            (skip n (suc at) rest (omega only good.1) ∙ ap (λ m. scan 0 m (drop n rest)) same)
+
+pub stop : (at : ℕ) (text : List ℕ) (n : ℕ) → 0 < length text → first text ≡ bad n
+    → scan 0 at text ≡ stopped at n
+stop at [] n some-left _ = absurd (omega only some-left)
+stop at (a ∷ rest) n _ is = scan-first at a rest ∙ ap (after at rest) is
+
+drop-front : (front back : List ℕ) → drop (length front) (front ++ back) ≡ back
+drop-front [] back = refl
+drop-front (_ ∷ front) back = drop-front front back
+
+pub scan-encode : (chars : List ℕ) (at : ℕ) → AreScalars chars
+    → scan 0 at (encode_all chars) ≡ done chars
+scan-encode [] at _ = refl
+scan-encode (c ∷ rest) at scalars =
+    let w = length (encode c) in
+    step at (encode c ++ encode_all rest) c w (first-encode c (encode_all rest) scalars.0)
+    ∙ ap (λ t. prepend [ c ] (scan 0 (at + w) t)) (drop-front (encode c) (encode_all rest))
+    ∙ ap (prepend [ c ]) (scan-encode rest (at + w) scalars.1)
+
+abbrev chars-of : Scan → List ℕ
+chars-of (done chars) = chars
+chars-of (stopped _ _) = []
+
+abbrev is-done : Scan → Bool
+is-done (done _) = true
+is-done (stopped _ _) = false
+
+pub done-is : (a b : List ℕ) → done a ≡ done b → a ≡ b
+done-is a b is = ap chars-of is
+
+pub not-stopped : (at n : ℕ) (chars : List ℕ) → stopped at n ≡ done chars → ⊥
+not-stopped at n chars is = absurd (grind only (ap is-done is, is-done))
+
+abbrev Sound : (bytes chars : List ℕ) → Type 0
+Sound bytes chars = AreScalars chars × (bytes ≡ encode_all chars)
+
+pub sound : (skipped at : ℕ) (text chars : List ℕ) → scan skipped at text ≡ done chars
+    → Sound (drop skipped text) chars
+sound skipped at [] chars is =
+    let none : [] ≡ chars = done-is [] chars is in
+    subst (λ c. Sound (drop skipped []) c) none (empty skipped)
+  where
+    empty : (k : ℕ) → Sound (drop k []) []
+    empty zero = (tt, refl)
+    empty (suc _) = (tt, refl)
+sound (suc skipped) at (_ ∷ rest) chars is = sound skipped (suc at) rest chars is
+sound zero at (a ∷ rest) chars is =
+    glue (λ k found same. sound k (suc at) rest found same) (first (a ∷ rest)) refl
+  where
+    glue : ((k : ℕ) (found : List ℕ) → scan k (suc at) rest ≡ done found → Sound (drop k rest) found)
+        → (h : Head) → first (a ∷ rest) ≡ h → Sound (a ∷ rest) chars
+    glue _ (bad n) known =
+        absurd (not-stopped at n chars (sym (scan-first at a rest ∙ ap (after at rest) known) ∙ is))
+    glue onward (char v w) known = width w (first-char (a ∷ rest) v w known) known
+      where
+        width : (n : ℕ) → Good (a ∷ rest) v n → first (a ∷ rest) ≡ char v n → Sound (a ∷ rest) chars
+        width zero good _ = absurd (omega only good.0)
+        width (suc n) good is-char =
+            let one : suc n - 1 ≡ n = omega in
+            let whole : prepend [ v ] (scan n (suc at) rest) ≡ done chars =
+              sym (scan-first at a rest ∙ ap (after at rest) is-char
+                ∙ ap (λ m. prepend [ v ] (scan m (suc at) rest)) one) ∙ is in
+            tail (scan n (suc at) rest) refl whole
+          where
+            tail : (s : Scan) → scan n (suc at) rest ≡ s → prepend [ v ] s ≡ done chars
+                → Sound (a ∷ rest) chars
+            tail (stopped x y) _ joined = absurd (not-stopped x y chars joined)
+            tail (done found) scanned joined =
+                let before = onward n found scanned in
+                let spelt : a ∷ rest ≡ encode v ++ encode_all found =
+                  good.3 ∙ ap (λ t. encode v ++ t) before.1 in
+                subst (λ c. Sound (a ∷ rest) c) (done-is (v ∷ found) chars joined)
+                  ((good.2, before.0), spelt)
+
+pub tally-step : (n v : ℕ) (s : Scan) → tally n (prepend [ v ] s) ≡ tally (n + 1) s
+tally-step n v (done chars) =
+    let same : n + length (v ∷ chars) ≡ n + 1 + length chars = grind in
+    ap counted same
+tally-step n v (stopped _ _) = refl
+
+pub prepend-step : (out : List ℕ) (v : ℕ) (s : Scan)
+    → prepend out (prepend [ v ] s) ≡ prepend (out ++ [ v ]) s
+prepend-step out v (done chars) = ap done (sym (append_assoc out [ v ] chars))
+prepend-step out v (stopped _ _) = refl
+
+pub length-of : (n : ℕ) (chars : List ℕ) → tally 0 (done chars) ≡ counted n → length chars ≡ n
+length-of n chars is = grind only (tally, is)
+
+pub tally-broke : (a b n : ℕ) → broke a b ≡ counted n → ⊥
+tally-broke a b n is = absurd (grind only (is))
+
+pub boundary-end : (text : List ℕ) → boundary text (length text) ≡ true
+boundary-end [] = refl
+boundary-end (_ ∷ rest) = boundary-end rest
+
+pub boundary-past : (text : List ℕ) (i : ℕ) → length text < i → boundary text i ≡ false
+boundary-past [] zero past = absurd (omega only past)
+boundary-past [] (suc _) _ = refl
+boundary-past (_ ∷ _) zero past = absurd (omega only past)
+boundary-past (_ ∷ rest) (suc i) past = boundary-past rest i (omega only past)
+
+pub boundary-at : (text : List ℕ) (i b : ℕ) → get_elem? text i ≡ some b
+    → boundary text i ≡ cond (is_tail b) false true
+boundary-at [] i b found = absurd (grind only found)
+boundary-at (x ∷ rest) zero b found =
+    let same : x ≡ b = grind only found in
+    ap (λ y. cond (is_tail y) false true) same
+boundary-at (_ ∷ rest) (suc i) b found = boundary-at rest i b found
+
+boundary-shift : (front back : List ℕ) → boundary (front ++ back) (length front) ≡ boundary back 0
+boundary-shift [] back = refl
+boundary-shift (_ ∷ front) back = boundary-shift front back
+
+lead-boundary : (h : ℕ) (t : List ℕ) → h < 128 ⊎ 192 ≤ h → boundary (h ∷ t) 0 ≡ true
+lead-boundary h t side-of =
+    let not-tail : is_tail h ≡ false = elim side-of [
+      | inl low ↦ below-range 128 191 h low
+      | inr high ↦ above-range 128 191 h (omega only high)
+    ] in
+    ap (λ x. cond x false true) not-tail
+
+starts : (c : ℕ) (rest : List ℕ) → boundary (encode c ++ rest) 0 ≡ true
+starts c rest = elim (side c 128) [
+  | inl small ↦
+      ap (λ l. boundary (l ++ rest) 0) (enc1 c small) ∙ lead-boundary c rest (inl small)
+  | inr high ↦ elim (side c 2048) [
+      | inl two-bytes ↦
+          ap (λ l. boundary (l ++ rest) 0) (enc2 c high two-bytes)
+          ∙ lead-boundary (192 + c / 64) ((128 + c % 64) ∷ rest) (inr omega)
+      | inr more ↦ elim (side c 65536) [
+          | inl three-bytes ↦
+              ap (λ l. boundary (l ++ rest) 0) (enc3 c more three-bytes)
+              ∙ lead-boundary (224 + c / 4096) ((128 + (c / 64) % 64) ∷ (128 + c % 64) ∷ rest)
+                  (inr omega)
+          | inr most ↦
+              ap (λ l. boundary (l ++ rest) 0) (enc4 c most)
+              ∙ lead-boundary (240 + c / 262144)
+                  ((128 + (c / 4096) % 64) ∷ (128 + (c / 64) % 64) ∷ (128 + c % 64) ∷ rest)
+                  (inr omega)
+        ]
+    ]
+]
+
+pub between : (front back : List ℕ)
+    → boundary (encode_all front ++ encode_all back) (length (encode_all front)) ≡ true
+between front back =
+    boundary-shift (encode_all front) (encode_all back) ∙ head back
+  where
+    head : (chars : List ℕ) → boundary (encode_all chars) 0 ≡ true
+    head [] = refl
+    head (c ∷ rest) = starts c (encode_all rest)
+
+pub short : (text : List ℕ) (n : ℕ) → length text ≤ n → drop n text ≡ []
+short [] zero _ = refl
+short [] (suc _) _ = refl
+short (_ ∷ _) zero fits = absurd (omega only fits)
+short (_ ∷ rest) (suc n) fits = short rest n (omega only fits)
+
+pub drop-size : (n : ℕ) (text : List ℕ) → n ≤ length text → length (drop n text) + n ≡ length text
+drop-size zero text _ = grind
+drop-size (suc n) [] fits = absurd (omega only fits)
+drop-size (suc n) (_ ∷ rest) fits = grind only (drop-size n rest (omega only fits))
+
+pub drop-drop : (i w : ℕ) (text : List ℕ) → drop w (drop i text) ≡ drop (i + w) text
+drop-drop zero w text =
+    let same : w ≡ 0 + w = omega in
+    ap (λ n. drop n text) same
+drop-drop (suc i) w [] = short (drop (suc i) []) w (omega) ∙ sym (short [] (suc i + w) (omega))
+drop-drop (suc i) w (x ∷ rest) =
+    let same : suc (i + w) ≡ suc i + w = omega in
+    drop-drop i w rest ∙ ap (λ n. drop n (x ∷ rest)) same
+
+pub number-of : Tally → ℕ
+number-of (counted n) = n
+number-of (broke _ _) = 0
+
+pub count-is : (a b : ℕ) → counted a ≡ counted b → a ≡ b
+unfolding number-of
+count-is a b is = ap number-of is
+
+pub pushed1 : (old new : List ℕ) (c : ℕ) → c < 128 → new ≡ old ++ [ c % 256 ]
+    → new ≡ old ++ encode c
+pushed1 old new c low first-push =
+    let one : c % 256 ≡ c = omega in
+    first-push ∙ ap (λ x. old ++ [ x ]) one ∙ sym (ap (λ l. old ++ l) (enc1 c low))
+
+pub pushed2 : (old m new : List ℕ) (c : ℕ) → 128 ≤ c → c < 2048
+    → m ≡ old ++ [ 192 + (c / 64) % 256 ] → new ≡ m ++ [ 128 + (c % 64) % 256 ]
+    → new ≡ old ++ encode c
+pushed2 old m new c low high one two =
+    let x : 192 + (c / 64) % 256 ≡ 192 + c / 64 = omega in
+    let y : 128 + (c % 64) % 256 ≡ 128 + c % 64 = omega in
+    two ∙ ap (λ l. l ++ [ 128 + (c % 64) % 256 ]) one
+    ∙ append_assoc old [ 192 + (c / 64) % 256 ] [ 128 + (c % 64) % 256 ]
+    ∙ ap (λ a. old ++ [ a, 128 + (c % 64) % 256 ]) x
+    ∙ ap (λ b. old ++ [ 192 + c / 64, b ]) y
+    ∙ sym (ap (λ l. old ++ l) (enc2 c low high))
+
+joined3 : (old m n new : List ℕ) (a b c : ℕ)
+    → m ≡ old ++ [ a ] → n ≡ m ++ [ b ] → new ≡ n ++ [ c ] → new ≡ old ++ [ a, b, c ]
+joined3 old m n new a b c one two three =
+    three ∙ ap (λ l. l ++ [ c ]) (two ∙ ap (λ l. l ++ [ b ]) one ∙ append_assoc old [ a ] [ b ])
+    ∙ append_assoc old [ a, b ] [ c ]
+
+pub pushed3 : (old m n new : List ℕ) (c : ℕ) → 2048 ≤ c → c < 65536
+    → m ≡ old ++ [ 224 + (c / 4096) % 256 ] → n ≡ m ++ [ 128 + ((c / 64) % 64) % 256 ]
+    → new ≡ n ++ [ 128 + (c % 64) % 256 ] → new ≡ old ++ encode c
+pushed3 old m n new c low high one two three =
+    let x : 224 + (c / 4096) % 256 ≡ 224 + c / 4096 = omega in
+    let y : 128 + ((c / 64) % 64) % 256 ≡ 128 + (c / 64) % 64 = omega in
+    let z : 128 + (c % 64) % 256 ≡ 128 + c % 64 = omega in
+    joined3 old m n new _ _ _ one two three
+    ∙ ap (λ a. old ++ [ a, 128 + ((c / 64) % 64) % 256, 128 + (c % 64) % 256 ]) x
+    ∙ ap (λ b. old ++ [ 224 + c / 4096, b, 128 + (c % 64) % 256 ]) y
+    ∙ ap (λ d. old ++ [ 224 + c / 4096, 128 + (c / 64) % 64, d ]) z
+    ∙ sym (ap (λ l. old ++ l) (enc3 c low high))
+
+pub pushed4 : (old m n p new : List ℕ) (c : ℕ) → 65536 ≤ c → c < 1114112
+    → m ≡ old ++ [ 240 + (c / 262144) % 256 ] → n ≡ m ++ [ 128 + ((c / 4096) % 64) % 256 ]
+    → p ≡ n ++ [ 128 + ((c / 64) % 64) % 256 ]
+    → new ≡ p ++ [ 128 + (c % 64) % 256 ] → new ≡ old ++ encode c
+pushed4 old m n p new c low high one two three four =
+    let x : 240 + (c / 262144) % 256 ≡ 240 + c / 262144 = omega in
+    let y : 128 + ((c / 4096) % 64) % 256 ≡ 128 + (c / 4096) % 64 = omega in
+    let z : 128 + ((c / 64) % 64) % 256 ≡ 128 + (c / 64) % 64 = omega in
+    let t : 128 + (c % 64) % 256 ≡ 128 + c % 64 = omega in
+    four ∙ ap (λ l. l ++ [ 128 + (c % 64) % 256 ]) (joined3 old m n p _ _ _ one two three)
+    ∙ append_assoc old [ 240 + (c / 262144) % 256, 128 + ((c / 4096) % 64) % 256,
+        128 + ((c / 64) % 64) % 256 ] [ 128 + (c % 64) % 256 ]
+    ∙ ap (λ a. old ++ [ a, 128 + ((c / 4096) % 64) % 256, 128 + ((c / 64) % 64) % 256,
+        128 + (c % 64) % 256 ]) x
+    ∙ ap (λ b. old ++ [ 240 + c / 262144, b, 128 + ((c / 64) % 64) % 256, 128 + (c % 64) % 256 ]) y
+    ∙ ap (λ d. old ++ [ 240 + c / 262144, 128 + (c / 4096) % 64, d, 128 + (c % 64) % 256 ]) z
+    ∙ ap (λ e. old ++ [ 240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, e ]) t
+    ∙ sym (ap (λ l. old ++ l) (enc4 c low))
+
+pub encoded : (chars out : List ℕ) (i c : ℕ) → get_elem? chars i ≡ some c
+    → out ++ encode_all (drop i chars) ≡ encode_all chars
+    → (out ++ encode c) ++ encode_all (drop (i + 1) chars) ≡ encode_all chars
+encoded chars out i c found written =
+    append_assoc out (encode c) (encode_all (drop (i + 1) chars))
+    ∙ sym (ap (λ l. out ++ encode_all l) (drop_next chars i found))
+    ∙ written
+
+pub encode-end : (chars out : List ℕ) (i : ℕ) → length chars ≤ i
+    → out ++ encode_all (drop i chars) ≡ encode_all chars → out ≡ encode_all chars
+encode-end chars out i past written =
+    sym (append-nil out) ∙ sym (ap (λ l. out ++ encode_all l) (short chars i past)) ∙ written
+
+pub tail-of : (lead b : ℕ) → within (second_low lead) (second_high lead) b ≡ true → 128 ≤ b × b ≤ 191
+tail-of lead b right =
+    let range = range-of (second_low lead) (second_high lead) b right in
+    ((low-of lead b range.0).0, (high-of lead b range.1).0)
+
+pub accepted : (bytes : List ℕ) (s : Scan) → scan 0 0 bytes ≡ s
+    → ((at n : ℕ) → scan 0 0 bytes ≡ stopped at n → ⊥)
+    → (chars : List ℕ) × AreScalars chars × (bytes ≡ encode_all chars)
+accepted bytes (done chars) is _ =
+    let ok = sound 0 0 bytes chars is in
+    (chars, ok.0, ok.1)
+accepted bytes (stopped at n) is never = absurd (never at n is)
+
+pub scalars : (chars : List ℕ)
+    → ((index c : ℕ) → get_elem? chars index ≡ some c → IsScalar c) → AreScalars chars
+scalars [] _ = tt
+scalars (c ∷ rest) each =
+    (each 0 c refl, scalars rest (λ index item found. each (suc index) item found))

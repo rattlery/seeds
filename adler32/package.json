@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/adler32","version":"0.1.2","description":"Adler-32 checksum, one-shot and incremental.","keywords":["checksum","hash","adler32"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/adler32","version":"0.1.3","description":"Adler-32 checksum, one-shot and incremental.","keywords":["checksum","hash","adler32"],"license":"Apache-2.0","deps":[]}

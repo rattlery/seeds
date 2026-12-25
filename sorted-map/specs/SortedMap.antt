@@ -1,0 +1,54 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Err, Ok, Result
+from RattleOwnership.References use MutValue, RefValue
+from native.List use drop, length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub Entries : Type 0 → Type 0 → Type 0
+Entries K V = List (K × V)
+
+abbrev pub IsPlace : (len : ℕ) → Result ℕ ℕ → Type 0
+IsPlace len (Ok index) = index < len
+IsPlace len (Err index) = index ≤ len
+
+mod _ {K V : Type 0} where
+  abbrev pub Holds : Entries K V → K × V → Type 0
+  Holds map entry =
+      (before : Entries K V) × (after : Entries K V) × (map ≡ before ++ entry ∷ after)
+
+  abbrev pub Adds : (old : Entries K V) → K × V → (new : Entries K V) → Type 0
+  Adds old entry new =
+      (before : Entries K V) × (after : Entries K V)
+      × (old ≡ before ++ after)
+      × (new ≡ before ++ entry ∷ after)
+
+  abbrev pub Replaces : (old : Entries K V) (was now : V) (new : Entries K V) → Type 0
+  Replaces old was now new =
+      (before : Entries K V) × (key : K) × (after : Entries K V)
+      × (old ≡ before ++ (key, was) ∷ after)
+      × (new ≡ before ++ (key, now) ∷ after)
+
+  abbrev pub Inserts : (old : Entries K V) → K → V → Option V → (new : Entries K V) → Type 0
+  Inserts old key value none new = Adds old (key, value) new
+  Inserts old _ value (some was) new = Replaces old was value new
+
+  abbrev pub Removes : (old : Entries K V) → Option V → (new : Entries K V) → Type 0
+  Removes old none new = new ≡ old
+  Removes old (some value) new = (key : K) × Adds new (key, value) old
+
+  abbrev pub Gets : Entries K V → Option (RefValue V) → Type 0
+  Gets _ none = Unit {0}
+  Gets map (some value) = (key : K) × Holds map (key, value.now)
+
+  abbrev pub Lends : (old : Entries K V) → Option (MutValue V) → (new : Entries K V) → Type 0
+  Lends old none new = new ≡ old
+  Lends old (some value) new = Replaces old value.old value.new new
+
+  abbrev pub first : Entries K V → Option (RefValue K × RefValue V)
+  first [] = none
+  first (entry ∷ _) = some (record { now = entry.0 }, record { now = entry.1 })
+
+  abbrev pub Yields : (old : Entries K V) → Option (RefValue K × RefValue V) → (new : Entries K V) → Type 0
+  Yields old result new = (result ≡ first old) × (new ≡ drop 1 old)

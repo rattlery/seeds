@@ -1,3 +1,166 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod PercentEncodingLaws
+from Rattle.percent_encoding.crate.needs use
+    push_piece-returns-goal,
+    encode_with-loop-i-preserved-goal,
+    encode_with-returns-goal,
+    step-returns-then-add-len-goal,
+    step-returns-in-None-goal,
+    step-returns-in-None-2-goal,
+    step-returns-then-c-eq37-goal,
+    step-returns-goal,
+    decode_with-returns-goal,
+    encode_component-returns-clause-alphabet-goal,
+    encode_component-returns-clause-back-goal,
+    encode_form-returns-clause-alphabet-goal,
+    encode_form-returns-clause-back-goal
+use Rattle.percent_encoding.crate.proofs.PercentEncodingLaws as laws
+use Rattle.percent_encoding.specs.PercentEncoding as twin
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Text.Utf8 use encode as utf8
+from std.Bool use cond, false, true
+from std.List use append-nil, ◌++◌, ◌∷◌, []
+from std.Path use ap, sym, refl, subst, ◌∙◌, ◌≡◌
+from std.Option use some, none
+from native.List use drop, drop_of_length-le, length
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub push_piece-returns {𝓁} : push_piece-returns-goal {𝓁}
+push_piece-returns known =
+    let c = known.args.c in
+    let form = known.args.form in
+    let high = c / 16 in
+    let low = c % 16 in
+    let one = known.push-2.ensures.value in
+    let two = laws.pushed-ascii known.borrow-push-2.new known.borrow-push-3.new (twin.hex high) (laws.hex-ascii high omega)
+        (known.push-3.ensures.value ∙ ap (λ x. known.borrow-push-2.new ++ utf8 x) known.hex_upper_digit.ensures.value) in
+    let three = laws.pushed-ascii known.borrow-push-3.new known.args.out.new (twin.hex low) (laws.hex-ascii low omega)
+        (known.push-4.ensures.value ∙ ap (λ x. known.borrow-push-3.new ++ utf8 x) known.hex_upper_digit-2.ensures.value) in
+    let both = laws.appended known.args.out.old (37 ∷ []) known.borrow-push-2.new known.borrow-push-3.new (twin.hex high ∷ []) one two in
+    let all = laws.appended known.args.out.old (37 ∷ twin.hex high ∷ []) known.borrow-push-3.new known.args.out.new (twin.hex low ∷ []) both three in
+    let kept : twin.unreserved c ≡ false = sym known.unreserved.ensures.value ∙ known.if-unreserved.is in
+    let space : twin.is_space form c ≡ false = sym known.is_space.ensures.value ∙ known.if-is_space.is in
+    let shaped : twin.piece form c ≡ 37 ∷ twin.hex high ∷ twin.hex low ∷ [] =
+      ap (λ u. cond u (c ∷ []) (cond (twin.is_space form c) (43 ∷ []) (37 ∷ twin.hex high ∷ twin.hex low ∷ []))) kept
+      ∙ ap (λ s. cond s (43 ∷ []) (37 ∷ twin.hex high ∷ twin.hex low ∷ [])) space in
+    all ∙ ap (λ t. known.args.out.old ++ t) (sym shaped)
+pub encode_with-loop-i-preserved {𝓁} : encode_with-loop-i-preserved-goal {𝓁}
+encode_with-loop-i-preserved known =
+    let bytes = known.args.data.now in
+    let form = known.args.form in
+    let split = laws.at bytes known.loop-i.i known.i.result known.element-data.value known.element-data.is (omega only known.i.is) in
+    (omega only (known.loop-i-test.is, known.i.is, known.len.ensures.value),
+      laws.encode-consumed form bytes known.loop-i.out known.borrow-push_piece.new (twin.piece form known.element-data.value)
+        (drop known.loop-i.i bytes) (drop known.i.result bytes) known.loop-i.invariant.1 known.push_piece.ensures.value
+        (ap (twin.encode form) (sym split)))
+pub encode_with-returns {𝓁} : encode_with-returns-goal {𝓁}
+encode_with-returns known =
+    let done : length known.args.data.now ≤ known.loop-i.i =
+      omega only (known.loop-i-test.is, known.len.ensures.value) in
+    sym (append-nil known.loop-i.out)
+    ∙ sym (ap (λ r. known.loop-i.out ++ twin.encode known.args.form r) (drop_of_length-le known.args.data.now done))
+    ∙ known.loop-i.invariant.1
+pub step-returns-then-add-len {𝓁} : step-returns-then-add-len-goal {𝓁}
+step-returns-then-add-len known =
+    let b = known.args.b.now in
+    let form = known.args.form in
+    let c = known.element-b.value in
+    let first = laws.at b known.args.i (known.args.i + 1) c known.element-b.is refl in
+    let short : length (drop (known.args.i + 1) b) < 2 =
+      subst (λ m. m < 2) (sym (laws.length-dropped b (known.args.i + 1)))
+        (omega only (known.if-add-len.is, known.len.ensures.value)) in
+    ap (twin.decode form) first
+    ∙ ap (λ x. twin.decode form (x ∷ drop (known.args.i + 1) b)) known.if-c-eq37.is
+    ∙ laws.truncated form (drop (known.args.i + 1) b) short
+pub step-returns-in-None {𝓁} : step-returns-in-None-goal {𝓁}
+step-returns-in-None known =
+    let b = known.args.b.now in
+    let form = known.args.form in
+    let c = known.element-b.value in
+    let first = laws.at b known.args.i (known.args.i + 1) c known.element-b.is refl in
+    let second = laws.at b (known.args.i + 1) (known.args.i + 2) known.element-b-2.value known.element-b-2.is omega in
+    let long : 1 ≤ length (drop (known.args.i + 2) b) =
+      subst (λ m. 1 ≤ m) (sym (laws.length-dropped b (known.args.i + 2)))
+        (omega only (known.if-add-len.is, known.len.ensures.value)) in
+    let bad = sym known.nibble.ensures.value ∙ known.in-None.is in
+    ap (twin.decode form) (first ∙ ap (λ r. c ∷ r) second)
+    ∙ laws.bad-hex form c known.element-b-2.value (drop (known.args.i + 2) b) known.if-c-eq37.is bad long
+pub step-returns-in-None-2 {𝓁} : step-returns-in-None-2-goal {𝓁}
+step-returns-in-None-2 known =
+    let b = known.args.b.now in
+    let form = known.args.form in
+    let c = known.element-b.value in
+    let first = laws.at b known.args.i (known.args.i + 1) c known.element-b.is refl in
+    let second = laws.at b (known.args.i + 1) (known.args.i + 2) known.element-b-2.value known.element-b-2.is omega in
+    let third = laws.at b (known.args.i + 2) (known.args.i + 3) known.element-b-3.value known.element-b-3.is omega in
+    let split = first ∙ ap (λ r. c ∷ r) (second ∙ ap (λ r. known.element-b-2.value ∷ r) third) in
+    let bad = sym known.nibble-then-c-eq37.ensures.value ∙ known.in-None-nibble.is in
+    ap (twin.decode form) split
+    ∙ laws.bad-second form c known.element-b-2.value known.element-b-3.value (drop (known.args.i + 3) b) known.if-c-eq37.is bad
+pub step-returns-then-c-eq37 {𝓁} : step-returns-then-c-eq37-goal {𝓁}
+step-returns-then-c-eq37 known =
+    let b = known.args.b.now in
+    let form = known.args.form in
+    let c = known.element-b.value in
+    let first = laws.at b known.args.i (known.args.i + 1) c known.element-b.is refl in
+    let second = laws.at b (known.args.i + 1) (known.args.i + 2) known.element-b-2.value known.element-b-2.is omega in
+    let third = laws.at b (known.args.i + 2) (known.args.i + 3) known.element-b-3.value known.element-b-3.is omega in
+    let split = first ∙ ap (λ r. c ∷ r) (second ∙ ap (λ r. known.element-b-2.value ∷ r) third) in
+    let high = sym known.nibble.ensures.value ∙ known.in-Some.is in
+    let low = sym known.nibble-then-c-eq37.ensures.value ∙ known.in-Some-nibble.is in
+    let byte = known.in-Some.field-0 * 16 + known.in-Some-nibble.field-0 in
+    let rest = twin.decode form (drop (known.args.i + 3) b) in
+    let read = ap (twin.decode form) split
+        ∙ laws.escape-read form c known.element-b-2.value known.element-b-3.value known.in-Some.field-0
+          known.in-Some-nibble.field-0 (drop (known.args.i + 3) b) known.if-c-eq37.is high low in
+    (omega, omega only (known.if-add-len.is, known.len.ensures.value),
+      ap (λ o. twin.onto o rest) known.push.ensures.value
+      ∙ laws.onto-prepend known.args.out.old byte rest
+      ∙ sym (ap (twin.onto known.args.out.old) read))
+pub step-returns {𝓁} : step-returns-goal {𝓁}
+step-returns known =
+    let b = known.args.b.now in
+    let form = known.args.form in
+    let c = known.element-b.value in
+    let first = laws.at b known.args.i (known.args.i + 1) c known.element-b.is refl in
+    let other = laws.eqb-false c 37 known.if-c-eq37.is in
+    let byte = known.plain.result in
+    let rest = twin.decode form (drop (known.args.i + 1) b) in
+    let read = ap (twin.decode form) first
+        ∙ laws.plain-read form c (drop (known.args.i + 1) b) other
+        ∙ ap (λ x. twin.prepend x rest) (sym known.plain.ensures.value) in
+    let inside : known.args.i < length b = known.requires in
+    (omega, omega only inside,
+      ap (λ o. twin.onto o rest) known.push-2.ensures.value
+      ∙ laws.onto-prepend known.args.out.old byte rest
+      ∙ sym (ap (twin.onto known.args.out.old) read))
+pub decode_with-returns {𝓁} : decode_with-returns-goal {𝓁}
+decode_with-returns known =
+    let b = known.as_bytes-b.result.now in
+    let done : length b ≤ known.loop-i.i = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let whole : twin.decode known.args.form b ≡ some known.loop-i.out =
+      sym known.loop-i.invariant.1
+      ∙ ap (λ r. twin.onto known.loop-i.out (twin.decode known.args.form r)) (drop_of_length-le b done)
+      ∙ ap some (append-nil known.loop-i.out) in
+    ap (twin.decode known.args.form) (sym known.as_bytes-b.ensures.same) ∙ whole
+pub encode_component-returns-clause-alphabet {𝓁} : encode_component-returns-clause-alphabet-goal {𝓁}
+encode_component-returns-clause-alphabet known =
+    let bytes = known.args.data.now in
+    subst (λ t. twin.Allowed false t) (sym known.encode_with.ensures.value)
+      (laws.allowed-encode false bytes (laws.bytes-of-items bytes known.ranges.data-items))
+pub encode_component-returns-clause-back {𝓁} : encode_component-returns-clause-back-goal {𝓁}
+encode_component-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode false) known.encode_with.ensures.value
+    ∙ laws.decode-encode false bytes (laws.bytes-of-items bytes known.ranges.data-items)
+pub encode_form-returns-clause-alphabet {𝓁} : encode_form-returns-clause-alphabet-goal {𝓁}
+encode_form-returns-clause-alphabet known =
+    let bytes = known.args.data.now in
+    subst (λ t. twin.Allowed true t) (sym known.encode_with.ensures.value)
+      (laws.allowed-encode true bytes (laws.bytes-of-items bytes known.ranges.data-items))
+pub encode_form-returns-clause-back {𝓁} : encode_form-returns-clause-back-goal {𝓁}
+encode_form-returns-clause-back known =
+    let bytes = known.args.data.now in
+    ap (twin.decode true) known.encode_with.ensures.value
+    ∙ laws.decode-encode true bytes (laws.bytes-of-items bytes known.ranges.data-items)

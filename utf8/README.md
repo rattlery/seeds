@@ -2,9 +2,9 @@
 
 UTF-8 validation with error position, char counting, and lossless decode and encode.
 
-Install:
-
-`rtly add github.com/rattlery/utf8`
+```
+rtly add github.com/rattlery/utf8
+```
 
 ```rust
 use utf8::{decode, encode, validate};
@@ -27,17 +27,10 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves what every public function returns: exactly the well-formed text of RFC 3629 is accepted (no overlong form, no surrogate, nothing above U+10FFFF), an error gives the position of the first bad sequence and its length, or length 0 when the text ends inside a character, decoding undoes encoding for every char, and encoding what `decode` returned gives back the same bytes. Counting follows the same definition, and `is_char_boundary` is true at the end of the input and at every byte outside 0x80 to 0xBF, which includes every place between two characters of well-formed text.
 
-- Overlong forms, surrogates and values above U+10FFFF are rejected.
-- Error position and length follow the maximal-prefix rule.
-- Truncated input is reported with an error length of 0.
-- Decoding then encoding returns the original bytes.
-- Every char encodes to the standard UTF-8 bytes.
-- Char counts match known vectors.
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 
-## Licence
-
-Apache-2.0.
+Licence: Apache-2.0.

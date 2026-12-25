@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌
+from native.List use drop, take, length
+from std.Path use ◌≡◌
+use Rattle.crc32.crate.given {𝓁} as given
+use Rattle.crc32.specs.Crc32 as twin
+
+abbrev pub build_table : given.build_table-given
+build_table = record {
+  loop-i-measure = λ now. 256 - now.i;
+  loop-k-measure = λ now. 8 - now.k;
+  loop-i = λ now.
+      (now.i ≤ 256)
+      × (take now.i now.table ≡ twin.entries now.poly 0 now.i);
+  loop-k = λ now.
+      (now.k ≤ 8)
+      × (twin.shifts (8 - now.k) now.poly now.c ≡ twin.shifts 8 now.poly now.i)
+      × (take now.i now.table ≡ twin.entries now.poly 0 now.i);
+}
+
+abbrev pub impl-Crc32-update : given.impl-Crc32-update-given
+impl-Crc32-update = record {
+  loop-i-measure = λ now. length now.data - now.i;
+  loop-i = λ now.
+      (twin.by_table now.self.old.table now.crc (drop now.i now.data.now)
+        ≡ twin.by_table now.self.old.table now.self.old.crc now.data.now);
+}

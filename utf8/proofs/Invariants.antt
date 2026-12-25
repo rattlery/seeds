@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌-◌
+from native.List use drop, length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+use Rattle.utf8.crate.given {𝓁} as given
+use Rattle.utf8.specs.Utf8 as utf8
+
+abbrev pub count_chars : given.count_chars-given
+count_chars = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (now.n ≤ now.i)
+      × (utf8.tally now.n (utf8.scan 0 now.i (drop now.i now.bytes.now))
+          ≡ utf8.tally 0 (utf8.scan 0 0 now.bytes.now));
+}
+
+abbrev pub decode : given.decode-given
+decode = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.bytes.now)
+      × (utf8.prepend now.out (utf8.scan 0 now.i (drop now.i now.bytes.now))
+          ≡ utf8.scan 0 0 now.bytes.now);
+}
+
+abbrev pub encode : given.encode-given
+encode = record {
+  loop-i-measure = λ now. length now.chars - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.chars.now)
+      × (now.out ++ utf8.encode_all (drop now.i now.chars.now) ≡ utf8.encode_all now.chars.now);
+}

@@ -1,0 +1,533 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, length
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Numbers.Decimal use of_natural, value_after, AreDigits
+from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.duration.specs.Duration as twin
+
+abbrev pub number-of : Option ℕ → ℕ
+number-of none = 0
+number-of (some n) = n
+
+abbrev pub held : Option ℕ → ℕ
+held none = 0
+held (some n) = n
+
+abbrev pub most : ℕ
+most = 18446744073709551615
+
+digit-true : (c : ℕ) → 48 ≤ c → c ≤ 57 → twin.is_digit c ≡ true
+digit-true c low high = grind
+
+digit-false : (c : ℕ) → (c < 48) ⊎ (57 < c) → twin.is_digit c ≡ false
+digit-false c (inl low) = grind
+digit-false c (inr high) = grind
+
+pub digits-step : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → twin.digits (drop i xs) ≡ c ∷ twin.digits (drop (i + 1) xs)
+digits-step xs i c found low high =
+    ap twin.digits (drop_next xs i found)
+    ∙ ap (λ b. cond b (c ∷ twin.digits (drop (i + 1) xs)) []) (digit-true c low high)
+
+pub after-step : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → twin.after (drop i xs) ≡ twin.after (drop (i + 1) xs)
+after-step xs i c found low high =
+    ap twin.after (drop_next xs i found)
+    ∙ ap (λ b. cond b (twin.after (drop (i + 1) xs)) (c ∷ drop (i + 1) xs)) (digit-true c low high)
+
+pub digit-eaten : (xs : List ℕ) (i c w n : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → n ≡ w * 10 + (c - 48)
+    → value_after w (twin.digits (drop i xs)) ≡ value_after n (twin.digits (drop (i + 1) xs))
+digit-eaten xs i c w n found low high made =
+    ap (value_after w) (digits-step xs i c found low high)
+    ∙ ap (λ m. value_after m (twin.digits (drop (i + 1) xs))) (sym made)
+
+pub digit-counted : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → length (twin.digits (drop i xs)) ≡ suc (length (twin.digits (drop (i + 1) xs)))
+digit-counted xs i c found low high = ap length (digits-step xs i c found low high)
+
+pub digits-stop : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → (c < 48) ⊎ (57 < c)
+    → (twin.digits (drop i xs) ≡ []) × (twin.after (drop i xs) ≡ drop i xs)
+digits-stop xs i c found other =
+    (ap twin.digits (drop_next xs i found)
+       ∙ ap (λ b. cond b (c ∷ twin.digits (drop (i + 1) xs)) []) (digit-false c other),
+     ap twin.after (drop_next xs i found)
+       ∙ ap (λ b. cond b (twin.after (drop (i + 1) xs)) (c ∷ drop (i + 1) xs)) (digit-false c other)
+       ∙ sym (drop_next xs i found))
+
+pub digits-end : (xs : List ℕ) (i : ℕ) → length xs ≤ i
+    → (twin.digits (drop i xs) ≡ []) × (twin.after (drop i xs) ≡ drop i xs)
+digits-end xs i ended =
+    (ap twin.digits (drop_of_length-le xs ended),
+     ap twin.after (drop_of_length-le xs ended) ∙ sym (drop_of_length-le xs ended))
+
+pub unit-at : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c
+    → twin.unit_of (drop i xs) ≡ twin.unit_of (c ∷ drop (i + 1) xs)
+unit-at xs i c found = ap twin.unit_of (drop_next xs i found)
+
+pub starts-s-at : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c
+    → twin.starts_s (drop i xs) ≡ eqb c 115
+starts-s-at xs i c found = ap twin.starts_s (drop_next xs i found)
+
+pub starts-s-end : (xs : List ℕ) (i : ℕ) → length xs ≤ i → twin.starts_s (drop i xs) ≡ false
+starts-s-end xs i ended = ap twin.starts_s (drop_of_length-le xs ended)
+
+pub ms-unit : (rest : List ℕ) → twin.starts_s rest ≡ true → twin.unit_of (109 ∷ rest) ≡ some (5, 1, 2)
+ms-unit rest next = ap (λ b. cond b (some (5, 1, 2)) (some (3, 60000, 1))) next
+
+pub m-unit : (rest : List ℕ) → twin.starts_s rest ≡ false → twin.unit_of (109 ∷ rest) ≡ some (3, 60000, 1)
+m-unit rest next = ap (λ b. cond b (some (5, 1, 2)) (some (3, 60000, 1))) next
+
+pub split : (b : Bool) (x y : Option ℕ) (v : ℕ) → cond b x y ≡ some v
+    → ((b ≡ true) × (x ≡ some v)) ⊎ ((b ≡ false) × (y ≡ some v))
+split true x y v same = inl (refl, same)
+split false x y v same = inr (refl, same)
+
+pub drop-drop : (xs : List ℕ) (j k : ℕ) → drop k (drop j xs) ≡ drop (j + k) xs
+drop-drop xs zero k = grind
+drop-drop [] (suc j) k = drop_of_length-le [] omega ∙ sym (drop_of_length-le [] omega)
+drop-drop (x ∷ rest) (suc j) k =
+    let same : suc j + k ≡ suc (j + k) = omega in
+    drop-drop rest j k ∙ ap (λ n. drop n (x ∷ rest)) (sym same)
+
+walk-skip : (k : ℕ) (l : List ℕ) (pending : Option ℕ) (least total : ℕ)
+    → twin.walk k pending least total l ≡ twin.walk 0 pending least total (drop k l)
+walk-skip zero l pending least total = refl
+walk-skip (suc k) [] none least total = refl
+walk-skip (suc k) [] (some _) least total = refl
+walk-skip (suc k) (x ∷ rest) pending least total = walk-skip k rest pending least total
+
+walk-number : (l : List ℕ) (n least total : ℕ)
+    → twin.walk 0 (some n) least total l
+      ≡ twin.walk 0 (some (value_after n (twin.digits l))) least total (twin.after l)
+walk-number [] n least total = refl
+walk-number (c ∷ rest) n least total =
+    by (twin.is_digit c) refl (walk-number rest (n * 10 + (c - 48)) least total)
+  where
+    by : (b : Bool) → twin.is_digit c ≡ b
+        → twin.walk 0 (some (n * 10 + (c - 48))) least total rest
+          ≡ twin.walk 0 (some (value_after (n * 10 + (c - 48)) (twin.digits rest))) least total (twin.after rest)
+        → twin.walk 0 (some n) least total (c ∷ rest)
+          ≡ twin.walk 0 (some (value_after n (twin.digits (c ∷ rest)))) least total (twin.after (c ∷ rest))
+    by true is later =
+        let read : twin.digits (c ∷ rest) ≡ c ∷ twin.digits rest =
+              ap (λ b. cond b (c ∷ twin.digits rest) []) is in
+        let left : twin.after (c ∷ rest) ≡ twin.after rest = ap (λ b. cond b (twin.after rest) (c ∷ rest)) is in
+        ap (λ b. cond b (twin.walk 0 (some (n * 10 + (c - 48))) least total rest)
+              (twin.taken (twin.unit_of (c ∷ rest)) (λ rank size len.
+                 cond (ltb rank least) none (twin.walk (len - 1) none (rank + 1) (total + n * size) rest)))) is
+        ∙ later
+        ∙ ap (λ d. twin.walk 0 (some (value_after n d)) least total (twin.after rest)) (sym read)
+        ∙ ap (λ a. twin.walk 0 (some (value_after n (twin.digits (c ∷ rest)))) least total a) (sym left)
+    by false is _ =
+        let read : twin.digits (c ∷ rest) ≡ [] = ap (λ b. cond b (c ∷ twin.digits rest) []) is in
+        let left : twin.after (c ∷ rest) ≡ c ∷ rest = ap (λ b. cond b (twin.after rest) (c ∷ rest)) is in
+        ap (λ d. twin.walk 0 (some (value_after n d)) least total (c ∷ rest)) (sym read)
+        ∙ ap (λ a. twin.walk 0 (some (value_after n (twin.digits (c ∷ rest)))) least total a) (sym left)
+
+pub reading : (l : List ℕ) (least total : ℕ) → (length (twin.digits l) ≡ 0 → ⊥)
+    → twin.walk 0 none least total l
+      ≡ twin.walk 0 (some (value_after 0 (twin.digits l))) least total (twin.after l)
+reading [] least total some-read = absurd (some-read refl)
+reading (c ∷ rest) least total some-read = by (twin.is_digit c) refl
+  where
+    by : (b : Bool) → twin.is_digit c ≡ b
+        → twin.walk 0 none least total (c ∷ rest)
+          ≡ twin.walk 0 (some (value_after 0 (twin.digits (c ∷ rest)))) least total (twin.after (c ∷ rest))
+    by true is =
+        let read : twin.digits (c ∷ rest) ≡ c ∷ twin.digits rest =
+              ap (λ b. cond b (c ∷ twin.digits rest) []) is in
+        let left : twin.after (c ∷ rest) ≡ twin.after rest = ap (λ b. cond b (twin.after rest) (c ∷ rest)) is in
+        let zeroed : 0 * 10 + (c - 48) ≡ c - 48 = omega in
+        ap (λ b. cond b (twin.walk 0 (some (c - 48)) least total rest) none) is
+        ∙ walk-number rest (c - 48) least total
+        ∙ ap (λ m. twin.walk 0 (some (value_after m (twin.digits rest))) least total (twin.after rest)) (sym zeroed)
+        ∙ ap (λ d. twin.walk 0 (some (value_after 0 d)) least total (twin.after rest)) (sym read)
+        ∙ ap (λ a. twin.walk 0 (some (value_after 0 (twin.digits (c ∷ rest)))) least total a) (sym left)
+    by false is =
+        absurd (some-read (ap (λ b. length (cond b (c ∷ twin.digits rest) [])) is))
+
+pub no-number : (l : List ℕ) (least total : ℕ) → length (twin.digits l) ≡ 0 → (length l ≡ 0 → ⊥)
+    → twin.walk 0 none least total l ≡ none
+no-number [] least total nothing more = absurd (more refl)
+no-number (c ∷ rest) least total nothing more = by (twin.is_digit c) refl
+  where
+    by : (b : Bool) → twin.is_digit c ≡ b → twin.walk 0 none least total (c ∷ rest) ≡ none
+    by true is =
+        let read : length (twin.digits (c ∷ rest)) ≡ suc (length (twin.digits rest)) =
+              ap (λ b. length (cond b (c ∷ twin.digits rest) [])) is in
+        absurd (omega only (read, nothing))
+    by false is = ap (λ b. cond b (twin.walk 0 (some (c - 48)) least total rest) none) is
+
+abbrev pub first-of : List ℕ → ℕ
+first-of [] = 0
+first-of (x ∷ _) = x
+
+pub after-head : (l : List ℕ) (c : ℕ) (rest : List ℕ) → twin.after l ≡ c ∷ rest → twin.is_digit c ≡ false
+after-head [] c rest same = grind only same
+after-head (d ∷ more) c rest same = by (twin.is_digit d) refl (after-head more c rest)
+  where
+    by : (b : Bool) → twin.is_digit d ≡ b → (twin.after more ≡ c ∷ rest → twin.is_digit c ≡ false)
+        → twin.is_digit c ≡ false
+    by true is later =
+        later (sym (ap (λ b. cond b (twin.after more) (d ∷ more)) is) ∙ same)
+    by false is _ =
+        let kept : d ∷ more ≡ c ∷ rest = sym (ap (λ b. cond b (twin.after more) (d ∷ more)) is) ∙ same in
+        let head : d ≡ c = ap (λ x. first-of x) kept in
+        ap twin.is_digit (sym head) ∙ is
+
+pub at-unit : (c : ℕ) (rest : List ℕ) (n least total rank size len : ℕ) → twin.is_digit c ≡ false
+    → twin.unit_of (c ∷ rest) ≡ some (rank, size, len) → 1 ≤ len
+    → twin.walk 0 (some n) least total (c ∷ rest)
+      ≡ cond (ltb rank least) none (twin.walk 0 none (rank + 1) (total + n * size) (drop len (c ∷ rest)))
+at-unit c rest n least total rank size zero letter found long = absurd (omega only long)
+at-unit c rest n least total rank size (suc k) letter found long =
+    let same : suc k - 1 ≡ k = omega in
+    ap (λ b. cond b (twin.walk 0 (some (n * 10 + (c - 48))) least total rest)
+          (twin.taken (twin.unit_of (c ∷ rest)) (λ r s l.
+             cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest)))) letter
+    ∙ ap (λ o. twin.taken o (λ r s l.
+             cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest))) found
+    ∙ ap (λ m. cond (ltb rank least) none (twin.walk m none (rank + 1) (total + n * size) rest)) same
+    ∙ ap (cond (ltb rank least) none) (walk-skip k rest none (rank + 1) (total + n * size))
+
+pub no-unit : (l : List ℕ) (n least total : ℕ)
+    → ((c : ℕ) (rest : List ℕ) → l ≡ c ∷ rest → twin.is_digit c ≡ false)
+    → twin.unit_of l ≡ none → twin.walk 0 (some n) least total l ≡ none
+no-unit [] n least total letter found = refl
+no-unit (c ∷ rest) n least total letter found =
+    ap (λ b. cond b (twin.walk 0 (some (n * 10 + (c - 48))) least total rest)
+          (twin.taken (twin.unit_of (c ∷ rest)) (λ r s l.
+             cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest)))) (letter c rest refl)
+    ∙ ap (λ o. twin.taken o (λ r s l.
+             cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest))) found
+
+pub grouped : (xs : List ℕ) (i j n least total rank size len : ℕ)
+    → (length (twin.digits (drop i xs)) ≡ 0 → ⊥) → n ≡ value_after 0 (twin.digits (drop i xs))
+    → drop j xs ≡ twin.after (drop i xs)
+    → twin.unit_of (drop j xs) ≡ some (rank, size, len) → 1 ≤ len
+    → twin.walk 0 none least total (drop i xs)
+      ≡ cond (ltb rank least) none (twin.walk 0 none (rank + 1) (total + n * size) (drop (j + len) xs))
+grouped xs i j n least total rank size len some-read same rest found long =
+    reading (drop i xs) least total some-read
+    ∙ ap (λ m. twin.walk 0 (some m) least total (twin.after (drop i xs))) (sym same)
+    ∙ ap (twin.walk 0 (some n) least total) (sym rest)
+    ∙ unit (drop j xs) refl
+    ∙ ap (λ l. cond (ltb rank least) none (twin.walk 0 none (rank + 1) (total + n * size) l)) (drop-drop xs j len)
+  where
+    unit : (l : List ℕ) → drop j xs ≡ l
+        → twin.walk 0 (some n) least total (drop j xs)
+          ≡ cond (ltb rank least) none (twin.walk 0 none (rank + 1) (total + n * size) (drop len (drop j xs)))
+    unit [] empty =
+        absurd (grind only (sym (ap twin.unit_of empty) ∙ found))
+    unit (c ∷ more) shape =
+        let letter = after-head (drop i xs) c more (sym rest ∙ shape) in
+        ap (twin.walk 0 (some n) least total) shape
+        ∙ at-unit c more n least total rank size len letter (sym (ap twin.unit_of shape) ∙ found) long
+        ∙ ap (λ l. cond (ltb rank least) none (twin.walk 0 none (rank + 1) (total + n * size) (drop len l))) (sym shape)
+
+pub ungrouped : (xs : List ℕ) (i j n least total : ℕ)
+    → (length (twin.digits (drop i xs)) ≡ 0 → ⊥) → n ≡ value_after 0 (twin.digits (drop i xs))
+    → drop j xs ≡ twin.after (drop i xs) → twin.unit_of (drop j xs) ≡ none
+    → twin.walk 0 none least total (drop i xs) ≡ none
+ungrouped xs i j n least total some-read same rest found =
+    reading (drop i xs) least total some-read
+    ∙ ap (λ m. twin.walk 0 (some m) least total (twin.after (drop i xs))) (sym same)
+    ∙ ap (twin.walk 0 (some n) least total) (sym rest)
+    ∙ no-unit (drop j xs) n least total
+        (λ c more shape. after-head (drop i xs) c more (sym rest ∙ shape)) found
+
+times-le : (m n p : ℕ) → m ≤ n → m * p ≤ n * p
+times-le zero n p below = omega
+times-le (suc m) zero p below = absurd (omega only below)
+times-le (suc m) (suc n) p below = grind only (times-le m n p (omega only below))
+
+unit-size : (l : List ℕ) (rank size len : ℕ) → twin.unit_of l ≡ some (rank, size, len) → 1 ≤ size
+unit-size [] rank size len found = absurd (grind only found)
+unit-size (c ∷ rest) rank size len found = grind
+
+pub pending : Option ℕ → ℕ
+pending none = 0
+pending (some n) = n
+
+pub grows : (l : List ℕ) (skip : ℕ) (number : Option ℕ) (least total v : ℕ)
+    → twin.walk skip number least total l ≡ some v → total + held number ≤ v
+grows [] skip none least total v same =
+    let kept : total ≡ v = ap number-of (end skip ∙ same) in
+    omega only kept
+  where
+    end : (k : ℕ) → some total ≡ twin.walk k none least total []
+    end zero = refl
+    end (suc _) = refl
+grows [] skip (some n) least total v same = absurd (grind only (end skip ∙ same))
+  where
+    end : (k : ℕ) → none ≡ twin.walk k (some n) least total []
+    end zero = refl
+    end (suc _) = refl
+grows (c ∷ rest) (suc k) number least total v same = grows rest k number least total v same
+grows (c ∷ rest) zero none least total v same =
+    elim (split (twin.is_digit c) (twin.walk 0 (some (c - 48)) least total rest) none v same) [
+      | inl way ↦
+          let more = grows rest 0 (some (c - 48)) least total v way.1 in
+          omega only more
+      | inr way ↦ absurd (grind only way.1)
+    ]
+grows (c ∷ rest) zero (some n) least total v same =
+    elim (split (twin.is_digit c) (twin.walk 0 (some (n * 10 + (c - 48))) least total rest)
+            (twin.taken (twin.unit_of (c ∷ rest)) (λ r s l.
+               cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest))) v same) [
+      | inl way ↦
+          let more = grows rest 0 (some (n * 10 + (c - 48))) least total v way.1 in
+          omega only more
+      | inr way ↦
+          closed (twin.unit_of (c ∷ rest)) refl (λ r s l. grows rest (l - 1) none (r + 1) (total + n * s) v) way.1
+    ]
+  where
+    closed : (o : Option (ℕ × ℕ × ℕ)) → twin.unit_of (c ∷ rest) ≡ o
+        → ((r s l : ℕ) → twin.walk (l - 1) none (r + 1) (total + n * s) rest ≡ some v → total + n * s + 0 ≤ v)
+        → twin.taken o (λ r s l.
+            cond (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest)) ≡ some v
+        → total + n ≤ v
+    closed none is later taken = absurd (grind only taken)
+    closed (some (r, s, l)) is later taken =
+        elim (split (ltb r least) none (twin.walk (l - 1) none (r + 1) (total + n * s) rest) v taken) [
+          | inl way ↦ absurd (grind only way.1)
+          | inr way ↦
+              let more = later r s l way.1 in
+              let sized : 1 * n ≤ s * n = times-le 1 s n (unit-size (c ∷ rest) r s l is) in
+              grind only (more, sized)
+        ]
+
+pub over : (o : Option ℕ) → ((v : ℕ) → o ≡ some v → 18446744073709551615 < v) → twin.bounded o ≡ none
+over none big = refl
+over (some v) big = ap (λ b. cond b none (some v)) (above v (big v refl))
+  where
+    above : (x : ℕ) → 18446744073709551615 < x → ltb 18446744073709551615 x ≡ true
+    above x high = grind
+
+pub fits : (v : ℕ) → v ≤ 18446744073709551615 → twin.bounded (some v) ≡ some v
+fits v low = ap (λ b. cond b none (some v)) (not-above v low)
+  where
+    not-above : (x : ℕ) → x ≤ 18446744073709551615 → ltb 18446744073709551615 x ≡ false
+    not-above x below = grind
+
+pub nonempty : (xs : List ℕ) → (length xs ≡ 0 → ⊥) → twin.parsed xs ≡ twin.bounded (twin.walk 0 none 0 0 xs)
+nonempty [] more = absurd (more refl)
+nonempty (_ ∷ _) more = refl
+
+pub wrapped : (t : ℕ) → t ≤ 18446744073709551615 → t % 18446744073709551616 ≡ t
+wrapped t low = omega
+
+digits-before : (t : List ℕ) → AreDigits t → (c : ℕ) (rest : List ℕ) → twin.is_digit c ≡ false
+    → (twin.digits (t ++ (c ∷ rest)) ≡ t) × (twin.after (t ++ (c ∷ rest)) ≡ c ∷ rest)
+digits-before [] read c rest letter =
+    (ap (λ b. cond b (c ∷ twin.digits rest) []) letter,
+     ap (λ b. cond b (twin.after rest) (c ∷ rest)) letter)
+digits-before (d ∷ more) read c rest letter =
+    let number = digit-true d (omega only read.0.0) (omega only read.0.1) in
+    let later = digits-before more read.1 c rest letter in
+    (ap (λ b. cond b (d ∷ twin.digits (more ++ (c ∷ rest))) []) number ∙ ap (λ l. d ∷ l) later.0,
+     ap (λ b. cond b (twin.after (more ++ (c ∷ rest))) (d ∷ (more ++ (c ∷ rest)))) number ∙ later.1)
+
+abbrev pub raised : (k least rank : ℕ) → ℕ
+raised k least rank = cond (eqb k 0) least (rank + 1)
+
+written : (k rank size len c : ℕ) (more tail : List ℕ) (least total : ℕ) → twin.is_digit c ≡ false
+    → twin.unit_of (c ∷ (more ++ tail)) ≡ some (rank, size, len) → 1 ≤ len
+    → drop len (c ∷ (more ++ tail)) ≡ tail → least ≤ rank
+    → twin.walk 0 none least total ((of_natural k ++ (c ∷ more)) ++ tail)
+      ≡ twin.walk 0 none (rank + 1) (total + k * size) tail
+written k rank size len c more tail least total letter found long after-unit low =
+    let numeral = is_numeral k in
+    let text = of_natural k ++ (c ∷ (more ++ tail)) in
+    let split-text = digits-before (of_natural k) numeral.1 c (more ++ tail) letter in
+    let some-read : length (twin.digits text) ≡ 0 → ⊥ =
+          λ nothing. numeral.0 (no-length (of_natural k) (sym (ap length split-text.0) ∙ nothing)) in
+    let value : value_after 0 (twin.digits text) ≡ k = ap (value_after 0) split-text.0 ∙ numeral.2 in
+    let fitting : ltb rank least ≡ false = not-below rank least low in
+    ap (twin.walk 0 none least total) (append_assoc (of_natural k) (c ∷ more) tail)
+    ∙ reading text least total some-read
+    ∙ ap (λ m. twin.walk 0 (some m) least total (twin.after text)) value
+    ∙ ap (twin.walk 0 (some k) least total) split-text.1
+    ∙ at-unit c (more ++ tail) k least total rank size len letter found long
+    ∙ ap (λ b. cond b none (twin.walk 0 none (rank + 1) (total + k * size) (drop len (c ∷ (more ++ tail))))) fitting
+    ∙ ap (twin.walk 0 none (rank + 1) (total + k * size)) after-unit
+  where
+    no-length : (l : List ℕ) → length l ≡ 0 → l ≡ []
+    no-length [] _ = refl
+    no-length (_ ∷ _) full = absurd (omega only full)
+
+    not-below : (r l : ℕ) → l ≤ r → ltb r l ≡ false
+    not-below r l below = grind
+
+pub piece-walk : (k rank size len c : ℕ) (more tail : List ℕ) (least total : ℕ) → twin.is_digit c ≡ false
+    → twin.unit_of (c ∷ (more ++ tail)) ≡ some (rank, size, len) → 1 ≤ len
+    → drop len (c ∷ (more ++ tail)) ≡ tail → least ≤ rank
+    → twin.walk 0 none least total (twin.piece k (c ∷ more) ++ tail)
+      ≡ twin.walk 0 none (raised k least rank) (total + k * size) tail
+piece-walk k rank size len c more tail least total letter found long after-unit low = by (eqb k 0) refl
+  where
+    zeroed : (x : ℕ) → eqb x 0 ≡ true → x ≡ 0
+    zeroed zero _ = refl
+    zeroed (suc x) is = absurd (grind only is)
+
+    by : (b : Bool) → eqb k 0 ≡ b
+        → twin.walk 0 none least total (twin.piece k (c ∷ more) ++ tail)
+          ≡ twin.walk 0 none (raised k least rank) (total + k * size) tail
+    by true is =
+        let nought = zeroed k is in
+        let same : total ≡ total + k * size =
+              grind only (nought) in
+        ap (λ b. twin.walk 0 none least total (cond b [] (of_natural k ++ (c ∷ more)) ++ tail)) is
+        ∙ ap (λ t. twin.walk 0 none least t tail) same
+        ∙ ap (λ b. twin.walk 0 none (cond b least (rank + 1)) (total + k * size) tail) (sym is)
+    by false is =
+        ap (λ b. twin.walk 0 none least total (cond b [] (of_natural k ++ (c ∷ more)) ++ tail)) is
+        ∙ written k rank size len c more tail least total letter found long after-unit low
+        ∙ ap (λ b. twin.walk 0 none (cond b least (rank + 1)) (total + k * size) tail) (sym is)
+
+pub raised-low : (k least rank next : ℕ) → least ≤ rank → rank < next → raised k least rank ≤ next
+raised-low k least rank next low more = by (eqb k 0)
+  where
+    by : (b : Bool) → cond b least (rank + 1) ≤ next
+    by true = omega
+    by false = omega
+
+pub no-s : (k c : ℕ) (more tail : List ℕ) → twin.starts_s tail ≡ false
+    → twin.starts_s (twin.piece k (c ∷ more) ++ tail) ≡ false
+no-s k c more tail rest = by (eqb k 0) refl
+  where
+    digit-head : (t : List ℕ) → AreDigits t → (t ≡ [] → ⊥) → (after : List ℕ)
+        → twin.starts_s (t ++ after) ≡ false
+    digit-head [] read full after = absurd (full refl)
+    digit-head (d ∷ _) read full after = not-s d (omega only read.0.1)
+      where
+        not-s : (x : ℕ) → x ≤ 57 → eqb x 115 ≡ false
+        not-s x low = grind
+
+    by : (b : Bool) → eqb k 0 ≡ b → twin.starts_s (twin.piece k (c ∷ more) ++ tail) ≡ false
+    by true is = ap (λ b. twin.starts_s (cond b [] (of_natural k ++ (c ∷ more)) ++ tail)) is ∙ rest
+    by false is =
+        let numeral = is_numeral k in
+        ap (λ b. twin.starts_s (cond b [] (of_natural k ++ (c ∷ more)) ++ tail)) is
+        ∙ ap twin.starts_s (append_assoc (of_natural k) (c ∷ more) tail)
+        ∙ digit-head (of_natural k) numeral.1 numeral.0 ((c ∷ more) ++ tail)
+
+flat : (a b c d e f : List ℕ) → a ++ b ++ c ++ d ++ e ++ f ≡ a ++ (b ++ (c ++ (d ++ (e ++ f))))
+flat a b c d e f =
+    append_assoc (a ++ b ++ c ++ d) e f
+    ∙ append_assoc (a ++ b ++ c) d (e ++ f)
+    ∙ append_assoc (a ++ b) c (d ++ (e ++ f))
+    ∙ append_assoc a b (c ++ (d ++ (e ++ f)))
+
+walked : (ms : ℕ) → twin.walk 0 none 0 0
+      (twin.piece (ms / 604800000) (119 ∷ [])
+        ++ twin.piece (ms % 604800000 / 86400000) (100 ∷ [])
+        ++ twin.piece (ms % 86400000 / 3600000) (104 ∷ [])
+        ++ twin.piece (ms % 3600000 / 60000) (109 ∷ [])
+        ++ twin.piece (ms % 60000 / 1000) (115 ∷ [])
+        ++ twin.piece (ms % 1000) (109 ∷ 115 ∷ [])) ≡ some ms
+walked ms =
+    let w = ms / 604800000 in
+    let d = ms % 604800000 / 86400000 in
+    let h = ms % 86400000 / 3600000 in
+    let m = ms % 3600000 / 60000 in
+    let s = ms % 60000 / 1000 in
+    let f = ms % 1000 in
+    let t6 = twin.piece f (109 ∷ 115 ∷ []) in
+    let t5 = twin.piece s (115 ∷ []) ++ t6 in
+    let t4 = twin.piece m (109 ∷ []) ++ t5 in
+    let t3 = twin.piece h (104 ∷ []) ++ t4 in
+    let t2 = twin.piece d (100 ∷ []) ++ t3 in
+    let l1 = raised w 0 0 in
+    let l2 = raised d l1 1 in
+    let l3 = raised h l2 2 in
+    let l4 = raised m l3 3 in
+    let l5 = raised s l4 4 in
+    let n1 = 0 + w * 604800000 in
+    let n2 = n1 + d * 86400000 in
+    let n3 = n2 + h * 3600000 in
+    let n4 = n3 + m * 60000 in
+    let n5 = n4 + s * 1000 in
+    let n6 = n5 + f * 1 in
+    let p1 = raised-low w 0 0 1 omega omega in
+    let p2 = raised-low d l1 1 2 p1 omega in
+    let p3 = raised-low h l2 2 3 p2 omega in
+    let p4 = raised-low m l3 3 4 p3 omega in
+    let p5 = raised-low s l4 4 5 p4 omega in
+    let quiet : twin.starts_s t5 ≡ false =
+          no-s s 115 [] t6 (ap twin.starts_s (sym (append-nil t6)) ∙ no-s f 109 (115 ∷ []) [] refl) in
+    let total : n6 ≡ ms = omega in
+    ap (twin.walk 0 none 0 0)
+      (flat (twin.piece w (119 ∷ [])) (twin.piece d (100 ∷ [])) (twin.piece h (104 ∷ []))
+         (twin.piece m (109 ∷ [])) (twin.piece s (115 ∷ [])) t6)
+    ∙ piece-walk w 0 604800000 1 119 [] t2 0 0 refl refl omega refl omega
+    ∙ piece-walk d 1 86400000 1 100 [] t3 l1 n1 refl refl omega refl p1
+    ∙ piece-walk h 2 3600000 1 104 [] t4 l2 n2 refl refl omega refl p2
+    ∙ piece-walk m 3 60000 1 109 [] t5 l3 n3 refl (m-unit t5 quiet) omega refl p3
+    ∙ piece-walk s 4 1000 1 115 [] t6 l4 n4 refl refl omega refl p4
+    ∙ ap (twin.walk 0 none l5 n5) (sym (append-nil t6))
+    ∙ piece-walk f 5 1 2 109 (115 ∷ []) [] l5 n5 refl refl omega refl p5
+    ∙ ap some total
+
+pub round-trip : (ms : ℕ) → ms ≤ 18446744073709551615 → twin.parsed (twin.formatted ms) ≡ some ms
+round-trip ms low = by (eqb ms 0) refl
+  where
+    zeroed : (x : ℕ) → eqb x 0 ≡ true → x ≡ 0
+    zeroed zero _ = refl
+    zeroed (suc x) is = absurd (grind only is)
+
+    pieces : List ℕ
+    pieces =
+        twin.piece (ms / 604800000) (119 ∷ [])
+        ++ twin.piece (ms % 604800000 / 86400000) (100 ∷ [])
+        ++ twin.piece (ms % 86400000 / 3600000) (104 ∷ [])
+        ++ twin.piece (ms % 3600000 / 60000) (109 ∷ [])
+        ++ twin.piece (ms % 60000 / 1000) (115 ∷ [])
+        ++ twin.piece (ms % 1000) (109 ∷ 115 ∷ [])
+
+    read : (l : List ℕ) → twin.walk 0 none 0 0 l ≡ some ms → (ms ≡ 0 → ⊥) → twin.parsed l ≡ some ms
+    read [] same full = absurd (full (sym (ap number-of same)))
+    read (_ ∷ _) same full = ap twin.bounded same ∙ fits ms low
+
+    not-zero : eqb ms 0 ≡ false → ms ≡ 0 → ⊥
+    not-zero is nought = absurd (grind only (is, nought))
+
+    by : (b : Bool) → eqb ms 0 ≡ b → twin.parsed (twin.formatted ms) ≡ some ms
+    by true is =
+        ap (λ b. twin.parsed (cond b (48 ∷ 115 ∷ []) pieces)) is
+        ∙ ap some (sym (zeroed ms is))
+    by false is =
+        ap (λ b. twin.parsed (cond b (48 ∷ 115 ∷ []) pieces)) is
+        ∙ read pieces (walked ms) (not-zero is)
+
+pub not-s : (d : ℕ) → (d ≡ 115 → ⊥) → eqb d 115 ≡ false
+not-s d other = grind
+
+pub below : (r l : ℕ) → r < l → ltb r l ≡ true
+below r l low = grind
+
+pub not-below : (r l : ℕ) → l ≤ r → ltb r l ≡ false
+not-below r l low = grind
+
+pub dropped : (xs : List ℕ) (i : ℕ) → length xs ≤ i → drop i xs ≡ []
+dropped xs i ended = drop_of_length-le xs ended
+
+pub drop-length : (xs : List ℕ) (i : ℕ) → length (drop i xs) ≡ length xs - i
+drop-length xs zero = grind
+drop-length [] (suc i) = grind
+drop-length (x ∷ rest) (suc i) = grind only (drop-length rest i)
+
+pub not-empty : (xs : List ℕ) (b : Bool) → b ≡ eqb (length xs) 0 → b ≡ false → length xs ≡ 0 → ⊥
+not-empty xs b same absent nothing =
+    absurd (grind only (sym absent ∙ same ∙ ap (λ n. eqb n 0) nothing))
+
+abbrev pub pair-of : Option (ℕ × ℕ) → ℕ × ℕ
+pair-of none = (0, 0)
+pair-of (some p) = p

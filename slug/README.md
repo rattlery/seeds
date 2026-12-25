@@ -19,11 +19,8 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves what its four functions return: `slugify` gives the words of `a-z` and `0-9` left after lower-casing and Latin-1 folding, joined by single hyphens, so slugifying a slug changes nothing. `slugify_max` never exceeds the limit and keeps whole words, cutting only a first word that is too long by itself. `is_dash` is true for `-` alone and `is_lower_ascii` for `a-z` alone.
 
-- Output holds only `a-z`, `0-9` and single `-`, never leading or trailing.
-- `slugify` is idempotent.
-- Latin-1 letters fold to ASCII, with `\u{df}` becoming `ss` and the ligature `\u{e6}` becoming `ae`, and other symbols act as separators.
-- `slugify_max` never exceeds the limit and cuts on a word boundary where it can.
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
 
 Licence: Apache-2.0.

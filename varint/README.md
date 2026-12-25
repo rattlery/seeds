@@ -24,12 +24,13 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves that `encode_u64` writes the shortest LEB128 form of a number, in at most ten bytes, that `decode_u64` returns that number and its length even with bytes following, that the decoders refuse cut-off, over-long and too large input, and that `i64` values round-trip through zigzag the same way. `decode_u64` accepts only the bytes `encode_u64` writes, so every number has one accepted form. `zigzag` and `unzigzag` undo each other. The definitions behind these claims are in `specs/Varint.antt`.
+
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
+
 Tested, not proved:
 
-- `decode_u64` returns what `encode_u64` wrote, with the byte count, for edge values and a sweep of every bit width.
-- The same holds for zigzag `i64` values.
-- Output matches the LEB128 test vectors and is never longer than ten bytes.
-- Decoding rejects truncated input, overlong encodings and values above `u64::MAX`.
-- Decoding stops at the first complete varint and ignores what follows.
+- Output matches the LEB128 test vectors.
+- Which of the three errors a refused input gets.
 
 Licence: Apache-2.0.

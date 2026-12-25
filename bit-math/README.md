@@ -20,11 +20,8 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves what every public function returns, for every input its contract allows (`half_up` takes at most 2^63 - 1). `extract`, `insert` and `sign_extend` match their arithmetic meaning by division and remainder by powers of two, and give `None` exactly when the width is zero, the field leaves the 64 bits or the value does not fit the width. `extract` reads back what `insert` wrote while the other bits stay. `ilog2` rounds down, `ceil_log2` rounds up and `next_pow2` is the smallest power of two not below the input. The logs give `None` exactly for zero, `next_pow2` exactly when the power does not fit in `u64`. `is_pow2` is true exactly for the powers of two.
 
-- `extract` returns exactly what `insert` stored and leaves every other bit alone, for all valid positions and widths of a sample.
-- `sign_extend` agrees with the value for every in-range signed integer of each width, and rejects values that do not fit.
-- `next_pow2` is the least power of two at or above the input and `None` on overflow, and `ilog2` and `ceil_log2` match a loop reference.
-- Out-of-range positions and widths return `None` instead of panicking.
+It also proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
 
 Licence: Apache-2.0.

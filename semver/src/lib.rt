@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use core::cmp::Ordering;
+
+ghost { use Rattle.semver.specs.SemVer as twin };
 
 pub enum ParseError {
     Empty,
@@ -75,6 +78,7 @@ fn parse_idents(b: &[u8], start: usize, pre: bool) -> Result<(Vec<String>, usize
     loop {
         let mut id = String::new();
         let mut digits = true;
+        let first = i;
         while i < b.len() && is_ident(b[i]) {
             if b[i] < b'0' || b[i] > b'9' {
                 digits = false;
@@ -173,7 +177,9 @@ fn push_ids(out: &mut String, sep: char, ids: &[String]) {
     }
 }
 
-fn cmp_u64(a: u64, b: u64) -> Ordering {
+fn cmp_u64(a: u64, b: u64) -> Ordering
+    ensures { result ≡ twin.nat_cmp a b }
+{
     if a < b {
         Ordering::Less
     } else if a > b {
@@ -183,7 +189,9 @@ fn cmp_u64(a: u64, b: u64) -> Ordering {
     }
 }
 
-fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering {
+fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering
+    ensures { result ≡ twin.byte_cmp a.now b.now }
+{
     let mut i = 0;
     while i < a.len() && i < b.len() {
         if a[i] != b[i] {
@@ -194,7 +202,9 @@ fn cmp_bytes(a: &[u8], b: &[u8]) -> Ordering {
     cmp_u64(a.len() as u64, b.len() as u64)
 }
 
-fn all_digits(s: &str) -> bool {
+fn all_digits(s: &str) -> bool
+    ensures { result ≡ twin.all_digits s.now }
+{
     let b = s.as_bytes();
     let mut i = 0;
     while i < b.len() {
@@ -206,7 +216,9 @@ fn all_digits(s: &str) -> bool {
     true
 }
 
-fn cmp_ident(a: &str, b: &str) -> Ordering {
+fn cmp_ident(a: &str, b: &str) -> Ordering
+    ensures { result ≡ twin.identifier_cmp a.now b.now }
+{
     let an = all_digits(a);
     let bn = all_digits(b);
     if an && bn {
@@ -224,7 +236,9 @@ fn cmp_ident(a: &str, b: &str) -> Ordering {
     cmp_bytes(a.as_bytes(), b.as_bytes())
 }
 
-fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
+fn cmp_pre(a: &[String], b: &[String]) -> Ordering
+    ensures { result ≡ twin.pre_cmp a.now b.now }
+{
     if a.len() == 0 && b.len() == 0 {
         return Ordering::Equal;
     }
@@ -245,7 +259,13 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering {
     cmp_u64(a.len() as u64, b.len() as u64)
 }
 
-pub fn compare(a: &Version, b: &Version) -> Ordering {
+pub fn compare(a: &Version, b: &Version) -> Ordering
+    ensures value { result ≡ twin.precedence (twin.key a.now.major a.now.minor a.now.patch a.now.pre) (twin.key b.now.major b.now.minor b.now.patch b.now.pre) }
+    ensures swapped { twin.precedence (twin.key b.now.major b.now.minor b.now.patch b.now.pre) (twin.key a.now.major a.now.minor a.now.patch a.now.pre) ≡ twin.reversed result }
+    ensures order { twin.IsTotalOrder twin.precedence }
+    ensures numbers { twin.NumbersByValue }
+    ensures ties { twin.Ties result (twin.key a.now.major a.now.minor a.now.patch a.now.pre) (twin.key b.now.major b.now.minor b.now.patch b.now.pre) }
+{
     match cmp_u64(a.major, b.major) {
         Ordering::Equal => {}
         other => return other,
@@ -336,6 +356,7 @@ mod tests {
     use super::*;
     use core::cmp::Ordering;
 
+    #[partial]
     fn v(s: &str) -> Version {
         match parse(s) {
             Ok(x) => x,
@@ -343,6 +364,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn rank(o: Ordering) -> i32 {
         match o {
             Ordering::Less => -1,
@@ -351,6 +373,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn req_ok(r: &str, ver: &str) -> bool {
         match parse_req(r) {
             Ok(q) => q.matches(&v(ver)),
@@ -359,6 +382,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parses_fields() {
         let x = v("1.2.3-alpha.1+b.5");
         assert!(x.major == 1 && x.minor == 2 && x.patch == 3);
@@ -367,6 +391,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn plain_version_has_no_extras() {
         let x = v("10.20.30");
         assert!(x.major == 10 && x.minor == 20 && x.patch == 30);
@@ -374,6 +399,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn spec_valid_examples_round_trip() {
         let good = [
             "0.0.0",
@@ -400,6 +426,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn spec_invalid_examples_fail() {
         let bad = [
             "", "1", "1.2", "1.2.3.4", "01.2.3", "1.02.3", "1.2.03", "-1.2.3", "1.2.3-", "1.2.3-01",
@@ -415,6 +442,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn error_kinds() {
         assert!(matches!(parse(""), Err(ParseError::Empty)));
         assert!(matches!(parse("a.2.3"), Err(ParseError::Number)));
@@ -427,6 +455,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numbers_round_trip() {
         let mut n: u64 = 0;
         while n < 2000 {
@@ -440,6 +469,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn spec_precedence_chain() {
         let chain = [
             "0.9.9",
@@ -468,6 +498,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn build_metadata_is_ignored() {
         assert!(rank(compare(&v("1.0.0+a"), &v("1.0.0+b"))) == 0);
         assert!(rank(compare(&v("1.0.0+a"), &v("1.0.0"))) == 0);
@@ -475,6 +506,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numeric_identifiers_compare_as_numbers() {
         assert!(rank(compare(&v("1.0.0-9"), &v("1.0.0-10"))) == -1);
         assert!(rank(compare(&v("1.0.0-99999999999999999999999"), &v("1.0.0-100000000000000000000000"))) == -1);
@@ -483,6 +515,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bumps_reset_lower_parts() {
         let x = v("1.2.3-rc.1+b");
         match x.bump_patch() {
@@ -500,6 +533,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bumps_never_overflow() {
         assert!(v("18446744073709551615.0.0").bump_major().is_none());
         assert!(v("0.18446744073709551615.0").bump_minor().is_none());
@@ -508,6 +542,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn caret_requirements() {
         assert!(req_ok("^1.2.3", "1.2.3"));
         assert!(req_ok("^1.2.3", "1.9.0"));
@@ -520,6 +555,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn tilde_and_exact_requirements() {
         assert!(req_ok("~1.2.3", "1.2.3"));
         assert!(req_ok("~1.2.3", "1.2.9"));
@@ -531,6 +567,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn prerelease_requirement_rules() {
         assert!(!req_ok("^1.2.3", "1.3.0-alpha"));
         assert!(req_ok("^1.2.3-alpha.1", "1.2.3-alpha.2"));
@@ -541,6 +578,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bad_requirements_fail() {
         assert!(parse_req("").is_err());
         assert!(parse_req("^").is_err());

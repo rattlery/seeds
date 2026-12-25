@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/human-size","version":"0.1.2","description":"Format byte counts as 1.5 KiB or 1.5 kB and parse them back, with overflow reported.","keywords":["formatting","bytes","parser"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/human-size","version":"0.1.3","description":"Format byte counts as 1.5 KiB or 1.5 kB and parse them back, with overflow reported.","keywords":["formatting","bytes","parser"],"license":"Apache-2.0","deps":[]}

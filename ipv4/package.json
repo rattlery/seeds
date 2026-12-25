@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/ipv4","version":"0.1.2","description":"Strict IPv4 address and CIDR parsing, formatting and containment checks.","keywords":["ipv4","networking","parser"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/ipv4","version":"0.1.3","description":"Strict IPv4 address and CIDR parsing, formatting and containment checks.","keywords":["ipv4","networking","parser"],"license":"Apache-2.0","deps":[]}

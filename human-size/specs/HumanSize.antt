@@ -1,0 +1,173 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from Rattle.core.specs.Numbers.Decimal use of_natural, value_after
+
+abbrev pub power : (fuel base n : ℕ) → ℕ
+power zero base n = 0
+power (suc fuel) base n = cond (ltb n base) 0 (suc (power fuel base (n / base)))
+
+abbrev pub tenths : (n size : ℕ) → ℕ
+tenths n size = n % size * 10 / size
+
+abbrev pub fraction : (unit tenth : ℕ) → List ℕ
+fraction unit tenth = cond (eqb unit 0) [] (cond (eqb tenth 0) [] (46 ∷ of_natural tenth))
+
+abbrev pub written : (n size unit : ℕ) (name : List ℕ) → List ℕ
+written n size unit name = of_natural (n / size) ++ (fraction unit (tenths n size) ++ (32 ∷ name))
+
+abbrev pub binary_unit : ℕ → ℕ
+binary_unit n = cond (ltb n 1024) 0 (cond (ltb n 1048576) 1 (cond (ltb n 1073741824) 2 (cond (ltb n 1099511627776) 3 (cond (ltb n 1125899906842624) 4 (cond (ltb n 1152921504606846976) 5 (6))))))
+
+abbrev pub decimal_unit : ℕ → ℕ
+decimal_unit n = cond (ltb n 1000) 0 (cond (ltb n 1000000) 1 (cond (ltb n 1000000000) 2 (cond (ltb n 1000000000000) 3 (cond (ltb n 1000000000000000) 4 (cond (ltb n 1000000000000000000) 5 (6))))))
+
+abbrev pub binary_name : ℕ → List ℕ
+binary_name zero = 66 ∷ []
+binary_name (suc zero) = 75 ∷ 105 ∷ 66 ∷ []
+binary_name (suc (suc zero)) = 77 ∷ 105 ∷ 66 ∷ []
+binary_name (suc (suc (suc zero))) = 71 ∷ 105 ∷ 66 ∷ []
+binary_name (suc (suc (suc (suc zero)))) = 84 ∷ 105 ∷ 66 ∷ []
+binary_name (suc (suc (suc (suc (suc zero))))) = 80 ∷ 105 ∷ 66 ∷ []
+binary_name _ = 69 ∷ 105 ∷ 66 ∷ []
+
+abbrev pub decimal_name : ℕ → List ℕ
+decimal_name zero = 66 ∷ []
+decimal_name (suc zero) = 107 ∷ 66 ∷ []
+decimal_name (suc (suc zero)) = 77 ∷ 66 ∷ []
+decimal_name (suc (suc (suc zero))) = 71 ∷ 66 ∷ []
+decimal_name (suc (suc (suc (suc zero)))) = 84 ∷ 66 ∷ []
+decimal_name (suc (suc (suc (suc (suc zero))))) = 80 ∷ 66 ∷ []
+decimal_name _ = 69 ∷ 66 ∷ []
+
+abbrev pub binary : ℕ → List ℕ
+binary n = written n (1024 ^ binary_unit n) (binary_unit n) (binary_name (binary_unit n))
+
+abbrev pub decimal : ℕ → List ℕ
+decimal n = written n (1000 ^ decimal_unit n) (decimal_unit n) (decimal_name (decimal_unit n))
+
+abbrev pub same : List ℕ → List ℕ → Bool
+same [] [] = true
+same (a ∷ x) (b ∷ y) = cond (eqb a b) (same x y) false
+same _ _ = false
+
+abbrev pub lower_byte : ℕ → ℕ
+lower_byte c = cond (ltb c 65) c (cond (ltb c 91) (c + 32) c)
+
+abbrev pub lower : List ℕ → List ℕ
+lower [] = []
+lower (c ∷ rest) = lower_byte c ∷ lower rest
+
+abbrev pub unit_of : List ℕ → Option ℕ
+unit_of u = cond (same u ([])) (some 1) (
+    cond (same u (98 ∷ [])) (some 1) (
+    cond (same u (107 ∷ [])) (some 1024) (
+    cond (same u (107 ∷ 105 ∷ 98 ∷ [])) (some 1024) (
+    cond (same u (109 ∷ [])) (some 1048576) (
+    cond (same u (109 ∷ 105 ∷ 98 ∷ [])) (some 1048576) (
+    cond (same u (103 ∷ [])) (some 1073741824) (
+    cond (same u (103 ∷ 105 ∷ 98 ∷ [])) (some 1073741824) (
+    cond (same u (116 ∷ [])) (some 1099511627776) (
+    cond (same u (116 ∷ 105 ∷ 98 ∷ [])) (some 1099511627776) (
+    cond (same u (112 ∷ [])) (some 1125899906842624) (
+    cond (same u (112 ∷ 105 ∷ 98 ∷ [])) (some 1125899906842624) (
+    cond (same u (101 ∷ [])) (some 1152921504606846976) (
+    cond (same u (101 ∷ 105 ∷ 98 ∷ [])) (some 1152921504606846976) (
+    cond (same u (107 ∷ 98 ∷ [])) (some 1000) (
+    cond (same u (109 ∷ 98 ∷ [])) (some 1000000) (
+    cond (same u (103 ∷ 98 ∷ [])) (some 1000000000) (
+    cond (same u (116 ∷ 98 ∷ [])) (some 1000000000000) (
+    cond (same u (112 ∷ 98 ∷ [])) (some 1000000000000000) (
+    cond (same u (101 ∷ 98 ∷ [])) (some 1000000000000000000) (
+    none))))))))))))))))))))
+
+abbrev pub multiplier : List ℕ → Option ℕ
+multiplier unit = unit_of (lower unit)
+
+abbrev pub byte_at : ℕ → List ℕ → ℕ
+byte_at _ [] = 0
+byte_at zero (c ∷ _) = c
+byte_at (suc i) (_ ∷ rest) = byte_at i rest
+
+abbrev pub binary_of : ℕ → Option ℕ
+binary_of a = cond (eqb a 107) (some 1024) (cond (eqb a 109) (some 1048576) (cond (eqb a 103) (some 1073741824) (cond (eqb a 116) (some 1099511627776) (cond (eqb a 112) (some 1125899906842624) (cond (eqb a 101) (some 1152921504606846976) none)))))
+
+abbrev pub decimal_of : ℕ → Option ℕ
+decimal_of a = cond (eqb a 107) (some 1000) (cond (eqb a 109) (some 1000000) (cond (eqb a 103) (some 1000000000) (cond (eqb a 116) (some 1000000000000) (cond (eqb a 112) (some 1000000000000000) (cond (eqb a 101) (some 1000000000000000000) none)))))
+
+abbrev pub coded : (len a b c : ℕ) → Option ℕ
+coded len a b c =
+    cond (eqb len 0) (some 1) (
+    cond (eqb len 1) (cond (eqb a 98) (some 1) (binary_of a)) (
+    cond (eqb len 2) (cond (eqb b 98) (decimal_of a) none) (
+    cond (eqb len 3) (cond (eqb b 105) (cond (eqb c 98) (binary_of a) none) none) none)))
+
+abbrev pub skip : List ℕ → List ℕ
+skip [] = []
+skip (c ∷ rest) = cond (eqb c 32) (skip rest) (c ∷ rest)
+
+abbrev pub blank : List ℕ → Bool
+blank [] = true
+blank (c ∷ rest) = cond (eqb c 32) (blank rest) false
+
+abbrev pub trim : List ℕ → List ℕ
+trim [] = []
+trim (c ∷ rest) = cond (blank (c ∷ rest)) [] (c ∷ trim rest)
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (ltb c 48) false (ltb c 58)
+
+abbrev pub digits : List ℕ → List ℕ
+digits [] = []
+digits (c ∷ rest) = cond (is_digit c) (c ∷ digits rest) []
+
+abbrev pub largest : ℕ
+largest = 18446744073709551615
+
+abbrev pub whole_read : (start : ℕ) (run : List ℕ) → Option (ℕ × ℕ)
+whole_read start run =
+    cond (ltb largest (value_after 0 run)) none (some (value_after 0 run, start + length run))
+
+abbrev pub fraction_read : (start : ℕ) (run : List ℕ) → ℕ × ℕ × ℕ
+fraction_read start run =
+    (value_after 0 (take 18 run), 10 ^ length (take 18 run), start + length run)
+
+abbrev pub counted : (whole part places : ℕ) → Option ℕ → Option ℕ
+counted whole part places none = none
+counted whole part places (some size) =
+    cond (ltb largest (whole * size + part * size / places)) none
+      (some (whole * size + part * size / places))
+
+abbrev pub with_unit : (whole part places : ℕ) (rest : List ℕ) → Option ℕ
+with_unit whole part places rest = counted whole part places (multiplier (trim (skip rest)))
+
+abbrev pub after_point : (whole : ℕ) (run rest : List ℕ) → Option ℕ
+after_point whole [] rest = none
+after_point whole (d ∷ run) rest =
+    with_unit whole (value_after 0 (take 18 (d ∷ run))) (10 ^ length (take 18 (d ∷ run))) rest
+
+abbrev pub dropped : ℕ → List ℕ → List ℕ
+dropped zero text = text
+dropped (suc n) [] = []
+dropped (suc n) (_ ∷ rest) = dropped n rest
+
+abbrev pub after_whole : (whole : ℕ) (rest : List ℕ) → Option ℕ
+after_whole whole [] = with_unit whole 0 1 []
+after_whole whole (c ∷ rest) =
+    cond (eqb c 46)
+      (after_point whole (digits rest) (dropped (length (digits rest)) rest))
+      (with_unit whole 0 1 (c ∷ rest))
+
+abbrev pub numbered : (run rest : List ℕ) → Option ℕ
+numbered [] rest = none
+numbered (d ∷ run) rest =
+    cond (ltb largest (value_after 0 (d ∷ run))) none (after_whole (value_after 0 (d ∷ run)) rest)
+
+abbrev pub read : List ℕ → Option ℕ
+read text = numbered (digits text) (dropped (length (digits text)) text)
+
+abbrev pub parsed : List ℕ → Option ℕ
+parsed text = read (skip text)

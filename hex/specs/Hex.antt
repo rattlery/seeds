@@ -1,0 +1,47 @@
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub AreBytes : List ℕ → Type 0
+AreBytes [] = Unit {0}
+AreBytes (byte ∷ rest) = byte < 256 × AreBytes rest
+
+abbrev pub digit : Bool → ℕ → ℕ
+digit upper value = cond (ltb value 10) (value + 48) (cond upper (value + 55) (value + 87))
+
+abbrev pub value_of : ℕ → Option ℕ
+value_of c = cond (ltb c 48) none (
+    cond (ltb c 58) (some (c - 48)) (
+      cond (ltb c 65) none (
+        cond (ltb c 71) (some (c - 55))
+          (cond (ltb c 97) none (cond (ltb c 103) (some (c - 87)) none)))))
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (ltb c 48) false (
+    cond (ltb c 58) true (
+      cond (ltb c 65) false (
+        cond (ltb c 71) true (cond (ltb c 97) false (ltb c 103)))))
+
+abbrev pub all_digits : List ℕ → Bool
+all_digits [] = true
+all_digits (c ∷ rest) = cond (is_digit c) (all_digits rest) false
+
+abbrev pub encode : Bool → List ℕ → List ℕ
+encode upper [] = []
+encode upper (byte ∷ rest) = digit upper (byte / 16) ∷ digit upper (byte % 16) ∷ encode upper rest
+
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto front none = none
+onto front (some back) = some (front ++ back)
+
+abbrev pub pair : Option ℕ → Option ℕ → Option (List ℕ) → Option (List ℕ)
+pair none _ _ = none
+pair (some _) none _ = none
+pair (some high) (some low) rest = onto [ high * 16 + low ] rest
+
+abbrev pub decode : List ℕ → Option (List ℕ)
+decode [] = some []
+decode [ _ ] = none
+decode (high ∷ low ∷ rest) = pair (value_of high) (value_of low) (decode rest)

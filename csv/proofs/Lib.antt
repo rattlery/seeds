@@ -1,3 +1,1096 @@
 from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use Err, Ok, Result
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod CsvLaws
+from Rattle.csv.crate.needs use
+    quoted-returns-else-add-n-goal, quoted-returns-else-add-n-clause-back-goal, quoted-loop-i-preserved-goal,
+    quoted-returns-goal, quoted-returns-clause-back-goal,
+    plain-returns-then-c-eq13-goal, plain-returns-then-c-eq13-clause-back-goal, plain-returns-then-c-eq34-goal,
+    plain-returns-then-c-eq34-clause-back-goal, plain-loop-i-preserved-goal, plain-returns-goal,
+    plain-returns-clause-back-goal, needs_quotes-returns-then-c-eq13-goal, needs_quotes-loop-i-preserved-goal,
+    needs_quotes-returns-goal, write-loop-c-init-goal, write-loop-ch-init-goal, write-loop-ch-preserved-goal,
+    write-loop-c-preserved-goal, write-loop-r-preserved-goal, write-returns-goal,
+    parse-loop-i-init-goal, parse-loop-i-2-init-goal, parse-returns-in-None-goal, parse-returns-in-None-clause-round-goal,
+    parse-loop-i-2-smaller-goal, parse-loop-i-smaller-goal, parse-returns-then-b-ne13-goal, parse-returns-then-b-ne13-clause-round-goal, parse-returns-in-None-2-goal,
+    parse-returns-in-None-2-clause-round-goal, parse-returns-in_err-field_text-goal,
+    parse-returns-in_err-field_text-clause-round-goal, parse-loop-i-2-preserved-goal, parse-returns-else-i-n-goal,
+    parse-returns-else-i-n-clause-round-goal, parse-loop-i-preserved-goal, parse-returns-goal,
+    parse-returns-clause-round-goal
+use Rattle.csv.crate.proofs.CsvLaws as laws
+use Rattle.csv.specs.Csv as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.Bool use eqb
+from native.List use drop, drop_of_length-le, get_elem?, length
+from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
+from Rattle.core.specs.Text.Utf8 use IsFirst, IsUtf8, Takes, encode
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use ◌⊎◌
+from Rattle.csv.types use UnterminatedQuote, StrayQuote, BareCr, BadUtf8
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.core.specs.Text.Str use is_utf8
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+quoted-closed : (b : List ℕ) (start i : ℕ) (field : List ℕ)
+    → get_elem? b i ≡ some 34 → twin.head_is 34 (drop (i + 1) b) ≡ false
+    → twin.unquoted (drop start b) start ≡ laws.prefix field (twin.unquoted (drop i b) i)
+    → some (field, i + 1) ≡ twin.unquoted (drop start b) start
+quoted-closed b start i field found apart so-far =
+    let here : twin.unquoted (drop i b) i ≡ twin.closed [] i =
+      ap (λ l. twin.unquoted l i) (drop_next b i found) ∙ laws.closes (drop (i + 1) b) i apart in
+    let all = laws.done [] field i start (twin.unquoted (drop start b) start)
+                (so-far ∙ ap (laws.prefix field) here) in
+    let count : i + 1 ≡ suc i = omega in
+    ap (λ n. some (field, n)) count ∙ sym all
+
+after-quote : (b : List ℕ) (i : ℕ) → (length b ≤ i + 1) → twin.head_is 34 (drop (i + 1) b) ≡ false
+after-quote b i over = ap (twin.head_is 34) (drop_of_length-le b over)
+
+next-byte : (b : List ℕ) (i c : ℕ) → get_elem? b i ≡ some c → ¬ (c ≡ 34) → twin.head_is 34 (drop i b) ≡ false
+next-byte b i c found other = ap (twin.head_is 34) (drop_next b i found) ∙ laws.unlike c 34 other
+
+pub quoted-returns-else-add-n {𝓁} : quoted-returns-else-add-n-goal {𝓁}
+quoted-returns-else-add-n known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let apart : twin.head_is 34 (drop (i + 1) b) ≡ false =
+      elim known.not-then-add-n.branch [
+        | inl way ↦ after-quote b i (omega only (way.if-add-n.is, known.len-n.ensures.value))
+        | inr way ↦ next-byte b (i + 1) way.element-b-2.value way.element-b-2.is way.if-b-eq34-then-add-n.is
+      ] in
+    quoted-closed b known.args.start i known.loop-i.field found apart known.loop-i.invariant
+
+pub quoted-returns-else-add-n-clause-back {𝓁} : quoted-returns-else-add-n-clause-back-goal {𝓁}
+quoted-returns-else-add-n-clause-back known =
+    let b = known.args.b.now in
+    let start = known.args.start in
+    let i = known.loop-i.i in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let apart : twin.head_is 34 (drop (i + 1) b) ≡ false =
+      elim known.not-then-add-n.branch [
+        | inl way ↦ after-quote b i (omega only (way.if-add-n.is, known.len-n.ensures.value))
+        | inr way ↦ next-byte b (i + 1) way.element-b-2.value way.element-b-2.is way.if-b-eq34-then-add-n.is
+      ] in
+    let value = quoted-closed b start i known.loop-i.field found apart known.loop-i.invariant in
+    λ field rest eq stop.
+      value ∙ ap (λ l. twin.unquoted l start) eq ∙ laws.reread field rest start stop
+
+pub quoted-loop-i-preserved {𝓁} : quoted-loop-i-preserved-goal {𝓁}
+quoted-loop-i-preserved known =
+    let b = known.args.b.now in
+    let start = known.args.start in
+    let i = known.loop-i.i in
+    let field = known.loop-i.field in
+    elim known.if-b-eq34.branch [
+      | inl way ↦
+        let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some way.if-b-eq34.is in
+        let second : get_elem? b (i + 1) ≡ some 34 = way.element-b-2.is ∙ ap some way.if-b-eq34-then-add-n.is in
+        let two : i + 1 + 1 ≡ i + 2 = omega in
+        let ahead : drop i b ≡ 34 ∷ 34 ∷ drop (i + 2) b =
+          drop_next b i found ∙ ap (λ l. 34 ∷ l) (drop_next b (i + 1) second ∙ ap (λ n. 34 ∷ drop n b) two) in
+        let moved : known.if-b-eq34.i ≡ i + 2 = omega only (way.i-is, way.i.is) in
+        let grown : known.if-b-eq34.field ≡ field ++ [ 34 ] = way.field-is ∙ way.push.ensures.value in
+        known.loop-i.invariant
+        ∙ ap (λ l. laws.prefix field (twin.unquoted l i)) ahead
+        ∙ laws.prefix-keep field 34 (twin.unquoted (drop (i + 2) b) (i + 2))
+        ∙ ap (λ f. laws.prefix f (twin.unquoted (drop (i + 2) b) (i + 2))) (sym grown)
+        ∙ ap (λ n. laws.prefix known.if-b-eq34.field (twin.unquoted (drop n b) n)) (sym moved)
+      | inr way ↦
+        let c = known.element-b.value in
+        let moved : known.if-b-eq34.i ≡ i + 1 = omega only (way.i-is, way.i.is) in
+        let grown : known.if-b-eq34.field ≡ field ++ [ c ] = way.field-is ∙ way.push-else-b-eq34.ensures.value in
+        known.loop-i.invariant
+        ∙ ap (λ l. laws.prefix field (twin.unquoted l i)) (drop_next b i known.element-b.is)
+        ∙ ap (laws.prefix field) (laws.goes-on c (drop (i + 1) b) i (laws.unlike c 34 way.if-b-eq34.is))
+        ∙ laws.prefix-keep field c (twin.unquoted (drop (i + 1) b) (i + 1))
+        ∙ ap (λ f. laws.prefix f (twin.unquoted (drop (i + 1) b) (i + 1))) (sym grown)
+        ∙ ap (λ n. laws.prefix known.if-b-eq34.field (twin.unquoted (drop n b) n)) (sym moved)
+    ]
+
+quoted-open : (b : List ℕ) (start i : ℕ) (field : List ℕ) → length b ≤ i
+    → twin.unquoted (drop start b) start ≡ laws.prefix field (twin.unquoted (drop i b) i)
+    → none ≡ twin.unquoted (drop start b) start
+quoted-open b start i field over so-far =
+    sym (so-far ∙ ap (λ l. laws.prefix field (twin.unquoted l i)) (drop_of_length-le b over))
+
+pub quoted-returns {𝓁} : quoted-returns-goal {𝓁}
+quoted-returns known =
+    quoted-open known.args.b.now known.args.start known.loop-i.i known.loop-i.field
+      (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant
+
+pub quoted-returns-clause-back {𝓁} : quoted-returns-clause-back-goal {𝓁}
+quoted-returns-clause-back known =
+    let start = known.args.start in
+    let value = quoted-open known.args.b.now start known.loop-i.i known.loop-i.field
+      (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant in
+    λ field rest eq stop.
+      value ∙ ap (λ l. twin.unquoted l start) eq ∙ laws.reread field rest start stop
+
+stopped : (b : List ℕ) (start i c : ℕ) (field : List ℕ) → get_elem? b i ≡ some c → twin.is_end c ≡ true
+    → twin.plain (drop start b) start ≡ laws.prefix field (twin.plain (drop i b) i)
+    → some (field, i) ≡ twin.plain (drop start b) start
+stopped b start i c field found stop so-far =
+    let here : twin.plain (drop i b) i ≡ twin.taken [] i =
+      ap (λ l. twin.plain l i) (drop_next b i found) ∙ laws.ends (c ∷ drop (i + 1) b) i stop in
+    sym (so-far ∙ ap (laws.prefix field) here ∙ ap (λ f. some (f, i)) (laws.no-more field))
+
+pub plain-returns-then-c-eq13 {𝓁} : plain-returns-then-c-eq13-goal {𝓁}
+plain-returns-then-c-eq13 known =
+    let c = known.element-b.value in
+    let stop : twin.is_end c ≡ true =
+      elim known.after-if-c-eq44-2.branch [
+        | inl way ↦
+          elim way.after-if-c-eq44-3.branch [
+            | inl one ↦ ap twin.is_end one.if-c-eq44.is
+            | inr two ↦ ap twin.is_end two.if-c-eq10.is
+          ]
+        | inr way ↦ ap twin.is_end way.if-c-eq13.is
+      ] in
+    stopped known.args.b.now known.args.start known.loop-i.i c known.loop-i.field known.element-b.is stop
+      known.loop-i.invariant
+
+pub plain-returns-then-c-eq13-clause-back {𝓁} : plain-returns-then-c-eq13-clause-back-goal {𝓁}
+plain-returns-then-c-eq13-clause-back known =
+    let b = known.args.b.now in
+    let start = known.args.start in
+    let c = known.element-b.value in
+    let stop : twin.is_end c ≡ true =
+      elim known.after-if-c-eq44-2.branch [
+        | inl way ↦
+          elim way.after-if-c-eq44-3.branch [
+            | inl one ↦ ap twin.is_end one.if-c-eq44.is
+            | inr two ↦ ap twin.is_end two.if-c-eq10.is
+          ]
+        | inr way ↦ ap twin.is_end way.if-c-eq13.is
+      ] in
+    let value = stopped b start known.loop-i.i c known.loop-i.field known.element-b.is stop known.loop-i.invariant in
+    λ field rest eq clean end.
+      value ∙ ap (λ l. twin.plain l start) eq ∙ laws.replain field rest start clean end
+
+stray : (b : List ℕ) (start i : ℕ) (field : List ℕ) → get_elem? b i ≡ some 34
+    → twin.plain (drop start b) start ≡ laws.prefix field (twin.plain (drop i b) i)
+    → none ≡ twin.plain (drop start b) start
+stray b start i field found so-far =
+    sym (so-far ∙ ap (λ l. laws.prefix field (twin.plain l i)) (drop_next b i found))
+
+pub plain-returns-then-c-eq34 {𝓁} : plain-returns-then-c-eq34-goal {𝓁}
+plain-returns-then-c-eq34 known =
+    stray known.args.b.now known.args.start known.loop-i.i known.loop-i.field
+      (known.element-b.is ∙ ap some known.if-c-eq34.is) known.loop-i.invariant
+
+pub plain-returns-then-c-eq34-clause-back {𝓁} : plain-returns-then-c-eq34-clause-back-goal {𝓁}
+plain-returns-then-c-eq34-clause-back known =
+    let start = known.args.start in
+    let value = stray known.args.b.now start known.loop-i.i known.loop-i.field
+          (known.element-b.is ∙ ap some known.if-c-eq34.is) known.loop-i.invariant in
+    λ field rest eq clean end.
+      value ∙ ap (λ l. twin.plain l start) eq ∙ laws.replain field rest start clean end
+
+pub plain-loop-i-preserved {𝓁} : plain-loop-i-preserved-goal {𝓁}
+plain-loop-i-preserved known =
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let field = known.loop-i.field in
+    let moved : known.i.result ≡ i + 1 = omega only known.i.is in
+    let going = laws.not-end c known.if-c-eq44.is known.if-c-eq10.is known.if-c-eq13.is in
+    known.loop-i.invariant
+    ∙ ap (λ l. laws.prefix field (twin.plain l i)) (drop_next b i known.element-b.is)
+    ∙ ap (laws.prefix field) (laws.plain-on c (drop (i + 1) b) i going (laws.unlike c 34 known.if-c-eq34.is))
+    ∙ laws.prefix-keep field c (twin.plain (drop (i + 1) b) (i + 1))
+    ∙ ap (λ f. laws.prefix f (twin.plain (drop (i + 1) b) (i + 1))) (sym known.push.ensures.value)
+    ∙ ap (λ n. laws.prefix known.borrow-push.new (twin.plain (drop n b) n)) (sym moved)
+
+ran-out : (b : List ℕ) (start i : ℕ) (field : List ℕ) → length b ≤ i
+    → twin.plain (drop start b) start ≡ laws.prefix field (twin.plain (drop i b) i)
+    → some (field, i) ≡ twin.plain (drop start b) start
+ran-out b start i field over so-far =
+    sym (so-far ∙ ap (λ l. laws.prefix field (twin.plain l i)) (drop_of_length-le b over)
+      ∙ ap (λ f. some (f, i)) (laws.no-more field))
+
+pub plain-returns {𝓁} : plain-returns-goal {𝓁}
+plain-returns known =
+    ran-out known.args.b.now known.args.start known.loop-i.i known.loop-i.field
+      (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant
+
+pub plain-returns-clause-back {𝓁} : plain-returns-clause-back-goal {𝓁}
+plain-returns-clause-back known =
+    let start = known.args.start in
+    let value = ran-out known.args.b.now start known.loop-i.i known.loop-i.field
+          (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant in
+    λ field rest eq clean end.
+      value ∙ ap (λ l. twin.plain l start) eq ∙ laws.replain field rest start clean end
+
+pub needs_quotes-returns-then-c-eq13 {𝓁} : needs_quotes-returns-then-c-eq13-goal {𝓁}
+needs_quotes-returns-then-c-eq13 known =
+    let f = known.args.f.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let found : get_elem? f i ≡ some c =
+      sym (ap (λ l. get_elem? l i) known.as_bytes-b.ensures.same) ∙ known.element-b.is in
+    let special : twin.is_special c ≡ true =
+      elim known.after-if-c-eq44-2.branch [
+        | inl way ↦
+          elim way.after-if-c-eq44-3.branch [
+            | inl more ↦
+              elim more.after-if-c-eq44-4.branch [
+                | inl one ↦ ap twin.is_special one.if-c-eq44.is
+                | inr two ↦ ap twin.is_special two.if-c-eq34.is
+              ]
+            | inr three ↦ ap twin.is_special three.if-c-eq10.is
+          ]
+        | inr way ↦ ap twin.is_special way.if-c-eq13.is
+      ] in
+    let has : twin.has_special f ≡ true =
+      sym known.loop-i.invariant ∙ laws.at-special f i c found special in
+    sym (laws.nonempty f known.args.lone (sym known.is_empty.ensures.value ∙ known.if-is_empty.is) ∙ has)
+
+pub needs_quotes-loop-i-preserved {𝓁} : needs_quotes-loop-i-preserved-goal {𝓁}
+needs_quotes-loop-i-preserved known =
+    let f = known.args.f.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let found : get_elem? f i ≡ some c =
+      sym (ap (λ l. get_elem? l i) known.as_bytes-b.ensures.same) ∙ known.element-b.is in
+    let moved : known.i.result ≡ i + 1 = omega only known.i.is in
+    let plain = laws.not-special c known.if-c-eq44.is known.if-c-eq34.is known.if-c-eq10.is known.if-c-eq13.is in
+    ap (λ n. twin.has_special (drop n f)) moved ∙ laws.past-plain f i c found plain ∙ known.loop-i.invariant
+
+pub needs_quotes-returns {𝓁} : needs_quotes-returns-goal {𝓁}
+needs_quotes-returns known =
+    let f = known.args.f.now in
+    let over : length f ≤ known.loop-i.i =
+      omega only (known.loop-i-test.is, known.len.ensures.value, ap length known.as_bytes-b.ensures.same) in
+    let has : twin.has_special f ≡ false = sym known.loop-i.invariant ∙ laws.none-left f known.loop-i.i over in
+    sym (laws.nonempty f known.args.lone (sym known.is_empty.ensures.value ∙ known.if-is_empty.is) ∙ has)
+
+pub write-loop-c-init {𝓁} : write-loop-c-init-goal {𝓁}
+write-loop-c-init known =
+    let rows = known.args.rows.now in
+    let r = known.loop-r.r in
+    let row = known.element-rows.value in
+    ap (λ l. known.loop-r.out ++ (twin.fields (eqb (length row) 1) l ++ (13 ∷ 10 ∷ twin.written (drop (r + 1) rows))))
+      (laws.drop-zero-rows row)
+    ∙ ap (λ l. known.loop-r.out ++ l) (sym (laws.row-split rows r row known.element-rows.is))
+    ∙ known.loop-r.invariant
+
+pub write-loop-ch-init {𝓁} : write-loop-ch-init-goal {𝓁}
+write-loop-ch-init known =
+    let rows = known.args.rows.now in
+    let row = known.element-rows.value in
+    let c = known.loop-c.c in
+    let text = known.element-value.value in
+    let lone = eqb (length row) 1 in
+    let tail = 13 ∷ 10 ∷ twin.written (drop (known.loop-r.r + 1) rows) in
+    let after = twin.separated lone (drop (c + 1) row) in
+    let whole = twin.written rows in
+    let found : get_elem? row c ≡ some text =
+      sym (ap (λ l. get_elem? l c) known.deref.ensures.value) ∙ known.element-value.is in
+    let opened : known.if-c-gt0.out ++ (twin.field text lone ++ (after ++ tail)) ≡ whole =
+      elim known.if-c-gt0.branch [
+        | inl way ↦
+          ap (λ o. o ++ (twin.field text lone ++ (after ++ tail))) (way.out-is ∙ way.push.ensures.value)
+          ∙ laws.opened-more known.loop-c.out tail whole lone row c text found way.if-c-gt0.is known.loop-c.invariant
+        | inr way ↦
+          ap (λ o. o ++ (twin.field text lone ++ (after ++ tail))) way.out-is
+          ∙ laws.opened-first known.loop-c.out tail whole lone row c text found (omega only way.if-c-gt0.is)
+              known.loop-c.invariant
+      ] in
+    let needed : twin.needs text lone ≡ true =
+      sym (known.needs_quotes.ensures.value
+        ∙ ap (λ n. twin.needs known.as_str-f.result.now (eqb n 1)) known.len-3.ensures.value
+      ∙ ap (λ t. twin.needs t lone) known.as_str-f.ensures.value)
+      ∙ known.if-needs_quotes.is in
+    let same : known.chars.result ≡ text = known.chars.ensures.same ∙ known.as_str-f.ensures.value in
+    (ap (λ t. known.borrow-push-then-needs_quotes.new ++ (twin.escaped t ++ (34 ∷ (after ++ tail)))) same
+     ∙ ap (λ o. o ++ (twin.escaped text ++ (34 ∷ (after ++ tail)))) known.push-then-needs_quotes.ensures.value
+     ∙ laws.enter known.if-c-gt0.out text after tail whole lone needed opened,
+     subst (λ t. IsUtf8 t) (sym known.chars.ensures.same) known.chars.ensures.is_utf8)
+
+pub write-loop-ch-preserved {𝓁} : write-loop-ch-preserved-goal {𝓁}
+write-loop-ch-preserved known =
+    let rows = known.args.rows.now in
+    let row = known.element-rows.value in
+    let lone = eqb (length row) 1 in
+    let tail = 13 ∷ 10 ∷ twin.written (drop (known.loop-r.r + 1) rows) in
+    let after = 34 ∷ (twin.separated lone (drop (known.loop-c.c + 1) row) ++ tail) in
+    let whole = twin.written rows in
+    let old = known.loop-ch.ch-iterator in
+    let new = known.borrow-next.new in
+    let c = known.in-Some.field-0 in
+    let first : IsFirst old c new =
+      subst (λ taken. Takes IsFirst old taken new) known.in-Some.is known.next.ensures.value.lower in
+    let valid = utf8_after c new first known.loop-ch.invariant.1 in
+    let so-far = known.loop-ch.invariant.0 in
+    let step : known.if-ch-eq34.out ++ encode c ≡ known.borrow-push-then-needs_quotes-2.new =
+      sym known.push-then-needs_quotes-2.ensures.value in
+    let goal : (known.if-ch-eq34.out ++ encode c) ++ (twin.escaped new ++ after) ≡ whole =
+      elim known.if-ch-eq34.branch [
+        | inl way ↦
+          ap (λ o. (o ++ encode c) ++ (twin.escaped new ++ after))
+            (way.out-is ∙ way.push-then-ch-eq34.ensures.value)
+          ∙ laws.double-quote known.loop-ch.out old new after whole c first.1 way.if-ch-eq34.is so-far
+        | inr way ↦
+          ap (λ o. (o ++ encode c) ++ (twin.escaped new ++ after)) way.out-is
+          ∙ laws.keep-byte known.loop-ch.out old new after whole c first.1
+              (laws.unlike c 34 way.if-ch-eq34.is) so-far
+      ] in
+    (ap (λ o. o ++ (twin.escaped new ++ after)) (sym step) ∙ goal, valid)
+
+pub write-loop-c-preserved {𝓁} : write-loop-c-preserved-goal {𝓁}
+write-loop-c-preserved known =
+    let rows = known.args.rows.now in
+    let row = known.element-rows.value in
+    let c = known.loop-c.c in
+    let text = known.element-value.value in
+    let lone = eqb (length row) 1 in
+    let tail = 13 ∷ 10 ∷ twin.written (drop (known.loop-r.r + 1) rows) in
+    let after = twin.separated lone (drop (c + 1) row) in
+    let whole = twin.written rows in
+    let found : get_elem? row c ≡ some text =
+      sym (ap (λ l. get_elem? l c) known.deref.ensures.value) ∙ known.element-value.is in
+    let opened : known.if-c-gt0.out ++ (twin.field text lone ++ (after ++ tail)) ≡ whole =
+      elim known.if-c-gt0.branch [
+        | inl way ↦
+          ap (λ o. o ++ (twin.field text lone ++ (after ++ tail))) (way.out-is ∙ way.push.ensures.value)
+          ∙ laws.opened-more known.loop-c.out tail whole lone row c text found way.if-c-gt0.is known.loop-c.invariant
+        | inr way ↦
+          ap (λ o. o ++ (twin.field text lone ++ (after ++ tail))) way.out-is
+          ∙ laws.opened-first known.loop-c.out tail whole lone row c text found (omega only way.if-c-gt0.is)
+              known.loop-c.invariant
+      ] in
+    let needs : known.needs_quotes.result ≡ twin.needs text lone =
+      known.needs_quotes.ensures.value
+      ∙ ap (λ n. twin.needs known.as_str-f.result.now (eqb n 1)) known.len-3.ensures.value
+      ∙ ap (λ t. twin.needs t lone) known.as_str-f.ensures.value in
+    let next : known.c.result ≡ suc c = omega only known.c.is in
+    let one-more : suc c ≡ c + 1 = omega in
+    let done : known.if-needs_quotes.out ++ (after ++ tail) ≡ whole =
+      elim known.if-needs_quotes.branch [
+        | inl way ↦
+          let old = way.loop-ch.ch-iterator in
+          let new = way.borrow-next.new in
+          let nothing = subst (λ taken. Takes IsFirst old taken new) way.in-None.is way.next.ensures.value.lower in
+          ap (λ o. o ++ (after ++ tail)) (way.out-is ∙ way.push-then-needs_quotes-3.ensures.value)
+          ∙ laws.leave way.loop-ch.out old after tail whole nothing.2 way.loop-ch.invariant.0
+        | inr way ↦
+          ap (λ o. o ++ (after ++ tail)) (way.out-is ∙ way.push_str.ensures.value
+            ∙ ap (λ t. known.if-c-gt0.out ++ t) known.as_str-f.ensures.value)
+          ∙ laws.bare known.if-c-gt0.out text after tail whole lone (sym needs ∙ way.if-needs_quotes.is) opened
+      ] in
+    ap (λ n. known.if-needs_quotes.out ++ (laws.remaining lone n (drop n row) ++ tail)) next
+    ∙ ap (λ n. known.if-needs_quotes.out ++ (twin.separated lone (drop n row) ++ tail)) one-more
+    ∙ done
+
+pub write-loop-r-preserved {𝓁} : write-loop-r-preserved-goal {𝓁}
+write-loop-r-preserved known =
+    let rows = known.args.rows.now in
+    let row = known.element-rows.value in
+    let r = known.loop-r.r in
+    let over : length row ≤ known.loop-c.c =
+      omega only (known.loop-c-test.is, known.len-2.ensures.value) in
+    let next : known.r.result ≡ r + 1 = omega only known.r.is in
+    ap (λ n. known.borrow-push_str-2.new ++ twin.written (drop n rows)) next
+    ∙ ap (λ o. o ++ twin.written (drop (r + 1) rows)) known.push_str-2.ensures.value
+    ∙ laws.line-end known.loop-c.out (eqb (length row) 1) row known.loop-c.c (twin.written (drop (r + 1) rows))
+        (twin.written rows) over known.loop-c.invariant
+
+pub write-returns {𝓁} : write-returns-goal {𝓁}
+write-returns known =
+    laws.rows-end known.loop-r.out known.args.rows.now known.loop-r.r (twin.written known.args.rows.now)
+      (omega only (known.loop-r-test.is, known.len.ensures.value)) known.loop-r.invariant
+
+either-of {ℓ κ} : {A : Type ℓ} {B : Type κ} {C : Type 0} → A ⊎ B → (A → C) → (B → C) → C
+either-of (inl a) f g = f a
+either-of (inr b) f g = g b
+
+abbrev value-or : ℕ → Option ℕ → ℕ
+value-or fallback none = fallback
+value-or fallback (some value) = value
+
+just : {x y : ℕ} → some x ≡ some y → x ≡ y
+just {x} is = ap (value-or x) is
+
+ends-at : (b : List ℕ) (e c : ℕ) → get_elem? b e ≡ some c → twin.is_end c ≡ std.Bool.true
+    → twin.ends_field (drop e b) ≡ std.Bool.true
+ends-at b e c found stop = ap twin.ends_field (drop_next b e found) ∙ stop
+
+moved : (b : List ℕ) (i end e : ℕ) (row : List (List ℕ)) (old text : List ℕ) → end ≡ e → old ≡ text
+    → laws.Field b i end row old → laws.Field b i e row text
+moved b i end e row old text at same got =
+    subst (λ t. laws.Field b i e row t) same (subst (λ n. laws.Field b i n row old) at got)
+
+abbrev ok-or : {A E : Type 0} → A → Result A E → A
+ok-or fallback (Ok value) = value
+ok-or fallback (Err _) = fallback
+
+abbrev is-ok : {A E : Type 0} → Result A E → Bool
+is-ok (Ok _) = std.Bool.true
+is-ok (Err _) = std.Bool.false
+
+pub parse-loop-i-init {𝓁} : parse-loop-i-init-goal {𝓁}
+parse-loop-i-init known =
+    let b = known.as_bytes-b.result.now in
+    let same : b ≡ known.args.input.now = known.as_bytes-b.ensures.same in
+    let whole : drop 0 b ≡ b = laws.drop-zero b in
+    (same,
+      ap is_utf8 (whole ∙ same) ∙ test_in known.as_bytes-b.ensures.is_utf8,
+      ap (twin.read twin.top []) (sym (whole ∙ same))
+        ∙ ap (λ r. laws.prepend r (twin.read twin.top [] (drop 0 b))) (sym known.new-rows.ensures.value))
+
+pub parse-loop-i-2-init {𝓁} : parse-loop-i-2-init-goal {𝓁}
+parse-loop-i-2-init known =
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let inv = known.loop-i.invariant in
+    let below : i < length b = omega only (known.loop-i-test.is, known.len-n.ensures.value) in
+    (inv.0, inv.1, below,
+      inv.2 ∙ ap (laws.prepend known.loop-i.rows)
+        (laws.top-is-fresh b i below ∙ ap (λ r. twin.read twin.fresh r (drop i b)) (sym known.new-row.ensures.value)),
+      omega)
+
+pub parse-returns-in-None {𝓁} : parse-returns-in-None-goal {𝓁}
+parse-returns-in-None known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 0 =
+      laws.quoted-open-ended b i row found inv.1 (sym known.quoted.ensures.value ∙ known.in-None.is) in
+    let failure : twin.read twin.top [] input ≡ twin.failed 0 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 0 in
+    failure
+
+pub parse-returns-in-None-clause-round {𝓁} : parse-returns-in-None-clause-round-goal {𝓁}
+parse-returns-in-None-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 0 =
+      laws.quoted-open-ended b i row found inv.1 (sym known.quoted.ensures.value ∙ known.in-None.is) in
+    let failure : twin.read twin.top [] input ≡ twin.failed 0 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 0 in
+    λ rows wrote filled. absurd (laws.round-err input 0 rows failure wrote filled)
+
+pub parse-returns-then-b-ne13 {𝓁} : parse-returns-then-b-ne13-goal {𝓁}
+parse-returns-then-b-ne13 known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let end = known.in-Some.field-0.1 in
+    let shut = laws.quoted-shut b i end row known.in-Some.field-0.0 found inv.1
+      (sym known.quoted.ensures.value ∙ known.in-Some.is) in
+    let c = known.element-b-2.value in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 1 =
+      shut.0 ∙ laws.trailing b end c row known.in-Some.field-0.0 known.element-b-2.is
+        (laws.not-end c known.if-b-ne44.is known.if-b-ne10.is known.if-b-ne13.is) shut.1 in
+    let failure : twin.read twin.top [] input ≡ twin.failed 1 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
+    failure
+
+pub parse-returns-then-b-ne13-clause-round {𝓁} : parse-returns-then-b-ne13-clause-round-goal {𝓁}
+parse-returns-then-b-ne13-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
+    let end = known.in-Some.field-0.1 in
+    let shut = laws.quoted-shut b i end row known.in-Some.field-0.0 found inv.1
+      (sym known.quoted.ensures.value ∙ known.in-Some.is) in
+    let c = known.element-b-2.value in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 1 =
+      shut.0 ∙ laws.trailing b end c row known.in-Some.field-0.0 known.element-b-2.is
+        (laws.not-end c known.if-b-ne44.is known.if-b-ne10.is known.if-b-ne13.is) shut.1 in
+    let failure : twin.read twin.top [] input ≡ twin.failed 1 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
+    λ rows wrote filled. absurd (laws.round-err input 1 rows failure wrote filled)
+
+pub parse-returns-in-None-2 {𝓁} : parse-returns-in-None-2-goal {𝓁}
+parse-returns-in-None-2 known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+      either-of known.not-then-i-n.branch
+        (λ over. ap (twin.head_is 34) (drop_of_length-le b (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+        (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 1 =
+      laws.plain-stray b i row apart inv.1 (sym known.plain.ensures.value ∙ known.in-None-plain.is) in
+    let failure : twin.read twin.top [] input ≡ twin.failed 1 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
+    failure
+
+pub parse-returns-in-None-2-clause-round {𝓁} : parse-returns-in-None-2-clause-round-goal {𝓁}
+parse-returns-in-None-2-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+      either-of known.not-then-i-n.branch
+        (λ over. ap (twin.head_is 34) (drop_of_length-le b (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+        (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 1 =
+      laws.plain-stray b i row apart inv.1 (sym known.plain.ensures.value ∙ known.in-None-plain.is) in
+    let failure : twin.read twin.top [] input ≡ twin.failed 1 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
+    λ rows wrote filled. absurd (laws.round-err input 1 rows failure wrote filled)
+
+pub parse-returns-in_err-field_text {𝓁} : parse-returns-in_err-field_text-goal {𝓁}
+parse-returns-in_err-field_text known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let clash : std.Bool.false ≡ std.Bool.true =
+      ap is-ok (sym known.in_err-field_text.is ∙ known.field_text.ensures.value (test_out text got.2)) in
+    elim known.in_err-field_text.field-0 [
+      | UnterminatedQuote ↦ absurd (cc only clash)
+      | StrayQuote ↦ absurd (cc only clash)
+      | BareCr ↦ absurd (cc only clash)
+      | BadUtf8 ↦ absurd (cc only clash)
+    ]
+
+pub parse-returns-in_err-field_text-clause-round {𝓁} : parse-returns-in_err-field_text-clause-round-goal {𝓁}
+parse-returns-in_err-field_text-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let clash : std.Bool.false ≡ std.Bool.true =
+      ap is-ok (sym known.in_err-field_text.is ∙ known.field_text.ensures.value (test_out text got.2)) in
+    λ rows wrote filled. absurd (cc only clash)
+
+pub parse-loop-i-2-preserved {𝓁} : parse-loop-i-2-preserved-goal {𝓁}
+parse-loop-i-2-preserved known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let same : known.in_ok-field_text.field-0 ≡ text =
+      ap (ok-or text) (sym known.in_ok-field_text.is ∙ known.field_text.ensures.value (test_out text got.2)) in
+    let grown : known.borrow-push.new ≡ row ++ [ text ] =
+      known.push.ensures.value ∙ ap (λ t. row ++ [ t ]) same in
+    let found : get_elem? b e ≡ some 44 = known.element-b.is ∙ ap some known.if-b-eq44.is in
+    let next : known.i.result ≡ e + 1 = known.i.is in
+    let below : known.i.result < length b =
+      omega only (known.if-i-n-then-b-eq44.is, known.len-n.ensures.value) in
+    let small : 44 < 128 = omega in
+    (inv.0,
+      ap (λ n. is_utf8 (drop n b)) next ∙ laws.next-utf8 b e 44 found small got.3,
+      below,
+      inv.3 ∙ ap (laws.prepend outer)
+        (got.1 ∙ laws.at-comma b e row text found
+          ∙ ap (λ n. twin.read twin.fresh (row ++ [ text ]) (drop n b)) (sym next)
+          ∙ ap (λ r. twin.read twin.fresh r (drop known.i.result b)) (sym grown)),
+      omega only (inv.4, onward, next))
+
+pub parse-returns-else-i-n {𝓁} : parse-returns-else-i-n-goal {𝓁}
+parse-returns-else-i-n known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let found : get_elem? b e ≡ some 13 = known.element-b.is ∙ ap some known.if-b-eq13.is in
+    let lone : twin.read twin.cr (row ++ [ text ]) (drop (e + 1) b) ≡ twin.failed 2 =
+      either-of known.not-then-i-n-then-b-eq13.branch
+        (λ over.
+            let past : length b ≤ e + 1 =
+              omega only (over.if-i-n-then-b-eq13.is, known.i.is, known.len-n.ensures.value) in
+            ap (twin.read twin.cr (row ++ [ text ])) (drop_of_length-le b past))
+        (λ other.
+            let second : get_elem? b (e + 1) ≡ some other.element-b-2.value =
+              ap (get_elem? b) (sym known.i.is) ∙ other.element-b-2.is in
+            ap (twin.read twin.cr (row ++ [ text ])) (drop_next b (e + 1) second)
+            ∙ ap (λ t. std.Bool.cond t (twin.add_row (row ++ [ text ])
+                  (twin.read twin.top [] (drop (e + 1 + 1) b))) (twin.failed 2))
+                (laws.unlike other.element-b-2.value 10 other.if-b-eq10.is)) in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 2 =
+      got.1 ∙ laws.at-cr b e row text found ∙ lone in
+    let failure : twin.read twin.top [] input ≡ twin.failed 2 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 2 in
+    failure
+
+pub parse-returns-else-i-n-clause-round {𝓁} : parse-returns-else-i-n-clause-round-goal {𝓁}
+parse-returns-else-i-n-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let found : get_elem? b e ≡ some 13 = known.element-b.is ∙ ap some known.if-b-eq13.is in
+    let lone : twin.read twin.cr (row ++ [ text ]) (drop (e + 1) b) ≡ twin.failed 2 =
+      either-of known.not-then-i-n-then-b-eq13.branch
+        (λ over.
+            let past : length b ≤ e + 1 =
+              omega only (over.if-i-n-then-b-eq13.is, known.i.is, known.len-n.ensures.value) in
+            ap (twin.read twin.cr (row ++ [ text ])) (drop_of_length-le b past))
+        (λ other.
+            let second : get_elem? b (e + 1) ≡ some other.element-b-2.value =
+              ap (get_elem? b) (sym known.i.is) ∙ other.element-b-2.is in
+            ap (twin.read twin.cr (row ++ [ text ])) (drop_next b (e + 1) second)
+            ∙ ap (λ t. std.Bool.cond t (twin.add_row (row ++ [ text ])
+                  (twin.read twin.top [] (drop (e + 1 + 1) b))) (twin.failed 2))
+                (laws.unlike other.element-b-2.value 10 other.if-b-eq10.is)) in
+    let field : twin.read twin.fresh row (drop i b) ≡ twin.failed 2 =
+      got.1 ∙ laws.at-cr b e row text found ∙ lone in
+    let failure : twin.read twin.top [] input ≡ twin.failed 2 =
+      inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 2 in
+    λ rows wrote filled. absurd (laws.round-err input 2 rows failure wrote filled)
+
+pub parse-returns {𝓁} : parse-returns-goal {𝓁}
+parse-returns known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let inv = known.loop-i.invariant in
+    let over : length b ≤ known.loop-i.i = omega only (known.loop-i-test.is, known.len-n.ensures.value) in
+    let value : twin.read twin.top [] input ≡ twin.done known.loop-i.rows =
+      inv.2 ∙ ap (λ l. laws.prepend known.loop-i.rows (twin.read twin.top [] l)) (drop_of_length-le b over)
+      ∙ laws.prepend-done known.loop-i.rows in
+    value
+
+pub parse-returns-clause-round {𝓁} : parse-returns-clause-round-goal {𝓁}
+parse-returns-clause-round known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let inv = known.loop-i.invariant in
+    let over : length b ≤ known.loop-i.i = omega only (known.loop-i-test.is, known.len-n.ensures.value) in
+    let value : twin.read twin.top [] input ≡ twin.done known.loop-i.rows =
+      inv.2 ∙ ap (λ l. laws.prepend known.loop-i.rows (twin.read twin.top [] l)) (drop_of_length-le b over)
+      ∙ laws.prepend-done known.loop-i.rows in
+    λ rows wrote filled. ap Ok (laws.round-ok input known.loop-i.rows rows value wrote filled)
+
+pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
+parse-loop-i-preserved known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let outer = known.loop-i.rows in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let same : known.in_ok-field_text.field-0 ≡ text =
+      ap (ok-or text) (sym known.in_ok-field_text.is ∙ known.field_text.ensures.value (test_out text got.2)) in
+    let grown : known.borrow-push.new ≡ row ++ [ text ] =
+      known.push.ensures.value ∙ ap (λ t. row ++ [ t ]) same in
+    let final = known.after-loop-i-2.row in
+    let stop = known.after-loop-i-2.i in
+    let small10 : 10 < 128 = omega in
+    let closing : (is_utf8 (drop stop b) ≡ std.Bool.true)
+        × (twin.read twin.fresh row (drop i b) ≡ twin.add_row final (twin.read twin.top [] (drop stop b))) =
+      either-of known.after-loop-i-2.branch
+        (λ way.
+            let found : get_elem? b e ≡ some 44 = way.element-b.is ∙ ap some way.if-b-eq44.is in
+            let small : 44 < 128 = omega in
+            let past : length b ≤ e + 1 =
+              omega only (way.if-i-n-then-b-eq44.is, way.i.is, known.len-n.ensures.value) in
+            let there : stop ≡ e + 1 = way.i-is ∙ way.i.is in
+            let gone : drop (e + 1) b ≡ [] = drop_of_length-le b past in
+            let empty : drop stop b ≡ [] = ap (λ n. drop n b) there ∙ gone in
+            let rows-final : final ≡ (row ++ [ text ]) ++ [ [] ] =
+              way.row-is ∙ way.push-then-i-n.ensures.value
+              ∙ (λ k. (grown k) ++ [ (way.new.ensures.value k) ]) in
+            (ap (λ n. is_utf8 (drop n b)) there ∙ laws.next-utf8 b e 44 found small got.3,
+              got.1 ∙ laws.at-comma b e row text found
+              ∙ ap (twin.read twin.fresh (row ++ [ text ])) gone
+              ∙ ap (λ r. twin.add_row r (twin.done [])) (sym rows-final)
+              ∙ ap (λ l. twin.add_row final (twin.read twin.top [] l)) (sym empty)))
+        (λ way.
+            let rows-final : final ≡ row ++ [ text ] = way.row-is ∙ grown in
+            let tail : (is_utf8 (drop way.after-if-i-n-3.i b) ≡ std.Bool.true)
+                × (twin.read (twin.bare text) row (drop e b)
+                    ≡ twin.add_row (row ++ [ text ]) (twin.read twin.top [] (drop way.after-if-i-n-3.i b))) =
+              either-of way.after-if-i-n-3.branch
+                (λ crlf.
+                    let found : get_elem? b e ≡ some 13 = crlf.element-b.is ∙ ap some crlf.if-b-eq13.is in
+                    let second : get_elem? b crlf.i.result ≡ some 10 =
+                      crlf.element-b-2.is ∙ ap some crlf.if-b-eq10.is in
+                    let there : way.after-if-i-n-3.i ≡ crlf.i.result + 1 = crlf.i-is ∙ crlf.i-2.is in
+                    let small : 13 < 128 = omega in
+                    let after : is_utf8 (drop crlf.i.result b) ≡ std.Bool.true =
+                      ap (λ n. is_utf8 (drop n b)) crlf.i.is ∙ laws.next-utf8 b e 13 found small got.3 in
+                    (ap (λ n. is_utf8 (drop n b)) there
+                        ∙ laws.next-utf8 b crlf.i.result 10 second small10 after,
+                      laws.at-crlf b e crlf.i.result row text found second crlf.i.is
+                      ∙ ap (λ n. twin.add_row (row ++ [ text ]) (twin.read twin.top [] (drop n b))) (sym there)))
+                (λ rest.
+                    either-of rest.after-if-i-n-else-i-n.branch
+                      (λ lf.
+                          let found : get_elem? b e ≡ some 10 = lf.element-b.is ∙ ap some lf.if-b-eq10-then-i-n.is in
+                          let there : way.after-if-i-n-3.i ≡ e + 1 = rest.i-is ∙ lf.i-is ∙ lf.i.is in
+                          (ap (λ n. is_utf8 (drop n b)) there ∙ laws.next-utf8 b e 10 found small10 got.3,
+                            laws.at-lf b e row text found
+                            ∙ ap (λ n. twin.add_row (row ++ [ text ]) (twin.read twin.top [] (drop n b))) (sym there)))
+                      (λ none-left.
+                          let there : way.after-if-i-n-3.i ≡ e = rest.i-is ∙ none-left.i-is in
+                          let over : length b ≤ e =
+                            either-of none-left.not-then-i-n-else-i-n.branch
+                              (λ done. omega only (done.if-i-n-else-i-n.is, known.len-n.ensures.value))
+                              (λ more.
+                                  let c = more.element-b.value in
+                                  let not-comma : ¬ (c ≡ 44) =
+                                    either-of way.not-then-i-n-2.branch
+                                      (λ gone. absurd (omega only (gone.if-i-n-2.is, more.if-i-n-else-i-n.is)))
+                                      (λ seen. λ is. seen.if-b-eq44.is
+                                          (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                  let not-back : ¬ (c ≡ 13) =
+                                    either-of rest.not-then-i-n-3.branch
+                                      (λ gone. absurd (omega only (gone.if-i-n-3.is, more.if-i-n-else-i-n.is)))
+                                      (λ seen. λ is. seen.if-b-eq13.is
+                                          (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                  absurd (laws.other-end b e c more.element-b.is got.0 not-comma
+                                    more.if-b-eq10-then-i-n.is not-back)) in
+                          (ap (λ n. is_utf8 (drop n b)) there ∙ got.3,
+                            laws.at-end b e row text over
+                            ∙ ap (λ n. twin.add_row (row ++ [ text ]) (twin.read twin.top [] (drop n b)))
+                                (sym there)))) in
+            (ap (λ n. is_utf8 (drop n b)) way.i-is ∙ tail.0,
+              got.1 ∙ tail.1
+              ∙ (λ k. twin.add_row ((sym rows-final) k) (twin.read twin.top [] (drop ((sym way.i-is) k) b))))) in
+    (inv.0, closing.0,
+      inv.3 ∙ ap (laws.prepend outer) closing.1
+      ∙ sym (laws.prepend-snoc outer final (twin.read twin.top [] (drop stop b)))
+      ∙ ap (λ r. laws.prepend r (twin.read twin.top [] (drop stop b))) (sym known.push-2.ensures.value))
+
+pub parse-loop-i-2-smaller {𝓁} : parse-loop-i-2-smaller-goal {𝓁}
+parse-loop-i-2-smaller known =
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
+    omega only (onward, known.i.is, known.if-i-n-2.is, known.len-n.ensures.value, known.loop-i-test.is)
+
+pub parse-loop-i-smaller {𝓁} : parse-loop-i-smaller-goal {𝓁}
+parse-loop-i-smaller known =
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
+    let below : i < length b = inv.2 in
+    let moved-on : i < known.after-loop-i-2.i =
+      either-of known.after-loop-i-2.branch
+        (λ way. omega only (onward, way.i-is, way.i.is))
+        (λ way.
+            either-of way.after-if-i-n-3.branch
+              (λ crlf. omega only (onward, way.i-is, crlf.i-is, crlf.i-2.is, crlf.i.is))
+              (λ rest.
+                  either-of rest.after-if-i-n-else-i-n.branch
+                    (λ lf. omega only (onward, way.i-is, rest.i-is, lf.i-is, lf.i.is))
+                    (λ none-left.
+                        let over : length b ≤ e =
+                          either-of none-left.not-then-i-n-else-i-n.branch
+                            (λ done. omega only (done.if-i-n-else-i-n.is, known.len-n.ensures.value))
+                            (λ more.
+                                let c = more.element-b.value in
+                                let not-comma : ¬ (c ≡ 44) =
+                                  either-of way.not-then-i-n-2.branch
+                                    (λ gone. absurd (omega only (gone.if-i-n-2.is, more.if-i-n-else-i-n.is)))
+                                    (λ seen. λ is. seen.if-b-eq44.is
+                                        (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                let not-back : ¬ (c ≡ 13) =
+                                  either-of rest.not-then-i-n-3.branch
+                                    (λ gone. absurd (omega only (gone.if-i-n-3.is, more.if-i-n-else-i-n.is)))
+                                    (λ seen. λ is. seen.if-b-eq13.is
+                                        (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                absurd (laws.other-end b e c more.element-b.is got.0 not-comma
+                                  more.if-b-eq10-then-i-n.is not-back)) in
+                          omega only (over, below, onward, way.i-is, rest.i-is, none-left.i-is)))) in
+    omega only (moved-on, inv.4, known.loop-i-test.is, known.len-n.ensures.value)

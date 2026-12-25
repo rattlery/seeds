@@ -1,0 +1,423 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.ascii.specs.Ascii use
+    before, is_whitespace, same_ignoring_case, trim, without_leading, without_trailing, lower
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Lemmas.Text.Str use after_ascii, before_ascii, test_in
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
+from Rattle.core.specs.Sequences.Slice use Gets
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode, last_bits
+from Rattle.ascii.specs.Ascii use upper
+from native.Bool use ltb
+from std.Bool use cond
+from std.Logic use inl, inr, ◌⊎◌
+from native.List use drop, drop_of_length-le, get_elem?, length, set, take
+from std.Bool use Bool, false, true
+from std.List use List, [], append-nil, append_assoc, map, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub map-size : (f : ℕ → ℕ) (text : List ℕ) → length (map f text) ≡ length text
+map-size f [] = refl
+map-size f (_ ∷ rest) = ap suc (map-size f rest)
+
+pub map-twice : (f : ℕ → ℕ) → ((b : ℕ) → f (f b) ≡ f b) → (text : List ℕ)
+    → map f (map f text) ≡ map f text
+map-twice f once [] = refl
+map-twice f once (b ∷ rest) =
+    ap (λ head. head ∷ map f (map f rest)) (once b) ∙ ap (λ tail. f b ∷ tail) (map-twice f once rest)
+
+pub map-step : (f : ℕ → ℕ) (input out : List ℕ) (i b : ℕ)
+    → get_elem? input i ≡ some b
+    → out ++ map f (drop i input) ≡ map f input
+    → (out ++ [ f b ]) ++ map f (drop (i + 1) input) ≡ map f input
+map-step f input out i b found written =
+    append_assoc out [ f b ] (map f (drop (i + 1) input))
+    ∙ sym (ap (λ left. out ++ map f left) (drop_next input i found))
+    ∙ written
+
+pub map-end : (f : ℕ → ℕ) (input out : List ℕ) (i : ℕ)
+    → length input ≤ i
+    → out ++ map f (drop i input) ≡ map f input
+    → out ≡ map f input
+map-end f input out i ended written =
+    sym (append-nil out)
+    ∙ sym (ap (λ left. out ++ map f left) (drop_of_length-le input ended))
+    ∙ written
+
+set-next : (f : ℕ → ℕ) (i : ℕ) (orig cur : List ℕ) (b : ℕ)
+    → cur ≡ map f (take i orig) ++ drop i orig
+    → get_elem? cur i ≡ some b
+    → set cur i (f b) ≡ map f (take (suc i) orig) ++ drop (suc i) orig
+set-next f zero [] cur b is found = absurd (grind only (is, found))
+set-next f zero (x ∷ rest) cur b is found =
+    let same : b ≡ x = grind only (is, found) in
+    ap (λ left. set left 0 (f b)) is ∙ ap (λ head. f head ∷ rest) same
+set-next f (suc i) [] cur b is found = absurd (grind only (is, found))
+set-next f (suc i) (x ∷ rest) cur b is found =
+    let tail = map f (take i rest) ++ drop i rest in
+    let inner : get_elem? tail i ≡ some b = sym (ap (λ left. get_elem? left (suc i)) is) ∙ found in
+    ap (λ left. set left (suc i) (f b)) is
+    ∙ ap (λ left. f x ∷ left) (set-next f i rest tail b refl inner)
+
+pub set-step : (f : ℕ → ℕ) (i : ℕ) (orig cur : List ℕ) (b : ℕ)
+    → cur ≡ map f (take i orig) ++ drop i orig
+    → get_elem? cur i ≡ some b
+    → set cur i (f b) ≡ map f (take (i + 1) orig) ++ drop (i + 1) orig
+set-step f i orig cur b is found =
+    let one : suc i ≡ i + 1 = omega in
+    set-next f i orig cur b is found ∙ ap (λ n. map f (take n orig) ++ drop n orig) one
+
+pub set-end : (f : ℕ → ℕ) (i : ℕ) (orig cur : List ℕ)
+    → length orig ≤ i
+    → cur ≡ map f (take i orig) ++ drop i orig
+    → cur ≡ map f orig
+set-end f zero [] cur _ is = is
+set-end f (suc _) [] cur _ is = is
+set-end f zero (_ ∷ _) cur ended _ = absurd (omega only ended)
+set-end f (suc i) (x ∷ rest) cur ended is =
+    is ∙ ap (λ left. f x ∷ left)
+      (set-end f i rest (map f (take i rest) ++ drop i rest) (omega only ended) refl)
+
+pub same-sizes : (a b : List ℕ) → same_ignoring_case a b ≡ true → length a ≡ length b
+same-sizes [] [] _ = refl
+same-sizes [] (_ ∷ _) is = absurd (cc only is)
+same-sizes (_ ∷ _) [] is = absurd (cc only is)
+same-sizes (x ∷ front) (y ∷ back) is = grind (same-sizes front back)
+
+pub sizes-differ : (a b : List ℕ) → ¬ (length a ≡ length b) → false ≡ same_ignoring_case a b
+sizes-differ [] [] differ = absurd (differ refl)
+sizes-differ [] (_ ∷ _) _ = refl
+sizes-differ (_ ∷ _) [] _ = refl
+sizes-differ (x ∷ front) (y ∷ back) differ =
+    let rest = sizes-differ front back (λ e. differ (ap suc e)) in
+    grind only (rest)
+
+pub same-step : (a b : List ℕ) (i x y : ℕ)
+    → get_elem? a i ≡ some x
+    → get_elem? b i ≡ some y
+    → lower x ≡ lower y
+    → same_ignoring_case (drop i a) (drop i b) ≡ same_ignoring_case a b
+    → same_ignoring_case (drop (i + 1) a) (drop (i + 1) b) ≡ same_ignoring_case a b
+same-step a b i x y at-a at-b equal so-far =
+    let whole : same_ignoring_case (x ∷ drop (i + 1) a) (y ∷ drop (i + 1) b) ≡ same_ignoring_case a b =
+      sym (ap (λ left. same_ignoring_case left (drop i b)) (drop_next a i at-a)
+          ∙ ap (same_ignoring_case (x ∷ drop (i + 1) a)) (drop_next b i at-b))
+      ∙ so-far in
+    grind only (equal, whole)
+
+pub same-refused : (a b : List ℕ) (i x y : ℕ)
+    → get_elem? a i ≡ some x
+    → get_elem? b i ≡ some y
+    → ¬ (lower x ≡ lower y)
+    → same_ignoring_case (drop i a) (drop i b) ≡ same_ignoring_case a b
+    → false ≡ same_ignoring_case a b
+same-refused a b i x y at-a at-b differ so-far =
+    let whole : same_ignoring_case (x ∷ drop (i + 1) a) (y ∷ drop (i + 1) b) ≡ same_ignoring_case a b =
+      sym (ap (λ left. same_ignoring_case left (drop i b)) (drop_next a i at-a)
+          ∙ ap (same_ignoring_case (x ∷ drop (i + 1) a)) (drop_next b i at-b))
+      ∙ so-far in
+    grind only (differ, whole)
+
+pub same-end : (a b : List ℕ) (i : ℕ)
+    → length a ≤ i → length a ≡ length b
+    → same_ignoring_case (drop i a) (drop i b) ≡ same_ignoring_case a b
+    → true ≡ same_ignoring_case a b
+same-end a b i ended sizes so-far =
+    sym (ap (λ left. same_ignoring_case left (drop i b)) (drop_of_length-le a ended)
+      ∙ ap (same_ignoring_case []) (drop_of_length-le b (omega only (ended, sizes))))
+    ∙ so-far
+
+pub leading-step : (text : List ℕ) (i b : ℕ)
+    → get_elem? text i ≡ some b
+    → is_whitespace b ≡ true
+    → without_leading (drop i text) ≡ without_leading text
+    → without_leading (drop (i + 1) text) ≡ without_leading text
+leading-step text i b found space so-far =
+    let whole : without_leading (b ∷ drop (i + 1) text) ≡ without_leading text =
+      sym (ap without_leading (drop_next text i found)) ∙ so-far in
+    grind only (space, whole)
+
+pub leading-end : (text : List ℕ) (i : ℕ)
+    → length text ≤ i
+    → without_leading (drop i text) ≡ without_leading text
+    → drop i text ≡ without_leading text
+leading-end text i ended so-far =
+    drop_of_length-le text ended
+    ∙ sym (ap without_leading (drop_of_length-le text ended))
+    ∙ so-far
+
+pub leading-stop : (text : List ℕ) (i b : ℕ)
+    → get_elem? text i ≡ some b
+    → is_whitespace b ≡ false
+    → without_leading (drop i text) ≡ without_leading text
+    → drop i text ≡ without_leading text
+leading-stop text i b found solid so-far =
+    let split = drop_next text i found in
+    let kept : without_leading (b ∷ drop (i + 1) text) ≡ b ∷ drop (i + 1) text = grind only (solid) in
+    split ∙ sym kept ∙ sym (ap without_leading split) ∙ so-far
+
+drop-last : (text : List ℕ) (n b : ℕ)
+    → get_elem? text n ≡ some b
+    → is_whitespace b ≡ true
+    → without_trailing (take (suc n) text) ≡ without_trailing (take n text)
+drop-last [] n b found _ = absurd (grind only found)
+drop-last (x ∷ rest) zero b found space =
+    let same : x ≡ b = grind only found in
+    grind only (same, space)
+drop-last (x ∷ rest) (suc n) b found space =
+    ap (before x) (drop-last rest n b found space)
+
+keep-last : (text : List ℕ) (n b : ℕ)
+    → get_elem? text n ≡ some b
+    → is_whitespace b ≡ false
+    → without_trailing (take (suc n) text) ≡ take (suc n) text
+keep-last [] n b found _ = absurd (grind only found)
+keep-last (x ∷ rest) zero b found solid =
+    let same : x ≡ b = grind only found in
+    grind only (same, solid)
+keep-last (x ∷ rest) (suc n) b found solid =
+    ap (before x) (keep-last rest n b found solid) ∙ kept rest n found
+  where
+    kept : (more : List ℕ) (m : ℕ) → get_elem? more m ≡ some b
+        → before x (take (suc m) more) ≡ x ∷ take (suc m) more
+    kept [] _ none-there = absurd (grind only none-there)
+    kept (y ∷ more) m _ = refl
+
+pub trailing-drop : (text : List ℕ) (n b : ℕ)
+    → get_elem? text n ≡ some b
+    → is_whitespace b ≡ true
+    → without_trailing (take (n + 1) text) ≡ without_trailing (take n text)
+trailing-drop text n b found space =
+    let one : n + 1 ≡ suc n = omega in
+    ap (λ m. without_trailing (take m text)) one ∙ drop-last text n b found space
+
+pub trailing-keep : (text : List ℕ) (n b : ℕ)
+    → get_elem? text n ≡ some b
+    → is_whitespace b ≡ false
+    → without_trailing (take (n + 1) text) ≡ take (n + 1) text
+trailing-keep text n b found solid =
+    let one : n + 1 ≡ suc n = omega in
+    ap (λ m. without_trailing (take m text)) one
+    ∙ keep-last text n b found solid
+    ∙ sym (ap (λ m. take m text) one)
+
+pub lower-twice : (b : ℕ) → lower (lower b) ≡ lower b
+lower-twice b = grind
+
+pub upper-twice : (b : ℕ) → upper (upper b) ≡ upper b
+upper-twice b = grind
+
+lower-high : (b : ℕ) → 128 ≤ b → lower b ≡ b
+lower-high b high = grind
+
+upper-high : (b : ℕ) → 128 ≤ b → upper b ≡ b
+upper-high b high = grind
+
+lower-low : (b : ℕ) → b < 128 → lower b < 128
+lower-low b low = grind
+
+upper-low : (b : ℕ) → b < 128 → upper b < 128
+upper-low b low = grind
+
+side : (c k : ℕ) → c < k ⊎ k ≤ c
+side c zero = inr omega
+side zero (suc k) = inl omega
+side (suc c) (suc k) = elim (side c k) [
+  | inl below ↦ inl (omega only below)
+  | inr above ↦ inr (omega only above)
+]
+
+encode-cased : (f : ℕ → ℕ)
+    → ((b : ℕ) → 128 ≤ b → f b ≡ b)
+    → ((b : ℕ) → b < 128 → f b < 128)
+    → (c : ℕ) → map f (encode c) ≡ encode (f c)
+encode-cased f high low c = elim (side c 128) [
+  | inl below ↦
+      ap (map f) (encode_ascii below) ∙ sym (encode_ascii (low c below))
+  | inr above ↦
+      let not-ascii : ltb c 128 ≡ false = grind in
+      let trail : (n : ℕ) → f (last_bits n) ≡ last_bits n =
+        λ n. high (last_bits n) omega in
+      let two : map f [ 192 + c / 64, last_bits c ] ≡ [ 192 + c / 64, last_bits c ] =
+        λ j. high (192 + c / 64) omega j ∷ trail c j ∷ [] in
+      let three : map f [ 224 + c / 4096, last_bits (c / 64), last_bits c ]
+            ≡ [ 224 + c / 4096, last_bits (c / 64), last_bits c ] =
+        λ j. high (224 + c / 4096) omega j ∷ trail (c / 64) j ∷ trail c j ∷ [] in
+      let four : map f [ 240 + c / 262144, last_bits (c / 4096), last_bits (c / 64), last_bits c ]
+            ≡ [ 240 + c / 262144, last_bits (c / 4096), last_bits (c / 64), last_bits c ] =
+        λ j. high (240 + c / 262144) omega j
+          ∷ trail (c / 4096) j ∷ trail (c / 64) j ∷ trail c j ∷ [] in
+      let kept : map f (encode c) ≡ encode c =
+        ap (λ t. map f (cond t [ c ] (longer c))) not-ascii
+        ∙ either f (ltb c 2048) two (either f (ltb c 65536) three four)
+        ∙ sym (ap (λ t. cond t [ c ] (longer c)) not-ascii) in
+      kept ∙ sym (ap encode (high c above))
+]
+  where
+    longer : ℕ → List ℕ
+    longer n = cond (ltb n 2048) [ 192 + n / 64, last_bits n ] (
+        cond (ltb n 65536) [ 224 + n / 4096, last_bits (n / 64), last_bits n ]
+          [ 240 + n / 262144, last_bits (n / 4096), last_bits (n / 64), last_bits n ])
+    either : (g : ℕ → ℕ) (t : Bool) {x y : List ℕ}
+        → map g x ≡ x → map g y ≡ y → map g (cond t x y) ≡ cond t x y
+    either g true first _ = first
+    either g false _ second = second
+
+map-joined : (f : ℕ → ℕ) (front back : List ℕ) → map f (front ++ back) ≡ map f front ++ map f back
+map-joined f [] back = refl
+map-joined f (b ∷ front) back = ap (λ tail. f b ∷ tail) (map-joined f front back)
+
+text-step : (f : ℕ → ℕ)
+    → ((c : ℕ) → map f (encode c) ≡ encode (f c))
+    → (whole cur rest out : List ℕ) (c : ℕ)
+    → cur ≡ encode c ++ rest
+    → out ++ map f cur ≡ map f whole
+    → (out ++ encode (f c)) ++ map f rest ≡ map f whole
+text-step f cased whole cur rest out c split written =
+    append_assoc out (encode (f c)) (map f rest)
+    ∙ sym (ap (λ left. out ++ left)
+        (ap (map f) split ∙ map-joined f (encode c) rest ∙ ap (λ left. left ++ map f rest) (cased c)))
+    ∙ written
+
+pub lower-text-step : (whole cur rest out : List ℕ) (c : ℕ)
+    → cur ≡ encode c ++ rest
+    → out ++ map lower cur ≡ map lower whole
+    → (out ++ encode (lower c)) ++ map lower rest ≡ map lower whole
+lower-text-step = text-step lower (encode-cased lower lower-high lower-low)
+
+pub upper-text-step : (whole cur rest out : List ℕ) (c : ℕ)
+    → cur ≡ encode c ++ rest
+    → out ++ map upper cur ≡ map upper whole
+    → (out ++ encode (upper c)) ++ map upper rest ≡ map upper whole
+upper-text-step = text-step upper (encode-cased upper upper-high upper-low)
+
+pub text-end : (f : ℕ → ℕ) (whole cur out : List ℕ)
+    → cur ≡ []
+    → out ++ map f cur ≡ map f whole
+    → out ≡ map f whole
+text-end f whole cur out ended written =
+    sym (append-nil out) ∙ sym (ap (λ left. out ++ map f left) ended) ∙ written
+
+pub got-some : {A : Type 0} {Fits : Type 0} {Picks : A → Type 0} {found : A}
+    → (result : Option A) → Gets Fits Picks result → result ≡ some found → Picks found
+got-some {Picks = Picks} {found = found} (some part) got is = let same : part ≡ found = cc only is in subst Picks same got.1
+got-some none _ is = absurd (cc only is)
+
+pub got-none : {A : Type 0} {Fits : Type 0} {Picks : A → Type 0}
+    → (result : Option A) → Gets Fits Picks result → result ≡ none → Fits → ⊥
+got-none none got _ = got
+got-none (some _) _ is = absurd (cc only is)
+
+pub num : (a b : ℕ) → a ≡ b → a ≡ b
+num _ _ same = same
+
+pub drop-take : (s e : ℕ) (text : List ℕ) → drop s (take e text) ≡ take (e - s) (drop s text)
+drop-take zero e text = ap (λ n. take n text) (num e (e - 0) omega)
+drop-take (suc s) e [] = grind
+drop-take (suc s) zero (x ∷ rest) = ap (λ n. take n (drop s rest)) (num 0 (0 - suc s) omega)
+drop-take (suc s) (suc e) (x ∷ rest) =
+    drop-take s e rest ∙ ap (λ n. take n (drop s rest)) (num (e - s) (suc e - suc s) omega)
+
+pub get-drop : (s n : ℕ) (text : List ℕ) {b : ℕ}
+    → get_elem? text (s + n) ≡ some b → get_elem? (drop s text) n ≡ some b
+get-drop zero n text found = ap (get_elem? text) (num n (0 + n) omega) ∙ found
+get-drop (suc s) n [] found = absurd (grind only found)
+get-drop (suc s) n (x ∷ rest) found =
+    get-drop s n rest (ap (get_elem? (x ∷ rest)) (num (suc (s + n)) (suc s + n) omega) ∙ found)
+
+dropped : (n : ℕ) (text : List ℕ) → length (drop n text) ≤ length text
+dropped zero text = omega
+dropped (suc n) [] = omega only
+dropped (suc n) (x ∷ rest) = grind only (dropped n rest)
+
+shorter : (text : List ℕ) → length (without_leading text) ≤ length text
+shorter [] = omega
+shorter (x ∷ rest) = elim-space (shorter rest) (is_whitespace x) refl
+  where
+    elim-space : length (without_leading rest) ≤ length rest → (t : Bool) → is_whitespace x ≡ t
+        → length (without_leading (x ∷ rest)) ≤ length (x ∷ rest)
+    elim-space fewer true is = grind only (is, fewer)
+    elim-space _ false is = grind only (is)
+
+space-ascii : (b : ℕ) → is_whitespace b ≡ true → b < 128
+space-ascii b space = grind
+
+skipped : (text : List ℕ) (q : ℕ) → suc q ≤ length text
+    → drop (suc q) text ≡ without_leading text
+    → (b : ℕ) × (get_elem? text q ≡ some b) × (is_whitespace b ≡ true)
+skipped [] q within _ = absurd (omega only within)
+skipped (x ∷ rest) q within is = go (skipped rest) (is_whitespace x) refl q within is
+  where
+    go : ((q : ℕ) → suc q ≤ length rest → drop (suc q) rest ≡ without_leading rest
+            → (b : ℕ) × (get_elem? rest q ≡ some b) × (is_whitespace b ≡ true))
+        → (t : Bool) → is_whitespace x ≡ t → (q : ℕ) → suc q ≤ length (x ∷ rest)
+        → drop (suc q) (x ∷ rest) ≡ without_leading (x ∷ rest)
+        → (b : ℕ) × (get_elem? (x ∷ rest) q ≡ some b) × (is_whitespace b ≡ true)
+    go _ true space zero _ _ = (x, refl, space)
+    go again true space (suc q) within is =
+        let onward : drop (suc q) rest ≡ without_leading rest = grind only (is, space) in
+        again q (omega only within) onward
+    go _ false solid q within is =
+        let kept : without_leading (x ∷ rest) ≡ x ∷ rest = grind only (solid) in
+        let same : drop q rest ≡ x ∷ rest = is ∙ kept in
+        let sizes : length (drop q rest) ≡ suc (length rest) = ap length same in
+        absurd (omega only (sizes, dropped q rest))
+
+pub start-boundary : (text : List ℕ) (p : ℕ) → IsUtf8 text → p ≤ length text
+    → drop p text ≡ without_leading text → IsBoundary text p
+start-boundary text zero _ _ _ = (omega, λ _ above _. absurd (omega only above))
+start-boundary text (suc q) utf8 within is =
+    let last = skipped text q within is in
+    after_ascii text q last.0 (test_in utf8) last.1 (space-ascii last.0 last.2)
+
+before-cons : (x : ℕ) (tail more : List ℕ) → before x tail ≡ x ∷ more → more ≡ tail
+before-cons x [] more is = go (is_whitespace x) refl
+  where
+    go : (t : Bool) → is_whitespace x ≡ t → more ≡ []
+    go true space = absurd (grind only (is, space))
+    go false solid = grind only (is, solid)
+before-cons x (y ∷ ys) more is = grind only (is)
+
+first-trimmed : (x : ℕ) (tail : List ℕ) → [] ≡ before x tail → is_whitespace x ≡ true
+first-trimmed x [] is = go (is_whitespace x) refl
+  where
+    go : (t : Bool) → is_whitespace x ≡ t → is_whitespace x ≡ true
+    go true space = space
+    go false solid = absurd (grind only (is, solid))
+first-trimmed x (_ ∷ _) is = absurd (cc only is)
+
+trimmed-space : (text : List ℕ) (e : ℕ) {b : ℕ}
+    → get_elem? text e ≡ some b
+    → take e text ≡ without_trailing text
+    → is_whitespace b ≡ true
+trimmed-space [] e {b = b} found _ = absurd (grind only found)
+trimmed-space (x ∷ rest) zero {b = b} found is =
+    let same : x ≡ b = grind only found in
+    sym (ap is_whitespace same) ∙ first-trimmed x (without_trailing rest) is
+trimmed-space (x ∷ rest) (suc e) {b = b} found is =
+    trimmed-space rest e found
+      (before-cons x (without_trailing rest) (take e rest) (sym is))
+
+pub end-boundary : (text : List ℕ) (s e : ℕ) → s ≤ e → e ≤ length text
+    → take (e - s) (drop s text) ≡ without_trailing (drop s text)
+    → IsBoundary text e
+end-boundary text s e above within is = elim (side e (length text)) [
+  | inl inside ↦
+      let at = nth text e inside in
+      let shifted : get_elem? (drop s text) (e - s) ≡ some at.0 =
+        get-drop s (e - s) text (ap (get_elem? text) (num (s + (e - s)) e omega) ∙ at.1) in
+      before_ascii text e at.0 at.1
+        (space-ascii at.0 (trimmed-space (drop s text) (e - s) shifted is))
+  | inr ended ↦
+      (within, λ byte _ found. absurd (past text e byte (omega only ended) found))
+]
+  where
+    nth : (l : List ℕ) (n : ℕ) → n < length l → (b : ℕ) × (get_elem? l n ≡ some b)
+    nth [] n small = absurd (omega only small)
+    nth (x ∷ _) zero _ = (x, refl)
+    nth (_ ∷ rest) (suc n) small = nth rest n (omega only small)
+    past : (l : List ℕ) (n b : ℕ) → length l ≤ n → get_elem? l n ≡ some b → ⊥
+    past [] n b _ found = grind only found
+    past (_ ∷ _) zero b small _ = absurd (omega only small)
+    past (_ ∷ rest) (suc n) b small found = past rest n b (omega only small) found

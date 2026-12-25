@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌+◌, ◌-◌
+from native.List use drop, length
+from Rattle.core.specs.Numbers.Decimal use value_after
+from std.Option use none
+from std.Path use ◌≡◌
+use Rattle.duration.crate.given {𝓁} as given
+use Rattle.duration.specs.Duration as ds
+
+abbrev pub read_number : given.read_number-given
+read_number = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.from ≤ now.i)
+      × (now.i ≤ length now.b.now)
+      × (now.whole ≤ 18446744073709551615)
+      × (value_after now.whole (ds.digits (drop now.i now.b.now))
+          ≡ value_after 0 (ds.digits (drop now.from now.b.now)))
+      × (now.i + length (ds.digits (drop now.i now.b.now))
+          ≡ now.from + length (ds.digits (drop now.from now.b.now)))
+      × (ds.after (drop now.i now.b.now) ≡ ds.after (drop now.from now.b.now));
+}
+
+abbrev pub parse : given.parse-given
+parse = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.total ≤ 18446744073709551615)
+      × (ds.walk 0 none 0 0 now.b.now ≡ ds.walk 0 none now.least now.total (drop now.i now.b.now));
+}

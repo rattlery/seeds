@@ -1,0 +1,17 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.varint.specs.Varint use number
+from native.List use length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub glue : List ℕ → Option (List ℕ) → Option (List ℕ)
+glue front none = none
+glue front (some back) = some (front ++ back)
+
+abbrev pub Continued : List ℕ → Type 0
+Continued [] = Unit {0}
+Continued (b ∷ rest) = (128 ≤ b) × (b < 256) × Continued rest
+
+abbrev pub Open : ℕ → ℕ → List ℕ → Type 0
+Open count value front = (length front ≡ count) × (number front ≡ value) × Continued front

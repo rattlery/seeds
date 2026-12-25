@@ -1,0 +1,71 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bits use test_bit
+from native.Bool use ltb
+from native.List use get_elem?, length
+from RattleGenerated.Prelude use eqb
+from std.Bool use Bool, cond, false, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+pub record State : Type 0 where
+  pub size : ℕ
+  pub has : ℕ → Bool
+
+abbrev pub words_for : ℕ → ℕ
+words_for n = (n + 63) / 64
+
+abbrev pub or_zero : Option ℕ → ℕ
+or_zero none = 0
+or_zero (some w) = w
+
+abbrev pub word : List ℕ → ℕ → ℕ
+word words k = or_zero (get_elem? words k)
+
+abbrev pub bit : List ℕ → ℕ → Bool
+bit words i = test_bit (word words (i / 64)) (i % 64)
+
+pub record Fits (words : List ℕ) (size : ℕ) : Type 0 where
+  pub count : length words ≡ words_for size
+  pub bounded : (i : ℕ) → bit words i ≡ Bool.true → i < size
+
+abbrev pub empty : ℕ → State
+empty n = record { size = n; has = λ _. false }
+
+abbrev pub insert : State → ℕ → State
+insert s i = record { size = s.size; has = λ j. s.has j || (eqb j i && ltb i s.size) }
+
+abbrev pub remove : State → ℕ → State
+remove s i = record { size = s.size; has = λ j. s.has j && not (eqb j i) }
+
+abbrev pub flip : State → ℕ → State
+flip s i = record {
+  size = s.size;
+  has = λ j. cond (eqb j i && ltb i s.size) (not (s.has j)) (s.has j);
+}
+
+abbrev pub union : State → State → State
+union a b = record { size = a.size; has = λ j. ltb j a.size && (a.has j || b.has j) }
+
+abbrev pub intersection : State → State → State
+intersection a b = record { size = a.size; has = λ j. a.has j && b.has j }
+
+abbrev pub difference : State → State → State
+difference a b = record { size = a.size; has = λ j. a.has j && not (b.has j) }
+
+abbrev pub merged : ℕ → Bool → Bool → Bool
+merged zero a b = a || b
+merged (suc zero) a b = a && b
+merged (suc (suc _)) a b = a && not b
+
+abbrev pub combined : State → State → ℕ → State
+combined a b zero = union a b
+combined a b (suc zero) = intersection a b
+combined a b (suc (suc _)) = difference a b
+
+abbrev pub listed : (ℕ → Bool) → ℕ → List ℕ
+listed _ zero = []
+listed has (suc n) = cond (has n) (listed has n ++ [ n ]) (listed has n)
+
+abbrev pub members : State → List ℕ
+members s = listed s.has s.size

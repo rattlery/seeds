@@ -1,0 +1,68 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (ltb c 48) false (ltb c 58)
+
+abbrev pub digits : List ℕ → List ℕ
+digits [] = []
+digits (c ∷ rest) = cond (is_digit c) (c ∷ digits rest) []
+
+abbrev pub after : List ℕ → List ℕ
+after [] = []
+after (c ∷ rest) = cond (is_digit c) (after rest) (c ∷ rest)
+
+abbrev pub starts_s : List ℕ → Bool
+starts_s [] = false
+starts_s (c ∷ _) = eqb c 115
+
+-- Rank, milliseconds and length of the unit at the front: w, d, h, m, s, ms.
+abbrev pub unit_of : List ℕ → Option (ℕ × ℕ × ℕ)
+unit_of [] = none
+unit_of (c ∷ rest) =
+    cond (eqb c 119) (some (0, 604800000, 1))
+      (cond (eqb c 100) (some (1, 86400000, 1))
+        (cond (eqb c 104) (some (2, 3600000, 1))
+          (cond (eqb c 109) (cond (starts_s rest) (some (5, 1, 2)) (some (3, 60000, 1)))
+            (cond (eqb c 115) (some (4, 1000, 1)) none))))
+
+abbrev pub taken : Option (ℕ × ℕ × ℕ) → (ℕ → ℕ → ℕ → Option ℕ) → Option ℕ
+taken none _ = none
+taken (some (rank, size, len)) then = then rank size len
+
+abbrev pub walk : (skip : ℕ) → (pending : Option ℕ) → (least total : ℕ) → List ℕ → Option ℕ
+walk _ none _ total [] = some total
+walk _ (some _) _ _ [] = none
+walk (suc k) pending least total (_ ∷ rest) = walk k pending least total rest
+walk zero none least total (c ∷ rest) =
+    cond (is_digit c) (walk zero (some (c - 48)) least total rest) none
+walk zero (some n) least total (c ∷ rest) =
+    cond (is_digit c) (walk zero (some (n * 10 + (c - 48))) least total rest)
+      (taken (unit_of (c ∷ rest)) (λ rank size len.
+        cond (ltb rank least) none (walk (len - 1) none (rank + 1) (total + n * size) rest)))
+
+abbrev pub bounded : Option ℕ → Option ℕ
+bounded none = none
+bounded (some total) = cond (ltb 18446744073709551615 total) none (some total)
+
+abbrev pub parsed : List ℕ → Option ℕ
+parsed [] = none
+parsed (c ∷ rest) = bounded (walk zero none 0 0 (c ∷ rest))
+
+abbrev pub piece : (count : ℕ) → (name : List ℕ) → List ℕ
+piece count name = cond (eqb count 0) [] (of_natural count ++ name)
+
+abbrev pub formatted : (ms : ℕ) → List ℕ
+formatted ms =
+    cond (eqb ms 0) (48 ∷ 115 ∷ [])
+      (piece (ms / 604800000) (119 ∷ [])
+        ++ piece (ms % 604800000 / 86400000) (100 ∷ [])
+        ++ piece (ms % 86400000 / 3600000) (104 ∷ [])
+        ++ piece (ms % 3600000 / 60000) (109 ∷ [])
+        ++ piece (ms % 60000 / 1000) (115 ∷ [])
+        ++ piece (ms % 1000) (109 ∷ 115 ∷ []))

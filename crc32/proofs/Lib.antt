@@ -1,3 +1,139 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod CrcLaws
+from Rattle.crc32.crate.needs use
+    build_table-loop-k-preserved-goal, build_table-loop-i-preserved-goal, build_table-returns-goal, impl-Crc32-resume-returns-goal, impl-Crc32-update-loop-i-preserved-goal, impl-Crc32-update-returns-clause-division-goal, crc32_update-returns-clause-pieces-goal, crc32c_update-returns-clause-pieces-goal
+use Rattle.crc32.crate.proofs.CrcLaws as laws
+use Rattle.crc32.specs.Crc32 as twin
+from Prim.Native.Nat use suc, bit_xor, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from native.List use drop, drop_of_length-le, get_elem?, length, set, take
+from std.List use [], ◌++◌
+from std.Option use some
+from native.Bits use bit_and-two-pow-sub-one
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.crc32.types use Variant
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use inl, inr, ◌∷◌
+from Rattle.core.specs.Lemmas.Numbers.Integers.Bits use low_bit
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub build_table-loop-k-preserved {𝓁} : build_table-loop-k-preserved-goal {𝓁}
+build_table-loop-k-preserved known = let k-small : known.loop-k.k < 8 = omega only (known.loop-k-test.is) in
+    let more : 8 - known.loop-k.k ≡ suc (8 - known.k.result) = omega only (k-small, known.k.is) in
+    let next : known.if-c-eq1.c ≡ twin.shift known.args.poly known.loop-k.c =
+      elim known.if-c-eq1.branch [
+        | inl way ↦
+            let odd : known.loop-k.c % 2 ≡ 1 = sym (low_bit known.loop-k.c) ∙ way.if-c-eq1.is in
+            way.c-is ∙ sym (ap (λ bit. twin.reduce bit known.args.poly (known.loop-k.c / 2)) odd)
+        | inr way ↦
+            let even : known.loop-k.c % 2 ≡ 0 =
+              let other : ¬ (known.loop-k.c % 2 ≡ 1) =
+                λ is. way.if-c-eq1.is (low_bit known.loop-k.c ∙ is) in
+              grind in
+            way.c-is ∙ way.c-2.is ∙ sym (ap (λ bit. twin.reduce bit known.args.poly (known.loop-k.c / 2)) even)
+      ] in
+    let kept : twin.shifts (8 - known.k.result) known.args.poly known.if-c-eq1.c
+        ≡ twin.shifts 8 known.args.poly known.loop-i.i =
+      ap (twin.shifts (8 - known.k.result) known.args.poly) next
+      ∙ sym (ap (λ count. twin.shifts count known.args.poly known.loop-k.c) more)
+      ∙ known.loop-k.invariant.1 in
+    (omega only (k-small, known.k.is), kept, known.loop-k.invariant.2)
+
+pub build_table-loop-i-preserved {𝓁} : build_table-loop-i-preserved-goal {𝓁}
+build_table-loop-i-preserved known = let done : 8 - known.loop-k.k ≡ 0 = omega only (known.loop-k-test.is) in
+    let entry : known.loop-k.c ≡ twin.shifts 8 known.args.poly known.loop-i.i =
+      sym (ap (λ count. twin.shifts count known.args.poly known.loop-k.c) done)
+      ∙ known.loop-k.invariant.1 in
+    let inside : known.loop-i.i < length known.loop-i.table =
+      omega only (known.loop-i-test.is, known.ranges-loop-i.table-length) in
+    let same : 0 + known.loop-i.i ≡ known.loop-i.i = omega in
+    let grown : take (suc known.loop-i.i) (set known.loop-i.table known.loop-i.i known.loop-k.c)
+        ≡ twin.entries known.args.poly 0 (suc known.loop-i.i) =
+      laws.take-set-next known.loop-i.table known.loop-i.i known.loop-k.c inside
+      ∙ ap (λ front. front ++ [ known.loop-k.c ]) known.loop-k.invariant.2
+      ∙ ap (λ last. twin.entries known.args.poly 0 known.loop-i.i ++ [ last ])
+          (entry ∙ sym (ap (twin.shifts 8 known.args.poly) same))
+      ∙ sym (laws.entries-snoc known.args.poly 0 known.loop-i.i) in
+    let next : suc known.loop-i.i ≡ known.i.result = omega only (known.i.is) in
+    (omega only (known.loop-i-test.is, known.i.is),
+      subst (λ count. take count (set known.loop-i.table known.loop-i.i known.loop-k.c)
+        ≡ twin.entries known.args.poly 0 count) next grown)
+
+pub build_table-returns {𝓁} : build_table-returns-goal {𝓁}
+build_table-returns known = let full : known.loop-i.i ≡ 256 =
+      omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    sym (laws.take-all 256 known.loop-i.table (omega only (known.ranges-loop-i.table-length)))
+    ∙ subst (λ count. take count known.loop-i.table ≡ twin.entries known.args.poly 0 count) full
+        known.loop-i.invariant.1
+
+pub impl-Crc32-resume-returns {𝓁} : impl-Crc32-resume-returns-goal {𝓁}
+impl-Crc32-resume-returns known = elim known.match-variant.branch [
+      | inl way ↦
+          ap (λ entries. record { table = entries; crc = 4294967295 - known.args.previous })
+            (known.build_table.ensures.value ∙ ap twin.table way.poly-is)
+          ∙ ap (λ v. record { table = twin.table (elim v [ Variant.Ieee ↦ 3988292384 | Variant.Castagnoli ↦ 2197175160 ]); crc = 4294967295 - known.args.previous })
+              (sym way.in-Ieee.is)
+      | inr way ↦
+          ap (λ entries. record { table = entries; crc = 4294967295 - known.args.previous })
+            (known.build_table.ensures.value ∙ ap twin.table way.poly-is)
+          ∙ ap (λ v. record { table = twin.table (elim v [ Variant.Ieee ↦ 3988292384 | Variant.Castagnoli ↦ 2197175160 ]); crc = 4294967295 - known.args.previous })
+              (sym way.in-Castagnoli.is)
+    ]
+
+pub impl-Crc32-update-loop-i-preserved {𝓁} : impl-Crc32-update-loop-i-preserved-goal {𝓁}
+impl-Crc32-update-loop-i-preserved known =
+    let bytes = known.args.data.now in
+    let table = known.args.self.old.table in
+    let crc = known.loop-i.crc in
+    let octet = known.element-data.value in
+    let index : known.idx.result ≡ bit_xor crc octet % 256 =
+      known.idx.is ∙ bit_and-two-pow-sub-one 8 (bit_xor crc octet) in
+    let found : get_elem? table (bit_xor crc octet % 256) ≡ some known.element-self-table.value =
+      sym (ap (get_elem? table) index) ∙ known.element-self-table.is in
+    let step : twin.by_table table crc (drop known.loop-i.i bytes)
+        ≡ twin.by_table table (bit_xor known.element-self-table.value (crc / 256))
+            (drop (known.loop-i.i + 1) bytes) =
+      ap (twin.by_table table crc) (drop_next bytes known.loop-i.i known.element-data.is)
+      ∙ ap (λ it. twin.by_table table (bit_xor (twin.or_zero it) (crc / 256))
+            (drop (known.loop-i.i + 1) bytes)) found in
+    let next : known.loop-i.i + 1 ≡ known.i.result = omega only (known.i.is) in
+    sym (ap (λ i. twin.by_table table (bit_xor known.element-self-table.value (crc / 256)) (drop i bytes)) next)
+    ∙ sym step
+    ∙ known.loop-i.invariant
+
+pub impl-Crc32-update-returns-clause-division {𝓁} : impl-Crc32-update-returns-clause-division-goal {𝓁}
+impl-Crc32-update-returns-clause-division known = λ poly is.
+    let bytes = known.args.data.now in
+    let ended : drop known.loop-i.i bytes ≡ [] =
+      drop_of_length-le bytes (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let whole : known.loop-i.crc ≡ twin.by_table known.args.self.old.table known.args.self.old.crc bytes =
+      sym (ap (twin.by_table known.args.self.old.table known.loop-i.crc) ended) ∙ known.loop-i.invariant in
+    let divided : known.loop-i.crc ≡ twin.remainder poly known.args.self.old.crc bytes =
+      whole
+      ∙ ap (λ entries. twin.by_table entries known.args.self.old.crc bytes) is
+      ∙ laws.by-table poly known.args.self.old.crc bytes (laws.bytes-of-items bytes known.ranges.data-items) in
+    grind only (known.end-self, divided)
+
+pub crc32_update-returns-clause-pieces {𝓁} : crc32_update-returns-clause-pieces-goal {𝓁}
+crc32_update-returns-clause-pieces known = λ head tail is.
+    let table : known.resume-c.result.table ≡ twin.table 3988292384 =
+      ap (λ state. state.table) known.resume-c.ensures.value in
+    let register : known.borrow-update.new.crc ≡ twin.remainder 3988292384 (4294967295 - known.args.previous) known.args.data.now =
+      ap (λ state. state.crc) (known.update.ensures.division 3988292384 table)
+      ∙ ap (λ state. twin.remainder 3988292384 state.crc known.args.data.now) known.resume-c.ensures.value in
+    known.value.ensures.value
+    ∙ ap (λ crc. 4294967295 - crc) register
+    ∙ ap (twin.crc 3988292384 known.args.previous) is
+    ∙ laws.crc-append 3988292384 known.args.previous head tail (omega)
+
+pub crc32c_update-returns-clause-pieces {𝓁} : crc32c_update-returns-clause-pieces-goal {𝓁}
+crc32c_update-returns-clause-pieces known = λ head tail is.
+    let table : known.resume-c.result.table ≡ twin.table 2197175160 =
+      ap (λ state. state.table) known.resume-c.ensures.value in
+    let register : known.borrow-update.new.crc ≡ twin.remainder 2197175160 (4294967295 - known.args.previous) known.args.data.now =
+      ap (λ state. state.crc) (known.update.ensures.division 2197175160 table)
+      ∙ ap (λ state. twin.remainder 2197175160 state.crc known.args.data.now) known.resume-c.ensures.value in
+    known.value.ensures.value
+    ∙ ap (λ crc. 4294967295 - crc) register
+    ∙ ap (twin.crc 2197175160 known.args.previous) is
+    ∙ laws.crc-append 2197175160 known.args.previous head tail (omega)

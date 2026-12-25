@@ -1,1 +1,1 @@
-{"name":"github.com/rattlery/case-convert","version":"0.1.2","description":"Split identifiers into words and convert between snake, kebab, camel, Pascal and screaming case.","keywords":["case","strings","text"],"license":"Apache-2.0","deps":[]}
+{"name":"github.com/rattlery/case-convert","version":"0.1.3","description":"Split identifiers into words and convert between snake, kebab, camel, Pascal and screaming case.","keywords":["case","strings","text"],"license":"Apache-2.0","deps":[]}

@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.ini.specs.Ini as twin };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { from native.List use length };
+ghost { from Rattle.ini.types use UnclosedSection, MissingEquals, EmptyKey };
 
 pub enum ParseError {
     UnclosedSection(usize),
@@ -12,20 +18,51 @@ pub enum ParseError {
 pub struct Ini {
     names: Vec<String>,
     entries: Vec<Vec<(String, String)>>,
+
+    ghost paired: { length names ≡ length entries },
 }
 
-fn text(b: &[u8], lo: usize, hi: usize) -> String {
+fn text(b: &[u8], lo: usize, hi: usize) -> String
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
+    ensures value { IsUtf8 (twin.window b.now lo hi) → result ≡ twin.window b.now lo hi }
+{
     match String::from_utf8(b[lo..hi].to_vec()) {
         Ok(s) => s,
         Err(_) => String::new(),
     }
 }
 
-fn is_space(c: u8) -> bool {
+fn same(a: &str, b: &str) -> bool
+    ensures value { result ≡ twin.same a.now b.now }
+{
+    let x = a.as_bytes();
+    let y = b.as_bytes();
+    if x.len() != y.len() {
+        return false;
+    }
+    let mut i = x.len();
+    while i > 0 {
+        i -= 1;
+        if x[i] != y[i] {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_space(c: u8) -> bool
+    ensures value { result ≡ twin.is_space c }
+{
     c == b' ' || c == b'\t' || c == b'\r'
 }
 
-fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
+fn bounds(b: &[u8], lo: usize, hi: usize) -> (usize, usize)
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
+    ensures value { lo ≤ hi → result ≡ twin.bounds b.now lo hi }
+    ensures within { (lo ≤ result.0) × (result.0 ≤ result.1) × (result.1 ≤ hi) }
+{
     let mut a = lo;
     let mut z = hi;
     while a < z && is_space(b[a]) {
@@ -34,14 +71,40 @@ fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
     while z > a && is_space(b[z - 1]) {
         z -= 1;
     }
+    (a, z)
+}
+
+fn separator(b: &[u8], lo: usize, hi: usize) -> usize
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
+    ensures value { result ≡ twin.separator b.now lo hi }
+    ensures within { (lo ≤ result) × (result ≤ hi) }
+{
+    let mut eq = lo;
+    while eq < hi && b[eq] != b'=' {
+        eq += 1;
+    }
+    eq
+}
+
+fn trimmed(b: &[u8], lo: usize, hi: usize) -> String
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
+    ensures value { lo ≤ hi → hi ≤ length b.now → IsUtf8 (twin.window b.now lo hi) → result ≡ twin.trim (twin.window b.now lo hi) }
+{
+    let (a, z) = bounds(b, lo, hi);
     text(b, a, z)
 }
 
 impl Ini {
-    fn section_index(&mut self, name: &str) -> usize {
+    fn section_index(&mut self, name: &str) -> usize
+        ensures names { self.new.names ≡ twin.add_names name.now self.old.names }
+        ensures tables { self.new.entries ≡ twin.add_tables name.now self.old.names self.old.entries }
+        ensures value { result ≡ twin.position name.now self.new.names }
+    {
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == name {
+            if same(self.names[i].as_str(), name) {
                 return i;
             }
             i += 1;
@@ -51,15 +114,17 @@ impl Ini {
         self.names.len() - 1
     }
 
-    pub fn get(&self, section: &str, key: &str) -> Option<&str> {
+    pub fn get(&self, section: &str, key: &str) -> Option<&str>
+        ensures value { twin.viewed result ≡ twin.get self.now.names self.now.entries section.now key.now }
+    {
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == section {
+            if same(self.names[i].as_str(), section) {
                 let list = &self.entries[i];
                 let mut j = list.len();
                 while j > 0 {
                     j -= 1;
-                    if list[j].0.as_str() == key {
+                    if same(list[j].0.as_str(), key) {
                         return Some(list[j].1.as_str());
                     }
                 }
@@ -70,7 +135,9 @@ impl Ini {
         None
     }
 
-    pub fn sections(&self) -> Vec<String> {
+    pub fn sections(&self) -> Vec<String>
+        ensures value { result ≡ twin.sections self.now.names }
+    {
         let mut out: Vec<String> = Vec::new();
         let mut i: usize = 0;
         while i < self.names.len() {
@@ -82,11 +149,13 @@ impl Ini {
         out
     }
 
-    pub fn keys(&self, section: &str) -> Vec<String> {
+    pub fn keys(&self, section: &str) -> Vec<String>
+        ensures value { result ≡ twin.keys self.now.names self.now.entries section.now }
+    {
         let mut out: Vec<String> = Vec::new();
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == section {
+            if same(self.names[i].as_str(), section) {
                 let mut j: usize = 0;
                 while j < self.entries[i].len() {
                     out.push(self.entries[i][j].0.clone());
@@ -99,7 +168,36 @@ impl Ini {
     }
 }
 
-pub fn parse(input: &str) -> Result<Ini, ParseError> {
+pub fn parse(input: &str) -> Result<Ini, ParseError>
+    ensures value {
+        elim result [
+            | Ok doc ↦ (s k : List ℕ) → twin.get doc.names doc.entries s k ≡ twin.lookup s k input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures declared {
+        elim result [
+            | Ok doc ↦ doc.names ≡ twin.declared input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures listed {
+        elim result [
+            | Ok doc ↦ (s : List ℕ) → twin.keys doc.names doc.entries s ≡ twin.listed s input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures errors {
+        elim result [
+            | Ok _ ↦ twin.fault input.now ≡ None
+            | Err e ↦ elim e [
+                | UnclosedSection line ↦ twin.fault input.now ≡ Some (0, line)
+                | MissingEquals line ↦ twin.fault input.now ≡ Some (1, line)
+                | EmptyKey line ↦ twin.fault input.now ≡ Some (2, line)
+            ]
+        ]
+    }
+{
     let b = input.as_bytes();
     let mut doc = Ini { names: Vec::new(), entries: Vec::new() };
     let mut current = doc.section_index("");
@@ -110,14 +208,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
         while end < b.len() && b[end] != b'\n' {
             end += 1;
         }
-        let mut lo = start;
-        while lo < end && is_space(b[lo]) {
-            lo += 1;
-        }
-        let mut hi = end;
-        while hi > lo && is_space(b[hi - 1]) {
-            hi -= 1;
-        }
+        let (lo, hi) = bounds(b, start, end);
         if lo < hi && b[lo] != b';' && b[lo] != b'#' {
             if b[lo] == b'[' {
                 if b[hi - 1] != b']' {
@@ -126,10 +217,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
                 let name = trimmed(b, lo + 1, hi - 1);
                 current = doc.section_index(name.as_str());
             } else {
-                let mut eq = lo;
-                while eq < hi && b[eq] != b'=' {
-                    eq += 1;
-                }
+                let eq = separator(b, lo, hi);
                 if eq == hi {
                     return Err(ParseError::MissingEquals(line_no));
                 }
@@ -151,6 +239,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn doc(s: &str) -> Ini {
         match parse(s) {
             Ok(d) => d,
@@ -162,6 +251,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn global_and_sections() {
         let d = doc("a=1\n[s]\nb = 2\n[t]\nc=3");
         assert!(d.get("", "a") == Some("1"));
@@ -173,12 +263,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trimming_and_inner_spaces() {
         let d = doc("[ s ]\n  key name  =  some value  \n");
         assert!(d.get("s", "key name") == Some("some value"));
     }
 
     #[test]
+    #[partial]
     fn later_duplicate_wins() {
         let d = doc("[s]\nk=1\nk=2\n[s]\nk=3\nj=9\n");
         assert!(d.get("s", "k") == Some("3"));
@@ -187,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn comments_blanks_and_crlf() {
         let d = doc("; one\r\n# two\r\n\r\n   \r\n[s]\r\nk=v\r\n");
         assert!(d.get("s", "k") == Some("v"));
@@ -194,6 +287,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn first_equals_splits() {
         let d = doc("url=http://x/?a=b\nempty=\n");
         assert!(d.get("", "url") == Some("http://x/?a=b"));
@@ -201,6 +295,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_malformed_with_line() {
         assert!(matches!(parse("a=1\n[oops\n"), Err(ParseError::UnclosedSection(2))));
         assert!(matches!(parse("a=1\n\njunk\n"), Err(ParseError::MissingEquals(3))));
@@ -209,6 +304,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_input() {
         let d = doc("");
         assert!(d.sections().len() == 0 && d.keys("").len() == 0);
@@ -216,13 +312,13 @@ mod tests {
 }
 
 pub fn is_comment_byte(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 59 }
+    ensures { result ≡ twin.comment b }
 {
     b == 35 || b == 59
 }
 
 pub fn is_blank_byte(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 32 }
+    ensures { result ≡ twin.blank b }
 {
     b == 32 || b == 9
 }

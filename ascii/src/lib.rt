@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.ascii.specs.Ascii as twin };
 
 pub fn is_upper(b: u8) -> bool
     ensures is_upper_lo { result ≡ true → 65 ≤ b }
     ensures is_upper_hi { result ≡ true → b ≤ 90 }
+    ensures value { result ≡ twin.is_upper b }
 {
     b >= b'A' && b <= b'Z'
 }
@@ -13,46 +17,64 @@ pub fn is_upper(b: u8) -> bool
 pub fn is_lower(b: u8) -> bool
     ensures is_lower_lo { result ≡ true → 97 ≤ b }
     ensures is_lower_hi { result ≡ true → b ≤ 122 }
+    ensures value { result ≡ twin.is_lower b }
 {
     b >= b'a' && b <= b'z'
 }
 
-pub fn is_alpha(b: u8) -> bool {
+pub fn is_alpha(b: u8) -> bool
+    ensures value { result ≡ twin.is_alpha b }
+{
     is_upper(b) || is_lower(b)
 }
 
 pub fn is_digit(b: u8) -> bool
     ensures is_digit_lo { result ≡ true → 48 ≤ b }
     ensures is_digit_hi { result ≡ true → b ≤ 57 }
+    ensures value { result ≡ twin.is_digit b }
 {
     b >= b'0' && b <= b'9'
 }
 
-pub fn is_alnum(b: u8) -> bool {
+pub fn is_alnum(b: u8) -> bool
+    ensures value { result ≡ twin.is_alnum b }
+{
     is_alpha(b) || is_digit(b)
 }
 
-pub fn is_hex_digit(b: u8) -> bool {
+pub fn is_hex_digit(b: u8) -> bool
+    ensures value { result ≡ twin.is_hex_digit b }
+{
     is_digit(b) || (b >= b'a' && b <= b'f') || (b >= b'A' && b <= b'F')
 }
 
-pub fn is_whitespace(b: u8) -> bool {
+pub fn is_whitespace(b: u8) -> bool
+    ensures value { result ≡ twin.is_whitespace b }
+{
     b == b' ' || b == b'\t' || b == b'\n' || b == 0x0C || b == b'\r'
 }
 
-pub fn is_control(b: u8) -> bool {
+pub fn is_control(b: u8) -> bool
+    ensures value { result ≡ twin.is_control b }
+{
     b < 0x20 || b == 0x7F
 }
 
-pub fn is_graphic(b: u8) -> bool {
+pub fn is_graphic(b: u8) -> bool
+    ensures value { result ≡ twin.is_graphic b }
+{
     b >= 0x21 && b <= 0x7E
 }
 
-pub fn is_punct(b: u8) -> bool {
+pub fn is_punct(b: u8) -> bool
+    ensures value { result ≡ twin.is_punct b }
+{
     is_graphic(b) && !is_alnum(b)
 }
 
-pub fn is_ascii(bytes: &[u8]) -> bool {
+pub fn is_ascii(bytes: &[u8]) -> bool
+    ensures value { result ≡ twin.all_ascii bytes.now }
+{
     let mut i: usize = 0;
     while i < bytes.len() {
         if bytes[i] >= 0x80 {
@@ -66,6 +88,9 @@ pub fn is_ascii(bytes: &[u8]) -> bool {
 pub fn to_lower_byte(b: u8) -> u8
     ensures lower_maps_upper { 65 ≤ b → b ≤ 90 → result ≡ b + 32 }
     ensures lower_keeps_rest { b < 65 → result ≡ b }
+    ensures value { result ≡ twin.lower b }
+    ensures twice { twin.lower result ≡ result }
+    ensures unchanged { result ≡ b ↔ twin.is_upper b ≡ false }
 {
     if b >= 65 && b <= 90 { b + 32 } else { b }
 }
@@ -73,21 +98,34 @@ pub fn to_lower_byte(b: u8) -> u8
 pub fn to_upper_byte(b: u8) -> u8
     ensures upper_maps_lower { 97 ≤ b → b ≤ 122 → result ≡ b - 32 }
     ensures upper_keeps_rest { b < 97 → result ≡ b }
+    ensures value { result ≡ twin.upper b }
+    ensures twice { twin.upper result ≡ result }
+    ensures unchanged { result ≡ b ↔ twin.is_lower b ≡ false }
 {
     if b >= 97 && b <= 122 { b - 32 } else { b }
 }
 
-pub fn to_lower_char(c: char) -> char {
+pub fn to_lower_char(c: char) -> char
+    ensures value { result ≡ twin.lower c }
+    ensures twice { twin.lower result ≡ result }
+{
     let u = c as u32;
-    if u >= 65 && u <= 90 { char::from((u as u8) | 0x20) } else { c }
+    if u >= 65 && u <= 90 { char::from((u as u8) + 32) } else { c }
 }
 
-pub fn to_upper_char(c: char) -> char {
+pub fn to_upper_char(c: char) -> char
+    ensures value { result ≡ twin.upper c }
+    ensures twice { twin.upper result ≡ result }
+{
     let u = c as u32;
-    if u >= 97 && u <= 122 { char::from((u as u8) & 0xDF) } else { c }
+    if u >= 97 && u <= 122 { char::from((u as u8) - 32) } else { c }
 }
 
-pub fn to_lower(bytes: &[u8]) -> Vec<u8> {
+pub fn to_lower(bytes: &[u8]) -> Vec<u8>
+    ensures value { result ≡ twin.lower_all bytes.now }
+    ensures twice { twin.lower_all result ≡ result }
+    ensures size { length result ≡ length bytes.now }
+{
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < bytes.len() {
@@ -97,7 +135,11 @@ pub fn to_lower(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-pub fn to_upper(bytes: &[u8]) -> Vec<u8> {
+pub fn to_upper(bytes: &[u8]) -> Vec<u8>
+    ensures value { result ≡ twin.upper_all bytes.now }
+    ensures twice { twin.upper_all result ≡ result }
+    ensures size { length result ≡ length bytes.now }
+{
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < bytes.len() {
@@ -107,7 +149,10 @@ pub fn to_upper(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-pub fn make_lower(bytes: &mut [u8]) {
+pub fn make_lower(bytes: &mut [u8])
+    ensures value { bytes.new ≡ twin.lower_all bytes.old }
+    ensures twice { twin.lower_all bytes.new ≡ bytes.new }
+{
     let mut i: usize = 0;
     while i < bytes.len() {
         bytes[i] = to_lower_byte(bytes[i]);
@@ -115,7 +160,10 @@ pub fn make_lower(bytes: &mut [u8]) {
     }
 }
 
-pub fn make_upper(bytes: &mut [u8]) {
+pub fn make_upper(bytes: &mut [u8])
+    ensures value { bytes.new ≡ twin.upper_all bytes.old }
+    ensures twice { twin.upper_all bytes.new ≡ bytes.new }
+{
     let mut i: usize = 0;
     while i < bytes.len() {
         bytes[i] = to_upper_byte(bytes[i]);
@@ -123,7 +171,11 @@ pub fn make_upper(bytes: &mut [u8]) {
     }
 }
 
-pub fn to_lower_str(s: &str) -> String {
+pub fn to_lower_str(s: &str) -> String
+    ensures value { result ≡ twin.lower_all s.now }
+    ensures twice { twin.lower_all result ≡ result }
+    ensures size { length result ≡ length s.now }
+{
     let mut out = String::new();
     for c in s.chars() {
         out.push(to_lower_char(c));
@@ -131,7 +183,11 @@ pub fn to_lower_str(s: &str) -> String {
     out
 }
 
-pub fn to_upper_str(s: &str) -> String {
+pub fn to_upper_str(s: &str) -> String
+    ensures value { result ≡ twin.upper_all s.now }
+    ensures twice { twin.upper_all result ≡ result }
+    ensures size { length result ≡ length s.now }
+{
     let mut out = String::new();
     for c in s.chars() {
         out.push(to_upper_char(c));
@@ -139,7 +195,9 @@ pub fn to_upper_str(s: &str) -> String {
     out
 }
 
-pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool {
+pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool
+    ensures value { result ≡ twin.same_ignoring_case a.now b.now }
+{
     if a.len() != b.len() {
         return false;
     }
@@ -153,11 +211,16 @@ pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool {
     true
 }
 
-pub fn eq_ignore_case_str(a: &str, b: &str) -> bool {
+pub fn eq_ignore_case_str(a: &str, b: &str) -> bool
+    ensures value { result ≡ twin.same_ignoring_case a.now b.now }
+{
     eq_ignore_case(a.as_bytes(), b.as_bytes())
 }
 
-fn leading(b: &[u8]) -> usize {
+fn leading(b: &[u8]) -> usize
+    ensures within { result ≤ length b.now }
+    ensures rest { drop result b.now ≡ twin.without_leading b.now }
+{
     let mut start: usize = 0;
     while start < b.len() && is_whitespace(b[start]) {
         start += 1;
@@ -165,7 +228,12 @@ fn leading(b: &[u8]) -> usize {
     start
 }
 
-fn end_after(b: &[u8], start: usize) -> usize {
+fn end_after(b: &[u8], start: usize) -> usize
+    requires { start ≤ length b.now }
+    ensures above { start ≤ result }
+    ensures below { result ≤ length b.now }
+    ensures kept { take (result - start) (drop start b.now) ≡ twin.without_trailing (drop start b.now) }
+{
     let mut end: usize = b.len();
     while end > start && is_whitespace(b[end - 1]) {
         end -= 1;
@@ -173,21 +241,27 @@ fn end_after(b: &[u8], start: usize) -> usize {
     end
 }
 
-pub fn trim_start(b: &[u8]) -> &[u8] {
+pub fn trim_start(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.without_leading b.now }
+{
     match b.get(leading(b)..) {
         Some(t) => t,
         None => b,
     }
 }
 
-pub fn trim_end(b: &[u8]) -> &[u8] {
+pub fn trim_end(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.without_trailing b.now }
+{
     match b.get(..end_after(b, 0)) {
         Some(t) => t,
         None => b,
     }
 }
 
-pub fn trim(b: &[u8]) -> &[u8] {
+pub fn trim(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.trim b.now }
+{
     let start = leading(b);
     match b.get(start..end_after(b, start)) {
         Some(t) => t,
@@ -195,21 +269,27 @@ pub fn trim(b: &[u8]) -> &[u8] {
     }
 }
 
-pub fn trim_start_str(s: &str) -> &str {
+pub fn trim_start_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.without_leading s.now }
+{
     match s.get(leading(s.as_bytes())..) {
         Some(t) => t,
         None => s,
     }
 }
 
-pub fn trim_end_str(s: &str) -> &str {
+pub fn trim_end_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.without_trailing s.now }
+{
     match s.get(..end_after(s.as_bytes(), 0)) {
         Some(t) => t,
         None => s,
     }
 }
 
-pub fn trim_str(s: &str) -> &str {
+pub fn trim_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.trim s.now }
+{
     let start = leading(s.as_bytes());
     match s.get(start..end_after(s.as_bytes(), start)) {
         Some(t) => t,
@@ -221,6 +301,7 @@ pub fn trim_str(s: &str) -> &str {
 mod tests {
     use super::*;
 
+    #[partial]
     fn all_bytes() -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut b: u32 = 0;
@@ -232,6 +313,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn class_counts() {
         let mut upper = 0;
         let mut lower = 0;
@@ -271,6 +353,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn class_edges() {
         assert!(is_upper(b'A') && is_upper(b'Z'));
         assert!(!is_upper(b'@') && !is_upper(b'['));
@@ -284,6 +367,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn whitespace_set() {
         assert!(is_whitespace(b' '));
         assert!(is_whitespace(9));
@@ -296,6 +380,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn byte_case_conversion() {
         assert!(to_lower_byte(b'A') == b'a');
         assert!(to_lower_byte(b'Z') == b'z');
@@ -310,6 +395,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn case_conversion_over_all_bytes() {
         let all = all_bytes();
         let lower = to_lower(&all);
@@ -334,6 +420,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn vectors() {
         assert!(to_lower(b"Hello, World!") == b"hello, world!".to_vec());
         assert!(to_upper(b"Hello, World!") == b"HELLO, WORLD!".to_vec());
@@ -341,6 +428,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn in_place() {
         let mut v = b"AbC-z9".to_vec();
         make_lower(&mut v);
@@ -350,6 +438,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn str_case_conversion() {
         assert!(to_lower_str("MiXeD 123").as_str() == "mixed 123");
         assert!(to_upper_str("MiXeD 123").as_str() == "MIXED 123");
@@ -359,6 +448,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn eq_ignore_case_vectors() {
         assert!(eq_ignore_case(b"HeLLo", b"hello"));
         assert!(eq_ignore_case(b"", b""));
@@ -371,6 +461,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn eq_ignore_case_all_pairs() {
         let mut a: u32 = 0;
         while a < 256 {
@@ -387,6 +478,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn is_ascii_checks() {
         assert!(is_ascii(b""));
         assert!(is_ascii(b"plain text"));
@@ -395,6 +487,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_bytes() {
         assert!(trim(b"  \t\r\nab c \x0c").to_vec() == b"ab c".to_vec());
         assert!(trim(b"ab").to_vec() == b"ab".to_vec());
@@ -404,6 +497,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_one_side() {
         assert!(trim_start(b"  x  ").to_vec() == b"x  ".to_vec());
         assert!(trim_end(b"  x  ").to_vec() == b"  x".to_vec());
@@ -414,11 +508,13 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn vertical_tab_is_kept() {
         assert!(trim(b"\x0bx\x0b").to_vec() == b"\x0bx\x0b".to_vec());
     }
 
     #[test]
+    #[partial]
     fn trim_strings() {
         assert!(trim_str("  hi there \n") == "hi there");
         assert!(trim_start_str("  hi ") == "hi ");
@@ -428,6 +524,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_keeps_non_ascii_space() {
         assert!(trim_str("\u{a0}x\u{a0}") == "\u{a0}x\u{a0}");
         assert!(trim_str(" \u{a0} x ") == "\u{a0} x");
@@ -438,7 +535,9 @@ mod tests {
 pub fn digit_value(b: u8) -> u8
     requires { 48 ≤ b }
     requires { b ≤ 57 }
-    ensures { result ≤ 9 }
+    ensures value { result ≡ b - 48 }
+    ensures inverse { result + 48 ≡ b }
+    ensures small { result ≤ 9 }
 {
     b - 48
 }
@@ -446,6 +545,7 @@ pub fn digit_value(b: u8) -> u8
 pub fn is_printable(b: u8) -> bool
     ensures printable_lo { result ≡ true → 32 ≤ b }
     ensures printable_hi { result ≡ true → b ≤ 126 }
+    ensures value { result ≡ twin.is_printable b }
 {
     b >= 32 && b <= 126
 }

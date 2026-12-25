@@ -1,3 +1,235 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod BitLaws
+from Rattle.bit_math.crate.needs use
+    mask-returns-goal,
+    extract-returns-goal,
+    insert-returns-goal,
+    insert-returns-clause-stored-goal,
+    next_pow2-returns-goal,
+    next_pow2-returns-clause-least-goal,
+    ilog2-returns-goal,
+    ceil_log2-returns-goal,
+    ceil_log2-returns-clause-least-goal,
+    ceil_log2-returns-then-is_power_of_two-goal,
+    ceil_log2-returns-then-is_power_of_two-clause-least-goal,
+    is_pow2-returns-goal,
+    mask-sub-allowed-goal,
+    extract-rem-allowed-goal,
+    insert-rem-old-allowed-goal,
+    insert-mul-2-allowed-goal,
+    insert-add-allowed-goal,
+    ceil_log2-add-allowed-goal
+use Rattle.bit_math.crate.proofs.BitLaws as laws
+use Rattle.bit_math.specs.BitMath as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, max
+from std.Bool use Bool, cond, false, true
+from native.Bool use ltb, ltb-eq-true_iff
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Numbers.Int use TrueIf
+from Rattle.core.specs.Numbers.Unsigned use IsNextPowerOfTwo, IsPowerOfTwo
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub mask-returns {𝓁} : mask-returns-goal {𝓁}
+mask-returns known =
+    let width = known.args.width in
+    let short : width < 64 = omega only known.if-width-ge64.is in
+    ap (λ it. it - 1) (laws.one-shl width short)
+    ∙ sym (ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short))
+
+pub extract-returns {𝓁} : extract-returns-goal {𝓁}
+extract-returns known =
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let inside = laws.in-word lo width known.if-width-eq0.is (omega only known.if-lo-ge64.is)
+      (omega only known.if-width-sub.is) in
+    ap (λ it. some (value / 2 ^ lo % it)) (laws.one-shl width short)
+    ∙ sym (ap (λ it. cond it (some (twin.field_at value lo width)) none) inside)
+
+pub insert-returns {𝓁} : insert-returns-goal {𝓁}
+insert-returns known =
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let inside = laws.in-word lo width known.if-width-eq0.is low (omega only known.if-width-sub.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let step : known.step.result ≡ 2 ^ lo = known.step.is ∙ laws.one-shl lo low in
+    let old : known.old.result ≡ value / 2 ^ lo % 2 ^ width =
+      known.old.is ∙ ap (λ it. value / 2 ^ lo % it) (laws.one-shl width short) in
+    let raw : value - known.old.result * known.step.result + field * known.step.result
+        ≡ twin.replaced value lo width field =
+      ap (λ it. value - known.old.result * it + field * it) step
+      ∙ ap (λ it. value - it * 2 ^ lo + field * 2 ^ lo) old
+      ∙ laws.replaced-is value lo width field in
+    ap some raw
+    ∙ sym (ap (λ it. cond it (cond (ltb field (2 ^ width)) (some (twin.replaced value lo width field)) none) none) inside
+      ∙ ap (λ it. cond it (some (twin.replaced value lo width field)) none)
+          ((ltb-eq-true_iff field (2 ^ width)).1 small))
+
+pub insert-returns-clause-stored {𝓁} : insert-returns-clause-stored-goal {𝓁}
+insert-returns-clause-stored known r found =
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let inside = laws.in-word lo width known.if-width-eq0.is low (omega only known.if-width-sub.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let expected : twin.insert value lo width field ≡ some (twin.replaced value lo width field) =
+      ap (λ it. cond it (cond (ltb field (2 ^ width)) (some (twin.replaced value lo width field)) none) none) inside
+      ∙ ap (λ it. cond it (some (twin.replaced value lo width field)) none)
+          ((ltb-eq-true_iff field (2 ^ width)).1 small) in
+    let same : twin.replaced value lo width field ≡ r =
+      cc only (expected, insert-returns known, found) in
+    subst (λ it. twin.Stored value lo width field it) same
+      (laws.stored value lo width field small inside)
+
+pub next_pow2-returns {𝓁} : next_pow2-returns-goal {𝓁}
+next_pow2-returns known =
+    laws.next-is known.checked_next_power_of_two.result known.args.n known.ranges.n
+      known.checked_next_power_of_two.range-variants.Some known.checked_next_power_of_two.ensures.value
+
+pub next_pow2-returns-clause-least {𝓁} : next_pow2-returns-clause-least-goal {𝓁}
+next_pow2-returns-clause-least known p found =
+    laws.next-exact known.checked_next_power_of_two.result known.args.n p found
+      known.checked_next_power_of_two.ensures.value
+
+pub ilog2-returns {𝓁} : ilog2-returns-goal {𝓁}
+ilog2-returns known =
+    laws.ilog-is known.checked_ilog2.result known.args.n known.checked_ilog2.ensures.value
+
+pub ceil_log2-returns-then-is_power_of_two {𝓁} : ceil_log2-returns-then-is_power_of_two-goal {𝓁}
+ceil_log2-returns-then-is_power_of_two known =
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo n))
+      known.if-is_power_of_two.is known.is_power_of_two.ensures.value in
+    laws.ceil-some n f (omega only (bounds.0, laws.pow-positive f))
+      (laws.ceil-exact n f bounds.0 bounds.1 power)
+
+pub ceil_log2-returns-then-is_power_of_two-clause-least {𝓁} : ceil_log2-returns-then-is_power_of_two-clause-least-goal {𝓁}
+ceil_log2-returns-then-is_power_of_two-clause-least known e found =
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo n))
+      known.if-is_power_of_two.is known.is_power_of_two.ensures.value in
+    let same : f ≡ e = cc only found in
+    subst (λ it. twin.IsCeilLog n it) same (laws.ceil-exact n f bounds.0 bounds.1 power)
+
+pub ceil_log2-returns {𝓁} : ceil_log2-returns-goal {𝓁}
+ceil_log2-returns known =
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let refused = subst (λ it. TrueIf it (IsPowerOfTwo n))
+      known.if-is_power_of_two.is known.is_power_of_two.ensures.value in
+    laws.ceil-some n (f + 1) (omega only (bounds.0, laws.pow-positive f))
+      (laws.ceil-above n f bounds.0 bounds.1 refused)
+
+pub ceil_log2-returns-clause-least {𝓁} : ceil_log2-returns-clause-least-goal {𝓁}
+ceil_log2-returns-clause-least known e found =
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let refused = subst (λ it. TrueIf it (IsPowerOfTwo n))
+      known.if-is_power_of_two.is known.is_power_of_two.ensures.value in
+    let same : f + 1 ≡ e = cc only found in
+    subst (λ it. twin.IsCeilLog n it) same (laws.ceil-above n f bounds.0 bounds.1 refused)
+
+pub is_pow2-returns {𝓁} : is_pow2-returns-goal {𝓁}
+is_pow2-returns known =
+    laws.pow2-is known.args.n known.is_power_of_two.result known.is_power_of_two.ensures.value
+
+pub mask-sub-allowed {𝓁} : mask-sub-allowed-goal {𝓁}
+mask-sub-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 = omega only known.if-width-ge64.is in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub extract-rem-allowed {𝓁} : extract-rem-allowed-goal {𝓁}
+extract-rem-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub insert-rem-old-allowed {𝓁} : insert-rem-old-allowed-goal {𝓁}
+insert-rem-old-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub insert-mul-2-allowed {𝓁} : insert-mul-2-allowed-goal {𝓁}
+insert-mul-2-allowed known = λ h.
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let step : known.step.result ≡ 2 ^ lo = known.step.is ∙ laws.one-shl lo low in
+    let bounds = laws.replaced-under value lo width field known.ranges.value small
+      (omega only (known.if-width-sub.is, known.if-lo-ge64.is)) in
+    let same : field * known.step.result ≡ field * 2 ^ lo = ap (λ it. field * it) step in
+    absurd (omega only (h, same, bounds.0, bounds.1))
+
+pub insert-add-allowed {𝓁} : insert-add-allowed-goal {𝓁}
+insert-add-allowed known = λ h.
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let step : known.step.result ≡ 2 ^ lo = known.step.is ∙ laws.one-shl lo low in
+    let old : known.old.result ≡ value / 2 ^ lo % 2 ^ width =
+      known.old.is ∙ ap (λ it. value / 2 ^ lo % it) (laws.one-shl width short) in
+    let raw : value - known.old.result * known.step.result + field * known.step.result
+        ≡ twin.replaced value lo width field =
+      ap (λ it. value - known.old.result * it + field * it) step
+      ∙ ap (λ it. value - it * 2 ^ lo + field * 2 ^ lo) old
+      ∙ laws.replaced-is value lo width field in
+    let bounds = laws.replaced-under value lo width field known.ranges.value small
+      (omega only (known.if-width-sub.is, known.if-lo-ge64.is)) in
+    absurd (omega only (h, raw, bounds.0))
+
+pub ceil_log2-add-allowed {𝓁} : ceil_log2-add-allowed-goal {𝓁}
+ceil_log2-add-allowed known = λ h.
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let small : f < 64 = laws.log-lt f 64 (omega only (bounds.0, known.ranges.n)) in
+    absurd (omega only (h, small))

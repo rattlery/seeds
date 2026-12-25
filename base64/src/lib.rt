@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { from native.List use take };
+ghost { use Rattle.base64.specs.Base64 as twin };
 
 pub enum DecodeError {
     InvalidByte,
@@ -10,7 +14,10 @@ pub enum DecodeError {
     NonCanonical,
 }
 
-fn symbol(v: u8, url: bool) -> char {
+fn symbol(v: u8, url: bool) -> char
+    requires { v ≤ 63 }
+    ensures { result ≡ twin.digit url v }
+{
     let b = if v < 26 {
         b'A' + v
     } else if v < 52 {
@@ -27,127 +34,262 @@ fn symbol(v: u8, url: bool) -> char {
     b as char
 }
 
-fn push_symbol(out: &mut String, n: u32, shift: u32, url: bool) {
-    out.push(symbol(((n >> shift) & 63) as u8, url));
+fn push_symbol(out: &mut String, n: u32, url: bool)
+    ensures { out.new ≡ out.old ++ [ twin.digit url (n % 64) ] }
+{
+    out.push(symbol((n % 64) as u8, url));
 }
 
-fn encode_with(data: &[u8], url: bool, pad: bool) -> String {
+fn pad_with(out: &mut String, pad: bool, text: &str)
+    ensures { out.new ≡ out.old ++ twin.padding pad text.now }
+{
+    if pad {
+        out.push_str(text);
+        return;
+    }
+}
+
+fn encode_with(data: &[u8], url: bool, pad: bool) -> String
+    ensures { result ≡ twin.encode url pad data.now }
+{
     let mut out = String::new();
     let len = data.len();
     let mut i = 0;
     while len - i >= 3 {
-        let n = ((data[i] as u32) << 16) | ((data[i + 1] as u32) << 8) | (data[i + 2] as u32);
-        push_symbol(&mut out, n, 18, url);
-        push_symbol(&mut out, n, 12, url);
-        push_symbol(&mut out, n, 6, url);
-        push_symbol(&mut out, n, 0, url);
+        let n = (data[i] as u32) * 65536 + (data[i + 1] as u32) * 256 + (data[i + 2] as u32);
+        push_symbol(&mut out, n / 262144, url);
+        push_symbol(&mut out, n / 4096, url);
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
         i += 3;
     }
     let rest = len - i;
     if rest == 1 {
-        let n = (data[i] as u32) << 16;
-        push_symbol(&mut out, n, 18, url);
-        push_symbol(&mut out, n, 12, url);
-        if pad {
-            out.push_str("==");
-        }
+        let n = (data[i] as u32) * 16;
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
+        pad_with(&mut out, pad, "==");
+        return out;
     } else if rest == 2 {
-        let n = ((data[i] as u32) << 16) | ((data[i + 1] as u32) << 8);
-        push_symbol(&mut out, n, 18, url);
-        push_symbol(&mut out, n, 12, url);
-        push_symbol(&mut out, n, 6, url);
-        if pad {
-            out.push('=');
-        }
+        let n = ((data[i] as u32) * 256 + (data[i + 1] as u32)) * 4;
+        push_symbol(&mut out, n / 4096, url);
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
+        pad_with(&mut out, pad, "=");
+        return out;
     }
     out
 }
 
-fn value(b: u8, url: bool) -> Option<u8> {
-    match b {
-        b'A'..=b'Z' => Some(b - b'A'),
-        b'a'..=b'z' => Some(b - b'a' + 26),
-        b'0'..=b'9' => Some(b - b'0' + 52),
-        b'+' if !url => Some(62),
-        b'/' if !url => Some(63),
-        b'-' if url => Some(62),
-        b'_' if url => Some(63),
-        _ => None,
+fn value(c: u8, url: bool) -> Option<u32>
+    ensures value { result ≡ twin.value_of url c }
+    ensures small { (v : ℕ) → result ≡ Some v → v < 64 }
+{
+    if c >= b'A' && c <= b'Z' {
+        Some((c - b'A') as u32)
+    } else if c >= b'a' && c <= b'z' {
+        Some((c - b'a') as u32 + 26)
+    } else if c >= b'0' && c <= b'9' {
+        Some((c - b'0') as u32 + 52)
+    } else if c == (if url { b'-' } else { b'+' }) {
+        Some(62)
+    } else if c == (if url { b'_' } else { b'/' }) {
+        Some(63)
+    } else {
+        None
     }
 }
 
-fn decode_with(input: &str, url: bool, pad: bool) -> Result<Vec<u8>, DecodeError> {
-    let bytes = input.as_bytes();
-    let len = bytes.len();
-    let mut end = len;
-    if pad {
-        if len % 4 != 0 {
-            return Err(DecodeError::InvalidLength);
-        }
-        let mut p = 0;
-        while end > 0 && bytes[end - 1] == b'=' {
-            end -= 1;
-            p += 1;
-        }
-        if p > 2 {
-            return Err(DecodeError::InvalidPadding);
-        }
-    } else if len % 4 == 1 {
-        return Err(DecodeError::InvalidLength);
+fn join(high: Option<u32>, weight: u32, low: Option<u32>) -> Option<u32>
+    requires fits { (a b : ℕ) → high ≡ Some a → low ≡ Some b → a * weight + b < 16777216 }
+    ensures { result ≡ twin.join high weight low }
+{
+    match high {
+        Some(a) => match low {
+            Some(b) => Some(a * weight + b),
+            None => None,
+        },
+        None => None,
     }
-    let mut out = Vec::new();
-    let mut acc: u32 = 0;
-    let mut bits: u32 = 0;
-    let mut i = 0;
-    while i < end {
-        let v = match value(bytes[i], url) {
-            Some(v) => v,
+}
+
+fn two(b: &[u8], i: usize, url: bool) -> Option<u32>
+    requires { i + 2 ≤ length b.now }
+    ensures value { result ≡ twin.two url (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 4096 }
+{
+    join(value(b[i], url), 64, value(b[i + 1], url))
+}
+
+fn three(b: &[u8], i: usize, url: bool) -> Option<u32>
+    requires { i + 3 ≤ length b.now }
+    ensures value { result ≡ twin.three url (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 262144 }
+{
+    join(two(b, i, url), 64, value(b[i + 2], url))
+}
+
+fn four(b: &[u8], i: usize, url: bool) -> Option<u32>
+    requires { i + 4 ≤ length b.now }
+    ensures value { result ≡ twin.four url (drop i b.now) }
+    ensures small { (n : ℕ) → result ≡ Some n → n < 16777216 }
+{
+    join(two(b, i, url), 4096, two(b, i + 2, url))
+}
+
+fn push_byte(out: &mut Vec<u8>, n: u32)
+    ensures { out.new ≡ out.old ++ [ n % 256 ] }
+{
+    out.push((n % 256) as u8);
+}
+
+fn decode_chars(b: &[u8], url: bool) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode_body url b.now ≡ Some bytes | Err _ ↦ twin.decode_body url b.now ≡ None ] }
+{
+    let len = b.len();
+    let mut out: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while len - i >= 4 {
+        let n = match four(b, i, url) {
+            Some(n) => n,
             None => return Err(DecodeError::InvalidByte),
         };
-        acc = (acc << 6) | (v as u32);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-            acc &= (1u32 << bits) - 1;
-        }
-        i += 1;
+        push_byte(&mut out, n / 65536);
+        push_byte(&mut out, n / 256);
+        push_byte(&mut out, n);
+        i += 4;
     }
-    if acc != 0 {
-        return Err(DecodeError::NonCanonical);
+    let rest = len - i;
+    if rest == 1 {
+        return Err(DecodeError::InvalidLength);
+    } else if rest == 2 {
+        let n = match two(b, i, url) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 16 != 0 {
+            return Err(DecodeError::NonCanonical);
+        }
+        push_byte(&mut out, n / 16);
+        return Ok(out);
+    } else if rest == 3 {
+        let n = match three(b, i, url) {
+            Some(n) => n,
+            None => return Err(DecodeError::InvalidByte),
+        };
+        if n % 4 != 0 {
+            return Err(DecodeError::NonCanonical);
+        }
+        push_byte(&mut out, n / 4 / 256);
+        push_byte(&mut out, n / 4);
+        return Ok(out);
     }
     Ok(out)
 }
 
-pub fn encode(data: &[u8]) -> String {
+fn content_len(b: &[u8]) -> usize
+    ensures fits { result ≤ length b.now }
+    ensures value { take result b.now ≡ twin.unpadded b.now }
+{
+    let mut end = b.len();
+    while end > 0 {
+        if b[end - 1] != b'=' {
+            return end;
+        }
+        end -= 1;
+    }
+    end
+}
+
+fn body_len(b: &[u8], pad: bool) -> Result<usize, DecodeError>
+    ensures fits { (end : ℕ) → result ≡ Ok end → end ≤ length b.now }
+    ensures value { elim result [ Ok end ↦ twin.body pad b.now ≡ Some (take end b.now) | Err _ ↦ twin.body pad b.now ≡ None ] }
+{
+    let len = b.len();
+    if pad {
+        if len % 4 != 0 {
+            return Err(DecodeError::InvalidLength);
+        }
+        let end = content_len(b);
+        if len - end > 2 {
+            return Err(DecodeError::InvalidPadding);
+        }
+        return Ok(end);
+    }
+    if len % 4 == 1 {
+        return Err(DecodeError::InvalidLength);
+    }
+    Ok(len)
+}
+
+fn decode_with(input: &str, url: bool, pad: bool) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode url pad input.now ≡ Some bytes | Err _ ↦ twin.decode url pad input.now ≡ None ] }
+{
+    let bytes = input.as_bytes();
+    let end = match body_len(bytes, pad) {
+        Ok(end) => end,
+        Err(e) => return Err(e),
+    };
+    decode_chars(&bytes[..end], url)
+}
+
+pub fn encode(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode false true data.now }
+    ensures back { twin.decode false true result ≡ Some data.now }
+    ensures size { length result ≡ 4 * ((length data.now + 2) / 3) }
+{
     encode_with(data, false, true)
 }
 
-pub fn encode_nopad(data: &[u8]) -> String {
+pub fn encode_nopad(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode false false data.now }
+    ensures back { twin.decode false false result ≡ Some data.now }
+    ensures size { length result ≡ (4 * length data.now + 2) / 3 }
+{
     encode_with(data, false, false)
 }
 
-pub fn encode_url(data: &[u8]) -> String {
+pub fn encode_url(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode true true data.now }
+    ensures back { twin.decode true true result ≡ Some data.now }
+    ensures size { length result ≡ 4 * ((length data.now + 2) / 3) }
+{
     encode_with(data, true, true)
 }
 
-pub fn encode_url_nopad(data: &[u8]) -> String {
+pub fn encode_url_nopad(data: &[u8]) -> String
+    ensures value { result ≡ twin.encode true false data.now }
+    ensures back { twin.decode true false result ≡ Some data.now }
+    ensures size { length result ≡ (4 * length data.now + 2) / 3 }
+{
     encode_with(data, true, false)
 }
 
-pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode false true input.now ≡ Some bytes | Err _ ↦ twin.decode false true input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode false true bytes }
+{
     decode_with(input, false, true)
 }
 
-pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode false false input.now ≡ Some bytes | Err _ ↦ twin.decode false false input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode false false bytes }
+{
     decode_with(input, false, false)
 }
 
-pub fn decode_url(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode_url(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode true true input.now ≡ Some bytes | Err _ ↦ twin.decode true true input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode true true bytes }
+{
     decode_with(input, true, true)
 }
 
-pub fn decode_url_nopad(input: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode_url_nopad(input: &str) -> Result<Vec<u8>, DecodeError>
+    ensures value { elim result [ Ok bytes ↦ twin.decode true false input.now ≡ Some bytes | Err _ ↦ twin.decode true false input.now ≡ None ] }
+    ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode true false bytes }
+{
     decode_with(input, true, false)
 }
 
@@ -155,6 +297,7 @@ pub fn decode_url_nopad(input: &str) -> Result<Vec<u8>, DecodeError> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -162,6 +305,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn sample(len: usize) -> Vec<u8> {
         let mut v = Vec::new();
         let mut i = 0;
@@ -173,6 +317,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_vectors_encode() {
         assert!(encode(b"") == "");
         assert!(encode(b"f") == "Zg==");
@@ -184,6 +329,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_vectors_decode() {
         assert!(same(decode(""), b""));
         assert!(same(decode("Zg=="), b"f"));
@@ -195,6 +341,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn unpadded_vectors() {
         assert!(encode_nopad(b"") == "");
         assert!(encode_nopad(b"f") == "Zg");
@@ -208,12 +355,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn wikipedia_vectors() {
         assert!(encode(b"light work.") == "bGlnaHQgd29yay4=");
         assert!(same(decode("bGlnaHQgd29yay4="), b"light work."));
     }
 
     #[test]
+    #[partial]
     fn edge_bytes() {
         assert!(encode(&[0]) == "AA==");
         assert!(encode(&[0, 0, 0]) == "AAAA");
@@ -224,6 +373,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn url_alphabet() {
         assert!(encode(&[0xfb, 0xff]) == "+/8=");
         assert!(encode_url(&[0xfb, 0xff]) == "-_8=");
@@ -234,6 +384,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn alphabets_are_not_mixed() {
         assert!(matches!(decode_url("+/8="), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode("-_8="), Err(DecodeError::InvalidByte)));
@@ -242,6 +393,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip_all_lengths() {
         let mut len = 0;
         while len < 40 {
@@ -255,6 +407,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip_every_byte() {
         let mut d = Vec::new();
         let mut b = 0usize;
@@ -270,6 +423,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn encoded_lengths() {
         let mut len = 0;
         while len < 40 {
@@ -286,6 +440,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_bytes() {
         assert!(matches!(decode("Zm 9"), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode("Zm9\n"), Err(DecodeError::InvalidByte)));
@@ -296,6 +451,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_lengths() {
         assert!(matches!(decode("Zg"), Err(DecodeError::InvalidLength)));
         assert!(matches!(decode("Zg="), Err(DecodeError::InvalidLength)));
@@ -306,6 +462,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_padding() {
         assert!(matches!(decode("===="), Err(DecodeError::InvalidPadding)));
         assert!(matches!(decode("Z==="), Err(DecodeError::InvalidPadding)));
@@ -315,12 +472,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn unpadded_rejects_padding() {
         assert!(matches!(decode_nopad("Zg=="), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode_url_nopad("Zm8="), Err(DecodeError::InvalidByte)));
     }
 
     #[test]
+    #[partial]
     fn rejects_non_canonical_trailing_bits() {
         assert!(matches!(decode("Zh=="), Err(DecodeError::NonCanonical)));
         assert!(matches!(decode("Zm9="), Err(DecodeError::NonCanonical)));
@@ -331,20 +490,23 @@ mod tests {
 
 pub fn quads(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
-    ensures { n ≤ result * 3 }
+    ensures value { result ≡ twin.quads n }
+    ensures covers { n ≤ result * 3 }
 {
     (n + 2) / 3
 }
 
 pub fn decoded_max(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
-    ensures { result ≤ n }
+    ensures value { result ≡ twin.decoded_max n }
+    ensures within { result ≤ n }
 {
     n / 4 * 3
 }
 
 pub fn padding_for(n: u64) -> u64
-    ensures { result ≤ 2 }
+    ensures value { result ≡ twin.padding_for n }
+    ensures small { result ≤ 2 }
 {
     (3 - n % 3) % 3
 }

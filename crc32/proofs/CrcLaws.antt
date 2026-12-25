@@ -1,0 +1,249 @@
+from Prim.Native.Nat use bit_and, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bits use bit_xor-zero, bit_xor_self, bit_xor_comm, bit_xor_assoc, bit_xor_cancel_left, bit_xor_step, bit_xor-div-two-pow, bit_xor-mod-two-pow, bit_xor-lt-two-pow
+from native.List use drop, get_elem?, length, set, take
+from std.List use List, [], append-nil, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.crc32.specs.Crc32 as twin
+
+ap2 : {A B C : Type 0} (f : A → B → C) {a a2 : A} {b b2 : B} → a ≡ a2 → b ≡ b2 → f a b ≡ f a2 b2
+ap2 f {a2 = a2} {b = b} left right = ap (λ it. f it b) left ∙ ap (f a2) right
+
+pub AreBytes : List ℕ → Type 0
+AreBytes [] = Unit {0}
+AreBytes (octet ∷ rest) = octet < 256 × AreBytes rest
+
+pub bytes-of-items : (list : List ℕ)
+    → ((index item : ℕ) → get_elem? list index ≡ some item → item < 256)
+    → AreBytes list
+unfolding AreBytes
+bytes-of-items [] each = record {}
+bytes-of-items (octet ∷ rest) each =
+    (each 0 octet refl, bytes-of-items rest λ index item is. each (suc index) item is)
+
+pub bytes-head : (head tail : List ℕ) → AreBytes (head ++ tail) → AreBytes head
+unfolding AreBytes
+bytes-head [] tail are = record {}
+bytes-head (octet ∷ rest) tail are = (are.0, bytes-head rest tail are.1)
+
+pub take-all : (n : ℕ) (list : List ℕ) → length list ≤ n → take n list ≡ list
+take-all zero [] small = refl
+take-all zero (item ∷ rest) small = absurd omega
+take-all (suc n) [] small = refl
+take-all (suc n) (item ∷ rest) small = ap (λ it. item ∷ it) (take-all n rest (omega only small))
+
+pub take-set-next : (list : List ℕ) (i value : ℕ) → i < length list
+    → take (suc i) (set list i value) ≡ take i list ++ [ value ]
+take-set-next [] i value small = absurd omega
+take-set-next (item ∷ rest) zero value small = refl
+take-set-next (item ∷ rest) (suc i) value small =
+    ap (λ it. item ∷ it) (take-set-next rest i value (omega only small))
+
+pub entries-snoc : (poly first count : ℕ)
+    → twin.entries poly first (suc count)
+      ≡ twin.entries poly first count ++ [ twin.shifts 8 poly (first + count) ]
+entries-snoc poly first zero =
+    let same : first ≡ first + 0 = omega in
+    ap (λ it. [ twin.shifts 8 poly it ]) same
+entries-snoc poly first (suc count) =
+    let same : suc first + count ≡ first + suc count = omega in
+    ap (λ it. twin.shifts 8 poly first ∷ it)
+      (entries-snoc poly (suc first) count
+        ∙ ap (λ it. twin.entries poly (suc first) count ++ [ twin.shifts 8 poly it ]) same)
+
+entries-get : (poly first count i : ℕ) → i < count
+    → get_elem? (twin.entries poly first count) i ≡ some (twin.shifts 8 poly (first + i))
+entries-get poly first zero i small = absurd omega
+entries-get poly first (suc count) zero small =
+    let same : first ≡ first + 0 = omega in
+    ap (λ it. some (twin.shifts 8 poly it)) same
+entries-get poly first (suc count) (suc i) small =
+    let same : suc first + i ≡ first + suc i = omega in
+    entries-get poly (suc first) count i (omega only small)
+    ∙ ap (λ it. some (twin.shifts 8 poly it)) same
+
+parity : (a b : ℕ) → bit_xor a b % 2 ≡ (a % 2 + b % 2) % 2
+parity a b =
+    let step = bit_xor_step a b in
+    omega only (step)
+
+halves : (a b : ℕ) → bit_xor a b / 2 ≡ bit_xor (a / 2) (b / 2)
+halves a b =
+    let step = bit_xor_step a b in
+    omega only (step)
+
+swap-last : (x y p : ℕ) → bit_xor (bit_xor x p) y ≡ bit_xor (bit_xor x y) p
+swap-last x y p =
+    bit_xor_assoc x p y
+    ∙ ap (bit_xor x) (bit_xor_comm p y)
+    ∙ sym (bit_xor_assoc x y p)
+
+cancel-both : (x y p : ℕ) → bit_xor (bit_xor x p) (bit_xor y p) ≡ bit_xor x y
+cancel-both x y p =
+    bit_xor_assoc x p (bit_xor y p)
+    ∙ ap (λ it. bit_xor x (bit_xor p it)) (bit_xor_comm y p)
+    ∙ ap (bit_xor x) (bit_xor_cancel_left p y)
+
+reduce-linear : (poly x y left right : ℕ) → left < 2 → right < 2
+    → twin.reduce ((left + right) % 2) poly (bit_xor x y)
+      ≡ bit_xor (twin.reduce left poly x) (twin.reduce right poly y)
+reduce-linear poly x y zero zero l r = refl
+reduce-linear poly x y zero (suc zero) l r = bit_xor_assoc x y poly
+reduce-linear poly x y (suc zero) zero l r = sym (swap-last x y poly)
+reduce-linear poly x y (suc zero) (suc zero) l r = sym (cancel-both x y poly)
+reduce-linear poly x y (suc (suc n)) right l r = absurd omega
+reduce-linear poly x y zero (suc (suc n)) l r = absurd omega
+reduce-linear poly x y (suc zero) (suc (suc n)) l r = absurd omega
+
+shift-linear : (poly a b : ℕ)
+    → twin.shift poly (bit_xor a b) ≡ bit_xor (twin.shift poly a) (twin.shift poly b)
+shift-linear poly a b =
+    ap2 (λ bit half. twin.reduce bit poly half) (parity a b) (halves a b)
+    ∙ reduce-linear poly (a / 2) (b / 2) (a % 2) (b % 2) (omega) (omega)
+
+shifts-linear : (count poly a b : ℕ)
+    → twin.shifts count poly (bit_xor a b)
+      ≡ bit_xor (twin.shifts count poly a) (twin.shifts count poly b)
+shifts-linear zero poly a b = refl
+shifts-linear (suc count) poly a b =
+    ap (twin.shifts count poly) (shift-linear poly a b)
+    ∙ shifts-linear count poly (twin.shift poly a) (twin.shift poly b)
+
+shift-even : (poly x : ℕ) → twin.shift poly (x * 2) ≡ x
+shift-even poly x =
+    let low : x * 2 % 2 ≡ 0 = omega in
+    let high : x * 2 / 2 ≡ x = omega in
+    ap2 (λ bit half. twin.reduce bit poly half) low high
+
+shifts-shifted : (count poly x : ℕ) → twin.shifts count poly (x * 2 ^ count) ≡ x
+shifts-shifted zero poly x =
+    let same : x * 2 ^ 0 ≡ x = omega in
+    same
+shifts-shifted (suc count) poly x =
+    let doubled : x * 2 ^ suc count ≡ x * 2 ^ count * 2 = grind in
+    ap (λ it. twin.shifts count poly (twin.shift poly it)) doubled
+    ∙ ap (twin.shifts count poly) (shift-even poly (x * 2 ^ count))
+    ∙ shifts-shifted count poly x
+
+split-low : (x : ℕ) → x ≡ bit_xor (x % 2) (x / 2 * 2)
+split-low x =
+    let step = bit_xor_step (x % 2) (x / 2 * 2) in
+    let nothing : x % 2 / 2 ≡ 0 = omega in
+    let high : x / 2 * 2 / 2 ≡ x / 2 = omega in
+    let zeroed : bit_xor (x % 2 / 2) (x / 2 * 2 / 2) ≡ x / 2 =
+      ap2 bit_xor nothing high ∙ bit_xor_comm 0 (x / 2) ∙ bit_xor-zero (x / 2) in
+    omega only (step, zeroed)
+
+split-octet : (x : ℕ) → x ≡ bit_xor (x % 256) (x / 256 * 256)
+split-octet x =
+    let low : bit_xor (x % 256) (x / 256 * 256) % 256 ≡ x % 256 =
+      bit_xor-mod-two-pow 8 (x % 256) (x / 256 * 256)
+      ∙ ap2 bit_xor (let a : x % 256 % 256 ≡ x % 256 = omega in a)
+          (let b : x / 256 * 256 % 256 ≡ 0 = omega in b)
+      ∙ bit_xor-zero (x % 256) in
+    let high : bit_xor (x % 256) (x / 256 * 256) / 256 ≡ x / 256 =
+      bit_xor-div-two-pow 8 (x % 256) (x / 256 * 256)
+      ∙ ap2 bit_xor (let a : x % 256 / 256 ≡ 0 = omega in a)
+          (let b : x / 256 * 256 / 256 ≡ x / 256 = omega in b)
+      ∙ bit_xor_comm 0 (x / 256) ∙ bit_xor-zero (x / 256) in
+    omega only (low, high)
+
+feed-shifts : (count poly register octet : ℕ) → octet < 2 ^ count
+    → twin.feed count poly register octet ≡ twin.shifts count poly (bit_xor register octet)
+feed-shifts zero poly register octet small =
+    let none-left : octet ≡ 0 = omega in
+    sym (ap (bit_xor register) none-left ∙ bit_xor-zero register)
+feed-shifts (suc count) poly register octet small =
+    let low = bit_xor register (octet % 2) in
+    let even = octet / 2 * 2 in
+    let smaller : octet / 2 < 2 ^ count = grind in
+    let whole : bit_xor low even ≡ bit_xor register octet =
+      bit_xor_assoc register (octet % 2) even ∙ ap (bit_xor register) (sym (split-low octet)) in
+    let step : twin.shift poly (bit_xor register octet)
+        ≡ bit_xor (twin.shift poly low) (octet / 2) =
+      ap (twin.shift poly) (sym whole)
+      ∙ shift-linear poly low even
+      ∙ ap (bit_xor (twin.shift poly low)) (shift-even poly (octet / 2)) in
+    feed-shifts count poly (twin.shift poly low) (octet / 2) smaller
+    ∙ sym (ap (twin.shifts count poly) step)
+
+lookup : (poly register octet : ℕ) → octet < 256
+    → bit_xor (twin.or_zero (get_elem? (twin.table poly) (bit_xor register octet % 256)))
+        (register / 256)
+      ≡ twin.feed 8 poly register octet
+lookup poly register octet small =
+    let mixed = bit_xor register octet in
+    let low = mixed % 256 in
+    let found : get_elem? (twin.table poly) low ≡ some (twin.shifts 8 poly low) =
+      entries-get poly 0 256 low (omega) ∙ ap (λ it. some (twin.shifts 8 poly it)) (let same : 0 + low ≡ low = omega in same) in
+    let high : mixed / 256 ≡ register / 256 =
+      bit_xor-div-two-pow 8 register octet
+      ∙ ap (bit_xor (register / 256)) (let nothing : octet / 256 ≡ 0 = omega in nothing)
+      ∙ bit_xor-zero (register / 256) in
+    let shifted : mixed / 256 * 2 ^ 8 ≡ mixed / 256 * 256 = omega in
+    let whole : twin.shifts 8 poly mixed
+        ≡ bit_xor (twin.shifts 8 poly low) (register / 256) =
+      ap (twin.shifts 8 poly) (split-octet mixed)
+      ∙ shifts-linear 8 poly low (mixed / 256 * 256)
+      ∙ ap (λ it. bit_xor (twin.shifts 8 poly low) (twin.shifts 8 poly it)) (sym shifted)
+      ∙ ap (bit_xor (twin.shifts 8 poly low)) (shifts-shifted 8 poly (mixed / 256) ∙ high) in
+    ap (λ it. bit_xor (twin.or_zero it) (register / 256)) found
+    ∙ sym whole
+    ∙ sym (feed-shifts 8 poly register octet (omega))
+
+pub table-step : (poly register octet : ℕ) (rest : List ℕ) → octet < 256
+    → twin.by_table (twin.table poly) register (octet ∷ rest)
+      ≡ twin.by_table (twin.table poly) (twin.feed 8 poly register octet) rest
+table-step poly register octet rest small =
+    ap (λ it. twin.by_table (twin.table poly) it rest) (lookup poly register octet small)
+
+pub by-table : (poly register : ℕ) (bytes : List ℕ) → AreBytes bytes
+    → twin.by_table (twin.table poly) register bytes ≡ twin.remainder poly register bytes
+unfolding AreBytes
+by-table poly register [] are = refl
+by-table poly register (octet ∷ rest) are =
+    table-step poly register octet rest are.0
+    ∙ by-table poly (twin.feed 8 poly register octet) rest are.1
+
+shift-bounded : (poly register : ℕ) → poly < 2 ^ 32 → register < 2 ^ 32
+    → twin.shift poly register < 2 ^ 32
+shift-bounded poly register small fits =
+    let half : register / 2 < 2 ^ 32 = omega in
+    reduce-bounded (register % 2) (register / 2) half
+  where
+    reduce-bounded : (bit half : ℕ) → half < 2 ^ 32 → twin.reduce bit poly half < 2 ^ 32
+    reduce-bounded zero half fits = fits
+    reduce-bounded (suc bit) half fits = bit_xor-lt-two-pow 32 half poly fits small
+
+feed-bounded : (count poly register octet : ℕ) → poly < 2 ^ 32 → register < 2 ^ 32
+    → twin.feed count poly register octet < 2 ^ 32
+feed-bounded zero poly register octet small fits = fits
+feed-bounded (suc count) poly register octet small fits =
+    let bit : octet % 2 < 2 ^ 32 = omega in
+    let mixed = bit_xor-lt-two-pow 32 register (octet % 2) fits bit in
+    feed-bounded count poly (twin.shift poly (bit_xor register (octet % 2))) (octet / 2) small
+      (shift-bounded poly (bit_xor register (octet % 2)) small mixed)
+
+pub remainder-bounded : (poly register : ℕ) (bytes : List ℕ) → poly < 2 ^ 32 → register < 2 ^ 32
+    → twin.remainder poly register bytes < 2 ^ 32
+remainder-bounded poly register [] small fits = fits
+remainder-bounded poly register (octet ∷ rest) small fits =
+    remainder-bounded poly (twin.feed 8 poly register octet) rest small
+      (feed-bounded 8 poly register octet small fits)
+
+remainder-append : (poly register : ℕ) (head tail : List ℕ)
+    → twin.remainder poly register (head ++ tail)
+      ≡ twin.remainder poly (twin.remainder poly register head) tail
+remainder-append poly register [] tail = refl
+remainder-append poly register (octet ∷ rest) tail =
+    remainder-append poly (twin.feed 8 poly register octet) rest tail
+
+pub crc-append : (poly previous : ℕ) (head tail : List ℕ) → poly < 2 ^ 32
+    → twin.crc poly previous (head ++ tail) ≡ twin.crc poly (twin.crc poly previous head) tail
+crc-append poly previous head tail small =
+    let start = 4294967295 - previous in
+    let middle = twin.remainder poly start head in
+    let fits : middle < 2 ^ 32 = remainder-bounded poly start head small (omega) in
+    let back : middle ≡ 4294967295 - (4294967295 - middle) = omega in
+    ap (λ it. 4294967295 - it)
+      (remainder-append poly start head tail ∙ ap (λ it. twin.remainder poly it tail) back)

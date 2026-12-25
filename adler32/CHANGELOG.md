@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that every checksum is the Adler-32 of RFC 1950, fed in one go or in pieces.
+- The README shows the full package name, `github.com/rattlery/adler32`.
+
 ## 0.1.2
 
 - Adds topic keywords.

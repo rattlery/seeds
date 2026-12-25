@@ -1,0 +1,88 @@
+from Prim.Native.Nat use ℕ, suc, zero, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.ring_buffer.specs.RingBuffer use Ring, advance, evicted, kept, lent
+from RattleOwnership.References use RefValue
+from native.Bool use ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from RattleGenerated.Prelude use eqb
+from std.Bool use Bool, cond, false, true
+from native.List use drop, get_elem?, length, length-append
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, none-ne-some, some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} where
+  abbrev pub state : ℕ → List A → Ring A
+  state cap items = record { cap = cap; items = items }
+
+  abbrev pub count_of : Ring A → ℕ
+  count_of s = length s.items
+
+  abbrev pub cap_of : Ring A → ℕ
+  cap_of s = s.cap
+
+  abbrev pub cleared : Ring A → Ring A
+  cleared s = state s.cap []
+
+  abbrev pub empty_of : Ring A → Bool
+  empty_of s = eqb (length s.items) 0
+
+  abbrev pub first : Ring A → Option A
+  first s = get_elem? s.items 0
+
+  abbrev pub pop_front : Ring A → Ring A
+  pop_front s = state s.cap (drop 1 s.items)
+
+  pub pop_none : (cap : ℕ) (items : List A) → items ≡ []
+      → state cap items ≡ pop_front (state cap items)
+  pop_none cap items none_left = ap (state cap) (none_left ∙ sym (ap (drop 1) none_left))
+
+  pub states : (cap other : ℕ) (items others : List A)
+      → cap ≡ other → items ≡ others → state cap items ≡ state other others
+  states cap _ _ others same_cap same_items =
+      ap (state cap) same_items ∙ ap (λ it. state it others) same_cap
+
+pub room-kept : {A : Type 0} (cap : ℕ) (items : List A) (x : A) → length items < cap
+    → (kept cap (items ++ (x ∷ [])) ≡ items ++ (x ∷ []))
+    × (evicted cap (items ++ (x ∷ [])) ≡ none)
+room-kept cap items x h =
+    let size = length-append items (x ∷ []) in
+    let fits : length (items ++ (x ∷ [])) ≤ cap = omega only (size, h) in
+    let zero-over : length (items ++ (x ∷ [])) - cap ≡ 0 = omega only fits in
+    (ap (λ n. drop n (items ++ (x ∷ []))) zero-over,
+      ap (λ c. cond c (get_elem? (items ++ (x ∷ [])) 0) none) ((ltb-eq-false_iff _ _).1 fits))
+
+pub full-kept : {A : Type 0} (cap : ℕ) (items : List A) (x : A) → length items ≡ cap → 0 < cap
+    → (kept cap (items ++ (x ∷ [])) ≡ drop 1 items ++ (x ∷ []))
+    × (evicted cap (items ++ (x ∷ [])) ≡ get_elem? items 0)
+full-kept cap [] x is pos = absurd (omega only (is, pos))
+full-kept cap (y ∷ rest) x is pos =
+    let size = length-append (y ∷ rest) (x ∷ []) in
+    let over : cap < length ((y ∷ rest) ++ (x ∷ [])) = omega only (size, is) in
+    let one : length ((y ∷ rest) ++ (x ∷ [])) - cap ≡ 1 = omega only (size, is) in
+    (ap (λ n. drop n ((y ∷ rest) ++ (x ∷ []))) one,
+      ap (λ c. cond c (some y) none) ((ltb-eq-true_iff _ _).1 over))
+
+outside : {A : Type 0} (items : List A) (pos : ℕ) → none ≡ lent (get_elem? items pos)
+    → length items ≤ pos
+outside [] pos is = omega
+outside (x ∷ items) zero is = absurd (none-ne-some _ is)
+outside (x ∷ items) (suc pos) is = let r = outside items pos is in omega only r
+
+pub past-end : {A : Type 0} (items : List A) (pos : ℕ) → none ≡ lent (get_elem? items pos)
+    → advance pos (length items) ≡ pos
+past-end items pos is =
+    let out : length items ≤ pos = outside items pos is in
+    ap (λ c. cond c (pos + 1) pos) ((ltb-eq-false_iff _ _).1 out)
+
+within : {A : Type 0} {item : RefValue A} (items : List A) (pos : ℕ)
+    → some item ≡ lent (get_elem? items pos) → pos < length items
+within [] pos is = absurd (none-ne-some _ (sym is))
+within (x ∷ items) zero is = omega
+within (x ∷ items) (suc pos) is = let r = within items pos is in omega only r
+
+pub before-end : {A : Type 0} (items : List A) (pos : ℕ) (item : RefValue A)
+    → some item ≡ lent (get_elem? items pos)
+    → (advance pos (length items) ≡ pos + 1) × (pos < length items)
+before-end items pos item is =
+    let inside : pos < length items = within items pos is in
+    (ap (λ c. cond c (pos + 1) pos) ((ltb-eq-true_iff _ _).1 inside), inside)

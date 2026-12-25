@@ -1,0 +1,135 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, ◌+◌, ◌*◌, ◌%◌
+from Rattle.core.specs.Numbers.Decimal use digits_within, of_natural
+from Rattle.core.specs.Lemmas.Numbers.Decimal use few_digits
+from native.List use drop, length
+from RattleGenerated.Prelude use None, Ok, Option, Result, Some
+from native.List use get_elem?
+from std.List use List, [], ◌++◌, ◌∷◌
+from native.Bool use eqb
+from std.Option use some
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use transport, ap, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.ipv4.specs.Ipv4 as twin
+
+pub outside : (net : List ℕ) (prefix : ℕ) (address : List ℕ) → 32 < prefix
+    → None ≡ twin.contains net prefix address
+outside net prefix address big = grind
+
+pub inside : (net : List ℕ) (prefix : ℕ) (address : List ℕ) (x y host : ℕ) → prefix ≤ 32
+    → host ≡ 32 - prefix → x ≡ twin.number net → y ≡ twin.number address
+    → Some (eqb (x / 2 ^ host) (y / 2 ^ host)) ≡ twin.contains net prefix address
+inside net prefix address x y host small is first second = grind
+
+pub assoc : (a b c : List ℕ) → ((a ++ b) ++ c) ≡ (a ++ (b ++ c))
+assoc [] b c = refl
+assoc (x ∷ rest) b c = ap (λ t. x ∷ t) (assoc rest b c)
+
+pub joined : (a b c d : List ℕ)
+    → ((((((([] ++ a) ++ 46 ∷ []) ++ b) ++ 46 ∷ []) ++ c) ++ 46 ∷ []) ++ d)
+      ≡ a ++ (46 ∷ (b ++ (46 ∷ (c ++ (46 ∷ d)))))
+joined a b c d =
+    assoc ((((a ++ 46 ∷ []) ++ b) ++ 46 ∷ []) ++ c) (46 ∷ []) d
+      ∙ assoc (((a ++ 46 ∷ []) ++ b) ++ 46 ∷ []) c (46 ∷ d)
+      ∙ assoc ((a ++ 46 ∷ []) ++ b) (46 ∷ []) (c ++ 46 ∷ d)
+      ∙ assoc (a ++ 46 ∷ []) b (46 ∷ (c ++ 46 ∷ d))
+      ∙ assoc a (46 ∷ []) (b ++ 46 ∷ (c ++ 46 ∷ d))
+
+abbrev pub pick : Option ℕ → ℕ
+pick (some v) = v
+pick _ = 0
+
+pub written : (address : List ℕ) (a b c d : ℕ) → get_elem? address 0 ≡ some a
+    → get_elem? address 1 ≡ some b → get_elem? address 2 ≡ some c → get_elem? address 3 ≡ some d
+    → ((((((([] ++ of_natural a) ++ 46 ∷ []) ++ of_natural b) ++ 46 ∷ []) ++ of_natural c)
+          ++ 46 ∷ []) ++ of_natural d) ≡ twin.dotted address
+written [] a b c d p q r s = grind
+written (_ ∷ []) a b c d p q r s = grind
+written (_ ∷ _ ∷ []) a b c d p q r s = grind
+written (_ ∷ _ ∷ _ ∷ []) a b c d p q r s = grind
+written (w ∷ x ∷ y ∷ z ∷ rest) a b c d p q r s =
+    joined (of_natural a) (of_natural b) (of_natural c) (of_natural d)
+      ∙ ap (λ n. of_natural n ++ (46 ∷ (of_natural b ++ (46 ∷ (of_natural c ++ (46 ∷ of_natural d))))))
+          (sym (ap pick p))
+      ∙ ap (λ n. of_natural w ++ (46 ∷ (of_natural n ++ (46 ∷ (of_natural c ++ (46 ∷ of_natural d))))))
+          (sym (ap pick q))
+      ∙ ap (λ n. of_natural w ++ (46 ∷ (of_natural x ++ (46 ∷ (of_natural n ++ (46 ∷ of_natural d))))))
+          (sym (ap pick r))
+      ∙ ap (λ n. of_natural w ++ (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural n))))))
+          (sym (ap pick s))
+
+abbrev pub ok_or : {A E : Type 0} → A → Result A E → A
+ok_or _ (Ok v) = v
+ok_or other _ = other
+
+abbrev pub size : ℕ → ℕ
+size v = length (of_natural v)
+
+pub past : (front back : List ℕ) → drop (length front) (front ++ back) ≡ back
+past [] back = refl
+past (_ ∷ rest) back = past rest back
+
+pub nil_end : (xs : List ℕ) → xs ++ [] ≡ xs
+nil_end [] = refl
+nil_end (head ∷ rest) = ap (λ l. head ∷ l) (nil_end rest)
+
+pub empty : (xs : List ℕ) → length xs ≡ 0 → xs ≡ []
+empty [] is = refl
+empty (head ∷ rest) is = grind
+
+pub ends_nil : twin.Ends [] 0
+ends_nil c is = grind
+
+pub ends_dot : (rest : List ℕ) → twin.Ends (46 ∷ rest) 0
+ends_dot rest c is = sym (ap pick is)
+
+pub one_digit : (v : ℕ) → v < 10 → of_natural v ≡ (48 + v) ∷ []
+one_digit v small = few_digits 0 v small
+
+pub two_digits : (v : ℕ) → 9 < v → v < 100 → of_natural v ≡ (48 + v / 10) ∷ (48 + v % 10) ∷ []
+two_digits v big small = few_digits 1 v small ∙ grind
+
+pub three_digits : (v : ℕ) → 99 < v → v < 1000
+    → of_natural v ≡ (48 + v / 100) ∷ (48 + v / 10 % 10) ∷ (48 + v % 10) ∷ []
+three_digits v big small = few_digits 2 v small ∙ grind
+
+pub rebuild2 : (v : ℕ) → v / 10 * 10 + v % 10 ≡ v
+rebuild2 v = omega
+
+pub rebuild3 : (v : ℕ) → v / 100 * 100 + v / 10 % 10 * 10 + v % 10 ≡ v
+rebuild3 v = omega
+
+pub split : (v : ℕ) → (v < 10) ⊎ (((9 < v) × (v < 100)) ⊎ (99 < v))
+split v = grind
+
+pub reads : (P : ℕ → ℕ → Type 0) (v : ℕ) (text tail : List ℕ) → v < 256
+    → text ≡ of_natural v ++ tail → twin.Ends tail 0
+    → ((x : ℕ) → x < 10 → get_elem? text 0 ≡ some (48 + x) → twin.Ends text 1 → P x 1)
+    → ((x y : ℕ) → 0 < x → x < 10 → y < 10 → get_elem? text 0 ≡ some (48 + x)
+        → get_elem? text 1 ≡ some (48 + y) → twin.Ends text 2 → P (x * 10 + y) 2)
+    → ((x y z : ℕ) → 0 < x → x < 10 → y < 10 → z < 10 → x * 100 + y * 10 + z < 256
+        → get_elem? text 0 ≡ some (48 + x) → get_elem? text 1 ≡ some (48 + y)
+        → get_elem? text 2 ≡ some (48 + z) → twin.Ends text 3 → P (x * 100 + y * 10 + z) 3)
+    → P v (size v)
+reads P v text tail small is stops one two three =
+    elim (split v) [
+      | inl low ↦
+          let spelled = is ∙ ap (λ front. front ++ tail) (one_digit v low) in
+          transport (λ i. P v (ap length (sym (one_digit v low)) i))
+            (one v low (ap (λ t. get_elem? t 0) spelled)
+              (transport (λ i. twin.Ends (sym spelled i) 1) stops))
+      | inr (inl middle) ↦
+          let digits = two_digits v middle.0 middle.1 in
+          let spelled = is ∙ ap (λ front. front ++ tail) digits in
+          transport (λ i. P (rebuild2 v i) (ap length (sym digits) i))
+            (two (v / 10) (v % 10) omega omega omega (ap (λ t. get_elem? t 0) spelled)
+              (ap (λ t. get_elem? t 1) spelled)
+              (transport (λ i. twin.Ends (sym spelled i) 2) stops))
+      | inr (inr high) ↦
+          let digits = three_digits v high (omega only small) in
+          let spelled = is ∙ ap (λ front. front ++ tail) digits in
+          transport (λ i. P (rebuild3 v i) (ap length (sym digits) i))
+            (three (v / 100) (v / 10 % 10) (v % 10) omega omega omega omega omega
+              (ap (λ t. get_elem? t 0) spelled) (ap (λ t. get_elem? t 1) spelled)
+              (ap (λ t. get_elem? t 2) spelled)
+              (transport (λ i. twin.Ends (sym spelled i) 3) stops))
+    ]

@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
+
+ghost { use Rattle.csv.specs.Csv as twin };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { from Rattle.csv.types use UnterminatedQuote, StrayQuote, BareCr, BadUtf8 };
 
 pub enum CsvError {
     UnterminatedQuote,
@@ -10,14 +15,84 @@ pub enum CsvError {
     BadUtf8,
 }
 
-fn field_text(f: Vec<u8>) -> Result<String, CsvError> {
+fn field_text(f: Vec<u8>) -> Result<String, CsvError>
+    ensures value { IsUtf8 f → result ≡ Ok f }
+{
     match String::from_utf8(f) {
         Ok(s) => Ok(s),
         Err(_) => Err(CsvError::BadUtf8),
     }
 }
 
-pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
+fn quoted(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
+    ensures value { result ≡ twin.unquoted (drop start b.now) start }
+    ensures back {
+        (field : _) → (rest : _) → drop start b.now ≡ twin.escaped field ++ 34 ∷ rest
+            → twin.head_is 34 rest ≡ false
+            → result ≡ twin.closed field (start + length (twin.escaped field))
+    }
+{
+    let n = b.len();
+    let mut i = start;
+    let mut field: Vec<u8> = Vec::new();
+    while i < n {
+        if b[i] == b'"' {
+            if i + 1 < n && b[i + 1] == b'"' {
+                field.push(b'"');
+                i += 2;
+            } else {
+                return Some((field, i + 1));
+            }
+        } else {
+            field.push(b[i]);
+            i += 1;
+        }
+    }
+    None
+}
+
+fn plain(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
+    ensures value { result ≡ twin.plain (drop start b.now) start }
+    ensures back {
+        (field : _) → (rest : _) → drop start b.now ≡ field ++ rest
+            → twin.has_special field ≡ false
+            → twin.ends_field rest ≡ true
+            → result ≡ twin.taken field (start + length field)
+    }
+{
+    let n = b.len();
+    let mut i = start;
+    let mut field: Vec<u8> = Vec::new();
+    while i < n {
+        let c = b[i];
+        if c == b',' || c == b'\n' || c == b'\r' {
+            return Some((field, i));
+        }
+        if c == b'"' {
+            return None;
+        }
+        field.push(c);
+        i += 1;
+    }
+    Some((field, i))
+}
+
+pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError>
+    ensures value {
+        elim result [
+            | Ok rows ↦ twin.read twin.top [] input.now ≡ twin.done rows
+            | Err e ↦ elim e [
+                | UnterminatedQuote ↦ twin.read twin.top [] input.now ≡ twin.failed 0
+                | StrayQuote ↦ twin.read twin.top [] input.now ≡ twin.failed 1
+                | BareCr ↦ twin.read twin.top [] input.now ≡ twin.failed 2
+                | BadUtf8 ↦ ⊥
+            ]
+        ]
+    }
+    ensures round {
+        (rows : List (List (List ℕ))) → input.now ≡ twin.written rows → twin.filled rows ≡ true → result ≡ Ok rows
+    }
+{
     let b = input.as_bytes();
     let n = b.len();
     let mut i: usize = 0;
@@ -25,38 +100,25 @@ pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
     while i < n {
         let mut row: Vec<String> = Vec::new();
         loop {
-            let mut field: Vec<u8> = Vec::new();
+            let field: Vec<u8>;
             if i < n && b[i] == b'"' {
-                i += 1;
-                let mut closed = false;
-                while i < n {
-                    if b[i] == b'"' {
-                        if i + 1 < n && b[i + 1] == b'"' {
-                            field.push(b'"');
-                            i += 2;
-                        } else {
-                            i += 1;
-                            closed = true;
-                            break;
-                        }
-                    } else {
-                        field.push(b[i]);
-                        i += 1;
+                match quoted(b, i + 1) {
+                    Some((read, end)) => {
+                        field = read;
+                        i = end;
                     }
-                }
-                if !closed {
-                    return Err(CsvError::UnterminatedQuote);
+                    None => return Err(CsvError::UnterminatedQuote),
                 }
                 if i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
                     return Err(CsvError::StrayQuote);
                 }
             } else {
-                while i < n && b[i] != b',' && b[i] != b'\n' && b[i] != b'\r' {
-                    if b[i] == b'"' {
-                        return Err(CsvError::StrayQuote);
+                match plain(b, i) {
+                    Some((read, end)) => {
+                        field = read;
+                        i = end;
                     }
-                    field.push(b[i]);
-                    i += 1;
+                    None => return Err(CsvError::StrayQuote),
                 }
             }
             row.push(field_text(field)?);
@@ -85,7 +147,9 @@ pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
     Ok(rows)
 }
 
-fn needs_quotes(f: &str, lone: bool) -> bool {
+fn needs_quotes(f: &str, lone: bool) -> bool
+    ensures value { result ≡ twin.needs f.now lone }
+{
     if f.is_empty() {
         return lone;
     }
@@ -101,7 +165,9 @@ fn needs_quotes(f: &str, lone: bool) -> bool {
     false
 }
 
-pub fn write(rows: &[Vec<String>]) -> String {
+pub fn write(rows: &[Vec<String>]) -> String
+    ensures value { result ≡ twin.written rows.now }
+{
     let mut out = String::new();
     let mut r: usize = 0;
     while r < rows.len() {
@@ -114,19 +180,11 @@ pub fn write(rows: &[Vec<String>]) -> String {
             let f = row[c].as_str();
             if needs_quotes(f, row.len() == 1) {
                 out.push('"');
-                let b = f.as_bytes();
-                let mut raw: Vec<u8> = Vec::new();
-                let mut i: usize = 0;
-                while i < b.len() {
-                    if b[i] == b'"' {
-                        raw.push(b'"');
+                for ch in f.chars() {
+                    if ch == '"' {
+                        out.push('"');
                     }
-                    raw.push(b[i]);
-                    i += 1;
-                }
-                match String::from_utf8(raw) {
-                    Ok(s) => out.push_str(s.as_str()),
-                    Err(_) => {}
+                    out.push(ch);
                 }
                 out.push('"');
             } else {
@@ -144,6 +202,7 @@ pub fn write(rows: &[Vec<String>]) -> String {
 mod tests {
     use super::*;
 
+    #[partial]
     fn rows(s: &str) -> Vec<Vec<String>> {
         match parse(s) {
             Ok(r) => r,
@@ -154,6 +213,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn row(items: &[&str]) -> Vec<String> {
         let mut v: Vec<String> = Vec::new();
         let mut i = 0;
@@ -165,6 +225,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn plain_and_line_ends() {
         assert!(rows("a,b\n1,2\n") == vec![row(&["a", "b"]), row(&["1", "2"])]);
         assert!(rows("a,b\r\n1,2") == vec![row(&["a", "b"]), row(&["1", "2"])]);
@@ -172,6 +233,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn quoted_fields() {
         assert!(rows("\"a,b\",\"c\"\"d\"\n") == vec![row(&["a,b", "c\"d"])]);
         assert!(rows("\"x\ny\",z\n") == vec![row(&["x\ny", "z"])]);
@@ -179,6 +241,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_fields() {
         assert!(rows("a,,c\n") == vec![row(&["a", "", "c"])]);
         assert!(rows("a,\n") == vec![row(&["a", ""])]);
@@ -188,6 +251,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn write_then_parse_returns_rows() {
         let tricky = vec![
             row(&["a", "b,c", "d\"e", "f\ng", "h\r\ni", ""]),
@@ -201,6 +265,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn write_shape() {
         let r = vec![row(&["a", "b c", "d,e"])];
         assert!(write(&r) == "a,b c,\"d,e\"\r\n");
@@ -208,6 +273,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(matches!(parse("\"abc"), Err(CsvError::UnterminatedQuote)));
         assert!(matches!(parse("a\"b"), Err(CsvError::StrayQuote)));
@@ -218,13 +284,13 @@ mod tests {
 }
 
 pub fn is_line_break(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 13 }
+    ensures { result ≡ twin.line_break b }
 {
     b == 10 || b == 13
 }
 
 pub fn is_quote(b: u8) -> bool
-    ensures { result ≡ true → b ≡ 34 }
+    ensures { result ≡ twin.quote b }
 {
     b == 34
 }

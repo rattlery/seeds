@@ -1,0 +1,241 @@
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Bits use
+    test_bit, test_bit-bit_and, test_bit-bit_not, test_bit-bit_or, test_bit-bit_xor, test_bit-two-pow,
+    test_bit-two-pow-sub-one, test_bit_def, test_bit-zero, bit_and-one, zero-test_bit, test_bit-cond
+from native.Bool use ltb
+from native.List use length, length-set, set
+from native.Nat use mod-eq_of_lt, one-mul, pow-le-pow_right
+from RattleGenerated.Prelude use eqb
+from std.Bool use Bool, beq, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌≢◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+use Rattle.bitset.specs.BitSet as sets
+
+abbrev pub state : ℕ → (ℕ → Bool) → sets.State
+state size has = record { size = size; has = has }
+
+pub states : (size other : ℕ) (has more : ℕ → Bool) → size ≡ other → ((j : ℕ) → has j ≡ more j)
+    → state size has ≡ state other more
+states size other has more same pointwise = λ d. record { size = same d; has = λ j. pointwise j d }
+
+pub split : {P : Type 0} (b : Bool) → (b ≡ true → P) → (b ≡ false → P) → P
+split true hit _ = hit refl
+split false _ miss = miss refl
+
+pub unset : (b : Bool) → (b ≡ true → (false ≡ true)) → b ≡ false
+unset true miss = sym (miss refl) ∙ refl
+unset false _ = refl
+
+pub shifted : (w k : ℕ) → eqb (bit_and (w / 2 ^ k) 1) 1 ≡ test_bit w k
+shifted w k = grind (bit_and-one, test_bit-zero, test_bit_def)
+
+pub past_end : (words : List ℕ) (size i : ℕ) → sets.Fits words size → size ≤ i
+    → sets.bit words i ≡ false
+past_end words size i fits past =
+    split (sets.bit words i)
+      (λ yes. let below : i < size = fits.bounded i yes in absurd omega)
+      (λ miss. miss)
+
+pub zero_pushed : (ws : List ℕ) → ((j : ℕ) → sets.word ws j ≡ 0)
+    → (j : ℕ) → sets.word (ws ++ 0 ∷ []) j ≡ 0
+zero_pushed [] _ zero = refl
+zero_pushed [] _ (suc j) = refl
+zero_pushed (_ ∷ _) zeros zero = zeros zero
+zero_pushed (_ ∷ xs) zeros (suc j) = zero_pushed xs (λ k. zeros (suc k)) j
+
+pub pushed_word : (ws : List ℕ) (v k : ℕ)
+    → sets.word (ws ++ v ∷ []) k ≡ cond (eqb k (length ws)) v (sets.word ws k)
+pushed_word [] v zero = refl
+pushed_word [] v (suc k) = grind
+pushed_word (x ∷ xs) v zero = grind
+pushed_word (x ∷ xs) v (suc k) =
+    let step : eqb (suc k) (suc (length xs)) ≡ eqb k (length xs) = grind in
+    pushed_word xs v k ∙ ap (λ b. cond b v (sets.word xs k)) (sym step)
+
+pub set_word : (ws : List ℕ) (q v m : ℕ) → q < length ws
+    → sets.word (set ws q v) m ≡ cond (eqb m q) v (sets.word ws m)
+set_word [] q v m inside = absurd (grind only inside)
+set_word (x ∷ xs) zero v zero _ = refl
+set_word (x ∷ xs) zero v (suc m) _ = grind
+set_word (x ∷ xs) (suc q) v zero _ = grind
+set_word (x ∷ xs) (suc q) v (suc m) inside =
+    let step : eqb (suc m) (suc q) ≡ eqb m q = grind in
+    set_word xs q v m (grind only inside) ∙ ap (λ b. cond b v (sets.word xs m)) (sym step)
+
+updated : (ws : List ℕ) (i v j : ℕ) → i / 64 < length ws
+    → sets.bit (set ws (i / 64) v) j
+      ≡ cond (eqb (j / 64) (i / 64)) (test_bit v (j % 64)) (sets.bit ws j)
+updated ws i v j inside =
+    ap (λ x. test_bit x (j % 64)) (set_word ws (i / 64) v (j / 64) inside)
+    ∙ test_bit-cond (eqb (j / 64) (i / 64)) v (sets.word ws (j / 64)) (j % 64)
+
+near : (i j : ℕ) → j / 64 ≡ i / 64 → eqb j i ≡ eqb (j % 64) (i % 64)
+near i j same = grind
+
+far : (i j : ℕ) → eqb (j / 64) (i / 64) ≡ false → eqb j i ≡ false
+far i j apart = grind
+
+mod _ (ws : List ℕ) (size i : ℕ) (fits : sets.Fits ws size) (inside : i < size) where
+  word_inside : i / 64 < length ws
+  word_inside = let count = fits.count in omega
+
+  abbrev pub old : ℕ
+  old = sets.word ws (i / 64)
+
+  local : (v j : ℕ) (result : Bool → Bool → Bool)
+      → test_bit v (j % 64) ≡ result (test_bit old (j % 64)) (eqb (j % 64) (i % 64))
+      → ((b : Bool) → result b false ≡ b)
+      → sets.bit (set ws (i / 64) v) j ≡ result (sets.bit ws j) (eqb j i)
+  local v j result at keeps =
+      split (eqb (j / 64) (i / 64))
+        (λ yes.
+          let same : j / 64 ≡ i / 64 = grind in
+          updated ws i v j word_inside
+          ∙ ap (λ b. cond b (test_bit v (j % 64)) (sets.bit ws j)) yes
+          ∙ at
+          ∙ ap₂ result (ap (λ q. test_bit (sets.word ws q) (j % 64)) (sym same))
+              (sym (near i j same)))
+        (λ miss.
+          updated ws i v j word_inside
+          ∙ ap (λ b. cond b (test_bit v (j % 64)) (sets.bit ws j)) miss
+          ∙ sym (keeps (sets.bit ws j))
+          ∙ ap (result (sets.bit ws j)) (sym (far i j miss)))
+
+  refit : (v : ℕ) → ((t : ℕ) → sets.bit (set ws (i / 64) v) t ≡ true → t < size)
+      → sets.Fits (set ws (i / 64) v) size
+  refit v bounded = record { count = length-set ws (i / 64) v ∙ fits.count; bounded = bounded }
+
+  abbrev pub one_bit : ℕ
+  one_bit = 2 ^ (i % 64)
+
+  pub inserted : (j : ℕ) → sets.bit (set ws (i / 64) (bit_or old one_bit)) j
+      ≡ (sets.bit ws j || (eqb j i && ltb i size))
+  inserted j =
+      local (bit_or old one_bit) j (λ b here. b || here)
+        (test_bit-bit_or old one_bit (j % 64)
+          ∙ ap (λ x. test_bit old (j % 64) || x) (test_bit-two-pow (i % 64) (j % 64)))
+        (λ b. grind)
+      ∙ (let below : ltb i size ≡ true = grind in grind)
+
+  pub insert_fits : sets.Fits (set ws (i / 64) (bit_or old one_bit)) size
+  insert_fits = refit (bit_or old one_bit) λ t yes.
+      let either : (sets.bit ws t || (eqb t i && ltb i size)) ≡ true = sym (inserted t) ∙ yes in
+      split (sets.bit ws t) (λ had. fits.bounded t had) (λ not_had. grind)
+
+  abbrev pub keep_mask : ℕ
+  keep_mask = 18446744073709551615 - one_bit
+
+  pub removed : (j : ℕ) → sets.bit (set ws (i / 64) (bit_and old keep_mask)) j
+      ≡ (sets.bit ws j && not (eqb j i))
+  removed j =
+      local (bit_and old keep_mask) j (λ b here. b && not here)
+        (let m = j % 64 in
+         let small : m < 64 = omega in
+         let low : ltb m 64 ≡ true = grind in
+         let power : one_bit < 2 ^ 64 =
+           let fits_word : i % 64 ≤ 63 = omega in
+           let positive : 0 < 2 = omega in
+           let at_most : 2 ^ (i % 64) ≤ 2 ^ 63 = pow-le-pow_right positive fits_word in omega in
+         let mask : test_bit keep_mask m ≡ not (eqb m (i % 64)) =
+           ap (λ n. test_bit (18446744073709551615 - n) m) (sym (mod-eq_of_lt power))
+           ∙ test_bit-bit_not 64 one_bit m
+           ∙ ap₂ (λ a b. a && not b) low (test_bit-two-pow (i % 64) m) in
+         test_bit-bit_and old keep_mask m ∙ ap (λ x. test_bit old m && x) mask)
+        (λ b. grind)
+
+  pub remove_fits : sets.Fits (set ws (i / 64) (bit_and old keep_mask)) size
+  remove_fits = refit (bit_and old keep_mask) λ t yes.
+      let both : (sets.bit ws t && not (eqb t i)) ≡ true = sym (removed t) ∙ yes in
+      split (sets.bit ws t) (λ had. fits.bounded t had) (λ not_had. grind)
+
+  pub toggled : (j : ℕ) → sets.bit (set ws (i / 64) (bit_xor old one_bit)) j
+      ≡ cond (eqb j i && ltb i size) (not (sets.bit ws j)) (sets.bit ws j)
+  toggled j =
+      local (bit_xor old one_bit) j (λ b here. not (beq b here))
+        (test_bit-bit_xor old one_bit (j % 64)
+          ∙ ap (λ x. not (beq (test_bit old (j % 64)) x)) (test_bit-two-pow (i % 64) (j % 64)))
+        (λ b. grind)
+      ∙ (let below : ltb i size ≡ true = grind in grind)
+
+  pub toggle_fits : sets.Fits (set ws (i / 64) (bit_xor old one_bit)) size
+  toggle_fits = refit (bit_xor old one_bit) λ t yes.
+      let either : cond (eqb t i && ltb i size) (not (sets.bit ws t)) (sets.bit ws t) ≡ true =
+        sym (toggled t) ∙ yes in
+      split (sets.bit ws t) (λ had. fits.bounded t had) (λ not_had. grind)
+
+pub one_shifted : (i : ℕ) → (1 * 2 ^ ((i % 64) % (2 ^ 32))) % (2 ^ 64) ≡ 2 ^ (i % 64)
+one_shifted i =
+    let small : i % 64 < 2 ^ 32 = omega in
+    let power : 2 ^ (i % 64) < 2 ^ 64 =
+      let fits_word : i % 64 ≤ 63 = omega in
+           let positive : 0 < 2 = omega in
+           let at_most : 2 ^ (i % 64) ≤ 2 ^ 63 = pow-le-pow_right positive fits_word in omega in
+    ap (λ k. (1 * 2 ^ k) % (2 ^ 64)) (mod-eq_of_lt small)
+    ∙ ap (λ n. n % (2 ^ 64)) (one-mul (2 ^ (i % 64)))
+    ∙ mod-eq_of_lt power
+
+abbrev pub merge : ℕ → ℕ → ℕ → ℕ
+merge zero a b = bit_or a b
+merge (suc zero) a b = bit_and a b
+merge (suc (suc _)) a b = bit_and a (18446744073709551615 - b)
+
+abbrev pub trimmed : ℕ → ℕ → ℕ → ℕ → ℕ
+trimmed count size j v =
+  cond (eqb j (count - 1) && not (eqb (size % 64) 0)) (bit_and v (2 ^ (size % 64) - 1)) v
+
+abbrev pub size_of : sets.State → ℕ
+size_of s = s.size
+
+abbrev pub has_at : sets.State → ℕ → Bool
+has_at s j = s.has j
+
+pub merged_other : (op a b : ℕ) → op ≢ 0 → op ≢ 1 → merge op a b ≡ bit_and a (18446744073709551615 - b)
+merged_other zero a b first _ = absurd (first refl)
+merged_other (suc zero) a b _ second = absurd (second refl)
+merged_other (suc (suc _)) a b _ _ = refl
+
+pub merge_bit : (op a b m : ℕ) → b < 2 ^ 64 → m < 64
+    → test_bit (merge op a b) m ≡ sets.merged op (test_bit a m) (test_bit b m)
+merge_bit zero a b m _ _ = test_bit-bit_or a b m
+merge_bit (suc zero) a b m _ _ = test_bit-bit_and a b m
+merge_bit (suc (suc _)) a b m small inside =
+    let low : ltb m 64 ≡ true = grind in
+    let flipped : test_bit (18446744073709551615 - b) m ≡ not (test_bit b m) =
+      ap (λ n. test_bit (18446744073709551615 - n) m) (sym (mod-eq_of_lt small))
+      ∙ test_bit-bit_not 64 b m
+      ∙ ap (λ x. x && not (test_bit b m)) low in
+    test_bit-bit_and a (18446744073709551615 - b) m ∙ ap (λ x. test_bit a m && x) flipped
+
+pub trim_bit : (count size w v m j : ℕ) → count ≡ sets.words_for size → w < count → m < 64
+    → j ≡ 64 * w + m → test_bit (trimmed count size w v) m ≡ (test_bit v m && ltb j size)
+trim_bit count size w v m j counted inside small place =
+    split (eqb w (count - 1) && not (eqb (size % 64) 0))
+      (λ yes.
+        let same : ltb m (size % 64) ≡ ltb j size = grind in
+        ap (λ c. test_bit (cond c (bit_and v (2 ^ (size % 64) - 1)) v) m) yes
+        ∙ test_bit-bit_and v (2 ^ (size % 64) - 1) m
+        ∙ ap (λ x. test_bit v m && x) (test_bit-two-pow-sub-one (size % 64) m ∙ same))
+      (λ miss.
+        let below : ltb j size ≡ true = grind in
+        let kept_all : test_bit v m ≡ (test_bit v m && true) = grind in
+        ap (λ c. test_bit (cond c (bit_and v (2 ^ (size % 64) - 1)) v) m) miss
+        ∙ kept_all
+        ∙ ap (λ x. test_bit v m && x) (sym below))
+
+pub combined_has : (a b : sets.State) (op j : ℕ) → (a.has j ≡ true → j < a.size)
+    → has_at (sets.combined a b op) j ≡ (ltb j a.size && sets.merged op (a.has j) (b.has j))
+combined_has a b zero j _ = refl
+combined_has a b (suc zero) j bounded =
+    split (a.has j)
+      (λ yes. let below : ltb j a.size ≡ true = (let lower = bounded yes in grind) in grind)
+      (λ miss. grind)
+combined_has a b (suc (suc _)) j bounded =
+    split (a.has j)
+      (λ yes. let below : ltb j a.size ≡ true = (let lower = bounded yes in grind) in grind)
+      (λ miss. grind)
+
+pub combined_size : (a b : sets.State) (op : ℕ) → a.size ≡ size_of (sets.combined a b op)
+combined_size a b zero = refl
+combined_size a b (suc zero) = refl
+combined_size a b (suc (suc _)) = refl
