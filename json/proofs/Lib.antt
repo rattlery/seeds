@@ -51,11 +51,19 @@ from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-reads-goal
 from Rattle.json.crate.needs use write_string-loop-ch-preserved-goal
 from Rattle.json.crate.needs use write_string-returns-clause-quoted-goal
 from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-clause-read-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-clause-decoded-goal
+from Rattle.json.crate.needs use impl-Parser-a-string-returns-clause-decoded-goal
+from Rattle.json.crate.needs use impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal
+from Rattle.json.crate.needs use impl-Parser-a-array-returns-in_93-clause-means-goal
+from Rattle.json.crate.needs use impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal
+from Rattle.json.crate.needs use impl-Parser-a-object-returns-in_125-clause-means-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-means-goal
+from Rattle.json.crate.needs use parse-returns-clause-means-goal
 use Rattle.json.crate.proofs.JsonLaws as laws
 use Rattle.json.specs.Json as twin
 use Rattle.json.types as types
 use Rattle.core.specs.Text.Utf8 as utf8
-from Rattle.core.specs.Text.Utf8 use encode
+from Rattle.core.specs.Text.Utf8 use encode, IsScalar
 from Rattle.core.specs.Traits.Clone use all_equal, same
 from RattleGenerated.Prelude use Err, None, Ok, Some, inl, inr, ⊤
 from std.Option use none, some
@@ -256,7 +264,8 @@ impl-Parser-a-string-loop-self-init known =
      omega only (known.requires.unnamed-2, known.advance.ensures.step),
      laws.nothing_yet b (p + 1) known.borrow-advance.new.pos known.advance.ensures.step,
      λ text utf whole. ([], text, refl, known.new-out.ensures.value,
-         laws.moved b p known.borrow-advance.new.pos _ known.advance.ensures.step (laws.headed b p 34 _ whole).1))
+         laws.moved b p known.borrow-advance.new.pos _ known.advance.ensures.step (laws.headed b p 34 _ whole).1),
+     laws.decoded_none b (p + 1) known.borrow-advance.new.pos _ known.advance.ensures.step known.new-out.ensures.value)
 
 
 pub impl-Parser-a-string-returns-clause-read {𝓁} : impl-Parser-a-string-returns-clause-read-goal {𝓁}
@@ -317,7 +326,10 @@ impl-Parser-a-array-loop-self-init known =
      spaces.1,
      known.if-depth-ge128.is,
      laws.opened (twin.Padded (twin.Value (127 - known.args.depth))) 91 b p known.borrow-advance.new.pos k
-       known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2)
+       known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2,
+     subst (λ xs. laws.Slots (twin.Around (twin.Means (127 - known.args.depth))) 91 b p k xs) (sym known.new-items.ensures.value)
+       (laws.began (twin.Around (twin.Means (127 - known.args.depth))) 91 b p known.borrow-advance.new.pos k
+       known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2))
 
 pub impl-Parser-a-object-returns-then-peek-eq125-clause-read {𝓁} : impl-Parser-a-object-returns-then-peek-eq125-clause-read-goal {𝓁}
 impl-Parser-a-object-returns-then-peek-eq125-clause-read known =
@@ -358,7 +370,10 @@ impl-Parser-a-object-loop-self-init known =
      spaces.1,
      known.if-depth-ge128.is,
      laws.opened (twin.Member (twin.Value (127 - known.args.depth))) 123 b p known.borrow-advance.new.pos k
-       known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2)
+       known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2,
+     subst (λ xs. laws.Slots (twin.Pair (twin.Means (127 - known.args.depth))) 123 b p k xs) (sym known.new-members.ensures.value)
+       (laws.began (twin.Pair (twin.Means (127 - known.args.depth))) 123 b p known.borrow-advance.new.pos k
+          known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2))
 
 pub impl-Parser-a-array-loop-self-preserved {𝓁} : impl-Parser-a-array-loop-self-preserved-goal {𝓁}
 impl-Parser-a-array-loop-self-preserved known =
@@ -384,6 +399,14 @@ impl-Parser-a-array-loop-self-preserved known =
     let room : 128 - (known.args.depth + 1) ≡ 127 - known.args.depth = omega only in
     let inner : twin.Value (127 - known.args.depth) (twin.between b k v) =
       subst (λ n. twin.Value n (twin.between b k v)) room read.2 in
+    let got : twin.Means (128 - (known.args.depth + 1)) (twin.between b k v) known.in_ok-v.field-0 =
+      subst (λ t. twin.Means (128 - (known.args.depth + 1)) (twin.between t k v) known.in_ok-v.field-0) same2
+        (subst (λ r. elim r [
+              Ok x ↦ twin.Means (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-2.new.bytes.now k known.borrow-value.new.pos) x
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.means) in
+    let meant : twin.Means (127 - known.args.depth) (twin.between b k v) known.in_ok-v.field-0 =
+      subst (λ n. twin.Means n (twin.between b k v) known.in_ok-v.field-0) room got in
     let same4 : known.borrow-skip_ws-3.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-3.ensures.same ∙ same3 in
     let m = known.borrow-skip_ws-3.new.pos in
     let trail : (v ≤ m) × (m ≤ length b) × (twin.every twin.is_space (twin.between b v m) ≡ true) =
@@ -398,12 +421,17 @@ impl-Parser-a-array-loop-self-preserved known =
     let low : q ≤ m = omega only (lead.0, read.0, trail.0) in
     let before_q : p ≤ q = omega only (known.loop-self.invariant.1) in
     let same9 : known.borrow-advance-in_44.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-in_44.ensures.same ∙ same4 in
+    let pushed : known.borrow-push.new ≡ known.loop-self.items ++ (known.in_ok-v.field-0 ∷ []) = known.push.ensures.value in
     (same9,
      omega only (before_q, low, known.advance-in_44.ensures.step),
      omega only (under, known.advance-in_44.ensures.step),
      known.loop-self.invariant.3,
      laws.comma (twin.Padded (twin.Value (127 - known.args.depth))) 91 b p q m known.borrow-advance-in_44.new.pos
-         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.4 item)
+         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.4 item,
+     subst (λ xs. laws.Slots (twin.Around (twin.Means (127 - known.args.depth))) 91 b p known.borrow-advance-in_44.new.pos xs) (sym pushed)
+       (laws.more (twin.Around (twin.Means (127 - known.args.depth))) 91 b p q m known.borrow-advance-in_44.new.pos known.loop-self.items known.in_ok-v.field-0
+         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.5
+         (λ tail before. laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b q k v m tail lead.0 read.0 trail.0 before lead.2 meant trail.2)))
 
 pub impl-Parser-a-array-returns-in_93-clause-read {𝓁} : impl-Parser-a-array-returns-in_93-clause-read-goal {𝓁}
 impl-Parser-a-array-returns-in_93-clause-read known =
@@ -470,6 +498,12 @@ impl-Parser-a-object-loop-self-preserved known =
                   × twin.Text (twin.between known.borrow-skip_ws-2.new.bytes.now k w)
               | Err _ ↦ ⊤
             ]) known.in_ok-key.is known.string-key.ensures.read) in
+    let quote : twin.Quote (twin.between b k w) known.in_ok-key.field-0 =
+      subst (λ t. twin.Quote (twin.between t k w) known.in_ok-key.field-0) same2
+        (subst (λ r. elim r [
+              Ok s ↦ twin.Quote (twin.between known.borrow-skip_ws-2.new.bytes.now k known.borrow-string.new.pos) s
+              | Err _ ↦ ⊤
+            ]) known.in_ok-key.is known.string-key.ensures.decoded) in
     let same4 : known.borrow-skip_ws-3.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-3.ensures.same ∙ same3 in
     let c = known.borrow-skip_ws-3.new.pos in
     let gap : (w ≤ c) × (c ≤ length b) × (twin.every twin.is_space (twin.between b w c) ≡ true) =
@@ -497,6 +531,14 @@ impl-Parser-a-object-loop-self-preserved known =
     let room : 128 - (known.args.depth + 1) ≡ 127 - known.args.depth = omega only in
     let inner : twin.Value (127 - known.args.depth) (twin.between b e v) =
       subst (λ n. twin.Value n (twin.between b e v)) room read.2 in
+    let got : twin.Means (128 - (known.args.depth + 1)) (twin.between b e v) known.in_ok-v.field-0 =
+      subst (λ t. twin.Means (128 - (known.args.depth + 1)) (twin.between t e v) known.in_ok-v.field-0) same6
+        (subst (λ r. elim r [
+              Ok x ↦ twin.Means (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-4.new.bytes.now e known.borrow-value.new.pos) x
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.means) in
+    let meant : twin.Means (127 - known.args.depth) (twin.between b e v) known.in_ok-v.field-0 =
+      subst (λ n. twin.Means n (twin.between b e v) known.in_ok-v.field-0) room got in
     let same8 : known.borrow-skip_ws-5.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-5.ensures.same ∙ same7 in
     let m = known.borrow-skip_ws-5.new.pos in
     let trail : (v ≤ m) × (m ≤ length b) × (twin.every twin.is_space (twin.between b v m) ≡ true) =
@@ -515,12 +557,19 @@ impl-Parser-a-object-loop-self-preserved known =
     let low : q ≤ m = omega only (lead.0, key.0, gap.0, known.advance-2.ensures.step, before_value.0, read.0, trail.0) in
     let before_q : p ≤ q = omega only (known.loop-self.invariant.1) in
     let same9 : known.borrow-advance-in_44.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-in_44.ensures.same ∙ same8 in
+    let pushed : known.borrow-push.new ≡ known.loop-self.members ++ ((known.in_ok-key.field-0, known.in_ok-v.field-0) ∷ []) = known.push.ensures.value in
     (same9,
      omega only (before_q, low, known.advance-in_44.ensures.step),
      omega only (under, known.advance-in_44.ensures.step),
      known.loop-self.invariant.3,
      laws.comma (twin.Member (twin.Value (127 - known.args.depth))) 123 b p q m known.borrow-advance-in_44.new.pos
-         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.4 item)
+         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.4 item,
+     subst (λ xs. laws.Slots (twin.Pair (twin.Means (127 - known.args.depth))) 123 b p known.borrow-advance-in_44.new.pos xs) (sym pushed)
+       (laws.more (twin.Pair (twin.Means (127 - known.args.depth))) 123 b p q m known.borrow-advance-in_44.new.pos known.loop-self.members (known.in_ok-key.field-0, known.in_ok-v.field-0)
+         before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.5
+         (λ tail before. laws.pair_of (twin.Means (127 - known.args.depth)) b q k w c d m tail known.in_ok-key.field-0 known.in_ok-v.field-0 lead.0 key.0 gap.0
+          known.advance-2.ensures.step high colon before lead.2 quote gap.2
+          (laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b d e v m [] before_value.0 read.0 trail.0 refl before_value.2 meant trail.2))))
 
 pub impl-Parser-a-object-returns-in_125-clause-read {𝓁} : impl-Parser-a-object-returns-in_125-clause-read-goal {𝓁}
 impl-Parser-a-object-returns-in_125-clause-read known =
@@ -1278,7 +1327,17 @@ impl-Parser-a-string-loop-self-preserved known =
                got.1,
                laws.joined b (p + 1) i j (omega only (known.loop-self.invariant.1)) high known.loop-self.invariant.3
                    (laws.escape_unit b i s j known.advance-2.ensures.step got.0 is got.2)) in
-          (four.0, four.1, four.2, four.3, five)
+          let d = w.escape.ensures.decoded in
+          let found_d = laws.ok_of _ _ _ w.in_ok-escape.is d in
+          let one : twin.Piece (92 ∷ twin.between b s j) found_d.0 =
+            subst (λ bytes. twin.Piece (92 ∷ twin.between bytes s j) found_d.0) kept found_d.2 in
+          let text : twin.between b i j ≡ 92 ∷ twin.between b s j =
+            laws.front b i s j 92 known.advance-2.ensures.step (omega only (known.advance-2.ensures.step, got.0)) is in
+          let six : twin.Decoded (twin.between b (p + 1) j) known.if-c-eq92.out =
+            laws.decoded_add b (p + 1) i j (omega only (known.loop-self.invariant.1)) high known.loop-self.out
+                known.if-c-eq92.out _ found_d.0 text one known.loop-self.invariant.5 (w.out-is ∙ found_d.1) in
+          (four.0, four.1, four.2, four.3, five,
+           subst (λ q. twin.Decoded (twin.between b (p + 1) q.pos) known.if-c-eq92.out) (sym w.self-is) six)
       | inr w ↦
           let good : twin.is_plain c ≡ true =
             laws.plain c known.if-c-lt32.is known.if-c-eq34.is w.if-c-eq92.is in
@@ -1311,7 +1370,13 @@ impl-Parser-a-string-loop-self-preserved known =
                  laws.joined b (p + 1) i s (omega only (known.loop-self.invariant.1))
                      (omega only (known.advance-2.ensures.step)) known.loop-self.invariant.3
                      (laws.bare_unit b i s c known.advance-2.ensures.step found good)) in
-          (four.0, four.1, four.2, four.3, five)
+          let six : twin.Decoded (twin.between b (p + 1) s) known.if-c-eq92.out =
+            laws.decoded_add b (p + 1) i s (omega only (known.loop-self.invariant.1))
+                (omega only (known.advance-2.ensures.step)) known.loop-self.out known.if-c-eq92.out (c ∷ []) (c ∷ [])
+                (laws.one b i s c known.advance-2.ensures.step found) (inl (c, refl, refl, good))
+                known.loop-self.invariant.5 (w.out-is ∙ w.push.ensures.value) in
+          (four.0, four.1, four.2, four.3, five,
+           subst (λ q. twin.Decoded (twin.between b (p + 1) q.pos) known.if-c-eq92.out) (sym w.self-is) six)
     ]
 
 pub impl-Parser-a-string-returns-in-None-clause-reads {𝓁} : impl-Parser-a-string-returns-in-None-clause-reads-goal {𝓁}
@@ -1576,3 +1641,422 @@ impl-Parser-a-hex4-returns-clause-read known =
         (laws.hex_run s p q2 q3 (omega only (e1, e2)) (omega only (e3))
             (laws.hex_run s p q1 q2 (omega only (e1)) (omega only (e2)) one.3 t2) t3) t4 in
     (omega only (last), bound, last, all)
+
+pub impl-Parser-a-escape-returns-clause-decoded {𝓁} : impl-Parser-a-escape-returns-clause-decoded-goal {𝓁}
+impl-Parser-a-escape-returns-clause-decoded known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let c = known.in-Some.field-0 in
+    let found : get_elem? b p ≡ some c = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let q = known.borrow-advance.new.pos in
+    let held : known.borrow-advance.new.bytes.now ≡ b = ap (λ r. r.now) known.advance.ensures.same in
+    elim known.match-c.branch [
+      | inl w ↦
+          (twin.unescaped c ∷ [],
+           w.push.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_34.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inl w.in_34.is))))
+      | inr (inl w) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_92.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_92.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inl w.in_92.is)))))
+      | inr (inr (inl w)) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_47.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_47.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inl w.in_47.is))))))
+      | inr (inr (inr (inl w))) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_98.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_98.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inr (inl w.in_98.is)))))))
+      | inr (inr (inr (inr (inl w)))) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_102.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_102.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inr (inr (inl w.in_102.is))))))))
+      | inr (inr (inr (inr (inr (inl w))))) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_110.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_110.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inr (inr (inr (inl w.in_110.is)))))))))
+      | inr (inr (inr (inr (inr (inr (inl w)))))) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_114.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_114.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inr (inr (inr (inr (inl w.in_114.is))))))))))
+      | inr (inr (inr (inr (inr (inr (inr (inl w))))))) ↦
+          (twin.unescaped c ∷ [],
+           w.push-in_116.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (ap twin.unescaped w.in_116.is)),
+           subst (λ r. twin.Piece (92 ∷ twin.between b p r) (twin.unescaped c ∷ [])) (sym (ap (λ r. r.pos) w.end-self))
+               (laws.letter b p known.borrow-advance.new.pos c known.advance.ensures.step found (laws.simple c (inr (inr (inr (inr (inr (inr (inr (w.in_116.is)))))))))))
+      | inr (inr (inr (inr (inr (inr (inr (inr w))))))) ↦
+          let is : get_elem? b p ≡ some 117 = found ∙ ap some w.in_117.is in
+          let r = w.borrow-hex4.new.pos in
+          let first : laws.Four known.borrow-advance.new.bytes.now q r =
+            subst (λ r. elim r [
+                Ok _ ↦ laws.Four known.borrow-advance.new.bytes.now q w.borrow-hex4.new.pos
+                | Err _ ↦ ⊤
+              ]) w.in_ok-hi.is w.hex4-hi.ensures.read in
+          let one : laws.Four b q r = subst (λ bytes. laws.Four bytes q r) held first in
+          let spelling : laws.Spelling b q w.in_ok-hi.field-0 =
+            λ a c2 e f rest at h1 h2 h3 h4.
+              cc only (w.in_ok-hi.is,
+                  (w.hex4-hi.ensures.exact a c2 e f rest (ap (λ bytes. drop q bytes) held ∙ at) h1 h2 h3 h4).0) in
+          let code = w.after-if-hi-ge55296.code in
+          let made = (w.from_u32.ensures.value w.in-Some-from_u32.field-0).0 w.in-Some-from_u32.is in
+          let bytes : w.as_bytes.result.now ≡ encode code =
+            w.as_bytes.ensures.same ∙ w.encode_utf8.ensures.value ∙ laws.same_code _ _ made.0 in
+          let appended = w.extend_from_slice.ensures.value in
+          let copies : appended.0 ≡ w.as_bytes.result.now = all_equal same w.as_bytes.result.now appended.0 appended.1 in
+          (encode code,
+           appended.2 ∙ ap (λ t. known.args.out.old ++ t) (copies ∙ bytes),
+           elim w.after-if-hi-ge55296.branch [
+             | inl x ↦
+                let kept : w.borrow-hex4.new.bytes.now ≡ b = ap (λ r. r.now) w.hex4-hi.ensures.same ∙ held in
+                let s = x.borrow-advance-then-hi-le56319.new.pos in
+                let kept2 : x.borrow-advance-then-hi-le56319.new.bytes.now ≡ b =
+                  ap (λ r. r.now) x.advance-then-hi-le56319.ensures.same ∙ kept in
+                let t = x.borrow-advance-then-hi-le56319-2.new.pos in
+                let kept3 : x.borrow-advance-then-hi-le56319-2.new.bytes.now ≡ b =
+                  ap (λ r. r.now) x.advance-then-hi-le56319-2.ensures.same ∙ kept2 in
+                let slash : get_elem? b r ≡ some 92 =
+                  ap (λ y. get_elem? y r) (sym kept) ∙ sym x.peek-then-hi-le56319.ensures.exact
+                  ∙ x.in-Some-peek.is ∙ ap some x.if-peek-eq92.is in
+                let mark : get_elem? b s ≡ some 117 =
+                  ap (λ y. get_elem? y s) (sym kept2) ∙ sym x.peek-then-hi-le56319-2.ensures.exact
+                  ∙ x.in-Some-peek-2.is ∙ ap some x.if-peek-eq117.is in
+                let second : laws.Four x.borrow-advance-then-hi-le56319-2.new.bytes.now t known.args.self.new.pos =
+                  subst (λ r. elim r [
+                      Ok _ ↦ laws.Four x.borrow-advance-then-hi-le56319-2.new.bytes.now t known.args.self.new.pos
+                      | Err _ ↦ ⊤
+                    ]) x.in_ok-lo.is x.hex4-lo.ensures.read in
+                let two : laws.Four b t known.args.self.new.pos =
+                  subst (λ bytes. laws.Four bytes t known.args.self.new.pos) kept3 second in
+                let other : laws.Spelling b t x.in_ok-lo.field-0 =
+                  λ a c2 e f rest at h1 h2 h3 h4.
+                    cc only (x.in_ok-lo.is,
+                        (x.hex4-lo.ensures.exact a c2 e f rest (ap (λ bytes. drop t bytes) kept3 ∙ at) h1 h2 h3 h4).0) in
+                let low : code ≡ 65536 + (w.in_ok-hi.field-0 - 55296) * 1024 + (x.in_ok-lo.field-0 - 56320) =
+                  x.code-is ∙ ap (λ y. 65536 + y + (x.in_ok-lo.field-0 - 56320))
+                      (laws.shifted w.in_ok-hi.field-0 x.if-hi-ge55296.is x.if-hi-le56319.is) in
+                laws.double b p q r s t known.args.self.new.pos w.in_ok-hi.field-0 x.in_ok-lo.field-0 (encode code)
+                    known.advance.ensures.step is one x.advance-then-hi-le56319.ensures.step slash
+                    x.advance-then-hi-le56319-2.ensures.step mark two spelling other
+                    x.if-hi-ge55296.is x.if-hi-le56319.is x.if-lo-lt56320.is x.if-lo-gt57343.is (ap encode low)
+             | inr x ↦
+                let value : code ≡ w.in_ok-hi.field-0 = x.code-is in
+                subst (λ z. twin.Piece (92 ∷ twin.between b p z) (encode code)) (sym (ap (λ r. r.pos) x.end-self))
+                    (laws.single b p q r w.in_ok-hi.field-0 (encode code) known.advance.ensures.step is one spelling
+                        (subst IsScalar value made.1) (ap encode value))
+           ])
+    ]
+
+pub impl-Parser-a-string-returns-clause-decoded {𝓁} : impl-Parser-a-string-returns-clause-decoded-goal {𝓁}
+impl-Parser-a-string-returns-clause-decoded known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let j = known.args.self.new.pos in
+    let c = known.in-Some.field-0 in
+    let held : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let found : get_elem? b i ≡ some c =
+      ap (λ t. get_elem? t i) (sym held) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let shut : get_elem? b i ≡ some 34 = found ∙ ap some known.if-c-eq34.is in
+    elim known.match-from_utf8.branch [
+      | inl w ↦
+          let text = (subst (λ r. elim r [
+                Ok text ↦ utf8.IsUtf8 known.loop-self.out × (text ≡ known.loop-self.out)
+                | Err _ ↦ ¬ (utf8.IsUtf8 known.loop-self.out)
+              ]) w.in-Ok.is known.from_utf8.ensures.value).1 in
+          subst (λ r. elim r [ Ok s ↦ twin.Quote (twin.between b p j) s | Err _ ↦ ⊤ ]) (sym w.value-2-is)
+              (laws.quote_of b p (p + 1) i j known.loop-self.out w.in-Ok.field-0 refl
+                  (omega only (known.loop-self.invariant.1)) known.advance-then-c-eq34.ensures.step
+                  known.requires.unnamed-1 shut known.loop-self.invariant.5 text)
+      | inr w ↦
+          subst (λ r. elim r [ Ok s ↦ twin.Quote (twin.between b p j) s | Err _ ↦ ⊤ ]) (sym w.value-2-is)
+              (laws.failed (λ s. twin.Quote (twin.between b p j) s) _ w.err-in-Err.ensures.fails)
+    ]
+
+
+pub impl-Parser-a-array-returns-then-peek-eq93-clause-means {𝓁} : impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal {𝓁}
+impl-Parser-a-array-returns-then-peek-eq93-clause-means known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let k = known.borrow-skip_ws.new.pos in
+    let kept : known.borrow-advance.new.bytes.now ≡ b = ap (λ r. r.now) known.advance.ensures.same in
+    let kept2 : known.borrow-skip_ws.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws.ensures.same ∙ kept in
+    let spaces : (known.borrow-advance.new.pos ≤ k) × (k ≤ length b)
+        × (twin.every twin.is_space (twin.between b known.borrow-advance.new.pos k) ≡ true) =
+      subst (λ t. (known.borrow-advance.new.pos ≤ k) × (k ≤ length t)
+          × (twin.every twin.is_space (twin.between t known.borrow-advance.new.pos k) ≡ true))
+        kept known.skip_ws.ensures.spaces in
+    let found : get_elem? b k ≡ some 93 =
+      ap (λ t. get_elem? t k) (sym kept2) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is ∙ ap some known.if-peek-eq93.is in
+    let under : k < length b = laws.below b k 93 found in
+    let j = known.args.self.new.pos in
+    let empty : known.new-items.result ≡ [] = known.new-items.ensures.value in
+    laws.array_of (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p j) _ known.new-items.result
+      refl
+      (subst (λ xs. twin.Elements 91 93 (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p j) xs) (sym empty)
+        (laws.bare (twin.Around (twin.Means (127 - known.args.depth))) 91 93 b p known.borrow-advance.new.pos k j
+          known.advance.ensures.step spaces.0 known.advance-then-peek-eq93.ensures.step known.requires.unnamed-2 found spaces.2))
+
+pub impl-Parser-a-array-returns-in_93-clause-means {𝓁} : impl-Parser-a-array-returns-in_93-clause-means-goal {𝓁}
+impl-Parser-a-array-returns-in_93-clause-means known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let q = known.loop-self.self.pos in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let same2 : known.borrow-skip_ws-2.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-2.ensures.same ∙ same in
+    let k = known.borrow-skip_ws-2.new.pos in
+    let lead : (q ≤ k) × (k ≤ length b) × (twin.every twin.is_space (twin.between b q k) ≡ true) =
+      subst (λ t. (q ≤ k) × (k ≤ length t) × (twin.every twin.is_space (twin.between t q k) ≡ true))
+        same known.skip_ws-2.ensures.spaces in
+    let same3 : known.borrow-value.new.bytes.now ≡ b = ap (λ r. r.now) known.value-v.ensures.same ∙ same2 in
+    let v = known.borrow-value.new.pos in
+    let read : (k ≤ v) × (v ≤ length b) × twin.Value (128 - (known.args.depth + 1)) (twin.between b k v) =
+      subst (λ t. (k ≤ v) × (v ≤ length t) × twin.Value (128 - (known.args.depth + 1)) (twin.between t k v))
+        same2
+        (subst (λ r. elim r [
+              Ok _ ↦ (k ≤ v) × (v ≤ length known.borrow-skip_ws-2.new.bytes.now)
+                  × twin.Value (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-2.new.bytes.now k v)
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.read) in
+    let room : 128 - (known.args.depth + 1) ≡ 127 - known.args.depth = omega only in
+    let inner : twin.Value (127 - known.args.depth) (twin.between b k v) =
+      subst (λ n. twin.Value n (twin.between b k v)) room read.2 in
+    let got : twin.Means (128 - (known.args.depth + 1)) (twin.between b k v) known.in_ok-v.field-0 =
+      subst (λ t. twin.Means (128 - (known.args.depth + 1)) (twin.between t k v) known.in_ok-v.field-0) same2
+        (subst (λ r. elim r [
+              Ok x ↦ twin.Means (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-2.new.bytes.now k known.borrow-value.new.pos) x
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.means) in
+    let meant : twin.Means (127 - known.args.depth) (twin.between b k v) known.in_ok-v.field-0 =
+      subst (λ n. twin.Means n (twin.between b k v) known.in_ok-v.field-0) room got in
+    let same4 : known.borrow-skip_ws-3.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-3.ensures.same ∙ same3 in
+    let m = known.borrow-skip_ws-3.new.pos in
+    let trail : (v ≤ m) × (m ≤ length b) × (twin.every twin.is_space (twin.between b v m) ≡ true) =
+      subst (λ t. (v ≤ m) × (m ≤ length t) × (twin.every twin.is_space (twin.between t v m) ≡ true))
+        same3 known.skip_ws-3.ensures.spaces in
+    let item : (tail : List ℕ) → twin.every twin.is_space tail ≡ true
+        → twin.Padded (twin.Value (127 - known.args.depth)) (tail ++ twin.between b q m) =
+      λ tail before. laws.padded (twin.Value (127 - known.args.depth)) b q k v m tail lead.0 read.0 trail.0 before lead.2 inner trail.2 in
+    let found : get_elem? b m ≡ some 93 =
+      ap (λ t. get_elem? t m) (sym same4) ∙ sym known.peek-2.ensures.exact ∙ known.in-Some-peek.is ∙ ap some known.in_93.is in
+    let under : m < length b = laws.below b m 93 found in
+    let low : q ≤ m = omega only (lead.0, read.0, trail.0) in
+    let before_q : p ≤ q = omega only (known.loop-self.invariant.1) in
+    let made = laws.done (twin.Around (twin.Means (127 - known.args.depth))) 91 93 b p q m known.args.self.new.pos known.loop-self.items known.in_ok-v.field-0
+         before_q low known.advance-in_93.ensures.step found known.loop-self.invariant.5
+         (λ tail before. laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b q k v m tail lead.0 read.0 trail.0 before lead.2 meant trail.2) in
+    let pushed : known.borrow-push.new ≡ known.loop-self.items ++ (known.in_ok-v.field-0 ∷ []) = known.push.ensures.value in
+    laws.array_of (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) _ known.borrow-push.new refl
+      (subst (λ xs. twin.Elements 91 93 (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) xs) (sym pushed) made)
+
+pub impl-Parser-a-object-returns-then-peek-eq125-clause-means {𝓁} : impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal {𝓁}
+impl-Parser-a-object-returns-then-peek-eq125-clause-means known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let k = known.borrow-skip_ws.new.pos in
+    let kept : known.borrow-advance.new.bytes.now ≡ b = ap (λ r. r.now) known.advance.ensures.same in
+    let kept2 : known.borrow-skip_ws.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws.ensures.same ∙ kept in
+    let spaces : (known.borrow-advance.new.pos ≤ k) × (k ≤ length b)
+        × (twin.every twin.is_space (twin.between b known.borrow-advance.new.pos k) ≡ true) =
+      subst (λ t. (known.borrow-advance.new.pos ≤ k) × (k ≤ length t)
+          × (twin.every twin.is_space (twin.between t known.borrow-advance.new.pos k) ≡ true))
+        kept known.skip_ws.ensures.spaces in
+    let found : get_elem? b k ≡ some 125 =
+      ap (λ t. get_elem? t k) (sym kept2) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is ∙ ap some known.if-peek-eq125.is in
+    let under : k < length b = laws.below b k 125 found in
+    let j = known.args.self.new.pos in
+    laws.object_of (twin.Pair (twin.Means (127 - known.args.depth))) (twin.between b p j) _ known.new-members.result refl
+      (subst (λ xs. twin.Elements 123 125 (twin.Pair (twin.Means (127 - known.args.depth))) (twin.between b p j) xs) (sym known.new-members.ensures.value)
+        (laws.bare (twin.Pair (twin.Means (127 - known.args.depth))) 123 125 b p known.borrow-advance.new.pos k j
+          known.advance.ensures.step spaces.0 known.advance-then-peek-eq125.ensures.step known.requires.unnamed-2 found spaces.2))
+
+pub impl-Parser-a-object-returns-in_125-clause-means {𝓁} : impl-Parser-a-object-returns-in_125-clause-means-goal {𝓁}
+impl-Parser-a-object-returns-in_125-clause-means known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let q = known.loop-self.self.pos in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let same2 : known.borrow-skip_ws-2.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-2.ensures.same ∙ same in
+    let k = known.borrow-skip_ws-2.new.pos in
+    let lead : (q ≤ k) × (k ≤ length b) × (twin.every twin.is_space (twin.between b q k) ≡ true) =
+      subst (λ t. (q ≤ k) × (k ≤ length t) × (twin.every twin.is_space (twin.between t q k) ≡ true))
+        same known.skip_ws-2.ensures.spaces in
+    let opening : get_elem? b k ≡ some 34 =
+      ap (λ t. get_elem? t k) (sym same2) ∙ sym known.peek-2.ensures.exact ∙ known.in-Some-peek.is ∙ ap some known.if-peek-eq34.is in
+    let same3 : known.borrow-string.new.bytes.now ≡ b = ap (λ r. r.now) known.string-key.ensures.same ∙ same2 in
+    let w = known.borrow-string.new.pos in
+    let key : (k ≤ w) × (w ≤ length b) × twin.Text (twin.between b k w) =
+      subst (λ t. (k ≤ w) × (w ≤ length t) × twin.Text (twin.between t k w)) same2
+        (subst (λ r. elim r [
+              Ok _ ↦ (k ≤ w) × (w ≤ length known.borrow-skip_ws-2.new.bytes.now)
+                  × twin.Text (twin.between known.borrow-skip_ws-2.new.bytes.now k w)
+              | Err _ ↦ ⊤
+            ]) known.in_ok-key.is known.string-key.ensures.read) in
+    let quote : twin.Quote (twin.between b k w) known.in_ok-key.field-0 =
+      subst (λ t. twin.Quote (twin.between t k w) known.in_ok-key.field-0) same2
+        (subst (λ r. elim r [
+              Ok s ↦ twin.Quote (twin.between known.borrow-skip_ws-2.new.bytes.now k known.borrow-string.new.pos) s
+              | Err _ ↦ ⊤
+            ]) known.in_ok-key.is known.string-key.ensures.decoded) in
+    let same4 : known.borrow-skip_ws-3.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-3.ensures.same ∙ same3 in
+    let c = known.borrow-skip_ws-3.new.pos in
+    let gap : (w ≤ c) × (c ≤ length b) × (twin.every twin.is_space (twin.between b w c) ≡ true) =
+      subst (λ t. (w ≤ c) × (c ≤ length t) × (twin.every twin.is_space (twin.between t w c) ≡ true))
+        same3 known.skip_ws-3.ensures.spaces in
+    let colon : get_elem? b c ≡ some 58 =
+      ap (λ t. get_elem? t c) (sym same4) ∙ sym known.peek-3.ensures.exact ∙ known.in-Some-peek-2.is ∙ ap some known.if-peek-eq58.is in
+    let same5 : known.borrow-advance-2.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-2.ensures.same ∙ same4 in
+    let d = known.borrow-advance-2.new.pos in
+    let same6 : known.borrow-skip_ws-4.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-4.ensures.same ∙ same5 in
+    let e = known.borrow-skip_ws-4.new.pos in
+    let before_value : (d ≤ e) × (e ≤ length b) × (twin.every twin.is_space (twin.between b d e) ≡ true) =
+      subst (λ t. (d ≤ e) × (e ≤ length t) × (twin.every twin.is_space (twin.between t d e) ≡ true))
+        same5 known.skip_ws-4.ensures.spaces in
+    let same7 : known.borrow-value.new.bytes.now ≡ b = ap (λ r. r.now) known.value-v.ensures.same ∙ same6 in
+    let v = known.borrow-value.new.pos in
+    let read : (e ≤ v) × (v ≤ length b) × twin.Value (128 - (known.args.depth + 1)) (twin.between b e v) =
+      subst (λ t. (e ≤ v) × (v ≤ length t) × twin.Value (128 - (known.args.depth + 1)) (twin.between t e v))
+        same6
+        (subst (λ r. elim r [
+              Ok _ ↦ (e ≤ v) × (v ≤ length known.borrow-skip_ws-4.new.bytes.now)
+                  × twin.Value (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-4.new.bytes.now e v)
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.read) in
+    let room : 128 - (known.args.depth + 1) ≡ 127 - known.args.depth = omega only in
+    let inner : twin.Value (127 - known.args.depth) (twin.between b e v) =
+      subst (λ n. twin.Value n (twin.between b e v)) room read.2 in
+    let got : twin.Means (128 - (known.args.depth + 1)) (twin.between b e v) known.in_ok-v.field-0 =
+      subst (λ t. twin.Means (128 - (known.args.depth + 1)) (twin.between t e v) known.in_ok-v.field-0) same6
+        (subst (λ r. elim r [
+              Ok x ↦ twin.Means (128 - (known.args.depth + 1)) (twin.between known.borrow-skip_ws-4.new.bytes.now e known.borrow-value.new.pos) x
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.means) in
+    let meant : twin.Means (127 - known.args.depth) (twin.between b e v) known.in_ok-v.field-0 =
+      subst (λ n. twin.Means n (twin.between b e v) known.in_ok-v.field-0) room got in
+    let same8 : known.borrow-skip_ws-5.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-5.ensures.same ∙ same7 in
+    let m = known.borrow-skip_ws-5.new.pos in
+    let trail : (v ≤ m) × (m ≤ length b) × (twin.every twin.is_space (twin.between b v m) ≡ true) =
+      subst (λ t. (v ≤ m) × (m ≤ length t) × (twin.every twin.is_space (twin.between t v m) ≡ true))
+        same7 known.skip_ws-5.ensures.spaces in
+    let high : d ≤ m = omega only (before_value.0, read.0, trail.0) in
+    let rest : twin.Padded (twin.Value (127 - known.args.depth)) (twin.between b d m) =
+      laws.padded (twin.Value (127 - known.args.depth)) b d e v m [] before_value.0 read.0 trail.0 refl before_value.2 inner trail.2 in
+    let item : (tail : List ℕ) → twin.every twin.is_space tail ≡ true
+        → twin.Member (twin.Value (127 - known.args.depth)) (tail ++ twin.between b q m) =
+      λ tail before. laws.member (twin.Value (127 - known.args.depth)) b q k w c d m tail lead.0 key.0 gap.0
+          known.advance-2.ensures.step high colon before lead.2 key.2 gap.2 rest in
+    let found : get_elem? b m ≡ some 125 =
+      ap (λ t. get_elem? t m) (sym same8) ∙ sym known.peek-4.ensures.exact ∙ known.in-Some-peek-3.is ∙ ap some known.in_125.is in
+    let under : m < length b = laws.below b m 125 found in
+    let low : q ≤ m = omega only (lead.0, key.0, gap.0, known.advance-2.ensures.step, before_value.0, read.0, trail.0) in
+    let before_q : p ≤ q = omega only (known.loop-self.invariant.1) in
+    let made = laws.done (twin.Pair (twin.Means (127 - known.args.depth))) 123 125 b p q m known.args.self.new.pos known.loop-self.members (known.in_ok-key.field-0, known.in_ok-v.field-0)
+         before_q low known.advance-in_125.ensures.step found known.loop-self.invariant.5
+         (λ tail before. laws.pair_of (twin.Means (127 - known.args.depth)) b q k w c d m tail known.in_ok-key.field-0 known.in_ok-v.field-0 lead.0 key.0 gap.0
+          known.advance-2.ensures.step high colon before lead.2 quote gap.2
+          (laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b d e v m [] before_value.0 read.0 trail.0 refl before_value.2 meant trail.2)) in
+    let pushed : known.borrow-push.new ≡ known.loop-self.members ++ ((known.in_ok-key.field-0, known.in_ok-v.field-0) ∷ []) = known.push.ensures.value in
+    laws.object_of (twin.Pair (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) _ known.borrow-push.new refl
+      (subst (λ xs. twin.Elements 123 125 (twin.Pair (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) xs) (sym pushed) made)
+
+
+pub impl-Parser-a-value-returns-clause-means {𝓁} : impl-Parser-a-value-returns-clause-means-goal {𝓁}
+impl-Parser-a-value-returns-clause-means known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let j = known.args.self.new.pos in
+    let depth = known.args.depth in
+    elim known.after-match-peek.branch [
+      | inl w ↦
+          let spelled : (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []) =
+            subst (λ r. elim r [
+                Ok _ ↦ (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ [])
+                | Err _ ↦ ⊤
+              ]) w.in_ok-literal.is w.literal.ensures.spelled in
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.leaf (128 - depth) (twin.between b p j) _ (inl (spelled.2, refl)))
+      | inr (inl w) ↦
+          let spelled : (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []) =
+            subst (λ r. elim r [
+                Ok _ ↦ (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ [])
+                | Err _ ↦ ⊤
+              ]) w.in_ok-literal-2.is w.literal-in_116.ensures.spelled in
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.leaf (128 - depth) (twin.between b p j) _ (inr (inl (spelled.2, refl))))
+      | inr (inr (inl w)) ↦
+          let spelled : (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []) =
+            subst (λ r. elim r [
+                Ok _ ↦ (p ≤ j) × (j ≤ length b) × (twin.between b p j ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ [])
+                | Err _ ↦ ⊤
+              ]) w.in_ok-literal-3.is w.literal-in_102.ensures.spelled in
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.leaf (128 - depth) (twin.between b p j) _ (inr (inr (inl (spelled.2, refl)))))
+      | inr (inr (inr (inl w))) ↦
+          let quote : twin.Quote (twin.between b p j) w.in_ok-s.field-0 =
+            subst (λ r. elim r [
+                Ok s ↦ twin.Quote (twin.between b p j) s
+                | Err _ ↦ ⊤
+              ]) w.in_ok-s.is w.string-s.ensures.decoded in
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.leaf (128 - depth) (twin.between b p j) _ (inr (inr (inr (inl (w.in_ok-s.field-0, refl, quote))))))
+      | inr (inr (inr (inr (inl w)))) ↦
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.both_ok _ _ _ _ (λ x. twin.Means (128 - depth) (twin.between b p j) x) w.array.result
+                  (λ x h made. laws.nested depth (twin.between b p j) x h.2 made)
+                  w.array.ensures.read w.array.ensures.means)
+      | inr (inr (inr (inr (inr (inl w))))) ↦
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.both_ok _ _ _ _ (λ x. twin.Means (128 - depth) (twin.between b p j) x) w.object.result
+                  (λ x h made. laws.keyed_means depth (twin.between b p j) x h.2 made)
+                  w.object.ensures.read w.object.ensures.means)
+      | inr (inr (inr (inr (inr (inr (inl w)))))) ↦
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.both_ok _ _ _ _ (λ x. twin.Means (128 - depth) (twin.between b p j) x) w.number.result
+                  (λ x h made. laws.leaf (128 - depth) (twin.between b p j) x (inr (inr (inr (inr (made.0, made.1, h.2))))))
+                  w.number.ensures.read w.number.ensures.number)
+      | inr (inr (inr (inr (inr (inr (inr w)))))) ↦
+          subst (λ r. elim r [ Ok x ↦ twin.Means (128 - depth) (twin.between b p j) x | Err _ ↦ ⊤ ]) (sym w.value-is)
+              (laws.both_ok _ _ (λ _. ⊥) (λ _. ⊥) (λ x. twin.Means (128 - depth) (twin.between b p j) x) w.unexpected.result
+                  (λ x h _. absurd h) w.unexpected.ensures.fails w.unexpected.ensures.fails)
+    ]
+
+pub parse-returns-clause-means {𝓁} : parse-returns-clause-means-goal {𝓁}
+parse-returns-clause-means known =
+    let b = known.as_bytes.result.now in
+    let k = known.borrow-skip_ws.new.pos in
+    let v = known.borrow-value.new.pos in
+    let m = known.borrow-skip_ws-2.new.pos in
+    let kept : known.borrow-skip_ws.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws.ensures.same in
+    let kept2 : known.borrow-value.new.bytes.now ≡ b = ap (λ r. r.now) known.value-v.ensures.same ∙ kept in
+    let kept3 : known.borrow-skip_ws-2.new.bytes.now ≡ b = ap (λ r. r.now) known.skip_ws-2.ensures.same ∙ kept2 in
+    let lead : (0 ≤ k) × (k ≤ length b) × (twin.every twin.is_space (twin.between b 0 k) ≡ true) =
+      known.skip_ws.ensures.spaces in
+    let read : (k ≤ v) × (v ≤ length b) × twin.Value 128 (twin.between b k v) =
+      subst (λ t. (k ≤ v) × (v ≤ length t) × twin.Value 128 (twin.between t k v)) kept
+        (subst (λ r. elim r [
+              Ok _ ↦ (k ≤ v) × (v ≤ length known.borrow-skip_ws.new.bytes.now)
+                  × twin.Value 128 (twin.between known.borrow-skip_ws.new.bytes.now k v)
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.read) in
+    let trail : (v ≤ m) × (m ≤ length b) × (twin.every twin.is_space (twin.between b v m) ≡ true) =
+      subst (λ t. (v ≤ m) × (m ≤ length t) × (twin.every twin.is_space (twin.between t v m) ≡ true))
+        kept2 known.skip_ws-2.ensures.spaces in
+    let size : known.len.result ≡ length b = known.len.ensures.value ∙ ap (λ t. length t) kept3 in
+    let all : length b ≤ m = omega only (size, known.if-pos-len.is) in
+    let got : twin.Means 128 (twin.between b k v) known.in_ok-v.field-0 =
+      subst (λ t. twin.Means 128 (twin.between t k v) known.in_ok-v.field-0) kept
+        (subst (λ r. elim r [
+              Ok x ↦ twin.Means 128 (twin.between known.borrow-skip_ws.new.bytes.now k known.borrow-value.new.pos) x
+              | Err _ ↦ ⊤
+            ]) known.in_ok-v.is known.value-v.ensures.means) in
+    let made : twin.Around (twin.Means 128) (twin.between b 0 m) known.in_ok-v.field-0 =
+      laws.around (twin.Means 128) known.in_ok-v.field-0 b 0 k v m [] lead.0 read.0 trail.0 refl lead.2 got trail.2 in
+    let entire : twin.between b 0 m ≡ b = laws.whole b m all trail.1 in
+    let same : b ≡ known.args.input.now = known.as_bytes.ensures.same in
+    subst (λ t. twin.Reads t known.in_ok-v.field-0) (entire ∙ same) made

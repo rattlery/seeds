@@ -36,7 +36,10 @@ impl-Parser-a-array = record {
       × (now.depth < 128)
       × ((items : List (List ℕ)) × twin.All (twin.Padded (twin.Value (127 - now.depth))) items
           × (tail : List ℕ) × (twin.every twin.is_space tail ≡ true)
-          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 91 ∷ (twin.listed items ++ tail)));
+          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 91 ∷ (twin.listed items ++ tail)))
+      × ((texts : List (List ℕ)) × twin.Each (twin.Around (twin.Means (127 - now.depth))) texts now.items
+          × (gap : List ℕ) × (twin.every twin.is_space gap ≡ true)
+          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 91 ∷ (twin.listed texts ++ gap)));
 }
 
 abbrev pub impl-Parser-a-object : given.impl-Parser-a-object-given
@@ -46,7 +49,10 @@ impl-Parser-a-object = record {
       × (now.depth < 128)
       × ((items : List (List ℕ)) × twin.All (twin.Member (twin.Value (127 - now.depth))) items
           × (tail : List ℕ) × (twin.every twin.is_space tail ≡ true)
-          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 123 ∷ (twin.listed items ++ tail)));
+          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 123 ∷ (twin.listed items ++ tail)))
+      × ((texts : List (List ℕ)) × twin.Each (twin.Pair (twin.Means (127 - now.depth))) texts now.members
+          × (gap : List ℕ) × (twin.every twin.is_space gap ≡ true)
+          × (twin.between now.args.self.old.bytes.now now.args.self.old.pos now.self.old.pos ≡ 123 ∷ (twin.listed texts ++ gap)));
 }
 
 abbrev pub impl-Parser-a-string : given.impl-Parser-a-string-given
@@ -56,7 +62,8 @@ impl-Parser-a-string = record {
       × twin.Body (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos)
       × ((text : List ℕ) → twin.Utf8 text → drop now.args.self.old.pos now.args.self.old.bytes.now ≡ twin.quoted text
           → (done : List ℕ) × (todo : List ℕ) × (text ≡ done ++ todo) × (now.out ≡ done)
-            × (drop now.self.old.pos now.args.self.old.bytes.now ≡ twin.escaped todo ++ (34 ∷ [])));
+            × (drop now.self.old.pos now.args.self.old.bytes.now ≡ twin.escaped todo ++ (34 ∷ [])))
+      × twin.Decoded (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos) now.out;
 }
 
 abbrev pub write_string : given.write_string-given

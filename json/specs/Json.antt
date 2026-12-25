@@ -1,5 +1,5 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌+◌, ◌*◌, ◌/◌, ◌%◌
-from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌+◌, ◌*◌, ◌/◌, ◌%◌, ◌≤◌
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
 from native.Bool use eqb, leb, ltb
 from native.List use drop, length, take
 from std.Bool use Bool, cond, false, true
@@ -7,6 +7,7 @@ from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use ◌⊎◌
 from std.Path use ◌≡◌
 from RattleGenerated.Prelude use ⊤
+use Rattle.json.types as types
 
 abbrev pub between : (text : List ℕ) (start end : ℕ) → List ℕ
 between text start end = drop start (take end text)
@@ -143,3 +144,85 @@ escaped (b ∷ rest) = esc b ++ escaped rest
 
 abbrev pub quoted : List ℕ → List ℕ
 quoted text = 34 ∷ escaped text ++ (34 ∷ [])
+
+abbrev pub unescaped : ℕ → ℕ
+unescaped c = cond (eqb c 110) 10 (cond (eqb c 114) 13 (cond (eqb c 116) 9 (cond (eqb c 98) 8 (cond (eqb c 102) 12 c))))
+
+abbrev pub quad : (a b c d : ℕ) → ℕ
+quad a b c d = hexval a * 4096 + hexval b * 256 + hexval c * 16 + hexval d
+
+abbrev pub Escaped : (u d : List ℕ) → Type 0
+Escaped u d =
+    (a : ℕ) × (b : ℕ) × (c : ℕ) × (e : ℕ)
+    × (u ≡ 92 ∷ 117 ∷ a ∷ b ∷ c ∷ e ∷ []) × (every is_hex (a ∷ b ∷ c ∷ e ∷ []) ≡ true)
+    × IsScalar (quad a b c e) × (d ≡ encode (quad a b c e))
+
+abbrev pub Paired : (u d : List ℕ) → Type 0
+Paired u d =
+    (a : ℕ) × (b : ℕ) × (c : ℕ) × (e : ℕ) × (f : ℕ) × (g : ℕ) × (h : ℕ) × (i : ℕ)
+    × (u ≡ 92 ∷ 117 ∷ a ∷ b ∷ c ∷ e ∷ 92 ∷ 117 ∷ f ∷ g ∷ h ∷ i ∷ [])
+    × (every is_hex (a ∷ b ∷ c ∷ e ∷ []) ≡ true) × (every is_hex (f ∷ g ∷ h ∷ i ∷ []) ≡ true)
+    × (55296 ≤ quad a b c e) × (quad a b c e ≤ 56319) × (56320 ≤ quad f g h i) × (quad f g h i ≤ 57343)
+    × (d ≡ encode (65536 + (quad a b c e - 55296) * 1024 + (quad f g h i - 56320)))
+
+abbrev pub Piece : (u d : List ℕ) → Type 0
+Piece u d =
+    ((c : ℕ) × (u ≡ c ∷ []) × (d ≡ c ∷ []) × (is_plain c ≡ true))
+    ⊎ ((c : ℕ) × (u ≡ 92 ∷ c ∷ []) × (d ≡ unescaped c ∷ []) × (is_simple c ≡ true))
+    ⊎ Escaped u d
+    ⊎ Paired u d
+
+abbrev pub Pieces : (us ds : List (List ℕ)) → Type 0
+Pieces [] [] = ⊤
+Pieces (u ∷ us) (d ∷ ds) = Piece u d × Pieces us ds
+Pieces [] (_ ∷ _) = ⊥
+Pieces (_ ∷ _) [] = ⊥
+
+abbrev pub Decoded : (w s : List ℕ) → Type 0
+Decoded w s = (us : List (List ℕ)) × (ds : List (List ℕ)) × Pieces us ds × (w ≡ flat us) × (s ≡ flat ds)
+
+abbrev pub Quote : (w s : List ℕ) → Type 0
+Quote w s = (inner : List ℕ) × Decoded inner s × (w ≡ 34 ∷ inner ++ (34 ∷ []))
+
+abbrev pub Leaf : (w : List ℕ) (v : types.Value) → Type 0
+Leaf w v =
+    ((w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []) × (v ≡ types.Value.Null))
+    ⊎ ((w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []) × (v ≡ types.Value.Bool true))
+    ⊎ ((w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []) × (v ≡ types.Value.Bool false))
+    ⊎ ((s : List ℕ) × (v ≡ types.Value.String s) × Quote w s)
+    ⊎ ((f : _) × (v ≡ types.Value.Number f) × Number w)
+
+abbrev pub Each : {A : Type 0} (P : List ℕ → A → Type 0) (ws : List (List ℕ)) (xs : List A) → Type 0
+Each P [] [] = ⊤
+Each P (w ∷ ws) (x ∷ xs) = P w x × Each P ws xs
+Each P [] (_ ∷ _) = ⊥
+Each P (_ ∷ _) [] = ⊥
+
+abbrev pub Elements : {A : Type 0} (left right : ℕ) (P : List ℕ → A → Type 0) (w : List ℕ) (xs : List A) → Type 0
+Elements left right P w xs =
+    ((space : List ℕ) × (every is_space space ≡ true) × (w ≡ left ∷ space ++ (right ∷ [])) × (xs ≡ []))
+    ⊎ ((texts : List (List ℕ)) × (init : _) × (last : List ℕ) × (x : _) × Each P texts init × P last x
+        × (w ≡ left ∷ listed texts ++ last ++ (right ∷ [])) × (xs ≡ init ++ (x ∷ [])))
+
+abbrev pub Around : {A : Type 0} (P : List ℕ → A → Type 0) (w : List ℕ) (x : A) → Type 0
+Around P w x =
+    (lead : List ℕ) × (inner : List ℕ) × (trail : List ℕ)
+    × (every is_space lead ≡ true) × P inner x × (every is_space trail ≡ true)
+    × (w ≡ lead ++ inner ++ trail)
+
+abbrev pub Pair : (P : List ℕ → types.Value → Type 0) (w : List ℕ) (m : List ℕ × types.Value) → Type 0
+Pair P w m =
+    (lead : List ℕ) × (key : List ℕ) × (gap : List ℕ) × (rest : List ℕ)
+    × (every is_space lead ≡ true) × Quote key m.0 × (every is_space gap ≡ true) × Around P rest m.1
+    × (w ≡ lead ++ key ++ gap ++ (58 ∷ rest))
+
+unfoldable pub Means : (room : ℕ) (w : List ℕ) (v : types.Value) → Type 0
+Means zero w v = Leaf w v
+Means (suc room) w v =
+    Leaf w v
+    ⊎ ((items : types.Value-list) × (v ≡ types.Value.Array items) × Elements 91 93 (Around (Means room)) w (types.Value-list-view items))
+    ⊎ ((members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × Elements 123 125 (Pair (Means room)) w (types.Value-Object-pair-list-view members))
+
+abbrev pub Reads : (w : List ℕ) (v : types.Value) → Type 0
+Reads w v = Around (Means 128) w v
+

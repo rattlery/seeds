@@ -38,16 +38,23 @@ It also proves what `parse` accepts. When it returns `Ok`, the whole input is on
 
 It also proves that a string survives printing and parsing. For any Rust string `s`, `Value::String(s).to_string()` puts `s` between quotes, escapes `"`, `\` and every byte below 0x20, and leaves all other bytes as they are. `parse` returns `Value::String(s)` for that text.
 
+It also proves that the value `parse` returns is the one the text spells:
+
+- `null`, `true` and `false` give those values.
+- A string is its text with each escape replaced by what it stands for. An escaped surrogate pair becomes one character.
+- An array holds the values of its elements, in order.
+- An object holds its members, key and value, in the order of the text. Repeated keys are all kept.
+- A number text gives a `Number`. Which `f64` it holds is not proved.
+
 `to_string` gives `null`, `true` and `false` for those values.
 
 Tested, not proved:
 
 - That every such text is accepted. Numbers too large for `f64` and unpaired surrogate escapes are rejected.
-- That the returned value is the one the text spells.
+- The `f64` value of a number.
 - Errors carry the byte offset of the fault.
 - Print then parse gives the same value for numbers, arrays and objects.
 - Printer output is compact.
-- `parse` joins an escaped surrogate pair into one character. The printer never writes one.
-- Object member order is preserved.
+- The printer never writes a surrogate pair escape.
 
 Licence: Apache-2.0.

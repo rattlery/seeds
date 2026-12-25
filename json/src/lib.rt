@@ -48,6 +48,7 @@ fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
 pub fn parse(input: &str) -> Result<Value, ParseError>
     ensures value { elim result [ Ok _ ↦ twin.Document input.now | Err _ ↦ ⊤ ] }
     ensures reads { (text : _) → twin.Utf8 text → input.now ≡ twin.quoted text → result ≡ Ok (types.Value.String text) }
+    ensures means { elim result [ Ok v ↦ twin.Reads input.now v | Err _ ↦ ⊤ ] }
 {
     let mut p = Parser { bytes: input.as_bytes(), pos: 0 };
     p.skip_ws();
@@ -129,6 +130,7 @@ impl<'a> Parser<'a> {
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok (types.Value.String text)) × (self.new.pos ≡ length self.old.bytes.now) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Value (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ twin.Means (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) v | Err _ ↦ ⊤ ] }
     {
         match self.peek() {
             Some(b'n') => {
@@ -160,6 +162,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos < length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (depth < 128) × twin.Container 91 93 (twin.Padded (twin.Value (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ (items : types.Value-list) × (v ≡ types.Value.Array items) × twin.Elements 91 93 (twin.Around (twin.Means (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) (types.Value-list-view items) | Err _ ↦ ⊤ ] }
     {
         if depth >= MAX_DEPTH {
             return err(ErrorKind::TooDeep, self.pos);
@@ -193,6 +196,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos < length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (depth < 128) × twin.Container 123 125 (twin.Member (twin.Value (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures means { elim result [ Ok v ↦ (members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × twin.Elements 123 125 (twin.Pair (twin.Means (127 - depth))) (twin.between self.old.bytes.now self.old.pos self.new.pos) (types.Value-Object-pair-list-view members) | Err _ ↦ ⊤ ] }
     {
         if depth >= MAX_DEPTH {
             return err(ErrorKind::TooDeep, self.pos);
@@ -238,6 +242,7 @@ impl<'a> Parser<'a> {
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok text) × (self.new.pos ≡ length self.old.bytes.now) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Text (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures decoded { elim result [ Ok s ↦ twin.Quote (twin.between self.old.bytes.now self.old.pos self.new.pos) s | Err _ ↦ ⊤ ] }
     {
         let start = self.pos;
         self.advance();
@@ -272,6 +277,7 @@ impl<'a> Parser<'a> {
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures undone { (b : ℕ) (rest : List ℕ) → 92 ∷ drop self.old.pos self.old.bytes.now ≡ twin.esc b ++ rest → (result ≡ Ok tt) × (out.new ≡ out.old ++ (b ∷ [])) × (drop self.new.pos self.old.bytes.now ≡ rest) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Body (92 ∷ twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures decoded { elim result [ Ok _ ↦ (d : List ℕ) × (out.new ≡ out.old ++ d) × twin.Piece (92 ∷ twin.between self.old.bytes.now self.old.pos self.new.pos) d | Err _ ↦ ⊤ ] }
     {
         let at = self.pos;
         let c = match self.peek() {
@@ -375,6 +381,7 @@ impl<'a> Parser<'a> {
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Number (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
+    ensures number { elim result [ Ok v ↦ (f : _) × (v ≡ types.Value.Number f) | Err _ ↦ ⊤ ] }
     {
         let start = self.pos;
         if let Some(b'-') = self.peek() {
