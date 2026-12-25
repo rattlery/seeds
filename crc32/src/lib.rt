@@ -40,13 +40,13 @@ fn build_table(poly: u32) -> [u32; 256]
 
 impl Crc32 {
     pub fn new(variant: Variant) -> Crc32
-        ensures value { result ≡ record { table = twin.table (elim variant [ Variant.Ieee ↦ 3988292384 | Variant.Castagnoli ↦ 2197175160 ]); crc = 4294967295 } }
+        ensures value { result ≡ record { table = twin.table (elim variant [ Variant.Ieee ↦ 0xEDB88320 | Variant.Castagnoli ↦ 0x82F63B78 ]); crc = 4294967295 } }
     {
         Crc32::resume(variant, 0)
     }
 
     pub fn resume(variant: Variant, previous: u32) -> Crc32
-        ensures value { result ≡ record { table = twin.table (elim variant [ Variant.Ieee ↦ 3988292384 | Variant.Castagnoli ↦ 2197175160 ]); crc = 4294967295 - previous } }
+        ensures value { result ≡ record { table = twin.table (elim variant [ Variant.Ieee ↦ 0xEDB88320 | Variant.Castagnoli ↦ 0x82F63B78 ]); crc = 4294967295 - previous } }
     {
         let poly: u32 = match variant {
             Variant::Ieee => 0xEDB88320,
@@ -77,15 +77,15 @@ impl Crc32 {
 }
 
 pub fn crc32(data: &[u8]) -> u32
-    ensures value { result ≡ twin.crc 3988292384 0 data.now }
-    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 3988292384 (twin.crc 3988292384 0 head) tail }
+    ensures value { result ≡ twin.crc 0xEDB88320 0 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 0xEDB88320 (twin.crc 0xEDB88320 0 head) tail }
 {
     crc32_update(0, data)
 }
 
 pub fn crc32_update(previous: u32, data: &[u8]) -> u32
-    ensures value { result ≡ twin.crc 3988292384 previous data.now }
-    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 3988292384 (twin.crc 3988292384 previous head) tail }
+    ensures value { result ≡ twin.crc 0xEDB88320 previous data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 0xEDB88320 (twin.crc 0xEDB88320 previous head) tail }
 {
     let mut c = Crc32::resume(Variant::Ieee, previous);
     c.update(data);
@@ -93,15 +93,15 @@ pub fn crc32_update(previous: u32, data: &[u8]) -> u32
 }
 
 pub fn crc32c(data: &[u8]) -> u32
-    ensures value { result ≡ twin.crc 2197175160 0 data.now }
-    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 2197175160 (twin.crc 2197175160 0 head) tail }
+    ensures value { result ≡ twin.crc 0x82F63B78 0 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 0x82F63B78 (twin.crc 0x82F63B78 0 head) tail }
 {
     crc32c_update(0, data)
 }
 
 pub fn crc32c_update(previous: u32, data: &[u8]) -> u32
-    ensures value { result ≡ twin.crc 2197175160 previous data.now }
-    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 2197175160 (twin.crc 2197175160 previous head) tail }
+    ensures value { result ≡ twin.crc 0x82F63B78 previous data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.crc 0x82F63B78 (twin.crc 0x82F63B78 previous head) tail }
 {
     let mut c = Crc32::resume(Variant::Castagnoli, previous);
     c.update(data);
@@ -276,21 +276,21 @@ mod tests {
 
 pub fn byte_lane(x: u32) -> u32
     ensures value { result ≡ x % 256 }
-    ensures { result ≤ 255 }
+    ensures small { result ≤ 255 }
 {
     x % 256
 }
 
 pub fn shift_byte(x: u32) -> u32
     ensures value { result ≡ x / 256 }
-    ensures { result ≤ 16777215 }
+    ensures small { result ≤ 16777215 }
 {
     x / 256
 }
 
 pub fn table_slot(x: u32) -> usize
     ensures value { result ≡ x % 256 }
-    ensures { result ≤ 255 }
+    ensures small { result ≤ 255 }
 {
     (x % 256) as usize
 }
