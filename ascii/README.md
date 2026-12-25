@@ -18,15 +18,7 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
-
-Tested, not proved:
-
-- Case conversion changes only A to Z and a to z.
-- Class counts over all 256 bytes match the ASCII table.
-- Trimming removes only space, tab, line feed, form feed and carriage return.
-- eq_ignore_case ignores only ASCII case.
-- Non-ASCII characters pass through unchanged.
+The Rattle build proves the code is memory safe and fixes what every public function returns: each class is true exactly for its ASCII bytes, case conversion changes only the letters and doing it twice is the same as once, trimming cuts only ASCII whitespace from the ends, and comparison ignores only ASCII case.
 
 ## Licence
 

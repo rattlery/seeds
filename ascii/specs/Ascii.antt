@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], map, ◌∷◌
+
+abbrev pub within : (low high byte : ℕ) → Bool
+within low high byte = cond (ltb byte low) false (ltb byte (high + 1))
+
+abbrev pub is_upper : ℕ → Bool
+is_upper byte = within 65 90 byte
+
+abbrev pub is_lower : ℕ → Bool
+is_lower byte = within 97 122 byte
+
+abbrev pub is_digit : ℕ → Bool
+is_digit byte = within 48 57 byte
+
+abbrev pub is_alpha : ℕ → Bool
+is_alpha byte = cond (is_upper byte) true (is_lower byte)
+
+abbrev pub is_alnum : ℕ → Bool
+is_alnum byte = cond (is_alpha byte) true (is_digit byte)
+
+abbrev pub is_hex_digit : ℕ → Bool
+is_hex_digit byte = cond (is_digit byte) true (cond (within 97 102 byte) true (within 65 70 byte))
+
+abbrev pub is_whitespace : ℕ → Bool
+is_whitespace byte = cond (within 9 10 byte) true (cond (within 12 13 byte) true (within 32 32 byte))
+
+abbrev pub is_control : ℕ → Bool
+is_control byte = cond (ltb byte 32) true (within 127 127 byte)
+
+abbrev pub is_graphic : ℕ → Bool
+is_graphic byte = within 33 126 byte
+
+abbrev pub is_punct : ℕ → Bool
+is_punct byte =
+    cond (within 33 47 byte) true
+        (cond (within 58 64 byte) true (cond (within 91 96 byte) true (within 123 126 byte)))
+
+abbrev pub is_printable : ℕ → Bool
+is_printable byte = within 32 126 byte
+
+abbrev pub lower : ℕ → ℕ
+lower byte = cond (is_upper byte) (byte + 32) byte
+
+abbrev pub upper : ℕ → ℕ
+upper byte = cond (is_lower byte) (byte - 32) byte
+
+abbrev pub lower_all : List ℕ → List ℕ
+lower_all text = map lower text
+
+abbrev pub upper_all : List ℕ → List ℕ
+upper_all text = map upper text
+
+abbrev pub all_ascii : List ℕ → Bool
+all_ascii [] = true
+all_ascii (byte ∷ rest) = cond (ltb byte 128) (all_ascii rest) false
+
+abbrev pub same_ignoring_case : List ℕ → List ℕ → Bool
+same_ignoring_case [] [] = true
+same_ignoring_case [] (_ ∷ _) = false
+same_ignoring_case (_ ∷ _) [] = false
+same_ignoring_case (a ∷ front) (b ∷ back) =
+    cond (eqb (lower a) (lower b)) (same_ignoring_case front back) false
+
+abbrev pub without_leading : List ℕ → List ℕ
+without_leading [] = []
+without_leading (byte ∷ rest) = cond (is_whitespace byte) (without_leading rest) (byte ∷ rest)
+
+abbrev pub before : ℕ → List ℕ → List ℕ
+before byte [] = cond (is_whitespace byte) [] [ byte ]
+before byte (next ∷ rest) = byte ∷ next ∷ rest
+
+abbrev pub without_trailing : List ℕ → List ℕ
+without_trailing [] = []
+without_trailing (byte ∷ rest) = before byte (without_trailing rest)
+
+abbrev pub trim : List ℕ → List ℕ
+trim text = without_trailing (without_leading text)
