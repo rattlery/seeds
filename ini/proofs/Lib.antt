@@ -1,3 +1,193 @@
 from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use inl, inr
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod IniLaws
+from Rattle.ini.crate.needs use
+    is_space-returns-goal, first_text-loop-a-preserved-goal, first_text-returns-goal,
+    last_text-loop-z-preserved-goal, last_text-returns-goal, equals_at-loop-eq-preserved-goal,
+    equals_at-returns-clause-key-goal, equals_at-returns-goal, is_comment_byte-returns-goal,
+    is_blank_byte-returns-goal
+use Rattle.ini.crate.proofs.IniLaws as laws
+use Rattle.ini.specs.Ini as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Bool use Bool, cond, false, true
+from native.List use get_elem?
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub is_space-returns {𝓁} : is_space-returns-goal {𝓁}
+is_space-returns known =
+    let c = known.args.c in
+    elim known.after-if-c-eq32.branch [
+      | inl way ↦
+        elim way.after-if-c-eq32-2.branch [
+          | inl two ↦
+            elim two.after-if-c-eq32-3.branch [
+              | inl three ↦ way.value-is ∙ sym (ap twin.space three.if-c-eq32.is)
+              | inr three ↦ way.value-is ∙ sym (ap twin.space three.if-c-eq9.is)
+            ]
+          | inr two ↦ way.value-is ∙ sym (ap twin.space two.if-c-eq13.is)
+        ]
+      | inr way ↦
+        way.value-is ∙ sym (laws.not-space c way.if-c-eq32.is way.if-c-eq9.is way.if-c-eq13.is)
+    ]
+
+pub first_text-loop-a-preserved {𝓁} : first_text-loop-a-preserved-goal {𝓁}
+first_text-loop-a-preserved known =
+    let b = known.args.b.now in
+    let hi = known.args.hi in
+    let a = known.loop-a.a in
+    let c = known.element-b.value in
+    let blank : twin.space c ≡ true = sym known.is_space.ensures.value ∙ known.if-is_space.is in
+    let here = laws.step b a hi c known.element-b.is known.if-a-hi.is in
+    let passed : twin.skip (twin.span b a hi) ≡ twin.skip (twin.span b (a + 1) hi) =
+      ap twin.skip here ∙ ap (λ x. cond x (twin.skip (twin.span b (a + 1) hi)) (c ∷ twin.span b (a + 1) hi)) blank in
+    known.loop-a.invariant ∙ passed ∙ ap (λ n. twin.skip (twin.span b n hi)) (sym known.a.is)
+
+pub first_text-returns {𝓁} : first_text-returns-goal {𝓁}
+first_text-returns known =
+    let b = known.args.b.now in
+    let hi = known.args.hi in
+    let a = known.loop-a.a in
+    let stopped : twin.skip (twin.span b a hi) ≡ twin.span b a hi =
+      elim known.not-then-a-hi.branch [
+        | inl way ↦
+          let nothing = laws.empty b a hi way.if-a-hi.is in
+          ap twin.skip nothing ∙ sym nothing
+        | inr way ↦
+          let c = way.element-b.value in
+          let solid : twin.space c ≡ false = sym way.is_space.ensures.value ∙ way.if-is_space.is in
+          let here = laws.step b a hi c way.element-b.is way.if-a-hi.is in
+          ap twin.skip here
+          ∙ ap (λ x. cond x (twin.skip (twin.span b (a + 1) hi)) (c ∷ twin.span b (a + 1) hi)) solid
+          ∙ sym here
+      ] in
+    sym (known.loop-a.invariant ∙ stopped)
+
+pub last_text-loop-z-preserved {𝓁} : last_text-loop-z-preserved-goal {𝓁}
+last_text-loop-z-preserved known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let z = known.loop-z.z in
+    let c = known.element-b.value in
+    let blank : twin.space c ≡ true = sym known.is_space.ensures.value ∙ known.if-is_space.is in
+    let here = laws.snoc b lo z c known.if-z-lo.is known.element-b.is in
+    let passed : twin.chop (twin.span b lo z) ≡ twin.chop (twin.span b lo (z - 1)) =
+      ap twin.chop here ∙ laws.chop-more (twin.span b lo (z - 1)) c blank in
+    known.loop-z.invariant ∙ passed ∙ ap (λ n. twin.chop (twin.span b lo n)) (sym known.z.is)
+
+pub last_text-returns {𝓁} : last_text-returns-goal {𝓁}
+last_text-returns known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let z = known.loop-z.z in
+    let stopped : twin.chop (twin.span b lo z) ≡ twin.span b lo z =
+      elim known.not-then-z-lo.branch [
+        | inl way ↦
+          let nothing = laws.empty b lo z way.if-z-lo.is in
+          ap twin.chop nothing ∙ sym nothing
+        | inr way ↦
+          let c = way.element-b.value in
+          let solid : twin.space c ≡ false = sym way.is_space.ensures.value ∙ way.if-is_space.is in
+          let here = laws.snoc b lo z c way.if-z-lo.is way.element-b.is in
+          ap twin.chop here ∙ laws.chop-ends (twin.span b lo (z - 1)) c solid ∙ sym here
+      ] in
+    sym (known.loop-z.invariant ∙ stopped)
+
+pub equals_at-loop-eq-preserved {𝓁} : equals_at-loop-eq-preserved-goal {𝓁}
+equals_at-loop-eq-preserved known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let at = known.loop-eq.eq in
+    let c = known.element-b.value in
+    let (low, keys, values) = known.loop-eq.invariant in
+    let other : twin.equals c 61 ≡ false = laws.unlike c 61 known.if-b-ne61.is in
+    let here = laws.step b at hi c known.element-b.is known.if-eq-hi.is in
+    let one : at + 1 - 1 ≡ at = omega in
+    let found = ap (get_elem? b) one ∙ known.element-b.is in
+    let grown : twin.span b lo (at + 1) ≡ twin.span b lo at ++ [ c ] =
+      laws.snoc b lo (at + 1) c (omega only low) found ∙ ap (λ n. twin.span b lo n ++ [ c ]) one in
+    let kept : twin.key_part (twin.span b at hi) ≡ c ∷ twin.key_part (twin.span b (at + 1) hi) =
+      ap twin.key_part here ∙ ap (λ x. cond x [] (c ∷ twin.key_part (twin.span b (at + 1) hi))) other in
+    let past : twin.value_part (twin.span b at hi) ≡ twin.value_part (twin.span b (at + 1) hi) =
+      ap twin.value_part here
+      ∙ ap (λ x. cond x (c ∷ twin.span b (at + 1) hi) (twin.value_part (twin.span b (at + 1) hi))) other in
+    let still : lo ≤ at + 1 = omega only low in
+    let keys2 : twin.key_part (twin.span b lo hi) ≡ twin.span b lo (at + 1) ++ twin.key_part (twin.span b (at + 1) hi) =
+      keys ∙ ap (λ t. twin.span b lo at ++ t) kept
+      ∙ sym (append_assoc (twin.span b lo at) [ c ] (twin.key_part (twin.span b (at + 1) hi)))
+      ∙ ap (λ t. t ++ twin.key_part (twin.span b (at + 1) hi)) (sym grown) in
+    let moved : known.eq.result ≡ at + 1 = known.eq.is in
+    subst (λ n. (lo ≤ n)
+        × (twin.key_part (twin.span b lo hi) ≡ twin.span b lo n ++ twin.key_part (twin.span b n hi))
+        × (twin.value_part (twin.span b lo hi) ≡ twin.value_part (twin.span b n hi)))
+      (sym moved) (still, keys2, values ∙ past)
+
+pub equals_at-returns-clause-key {𝓁} : equals_at-returns-clause-key-goal {𝓁}
+equals_at-returns-clause-key known =
+    let b = known.args.b.now in
+    let lo = known.args.lo in
+    let hi = known.args.hi in
+    let at = known.loop-eq.eq in
+    let (low, keys, values) = known.loop-eq.invariant in
+    let nothing : twin.key_part (twin.span b at hi) ≡ [] =
+      elim known.not-then-eq-hi.branch [
+        | inl way ↦ ap twin.key_part (laws.empty b at hi way.if-eq-hi.is)
+        | inr way ↦
+          let c = way.element-b.value in
+          let split : twin.equals c 61 ≡ true = ap (λ d. twin.equals d 61) way.if-b-ne61.is in
+          ap twin.key_part (laws.step b at hi c way.element-b.is way.if-eq-hi.is)
+          ∙ ap (λ x. cond x [] (c ∷ twin.key_part (twin.span b (at + 1) hi))) split
+      ] in
+    sym (keys ∙ ap (λ t. twin.span b lo at ++ t) nothing ∙ append-nil (twin.span b lo at))
+
+pub equals_at-returns {𝓁} : equals_at-returns-goal {𝓁}
+equals_at-returns known =
+    let b = known.args.b.now in
+    let hi = known.args.hi in
+    let at = known.loop-eq.eq in
+    let (low, keys, values) = known.loop-eq.invariant in
+    let stopped : twin.value_part (twin.span b at hi) ≡ twin.span b at hi =
+      elim known.not-then-eq-hi.branch [
+        | inl way ↦
+          let nothing = laws.empty b at hi way.if-eq-hi.is in
+          ap twin.value_part nothing ∙ sym nothing
+        | inr way ↦
+          let c = way.element-b.value in
+          let split : twin.equals c 61 ≡ true = ap (λ d. twin.equals d 61) way.if-b-ne61.is in
+          let here = laws.step b at hi c way.element-b.is way.if-eq-hi.is in
+          ap twin.value_part here
+          ∙ ap (λ x. cond x (c ∷ twin.span b (at + 1) hi) (twin.value_part (twin.span b (at + 1) hi))) split
+          ∙ sym here
+      ] in
+    sym (values ∙ stopped)
+
+pub is_comment_byte-returns {𝓁} : is_comment_byte-returns-goal {𝓁}
+is_comment_byte-returns known =
+    let c = known.args.b in
+    elim known.after-if-b-eq35.branch [
+      | inl way ↦
+        elim way.after-if-b-eq35-2.branch [
+          | inl two ↦ way.value-is ∙ sym (ap twin.comment two.if-b-eq35.is)
+          | inr two ↦ way.value-is ∙ sym (ap twin.comment two.if-b-eq59.is)
+        ]
+      | inr way ↦
+        way.value-is ∙ sym (ap (λ x. twin.either x (twin.equals c 59)) (laws.unlike c 35 way.if-b-eq35.is)
+          ∙ laws.unlike c 59 way.if-b-eq59.is)
+    ]
+
+pub is_blank_byte-returns {𝓁} : is_blank_byte-returns-goal {𝓁}
+is_blank_byte-returns known =
+    let c = known.args.b in
+    elim known.after-if-b-eq32.branch [
+      | inl way ↦
+        elim way.after-if-b-eq32-2.branch [
+          | inl two ↦ way.value-is ∙ sym (ap twin.blank two.if-b-eq32.is)
+          | inr two ↦ way.value-is ∙ sym (ap twin.blank two.if-b-eq9.is)
+        ]
+      | inr way ↦
+        way.value-is ∙ sym (ap (λ x. twin.either x (twin.equals c 9)) (laws.unlike c 32 way.if-b-eq32.is)
+          ∙ laws.unlike c 9 way.if-b-eq9.is)
+    ]

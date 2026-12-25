@@ -1,0 +1,98 @@
+mod IniLaws where
+
+use Rattle.ini.specs.Ini as twin
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from native.List use drop, get_elem?, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub same : (a b : ℕ) → twin.equals a b ≡ true → a ≡ b
+same zero zero is = refl
+same zero (suc b) is = absurd (cc only is)
+same (suc a) zero is = absurd (cc only is)
+same (suc a) (suc b) is = ap suc (same a b is)
+
+pub unlike : (a b : ℕ) → ¬ (a ≡ b) → twin.equals a b ≡ false
+unlike a b differ = go (twin.equals a b) refl
+  where
+    go : (seen : Bool) → twin.equals a b ≡ seen → twin.equals a b ≡ false
+    go true is = absurd (differ (same a b is))
+    go false is = is
+
+pub not-space : (c : ℕ) → ¬ (c ≡ 32) → ¬ (c ≡ 9) → ¬ (c ≡ 13) → twin.space c ≡ false
+not-space c a b d =
+    ap (λ x. twin.either x (twin.either (twin.equals c 9) (twin.equals c 13))) (unlike c 32 a)
+    ∙ ap (λ x. twin.either x (twin.equals c 13)) (unlike c 9 b) ∙ unlike c 13 d
+
+pub took-none : (l : List ℕ) (n : ℕ) → n ≡ 0 → take n l ≡ []
+took-none l n none = ap (λ m. take m l) none ∙ go l
+  where
+    go : (l : List ℕ) → take 0 l ≡ []
+    go [] = refl
+    go (c ∷ rest) = refl
+
+pub empty : (b : List ℕ) (lo hi : ℕ) → hi ≤ lo → twin.span b lo hi ≡ []
+empty b lo hi over = took-none (drop lo b) (hi - lo) (omega only over)
+
+pub step : (b : List ℕ) (lo hi c : ℕ) → get_elem? b lo ≡ some c → lo < hi
+    → twin.span b lo hi ≡ c ∷ twin.span b (lo + 1) hi
+step b lo hi c found inside =
+    let count : hi - lo ≡ suc (hi - (lo + 1)) = omega only inside in
+    ap (λ n. take n (drop lo b)) count ∙ ap (λ l. take (suc (hi - (lo + 1))) l) (drop_next b lo found)
+
+pub take-snoc : (b : List ℕ) (lo n c : ℕ) → get_elem? (drop lo b) n ≡ some c
+    → take (suc n) (drop lo b) ≡ take n (drop lo b) ++ [ c ]
+take-snoc b lo n c found = go (drop lo b) n found
+  where
+    go : (l : List ℕ) (n : ℕ) → get_elem? l n ≡ some c → take (suc n) l ≡ take n l ++ [ c ]
+    go [] n found = absurd (cc only found)
+    go (d ∷ rest) zero found =
+      let here : d ≡ c = cc only found in
+      ap (λ x. x ∷ take 0 rest) here ∙ ap (λ l. c ∷ l) (took-none rest 0 refl)
+      ∙ sym (ap (λ l. l ++ [ c ]) (took-none (d ∷ rest) 0 refl))
+    go (d ∷ rest) (suc n) found = ap (λ l. d ∷ l) (go rest n found)
+
+pub nth-drop : (l : List ℕ) (lo n : ℕ) → get_elem? (drop lo l) n ≡ get_elem? l (lo + n)
+nth-drop [] zero n = refl
+nth-drop [] (suc lo) n = refl
+nth-drop (c ∷ rest) zero n =
+    let shift : n ≡ zero + n = omega in
+    ap (get_elem? (c ∷ rest)) shift
+nth-drop (c ∷ rest) (suc lo) n =
+    let shift : suc lo + n ≡ suc (lo + n) = omega in
+    nth-drop rest lo n ∙ sym (ap (get_elem? (c ∷ rest)) shift)
+
+pub snoc : (b : List ℕ) (lo z c : ℕ) → lo < z → get_elem? b (z - 1) ≡ some c
+    → twin.span b lo z ≡ twin.span b lo (z - 1) ++ [ c ]
+snoc b lo z c inside found =
+    let count : z - lo ≡ suc (z - 1 - lo) = omega only inside in
+    let place : lo + (z - 1 - lo) ≡ z - 1 = omega only inside in
+    let there = nth-drop b lo (z - 1 - lo) ∙ ap (get_elem? b) place ∙ found in
+    ap (λ n. take n (drop lo b)) count ∙ take-snoc b lo (z - 1 - lo) c there
+
+pub all-space-more : (l : List ℕ) (s : ℕ) → twin.space s ≡ true → twin.all_space (l ++ [ s ]) ≡ twin.all_space l
+all-space-more [] s is = ap (λ b. cond b true false) is
+all-space-more (c ∷ rest) s is = ap (λ x. cond (twin.space c) x false) (all-space-more rest s is)
+
+pub chop-more : (l : List ℕ) (s : ℕ) → twin.space s ≡ true → twin.chop (l ++ [ s ]) ≡ twin.chop l
+chop-more [] s is = ap (λ x. cond x [] (s ∷ [])) (all-space-more [] s is)
+chop-more (c ∷ rest) s is =
+    ap (λ x. cond x [] (c ∷ twin.chop (rest ++ [ s ]))) (all-space-more (c ∷ rest) s is)
+    ∙ ap (λ t. cond (twin.all_space (c ∷ rest)) [] (c ∷ t)) (chop-more rest s is)
+
+pub all-space-ends : (l : List ℕ) (s : ℕ) → twin.space s ≡ false → twin.all_space (l ++ [ s ]) ≡ false
+all-space-ends [] s is = ap (λ b. cond b true false) is
+all-space-ends (c ∷ rest) s is = ap (λ x. cond (twin.space c) x false) (all-space-ends rest s is) ∙ both (twin.space c)
+  where
+    both : (b : Bool) → cond b false false ≡ false
+    both true = refl
+    both false = refl
+
+pub chop-ends : (l : List ℕ) (s : ℕ) → twin.space s ≡ false → twin.chop (l ++ [ s ]) ≡ l ++ [ s ]
+chop-ends [] s is = ap (λ x. cond x [] (s ∷ [])) (all-space-ends [] s is)
+chop-ends (c ∷ rest) s is =
+    ap (λ x. cond x [] (c ∷ twin.chop (rest ++ [ s ]))) (all-space-ends (c ∷ rest) s is)
+    ∙ ap (λ t. c ∷ t) (chop-ends rest s is)

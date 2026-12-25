@@ -1,0 +1,45 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌
+from native.List use drop, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+
+abbrev pub equals : ℕ → ℕ → Bool
+equals zero zero = true
+equals zero (suc b) = false
+equals (suc a) zero = false
+equals (suc a) (suc b) = equals a b
+
+abbrev pub either : Bool → Bool → Bool
+either a b = cond a true b
+
+abbrev pub comment : ℕ → Bool
+comment c = either (equals c 35) (equals c 59)
+
+abbrev pub blank : ℕ → Bool
+blank c = either (equals c 32) (equals c 9)
+
+abbrev pub space : ℕ → Bool
+space c = either (equals c 32) (either (equals c 9) (equals c 13))
+
+abbrev pub all_space : List ℕ → Bool
+all_space [] = true
+all_space (c ∷ rest) = cond (space c) (all_space rest) false
+
+abbrev pub skip : List ℕ → List ℕ
+skip [] = []
+skip (c ∷ rest) = cond (space c) (skip rest) (c ∷ rest)
+
+abbrev pub chop : List ℕ → List ℕ
+chop [] = []
+chop (c ∷ rest) = cond (all_space (c ∷ rest)) [] (c ∷ chop rest)
+
+abbrev pub key_part : List ℕ → List ℕ
+key_part [] = []
+key_part (c ∷ rest) = cond (equals c 61) [] (c ∷ key_part rest)
+
+abbrev pub value_part : List ℕ → List ℕ
+value_part [] = []
+value_part (c ∷ rest) = cond (equals c 61) (c ∷ rest) (value_part rest)
+
+abbrev pub span : List ℕ → ℕ → ℕ → List ℕ
+span b lo hi = take (hi - lo) (drop lo b)

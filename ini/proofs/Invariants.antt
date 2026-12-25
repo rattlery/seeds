@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+use Rattle.ini.crate.given {𝓁} as given
+use Rattle.ini.specs.Ini as twin
+from Prim.Native.Nat use ℕ, ◌≤◌
+from std.List use List, ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub first_text : given.first_text-given
+first_text = record {
+    loop-a = λ now. twin.skip (twin.span now.b.now now.args.lo now.args.hi)
+      ≡ twin.skip (twin.span now.b.now now.a now.args.hi);
+}
+
+abbrev pub last_text : given.last_text-given
+last_text = record {
+    loop-z = λ now. twin.chop (twin.span now.b.now now.args.lo now.args.hi)
+      ≡ twin.chop (twin.span now.b.now now.args.lo now.z);
+}
+
+abbrev pub equals_at : given.equals_at-given
+equals_at = record {
+    loop-eq = λ now. (now.args.lo ≤ now.eq)
+      × (twin.key_part (twin.span now.b.now now.args.lo now.args.hi)
+          ≡ twin.span now.b.now now.args.lo now.eq ++ twin.key_part (twin.span now.b.now now.eq now.args.hi))
+      × (twin.value_part (twin.span now.b.now now.args.lo now.args.hi)
+          ≡ twin.value_part (twin.span now.b.now now.eq now.args.hi));
+}

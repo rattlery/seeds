@@ -24,8 +24,11 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+Proved: the steps that trim a range of bytes and split a line at its first `=` give exactly what their definitions say, and so do `is_comment_byte` and `is_blank_byte`.
+
 Tested, not proved:
 
+- `parse` as a whole, the text it stores and the lookups.
 - Keys before any header go into the unnamed section.
 - Names and values are trimmed, values keep inner spaces and later duplicates win.
 - `;` and `#` comment lines and blank lines are skipped, and CRLF line ends work.

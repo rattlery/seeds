@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.ini.specs.Ini as twin };
+
 pub enum ParseError {
     UnclosedSection(usize),
     MissingEquals(usize),
@@ -21,20 +23,46 @@ fn text(b: &[u8], lo: usize, hi: usize) -> String {
     }
 }
 
-fn is_space(c: u8) -> bool {
+fn is_space(c: u8) -> bool
+    ensures { result ≡ twin.space c }
+{
     c == b' ' || c == b'\t' || c == b'\r'
 }
 
-fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
+fn first_text(b: &[u8], lo: usize, hi: usize) -> usize
+    ensures value { twin.span b.now result hi ≡ twin.skip (twin.span b.now lo hi) }
+{
     let mut a = lo;
-    let mut z = hi;
-    while a < z && is_space(b[a]) {
+    while a < hi && is_space(b[a]) {
         a += 1;
     }
-    while z > a && is_space(b[z - 1]) {
+    a
+}
+
+fn last_text(b: &[u8], lo: usize, hi: usize) -> usize
+    ensures value { twin.span b.now lo result ≡ twin.chop (twin.span b.now lo hi) }
+{
+    let mut z = hi;
+    while z > lo && is_space(b[z - 1]) {
         z -= 1;
     }
-    text(b, a, z)
+    z
+}
+
+fn equals_at(b: &[u8], lo: usize, hi: usize) -> usize
+    ensures key { twin.span b.now lo result ≡ twin.key_part (twin.span b.now lo hi) }
+    ensures value { twin.span b.now result hi ≡ twin.value_part (twin.span b.now lo hi) }
+{
+    let mut eq = lo;
+    while eq < hi && b[eq] != b'=' {
+        eq += 1;
+    }
+    eq
+}
+
+fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
+    let a = first_text(b, lo, hi);
+    text(b, a, last_text(b, a, hi))
 }
 
 impl Ini {
@@ -110,15 +138,9 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
         while end < b.len() && b[end] != b'\n' {
             end += 1;
         }
-        let mut lo = start;
-        while lo < end && is_space(b[lo]) {
-            lo += 1;
-        }
-        let mut hi = end;
-        while hi > lo && is_space(b[hi - 1]) {
-            hi -= 1;
-        }
-        if lo < hi && b[lo] != b';' && b[lo] != b'#' {
+        let lo = first_text(b, start, end);
+        let hi = last_text(b, lo, end);
+        if lo < hi && !is_comment_byte(b[lo]) {
             if b[lo] == b'[' {
                 if b[hi - 1] != b']' {
                     return Err(ParseError::UnclosedSection(line_no));
@@ -126,10 +148,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
                 let name = trimmed(b, lo + 1, hi - 1);
                 current = doc.section_index(name.as_str());
             } else {
-                let mut eq = lo;
-                while eq < hi && b[eq] != b'=' {
-                    eq += 1;
-                }
+                let eq = equals_at(b, lo, hi);
                 if eq == hi {
                     return Err(ParseError::MissingEquals(line_no));
                 }
@@ -216,13 +235,13 @@ mod tests {
 }
 
 pub fn is_comment_byte(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 59 }
+    ensures { result ≡ twin.comment b }
 {
     b == 35 || b == 59
 }
 
 pub fn is_blank_byte(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 32 }
+    ensures { result ≡ twin.blank b }
 {
     b == 32 || b == 9
 }
