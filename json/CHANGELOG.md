@@ -2,7 +2,8 @@
 
 ## 0.3.2
 
-- Proves that `parse` accepts only JSON text as RFC 8259 writes it, nested at most 128 deep.
+- Proves that `parse` accepts only JSON text as RFC 8259 writes it, nested at most 128 deep, and returns the value the text spells.
+- Proves that a printed string parses back unchanged.
 - The README shows the full package name, `github.com/rattlery/json`.
 
 ## 0.3.1
