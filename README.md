@@ -14,33 +14,53 @@
 
 Libraries for [Rattle](https://github.com/anthropics/rattle), Anthropic's programming language. Each has proved contracts on what it does, beyond memory safety.
 
-| You need | Add it with | Proved |
-| --- | --- | --- |
-| SHA-256 | `rtly add github.com/rattlery/sha256` | FIPS 180-4 digest |
-| JSON parser and printer | `rtly add github.com/rattlery/json` | Accepts only RFC 8259, string round trip, never panics |
-| CSV | `rtly add github.com/rattlery/csv` | Round trip, RFC 4180 reading, never panics |
-| Base64 | `rtly add github.com/rattlery/base64` | Round trip, strict RFC 4648, never panics |
-| Hex | `rtly add github.com/rattlery/hex` | Round trip, strict decoding, never panics |
-| UUID | `rtly add github.com/rattlery/uuid` | Text form and bit layout, never panics |
-| Semantic versions | `rtly add github.com/rattlery/semver` | SemVer precedence, never panics |
-| UTF-8 | `rtly add github.com/rattlery/utf8` | Exactly RFC 3629, never panics |
-| CRC-32 | `rtly add github.com/rattlery/crc32` | Matches the CRC definition |
-| URL parts | `rtly add github.com/rattlery/url-parts` | Accepted shape, rebuilds input, never panics |
-
-[All 37 packages](docs/packages.md). With Bazel alone, add `common --registry=https://rattlery.dev/bcr` and `common --registry=https://bcr.bazel.build` to `.bazelrc`, and `bazel_dep(name = "rtly_rattlery_sha256", version = "0.3.2")` to `MODULE.bazel`. Bazel also needs to be told where Rattle is: see [Rattle Bazel dependencies](https://rattlery.dev/bazel).
-
-[Rattlery](https://rattlery.dev) is an independent package registry for Rattle, and [rtly](https://rattlery.dev/install) is its package manager. Each version is built and proved in GitHub Actions and published with the run's own identity. Rattlery then proves new versions again on separate builders, and each package page shows the result. Each package folder has its own README, source and proofs.
-
-## Build from source
-
-On x86-64 Linux, with Bazelisk and gcc installed, run this in the clone. The first build takes several minutes.
+Install rtly, the package manager, on Linux or macOS. For Windows, see [Install rtly](https://rattlery.dev/install).
 
 ```sh
 curl -fsSL https://rattlery.dev/install.sh | sh
+```
+
+| You need | Add it with | Proved |
+| --- | --- | --- |
+| [SHA-256](https://rattlery.dev/packages/github.com/rattlery/sha256) | `rtly add github.com/rattlery/sha256` | FIPS 180-4 digest |
+| [JSON parser and printer](https://rattlery.dev/packages/github.com/rattlery/json) | `rtly add github.com/rattlery/json` | Accepts only RFC 8259, string round trip, never panics |
+| [CSV](https://rattlery.dev/packages/github.com/rattlery/csv) | `rtly add github.com/rattlery/csv` | Round trip, RFC 4180 reading, never panics |
+| [Base64](https://rattlery.dev/packages/github.com/rattlery/base64) | `rtly add github.com/rattlery/base64` | Round trip, strict RFC 4648, never panics |
+| [Hex](https://rattlery.dev/packages/github.com/rattlery/hex) | `rtly add github.com/rattlery/hex` | Round trip, strict decoding, never panics |
+| [UUID](https://rattlery.dev/packages/github.com/rattlery/uuid) | `rtly add github.com/rattlery/uuid` | Text form and bit layout, never panics |
+| [Semantic versions](https://rattlery.dev/packages/github.com/rattlery/semver) | `rtly add github.com/rattlery/semver` | SemVer precedence, never panics |
+| [UTF-8](https://rattlery.dev/packages/github.com/rattlery/utf8) | `rtly add github.com/rattlery/utf8` | Exactly RFC 3629, never panics |
+| [CRC-32](https://rattlery.dev/packages/github.com/rattlery/crc32) | `rtly add github.com/rattlery/crc32` | Matches the CRC definition |
+| [URL parts](https://rattlery.dev/packages/github.com/rattlery/url-parts) | `rtly add github.com/rattlery/url-parts` | Accepted shape, rebuilds input, never panics |
+
+[All 37 packages](docs/packages.md)
+
+With Bazel alone, put this in `.bazelrc`:
+
+```text
+common --registry=https://rattlery.dev/bcr
+common --registry=https://bcr.bazel.build
+```
+
+And this in `MODULE.bazel`:
+
+```starlark
+bazel_dep(name = "rtly_rattlery_sha256", version = "0.3.2")
+```
+
+Bazel also needs to be told where Rattle is: see [Rattle Bazel dependencies](https://rattlery.dev/bazel).
+
+[Rattlery](https://rattlery.dev) is an independent package registry for Rattle, and rtly is its package manager. Each version is built and proved in GitHub Actions and published with the run's own identity. Rattlery then proves new versions again on separate builders, and each package page shows the result. Each package folder has its own README, source and proofs. To share your own library, read [how to publish a Rattle package](https://rattlery.dev/guides/publish).
+
+## Build from source
+
+On x86-64 Linux, with rtly, Bazelisk and gcc installed, run this in the clone. The first build takes several minutes.
+
+```sh
 rtly toolchain install --bazelrc user.bazelrc
 bazel test //hex:all
 ```
 
-[Why Rattlery](https://rattlery.dev/why) · [Install rtly](https://rattlery.dev/install) · [Security policy](.github/SECURITY.md)
+[Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
 Licensed under Apache-2.0.
