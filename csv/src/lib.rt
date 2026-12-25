@@ -4,6 +4,8 @@
 #![dialect(Rust)]
 
 ghost { use Rattle.csv.specs.Csv as twin };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { from Rattle.csv.types use UnterminatedQuote, StrayQuote, BareCr, BadUtf8 };
 
 pub enum CsvError {
     UnterminatedQuote,
@@ -12,7 +14,9 @@ pub enum CsvError {
     BadUtf8,
 }
 
-fn field_text(f: Vec<u8>) -> Result<String, CsvError> {
+fn field_text(f: Vec<u8>) -> Result<String, CsvError>
+    ensures value { IsUtf8 f → result ≡ Ok f }
+{
     match String::from_utf8(f) {
         Ok(s) => Ok(s),
         Err(_) => Err(CsvError::BadUtf8),
@@ -72,7 +76,22 @@ fn plain(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
     Some((field, i))
 }
 
-pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError> {
+pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError>
+    ensures value {
+        elim result [
+            | Ok rows ↦ twin.read twin.top [] input.now ≡ twin.done rows
+            | Err e ↦ elim e [
+                | UnterminatedQuote ↦ twin.read twin.top [] input.now ≡ twin.failed 0
+                | StrayQuote ↦ twin.read twin.top [] input.now ≡ twin.failed 1
+                | BareCr ↦ twin.read twin.top [] input.now ≡ twin.failed 2
+                | BadUtf8 ↦ ⊥
+            ]
+        ]
+    }
+    ensures round {
+        (rows : List (List (List ℕ))) → input.now ≡ twin.written rows → twin.filled rows ≡ true → result ≡ Ok rows
+    }
+{
     let b = input.as_bytes();
     let n = b.len();
     let mut i: usize = 0;

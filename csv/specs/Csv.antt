@@ -78,3 +78,53 @@ plain (c ∷ rest) at = cond (is_end c) (taken [] at) (cond (equals c 34) none (
 abbrev pub ends_field : List ℕ → Bool
 ends_field [] = true
 ends_field (c ∷ rest) = is_end c
+
+pub data Outcome : Type 0 where
+  done : List (List (List ℕ)) → Outcome
+  failed : ℕ → Outcome
+
+pub data Mode : Type 0 where
+  top : Mode
+  fresh : Mode
+  bare : List ℕ → Mode
+  quoted : List ℕ → Mode
+  shut : List ℕ → Mode
+  cr : Mode
+
+abbrev pub add_row : List (List ℕ) → Outcome → Outcome
+add_row row (done rows) = done (row ∷ rows)
+add_row row (failed kind) = failed kind
+
+abbrev pub ending : ℕ → Outcome → Outcome → Outcome → Outcome
+ending c comma feed back = cond (equals c 44) comma (cond (equals c 10) feed back)
+
+abbrev pub read : Mode → List (List ℕ) → List ℕ → Outcome
+read top row [] = done []
+read fresh row [] = done [ row ++ [ [] ] ]
+read (bare text) row [] = done [ row ++ [ text ] ]
+read (quoted text) row [] = failed 0
+read (shut text) row [] = done [ row ++ [ text ] ]
+read cr row [] = failed 2
+read top row (c ∷ rest) = cond (equals c 34) (read (quoted []) [] rest)
+    (cond (is_end c) (ending c (read fresh [ [] ] rest) (add_row [ [] ] (read top [] rest)) (read cr [ [] ] rest))
+      (read (bare [ c ]) [] rest))
+read fresh row (c ∷ rest) = cond (equals c 34) (read (quoted []) row rest)
+    (cond (is_end c)
+      (ending c (read fresh (row ++ [ [] ]) rest) (add_row (row ++ [ [] ]) (read top [] rest))
+        (read cr (row ++ [ [] ]) rest))
+      (read (bare [ c ]) row rest))
+read (bare text) row (c ∷ rest) = cond (is_end c)
+    (ending c (read fresh (row ++ [ text ]) rest) (add_row (row ++ [ text ]) (read top [] rest))
+      (read cr (row ++ [ text ]) rest))
+    (cond (equals c 34) (failed 1) (read (bare (text ++ [ c ])) row rest))
+read (quoted text) row (c ∷ rest) = cond (equals c 34) (read (shut text) row rest) (read (quoted (text ++ [ c ])) row rest)
+read (shut text) row (c ∷ rest) = cond (equals c 34) (read (quoted (text ++ [ 34 ])) row rest)
+    (cond (is_end c)
+      (ending c (read fresh (row ++ [ text ]) rest) (add_row (row ++ [ text ]) (read top [] rest))
+        (read cr (row ++ [ text ]) rest))
+      (failed 1))
+read cr row (c ∷ rest) = cond (equals c 10) (add_row row (read top [] rest)) (failed 2)
+
+abbrev pub filled : List (List (List ℕ)) → Bool
+filled [] = true
+filled (row ∷ rest) = cond (eqb (length row) 0) false (filled rest)
