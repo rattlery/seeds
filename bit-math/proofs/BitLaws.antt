@@ -1,0 +1,325 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, max
+from native.Bool use eqb, eqb-eq-false_iff, eqb-eq-true_iff, leb, leb-eq-false_iff, leb-eq-true_iff, ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from native.Nat use
+    add-mul-div_right, add-mul-mod_self_right, div-div-eq-div-mul, div-eq_of_lt, mod-add-div',
+    mod-eq_of_lt, mod-lt, one-le-pow, pow-add, pow-le-pow_right, pow-succ', pow-suc
+from std.Bool use Bool, cond, false, true
+from std.Logic use ◌≢◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Numbers.Int use TrueIf
+from Rattle.core.specs.Numbers.Unsigned use IsNextPowerOfTwo, IsPowerOfTwo
+use Rattle.bit_math.specs.BitMath as twin
+
+-- powers of two
+pub pow-positive : (a : ℕ) → 0 < 2 ^ a
+pow-positive a = let one = one-le-pow a 2 omega in omega only one
+
+pub pow-under : (a b : ℕ) → a < b → 2 ^ a < 2 ^ b
+pow-under a b less =
+    let wider : 2 ^ suc a ≤ 2 ^ b = pow-le-pow_right omega (omega only less) in
+    omega only (wider, pow-succ' 2 a, pow-positive a)
+
+pub log-le : (a b : ℕ) → 2 ^ a ≤ 2 ^ b → a ≤ b
+log-le a b fits =
+    go (a - b) refl
+  where
+    go : (over : ℕ) → a - b ≡ over → a ≤ b
+    go zero is = omega only is
+    go (suc over) is =
+        let less = pow-under b a (omega only is) in
+        absurd (omega only (less, fits))
+
+pub log-lt : (a b : ℕ) → 2 ^ a < 2 ^ b → a < b
+log-lt a b less =
+    go (b - a) refl
+  where
+    go : (room : ℕ) → b - a ≡ room → a < b
+    go zero is =
+        let wider : 2 ^ b ≤ 2 ^ a = pow-le-pow_right omega (omega only is) in
+        absurd (omega only (wider, less))
+    go (suc room) is = omega only is
+
+pub past : (e : ℕ) → e < 2 ^ e
+past zero = omega
+past (suc e) =
+    let step = pow-succ' 2 e in
+    let inner = past e in
+    omega only (step, inner)
+
+-- fields
+pub one-shl : (width : ℕ) → width < 64 → (1 * 2 ^ width) % (2 ^ 64) ≡ 2 ^ width
+one-shl width short =
+    let same : 1 * 2 ^ width ≡ 2 ^ width = grind in
+    ap (λ it. it % (2 ^ 64)) same ∙ mod-eq_of_lt (pow-under width 64 short)
+
+pub in-word : (lo width : ℕ) → ¬ (width ≡ 0) → lo < 64 → width ≤ 64 - lo
+    → twin.in_word lo width ≡ true
+in-word lo width some-width low room =
+    go width refl
+  where
+    go : (w : ℕ) → width ≡ w → twin.in_word lo width ≡ true
+    go zero is = absurd (some-width is)
+    go (suc w) is =
+        let filled : twin.is_zero width ≡ false = ap twin.is_zero is in
+        let lower : ltb lo 64 ≡ true = (ltb-eq-true_iff lo 64).1 low in
+        let fits : leb width (64 - lo) ≡ true = (leb-eq-true_iff width (64 - lo)).1 room in
+        grind only (filled, lower, fits)
+
+pub replaced-is : (value lo width field : ℕ)
+    → value - (value / 2 ^ lo % 2 ^ width) * 2 ^ lo + field * 2 ^ lo
+        ≡ twin.replaced value lo width field
+replaced-is value lo width field =
+    let s = 2 ^ lo in
+    let t = 2 ^ width in
+    let q = value / s in
+    let low = value % s in
+    let old = q % t in
+    let high = q / t in
+    let split : low + q / 1 * s ≡ value = grind only (mod-add-div' value s) in
+    let again : old + high * t ≡ q = mod-add-div' q t in
+    let joined : 2 ^ (lo + width) ≡ s * t = pow-add 2 lo width in
+    let above : value / 2 ^ (lo + width) ≡ high =
+      ap (λ it. value / it) joined ∙ sym (div-div-eq-div-mul value s t) in
+    let top : value / 2 ^ (lo + width) * 2 ^ (lo + width) ≡ high * (s * t) =
+      ap (λ it. it * 2 ^ (lo + width)) above ∙ ap (λ it. high * it) joined in
+    let whole : value ≡ high * (s * t) + old * s + low =
+      grind only (mod-add-div' value s, again) in
+    let kept : value - old * s ≡ high * (s * t) + low = omega only whole in
+    ap (λ it. it + field * s) kept
+    ∙ (let turn : high * (s * t) + low + field * s ≡ high * (s * t) + field * s + low = omega in turn)
+    ∙ ap (λ it. it + field * s + low) (sym top)
+
+pub stored : (value lo width field : ℕ) → field < 2 ^ width → twin.in_word lo width ≡ true
+    → twin.Stored value lo width field (twin.replaced value lo width field)
+stored value lo width field small inside =
+    let s = 2 ^ lo in
+    let t = 2 ^ width in
+    let low = value % s in
+    let high = value / 2 ^ (lo + width) in
+    let joined : 2 ^ (lo + width) ≡ s * t = pow-add 2 lo width in
+    let r = twin.replaced value lo width field in
+    let under : low < s = mod-lt value (pow-positive lo) in
+    let shape : r ≡ low + (high * t + field) * s =
+      ap (λ it. high * it + field * s + low) joined ∙ grind in
+    let rest : r % s ≡ low =
+      ap (λ it. it % s) shape ∙ add-mul-mod_self_right low (high * t + field) s ∙ mod-eq_of_lt under in
+    let quotient : r / s ≡ high * t + field =
+      ap (λ it. it / s) shape ∙ add-mul-div_right low (high * t + field) (pow-positive lo)
+      ∙ ap (λ it. it + (high * t + field)) (div-eq_of_lt under) ∙ grind in
+    let swapped : high * t + field ≡ field + high * t = omega in
+    let found : r / s % t ≡ field =
+      ap (λ it. it % t) (quotient ∙ swapped) ∙ add-mul-mod_self_right field high t ∙ mod-eq_of_lt small in
+    let above : r / 2 ^ (lo + width) ≡ high =
+      ap (λ it. r / it) joined ∙ sym (div-div-eq-div-mul r s t)
+      ∙ ap (λ it. it / t) (quotient ∙ swapped)
+      ∙ add-mul-div_right field high (pow-positive width)
+      ∙ ap (λ it. it + high) (div-eq_of_lt small) ∙ grind in
+    ( ap (λ it. cond it (some (twin.field_at r lo width)) none) inside ∙ ap some found
+    , rest
+    , above )
+
+-- logarithms
+up-is : (n e fuel from : ℕ) → n ≤ 2 ^ e → ((j : ℕ) → n ≤ 2 ^ j → e ≤ j)
+    → from ≤ e → e - from ≤ fuel → twin.up fuel from n ≡ e
+up-is n e zero from holds least below-e room = omega only (below-e, room)
+up-is n e (suc fuel) from holds least below-e room =
+    go (leb n (2 ^ from)) refl (up-is n e fuel (suc from) holds least)
+  where
+    go : (here : Bool) → leb n (2 ^ from) ≡ here
+        → (suc from ≤ e → e - suc from ≤ fuel → twin.up fuel (suc from) n ≡ e)
+        → twin.up (suc fuel) from n ≡ e
+    go true here _ =
+        let met : e ≤ from = least from ((leb-eq-true_iff n (2 ^ from)).0 here) in
+        let same : from ≡ e = omega only (met, below-e) in
+        grind only (here, same)
+    go false here higher =
+        let short : 2 ^ from < n = (leb-eq-false_iff n (2 ^ from)).0 here in
+        let under : from < e = log-lt from e (omega only (short, holds)) in
+        grind only (here, higher (omega only under) (omega only (under, room)))
+
+pub ceil-only : (n e : ℕ) → twin.IsCeilLog n e → twin.ceil_log n ≡ e
+ceil-only n e given =
+    let near : e ≤ n = given.1 n (omega only (past n)) in
+    up-is n e n 0 given.0 given.1 omega (omega only near)
+
+pub ceil-some : (n e : ℕ) → 0 < n → twin.IsCeilLog n e → some e ≡ twin.ceil_log2 n
+ceil-some n e positive given =
+    go n refl
+  where
+    go : (m : ℕ) → n ≡ m → some e ≡ twin.ceil_log2 n
+    go zero is = absurd (omega only (is, positive))
+    go (suc m) is =
+        let filled : twin.is_zero n ≡ false = ap twin.is_zero is in
+        ap some (sym (ceil-only n e given))
+        ∙ sym (ap (λ it. cond it none (some (twin.ceil_log n))) filled)
+
+pub ceil-found : (n e found : ℕ) → 0 < n → twin.IsCeilLog n e → twin.ceil_log2 n ≡ some found
+    → twin.IsCeilLog n found
+ceil-found n e found positive given is =
+    let same : e ≡ found = cc only (ceil-some n e positive given, is) in
+    subst (λ it. twin.IsCeilLog n it) same given
+
+pub ceil-exact : (n f : ℕ) → 2 ^ f ≤ n → n < 2 ^ (f + 1) → IsPowerOfTwo n → twin.IsCeilLog n f
+ceil-exact n f low high power =
+    let m = power.0 in
+    let first : f ≤ m = log-le f m (omega only (low, power.1)) in
+    let second : m < f + 1 = log-lt m (f + 1) (omega only (high, power.1)) in
+    let same : m ≡ f = omega only (first, second) in
+    let is : n ≡ 2 ^ f = power.1 ∙ ap (λ it. 2 ^ it) same in
+    ( omega only is
+    , λ j fits. log-le f j (omega only (fits, is)) )
+
+pub ceil-above : (n f : ℕ) → 2 ^ f ≤ n → n < 2 ^ (f + 1) → ¬ IsPowerOfTwo n
+    → twin.IsCeilLog n (f + 1)
+ceil-above n f low high refused =
+    let other : n ≢ 2 ^ f = λ same. refused (f, same) in
+    ( omega only high
+    , λ j fits.
+        let under : f < j = log-lt f j (omega only (low, other, fits)) in
+        omega only under )
+
+below-is : (n e k : ℕ) → 2 ^ e ≤ n → n < 2 ^ (e + 1) → e ≤ k → twin.below k n ≡ e
+below-is n e zero low high within = omega only within
+below-is n e (suc k) low high within =
+    go (leb (2 ^ suc k) n) refl (below-is n e k low high)
+  where
+    go : (here : Bool) → leb (2 ^ suc k) n ≡ here → (e ≤ k → twin.below k n ≡ e)
+        → twin.below (suc k) n ≡ e
+    go true here _ =
+        let met : 2 ^ suc k ≤ n = (leb-eq-true_iff (2 ^ suc k) n).0 here in
+        let under : suc k < e + 1 = log-lt (suc k) (e + 1) (omega only (met, high)) in
+        let same : suc k ≡ e = omega only (under, within) in
+        grind only (here, same)
+    go false here lower =
+        let short : n < 2 ^ suc k = (leb-eq-false_iff (2 ^ suc k) n).0 here in
+        let under : e < suc k = log-lt e (suc k) (omega only (short, low)) in
+        grind only (here, lower (omega only under))
+
+pub ilog-is : (result : Option ℕ) (n : ℕ)
+    → elim result [
+      | some e ↦ (0 < n) × (2 ^ e ≤ n) × (n < 2 ^ e * 2)
+      | none ↦ ¬ (0 < n)
+      ]
+    → result ≡ twin.ilog2 n
+ilog-is (some e) n given =
+    go n refl
+  where
+    go : (m : ℕ) → n ≡ m → some e ≡ twin.ilog2 n
+    go zero is = absurd (omega only (is, given.0))
+    go (suc m) is =
+        let filled : twin.is_zero n ≡ false = ap twin.is_zero is in
+        let high : n < 2 ^ (e + 1) = omega only (given.2, pow-suc 2 e) in
+        let near : e ≤ n = omega only (past e, given.1) in
+        ap some (sym (below-is n e n given.1 high near))
+        ∙ sym (ap (λ it. cond it none (some (twin.below n n))) filled)
+ilog-is none n given =
+    let empty : n ≡ 0 = omega only given in
+    sym (ap twin.ilog2 empty)
+
+-- next power of two
+halved : (n p k j : ℕ) → p ≡ 2 ^ k → p / 2 < max 1 n → n ≤ 2 ^ j → k ≤ j
+halved n p k j is tight fits =
+    go (k - j) refl
+  where
+    go : (over : ℕ) → k - j ≡ over → k ≤ j
+    go zero same = omega only same
+    go (suc over) same =
+        let h = j + over in
+        let split : k ≡ suc h = omega only same in
+        let twice : p ≡ 2 * 2 ^ h = is ∙ ap (λ it. 2 ^ it) split ∙ pow-succ' 2 h in
+        let wider : 2 ^ j ≤ 2 ^ h = pow-le-pow_right omega omega in
+        absurd (omega only (twice, wider, fits, tight, pow-positive h))
+
+pub next-ceil : (n p k : ℕ) → p ≡ 2 ^ k → n ≤ p → p / 2 < max 1 n → twin.IsCeilLog n k
+next-ceil n p k is holds tight =
+    ( omega only (holds, is)
+    , λ j fits. halved n p k j is tight fits )
+
+pub next-least : (n k p : ℕ) → p ≡ 2 ^ k → twin.IsCeilLog n k → twin.IsNextPow2 n p
+next-least n k p is given =
+    ( (k, is)
+    , omega only (is, given.0)
+    , λ j fits.
+        let wider : 2 ^ k ≤ 2 ^ j = pow-le-pow_right omega (given.1 j fits) in
+        omega only (wider, is) )
+
+-- exact powers of two
+among-sound : (x k : ℕ) → twin.among_powers x k ≡ true → IsPowerOfTwo x
+among-sound x zero found = (0, (eqb-eq-true_iff x 1).0 found ∙ grind)
+among-sound x (suc k) found =
+    go (eqb x (2 ^ suc k)) refl (among-sound x k)
+  where
+    go : (here : Bool) → eqb x (2 ^ suc k) ≡ here
+        → (twin.among_powers x k ≡ true → IsPowerOfTwo x) → IsPowerOfTwo x
+    go true here _ = (suc k, (eqb-eq-true_iff x (2 ^ suc k)).0 here)
+    go false here lower = lower (grind only (found, here))
+
+among-hit : (x k e : ℕ) → x ≡ 2 ^ e → e ≤ k → twin.among_powers x k ≡ true
+among-hit x zero e is within =
+    let zeroth : e ≡ 0 = omega only within in
+    (eqb-eq-true_iff x 1).1 (is ∙ ap (λ it. 2 ^ it) zeroth ∙ grind)
+among-hit x (suc k) e is within =
+    go (eqb x (2 ^ suc k)) refl (among-hit x k e is)
+  where
+    go : (here : Bool) → eqb x (2 ^ suc k) ≡ here → (e ≤ k → twin.among_powers x k ≡ true)
+        → twin.among_powers x (suc k) ≡ true
+    go true here _ = grind only (here)
+    go false here lower =
+        let other : e ≢ suc k = λ same. (eqb-eq-false_iff x (2 ^ suc k)).0 here (is ∙ ap (λ it. 2 ^ it) same) in
+        grind only (here, lower (omega only (within, other)))
+
+pub pow2-true : (x : ℕ) → IsPowerOfTwo x → twin.is_pow2 x ≡ true
+pow2-true x given =
+    let room : given.0 ≤ x = omega only (past given.0, given.1) in
+    among-hit x x given.0 given.1 room
+
+pub pow2-false : (x : ℕ) → ¬ IsPowerOfTwo x → twin.is_pow2 x ≡ false
+pow2-false x refused =
+    go (twin.is_pow2 x) refl
+  where
+    go : (it : Bool) → twin.is_pow2 x ≡ it → twin.is_pow2 x ≡ false
+    go false is = is
+    go true is = absurd (refused (among-sound x x is))
+
+pub pow2-is : (x : ℕ) (result : Bool) → TrueIf result (IsPowerOfTwo x) → result ≡ twin.is_pow2 x
+pow2-is x true given = sym (pow2-true x given)
+pow2-is x false given = sym (pow2-false x given)
+
+pub next-exact : (result : Option ℕ) (n p : ℕ) → result ≡ some p
+    → elim result [
+      | some power ↦ IsNextPowerOfTwo n power
+      | none ↦ 2 ^ 64 / 2 < n
+      ]
+    → twin.IsNextPow2 n p
+next-exact result n p found given =
+    let is : IsNextPowerOfTwo n p =
+      subst (λ it. elim it [
+        | some power ↦ IsNextPowerOfTwo n power
+        | none ↦ 2 ^ 64 / 2 < n
+        ]) found given in
+    let k = is.0.0 in
+    next-least n k p is.0.1 (next-ceil n p k is.0.1 is.1 is.2)
+
+pub next-is : (result : Option ℕ) (n : ℕ) → n < 2 ^ 64
+    → ((p : ℕ) → result ≡ some p → p < 2 ^ 64)
+    → elim result [
+      | some power ↦ IsNextPowerOfTwo n power
+      | none ↦ 2 ^ 64 / 2 < n
+      ]
+    → result ≡ twin.next_pow2 18446744073709551616 n
+next-is (some p) n word bounded given =
+    let k = given.0.0 in
+    let level = ceil-only n k (next-ceil n p k given.0.1 given.1 given.2) in
+    let is : 2 ^ twin.ceil_log n ≡ p = ap (λ it. 2 ^ it) level ∙ sym given.0.1 in
+    let small : p < 18446744073709551616 = omega only (bounded p refl) in
+    sym (ap (twin.fit 18446744073709551616) is
+      ∙ ap (λ it. cond it (some p) none) ((ltb-eq-true_iff p 18446744073709551616).1 small))
+next-is none n word bounded given =
+    let top : twin.IsCeilLog n 64 =
+      ( omega only word
+      , λ j fits. log-lt 63 j (omega only (given, fits)) ) in
+    let is : 2 ^ twin.ceil_log n ≡ 18446744073709551616 =
+      ap (λ it. 2 ^ it) (ceil-only n 64 top) ∙ grind in
+    sym (ap (twin.fit 18446744073709551616) is
+      ∙ ap (λ it. cond it (some 18446744073709551616) none) ((ltb-eq-false_iff 18446744073709551616 18446744073709551616).1 omega))

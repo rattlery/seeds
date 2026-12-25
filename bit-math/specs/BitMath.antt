@@ -1,0 +1,95 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from RattleIntegers.Integer use neg_ℤ, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from std.Bool use Bool, cond, false, true
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub is_zero : ℕ → Bool
+is_zero zero = true
+is_zero (suc _) = false
+
+abbrev pub fit : ℕ → ℕ → Option ℕ
+fit limit value = cond (ltb value limit) (some value) none
+
+abbrev pub ones : ℕ → ℕ
+ones width = cond (ltb width 64) (2 ^ width - 1) (2 ^ 64 - 1)
+
+abbrev pub field_at : ℕ → ℕ → ℕ → ℕ
+field_at value lo width = value / 2 ^ lo % 2 ^ width
+
+abbrev pub in_word : ℕ → ℕ → Bool
+in_word lo width = cond (is_zero width) false (cond (ltb lo 64) (leb width (64 - lo)) false)
+
+abbrev pub extract : ℕ → ℕ → ℕ → Option ℕ
+extract value lo width = cond (in_word lo width) (some (field_at value lo width)) none
+
+abbrev pub replaced : ℕ → ℕ → ℕ → ℕ → ℕ
+replaced value lo width field =
+    value / 2 ^ (lo + width) * 2 ^ (lo + width) + field * 2 ^ lo + value % 2 ^ lo
+
+abbrev pub insert : ℕ → ℕ → ℕ → ℕ → Option ℕ
+insert value lo width field =
+    cond (in_word lo width)
+      (cond (ltb field (2 ^ width)) (some (replaced value lo width field)) none)
+      none
+
+abbrev pub Stored : ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Stored value lo width field result =
+    (extract result lo width ≡ some field)
+    × (result % 2 ^ lo ≡ value % 2 ^ lo)
+    × (result / 2 ^ (lo + width) ≡ value / 2 ^ (lo + width))
+
+abbrev pub signed : ℕ → ℕ → ℤ
+signed value bits = cond (ltb value (2 ^ (bits - 1))) (pos value) (pos value -ℤ pos (2 ^ bits))
+
+abbrev pub has_width : ℕ → ℕ → Bool
+has_width value bits =
+    cond (is_zero bits) false (cond (ltb 64 bits) false (ltb value (2 ^ bits)))
+
+abbrev pub sign_extend : ℕ → ℕ → Option ℤ
+sign_extend value bits = cond (has_width value bits) (some (signed value bits)) none
+
+abbrev pub IsSigned : ℕ → ℕ → ℤ → Type 0
+IsSigned value bits result =
+    ((result ≡ pos value) ⊎ (result +ℤ pos (2 ^ bits) ≡ pos value))
+    × (neg_ℤ (pos (2 ^ (bits - 1))) ≤ℤ result)
+    × (result <ℤ pos (2 ^ (bits - 1)))
+
+abbrev pub up : ℕ → ℕ → ℕ → ℕ
+up zero e n = e
+up (suc fuel) e n = cond (leb n (2 ^ e)) e (up fuel (suc e) n)
+
+abbrev pub ceil_log : ℕ → ℕ
+ceil_log n = up n 0 n
+
+abbrev pub below : ℕ → ℕ → ℕ
+below zero n = 0
+below (suc k) n = cond (leb (2 ^ suc k) n) (suc k) (below k n)
+
+abbrev pub ilog2 : ℕ → Option ℕ
+ilog2 n = cond (is_zero n) none (some (below n n))
+
+abbrev pub ceil_log2 : ℕ → Option ℕ
+ceil_log2 n = cond (is_zero n) none (some (ceil_log n))
+
+abbrev pub next_pow2 : ℕ → ℕ → Option ℕ
+next_pow2 limit n = fit limit (2 ^ ceil_log n)
+
+abbrev pub among_powers : ℕ → ℕ → Bool
+among_powers x zero = eqb x 1
+among_powers x (suc k) = cond (eqb x (2 ^ suc k)) true (among_powers x k)
+
+abbrev pub is_pow2 : ℕ → Bool
+is_pow2 x = among_powers x x
+
+abbrev pub IsFloorLog : ℕ → ℕ → Type 0
+IsFloorLog n e = (2 ^ e ≤ n) × (n < 2 ^ (e + 1))
+
+abbrev pub IsCeilLog : ℕ → ℕ → Type 0
+IsCeilLog n e = (n ≤ 2 ^ e) × ((j : ℕ) → n ≤ 2 ^ j → e ≤ j)
+
+abbrev pub IsNextPow2 : ℕ → ℕ → Type 0
+IsNextPow2 n p =
+    ((e : ℕ) × (p ≡ 2 ^ e)) × (n ≤ p) × ((j : ℕ) → n ≤ 2 ^ j → p ≤ 2 ^ j)

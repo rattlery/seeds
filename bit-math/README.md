@@ -18,13 +18,6 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
-
-Tested, not proved:
-
-- `extract` returns exactly what `insert` stored and leaves every other bit alone, for all valid positions and widths of a sample.
-- `sign_extend` agrees with the value for every in-range signed integer of each width, and rejects values that do not fit.
-- `next_pow2` is the least power of two at or above the input and `None` on overflow, and `ilog2` and `ceil_log2` match a loop reference.
-- Out-of-range positions and widths return `None` instead of panicking.
+The Rattle build proves what every public function returns, for all inputs: `extract`, `insert` and `sign_extend` match their arithmetic meaning by division and remainder by powers of two, and `extract` reads back what `insert` wrote while the other bits stay. `ilog2`, `ceil_log2`, `next_pow2` and `is_pow2` are exact, and give `None` exactly when there is no answer.
 
 Licence: Apache-2.0.
