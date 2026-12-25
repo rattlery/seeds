@@ -1,0 +1,130 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌^◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from native.Bool use eqb
+from native.List use length
+from std.Path use ◌≡◌
+from Rattle.core.specs.Numbers.Decimal use of_natural, value_after
+
+abbrev pub unit_name : (binary : Bool) → (unit : ℕ) → List ℕ
+unit_name _ zero = 66 ∷ []
+unit_name true (suc zero) = 75 ∷ 105 ∷ 66 ∷ []
+unit_name true (suc (suc zero)) = 77 ∷ 105 ∷ 66 ∷ []
+unit_name true (suc (suc (suc zero))) = 71 ∷ 105 ∷ 66 ∷ []
+unit_name true (suc (suc (suc (suc zero)))) = 84 ∷ 105 ∷ 66 ∷ []
+unit_name true (suc (suc (suc (suc (suc zero))))) = 80 ∷ 105 ∷ 66 ∷ []
+unit_name true _ = 69 ∷ 105 ∷ 66 ∷ []
+unit_name false (suc zero) = 107 ∷ 66 ∷ []
+unit_name false (suc (suc zero)) = 77 ∷ 66 ∷ []
+unit_name false (suc (suc (suc zero))) = 71 ∷ 66 ∷ []
+unit_name false (suc (suc (suc (suc zero)))) = 84 ∷ 66 ∷ []
+unit_name false (suc (suc (suc (suc (suc zero))))) = 80 ∷ 66 ∷ []
+unit_name false _ = 69 ∷ 66 ∷ []
+
+abbrev pub base_of : Bool → ℕ
+base_of binary = cond binary 1024 1000
+
+abbrev pub largest : (base n : ℕ) → ℕ → ℕ
+largest base n zero = 0
+largest base n (suc k) = cond (ltb n (base ^ suc k)) (largest base n k) (suc k)
+
+abbrev pub fraction : (unit tenth : ℕ) → List ℕ
+fraction zero _ = []
+fraction (suc _) zero = []
+fraction (suc _) (suc t) = 46 ∷ of_natural (suc t)
+
+abbrev pub shown : (binary : Bool) → (n scale unit : ℕ) → List ℕ
+shown binary n scale unit =
+    of_natural (n / scale)
+      ++ (fraction unit (n % scale * 10 / scale) ++ (32 ∷ unit_name binary unit))
+
+abbrev pub formatted : (binary : Bool) → (n : ℕ) → List ℕ
+formatted binary n =
+    shown binary n (base_of binary ^ largest (base_of binary) n 6) (largest (base_of binary) n 6)
+
+-- The grammar parse accepts: spaces, digits, an optional point and digits, spaces, a unit, spaces.
+
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (ltb c 48) false (ltb c 58)
+
+abbrev pub skip : List ℕ → List ℕ
+skip [] = []
+skip (c ∷ rest) = cond (eqb c 32) (skip rest) (c ∷ rest)
+
+abbrev pub digits : List ℕ → List ℕ
+digits [] = []
+digits (c ∷ rest) = cond (is_digit c) (c ∷ digits rest) []
+
+abbrev pub after : List ℕ → List ℕ
+after [] = []
+after (c ∷ rest) = cond (is_digit c) (after rest) (c ∷ rest)
+
+abbrev pub keep : (c : ℕ) → List ℕ → List ℕ
+keep c [] = cond (eqb c 32) [] (c ∷ [])
+keep c (d ∷ rest) = c ∷ d ∷ rest
+
+abbrev pub trim : List ℕ → List ℕ
+trim [] = []
+trim (c ∷ rest) = keep c (trim rest)
+
+abbrev pub first : (k : ℕ) → List ℕ → List ℕ
+first zero _ = []
+first (suc _) [] = []
+first (suc k) (c ∷ rest) = c ∷ first k rest
+
+abbrev pub lower : ℕ → ℕ
+lower c = cond (ltb c 65) c (cond (ltb c 91) (c + 32) c)
+
+abbrev pub lowered : List ℕ → List ℕ
+lowered [] = []
+lowered (c ∷ rest) = lower c ∷ lowered rest
+
+abbrev pub prefix_power : ℕ → Option ℕ
+prefix_power c =
+    cond (eqb c 107) (some 1) (cond (eqb c 109) (some 2) (cond (eqb c 103) (some 3)
+      (cond (eqb c 116) (some 4) (cond (eqb c 112) (some 5) (cond (eqb c 101) (some 6) none)))))
+
+abbrev pub raised : (base : ℕ) → Option ℕ → Option ℕ
+raised base none = none
+raised base (some p) = some (base ^ p)
+
+abbrev pub unit_value : List ℕ → Option ℕ
+unit_value [] = some 1
+unit_value (c ∷ []) = cond (eqb c 98) (some 1) (raised 1024 (prefix_power c))
+unit_value (c ∷ d ∷ []) = cond (eqb d 98) (raised 1000 (prefix_power c)) none
+unit_value (c ∷ d ∷ e ∷ []) =
+    cond (eqb d 105) (cond (eqb e 98) (raised 1024 (prefix_power c)) none) none
+unit_value (_ ∷ _ ∷ _ ∷ _ ∷ _) = none
+
+abbrev pub most : ℕ
+most = 18446744073709551615
+
+abbrev pub bounded : ℕ → Option ℕ
+bounded total = cond (ltb most total) none (some total)
+
+abbrev pub scaled : (whole frac scale : ℕ) → Option ℕ → Option ℕ
+scaled whole frac scale none = none
+scaled whole frac scale (some m) = bounded (whole * m + frac * m / scale)
+
+abbrev pub finish : (whole frac scale : ℕ) → List ℕ → Option ℕ
+finish whole frac scale rest = scaled whole frac scale (unit_value (lowered (trim (skip rest))))
+
+abbrev pub fractional : (whole : ℕ) → (part rest : List ℕ) → Option ℕ
+fractional whole [] rest = none
+fractional whole (c ∷ part) rest =
+    finish whole (value_after 0 (first 18 (c ∷ part))) (10 ^ length (first 18 (c ∷ part))) rest
+
+abbrev pub pointed : (whole : ℕ) → List ℕ → Option ℕ
+pointed whole [] = finish whole 0 1 []
+pointed whole (c ∷ rest) =
+    cond (eqb c 46) (fractional whole (digits rest) (after rest)) (finish whole 0 1 (c ∷ rest))
+
+abbrev pub numbered : (part rest : List ℕ) → Option ℕ
+numbered [] rest = none
+numbered (c ∷ part) rest =
+    cond (ltb most (value_after 0 (c ∷ part))) none (pointed (value_after 0 (c ∷ part)) rest)
+
+abbrev pub parsed : List ℕ → Option ℕ
+parsed text = numbered (digits (skip text)) (after (skip text))

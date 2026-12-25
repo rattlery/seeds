@@ -1,0 +1,503 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, length, take
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Numbers.Decimal use value_after
+from std.Option use Option, none, some
+from std.Logic use inl, inr, ◌⊎◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, transport, ◌∙◌, ◌≡◌
+from std.Bool use Bool, cond, false, true
+from Rattle.core.specs.Numbers.Decimal use of_natural
+use Rattle.human_size.specs.HumanSize as twin
+
+times-le : (m n p : ℕ) → m ≤ n → m * p ≤ n * p
+times-le zero n p below = omega
+times-le (suc m) zero p below = absurd (omega only below)
+times-le (suc m) (suc n) p below = grind only (times-le m n p (omega only below))
+
+power-positive : (base k : ℕ) → 1 ≤ base → 1 ≤ base ^ k
+power-positive base zero pos = omega
+power-positive base (suc k) pos =
+    grind only (power-positive base k pos, times-le 1 base (base ^ k) pos)
+
+power-grows : (base n m : ℕ) → 1 ≤ base → n ≤ m → base ^ n ≤ base ^ m
+power-grows base zero m pos below = omega only (power-positive base m pos)
+power-grows base (suc n) zero pos below = absurd (omega only below)
+power-grows base (suc n) (suc m) pos below =
+    grind only (power-grows base n m pos (omega only below))
+
+under : (base n k : ℕ) → n < base ^ suc k → twin.largest base n (suc k) ≡ twin.largest base n k
+under base n k small = grind
+
+over : (base n k : ℕ) → base ^ suc k ≤ n → twin.largest base n (suc k) ≡ suc k
+over base n k big = grind
+
+pub found : (base n unit k : ℕ) → 1 ≤ base → unit ≤ k
+    → (unit ≡ 0) ⊎ (base ^ unit ≤ n)
+    → (unit < k → n < base ^ suc unit)
+    → twin.largest base n k ≡ unit
+found base n unit zero pos within low high = omega
+found base n unit (suc k) pos within low high =
+    elim (split unit k within) [
+      | inl top ↦
+          elim low [
+            | inl zeroed ↦ absurd (omega only (zeroed, top))
+            | inr fits ↦ over base n k (transport (λ i. base ^ top i ≤ n) fits) ∙ sym top
+          ]
+      | inr below ↦
+          let small = high (omega only below) in
+          let grown = power-grows base (suc unit) (suc k) pos (omega only below) in
+          under base n k (omega only (small, grown))
+            ∙ found base n unit k pos below low (λ _. small)
+    ]
+  where
+    split : (u j : ℕ) → u ≤ suc j → (u ≡ suc j) ⊎ (u ≤ j)
+    split u j within = grind
+
+pub next : (base n unit scale : ℕ) → scale ≡ base ^ unit → n < base * scale → n < base ^ suc unit
+next base n unit scale power small = omega only (small, ap (λ s. base * s) power)
+
+pub quotient-under : (n scale base : ℕ) → 0 < scale → n / scale < base → n < base * scale
+quotient-under n scale base positive small =
+    let whole : n / scale * scale + n % scale ≡ n = grind in
+    let rest : n % scale < scale = grind in
+    grind only (whole, rest, times-le (n / scale + 1) base scale (omega only small))
+
+pub dotted : (unit tenth : ℕ) → 0 < unit → 0 < tenth
+    → 46 ∷ of_natural tenth ≡ twin.fraction unit tenth
+dotted zero tenth pos part = absurd (omega only pos)
+dotted (suc u) zero pos part = absurd (omega only part)
+dotted (suc u) (suc t) pos part = refl
+
+pub bare-unit : (unit tenth : ℕ) → unit ≤ 0 → [] ≡ twin.fraction unit tenth
+bare-unit zero tenth is = refl
+bare-unit (suc u) tenth is = absurd (omega only is)
+
+pub bare-tenth : (unit tenth : ℕ) → tenth ≤ 0 → [] ≡ twin.fraction unit tenth
+bare-tenth zero tenth is = refl
+bare-tenth (suc u) zero is = refl
+bare-tenth (suc u) (suc t) is = absurd (omega only is)
+
+pub assembled : (binary : Bool) (n unit scale tenth : ℕ) (head part name out : List ℕ)
+    → twin.largest (twin.base_of binary) n 6 ≡ unit
+    → scale ≡ twin.base_of binary ^ unit
+    → tenth ≡ n % scale * 10 / scale
+    → head ≡ of_natural (n / scale) ++ part
+    → part ≡ twin.fraction unit tenth
+    → name ≡ twin.unit_name binary unit
+    → out ≡ (head ++ (32 ∷ [])) ++ name
+    → out ≡ twin.formatted binary n
+assembled binary n unit scale tenth head part name out chosen power rest written dot named built =
+    built
+      ∙ append_assoc head (32 ∷ []) name
+      ∙ ap (λ front. front ++ (32 ∷ name)) written
+      ∙ append_assoc (of_natural (n / scale)) part (32 ∷ name)
+      ∙ (λ i. of_natural (n / scale) ++ (dot i ++ (32 ∷ named i)))
+      ∙ ap (λ t. of_natural (n / scale) ++ (twin.fraction unit t ++ (32 ∷ twin.unit_name binary unit))) rest
+      ∙ ap (λ s. twin.shown binary n s unit) power
+      ∙ sym (ap (λ u. twin.shown binary n (twin.base_of binary ^ u) u) chosen)
+
+pub too-long : (xs : List ℕ) → 3 < length xs → none ≡ twin.unit_value (twin.lowered xs)
+too-long [] big = absurd (omega only big)
+too-long (_ ∷ []) big = absurd (omega only big)
+too-long (_ ∷ _ ∷ []) big = absurd (omega only big)
+too-long (_ ∷ _ ∷ _ ∷ []) big = absurd (omega only big)
+too-long (_ ∷ _ ∷ _ ∷ _ ∷ _) big = refl
+
+pub skip-step : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → c ≡ 32
+    → twin.skip (drop i xs) ≡ twin.skip (drop (i + 1) xs)
+skip-step xs i c found space =
+    ap twin.skip (drop_next xs i found)
+    ∙ ap (λ d. twin.skip (d ∷ drop (i + 1) xs)) space
+
+skip-other : (c : ℕ) (rest : List ℕ) → (c ≡ 32 → ⊥) → twin.skip (c ∷ rest) ≡ c ∷ rest
+skip-other c rest other = grind
+
+pub skip-stop : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → (c ≡ 32 → ⊥)
+    → drop i xs ≡ twin.skip (drop i xs)
+skip-stop xs i c found other =
+    drop_next xs i found
+    ∙ sym (ap twin.skip (drop_next xs i found) ∙ skip-other c (drop (i + 1) xs) other)
+
+pub skip-end : (xs : List ℕ) (i : ℕ) → length xs ≤ i → drop i xs ≡ twin.skip (drop i xs)
+skip-end xs i ended =
+    drop_of_length-le xs ended ∙ sym (ap twin.skip (drop_of_length-le xs ended))
+
+digit-true : (c : ℕ) → 48 ≤ c → c ≤ 57 → twin.is_digit c ≡ true
+digit-true c low high = grind
+
+digit-false : (c : ℕ) → (c < 48) ⊎ (57 < c) → twin.is_digit c ≡ false
+digit-false c (inl low) = grind
+digit-false c (inr high) = grind
+
+pub digits-step : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → twin.digits (drop i xs) ≡ c ∷ twin.digits (drop (i + 1) xs)
+digits-step xs i c found low high =
+    ap twin.digits (drop_next xs i found)
+    ∙ ap (λ b. cond b (c ∷ twin.digits (drop (i + 1) xs)) []) (digit-true c low high)
+
+pub after-step : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → twin.after (drop i xs) ≡ twin.after (drop (i + 1) xs)
+after-step xs i c found low high =
+    ap twin.after (drop_next xs i found)
+    ∙ ap (λ b. cond b (twin.after (drop (i + 1) xs)) (c ∷ drop (i + 1) xs)) (digit-true c low high)
+
+pub digits-stop : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → (c < 48) ⊎ (57 < c)
+    → (twin.digits (drop i xs) ≡ []) × (twin.after (drop i xs) ≡ drop i xs)
+digits-stop xs i c found other =
+    (ap twin.digits (drop_next xs i found)
+       ∙ ap (λ b. cond b (c ∷ twin.digits (drop (i + 1) xs)) []) (digit-false c other),
+     ap twin.after (drop_next xs i found)
+       ∙ ap (λ b. cond b (twin.after (drop (i + 1) xs)) (c ∷ drop (i + 1) xs)) (digit-false c other)
+       ∙ sym (drop_next xs i found))
+
+pub digits-end : (xs : List ℕ) (i : ℕ) → length xs ≤ i
+    → (twin.digits (drop i xs) ≡ []) × (twin.after (drop i xs) ≡ drop i xs)
+digits-end xs i ended =
+    (ap twin.digits (drop_of_length-le xs ended),
+     ap twin.after (drop_of_length-le xs ended) ∙ sym (drop_of_length-le xs ended))
+
+trim-snoc-space : (l : List ℕ) → twin.trim (l ++ (32 ∷ [])) ≡ twin.trim l
+trim-snoc-space [] = refl
+trim-snoc-space (c ∷ rest) = ap (twin.keep c) (trim-snoc-space rest)
+
+trim-snoc-other : (l : List ℕ) (c : ℕ) → (c ≡ 32 → ⊥) → twin.trim (l ++ (c ∷ [])) ≡ l ++ (c ∷ [])
+trim-snoc-other [] c other = grind
+trim-snoc-other (d ∷ rest) c other =
+    ap (twin.keep d) (trim-snoc-other rest c other) ∙ kept rest
+  where
+    kept : (r : List ℕ) → twin.keep d (r ++ (c ∷ [])) ≡ d ∷ (r ++ (c ∷ []))
+    kept [] = refl
+    kept (_ ∷ _) = refl
+
+take-snoc : (xs : List ℕ) (k c : ℕ) → get_elem? xs k ≡ some c → take (suc k) xs ≡ take k xs ++ (c ∷ [])
+take-snoc [] k c found = grind
+take-snoc (x ∷ rest) zero c found = grind
+take-snoc (x ∷ rest) (suc k) c found = ap (λ t. x ∷ t) (take-snoc rest k c found)
+
+get-drop : (xs : List ℕ) (from k : ℕ) → get_elem? (drop from xs) k ≡ get_elem? xs (from + k)
+get-drop xs zero k = grind
+get-drop [] (suc from) k = grind
+get-drop (x ∷ rest) (suc from) k = grind only (get-drop rest from k)
+
+split-last : (xs : List ℕ) (from end c : ℕ) → from < end → get_elem? xs (end - 1) ≡ some c
+    → take (end - from) (drop from xs) ≡ take (end - 1 - from) (drop from xs) ++ (c ∷ [])
+split-last xs from end c above found =
+    let k = end - 1 - from in
+    let at : from + k ≡ end - 1 = omega in
+    let size : end - from ≡ suc k = omega in
+    ap (λ n. take n (drop from xs)) size
+    ∙ take-snoc (drop from xs) k c (get-drop xs from k ∙ ap (get_elem? xs) at ∙ found)
+
+pub trim-step : (xs : List ℕ) (from end c : ℕ) → from < end → get_elem? xs (end - 1) ≡ some c → c ≡ 32
+    → twin.trim (take (end - from) (drop from xs)) ≡ twin.trim (drop from xs)
+    → twin.trim (take (end - 1 - from) (drop from xs)) ≡ twin.trim (drop from xs)
+trim-step xs from end c above found space so-far =
+    sym (trim-snoc-space (take (end - 1 - from) (drop from xs)))
+    ∙ ap (λ d. twin.trim (take (end - 1 - from) (drop from xs) ++ (d ∷ []))) (sym space)
+    ∙ ap twin.trim (sym (split-last xs from end c above found))
+    ∙ so-far
+
+pub trim-stop : (xs : List ℕ) (from end c : ℕ) → from < end → get_elem? xs (end - 1) ≡ some c → (c ≡ 32 → ⊥)
+    → twin.trim (take (end - from) (drop from xs)) ≡ twin.trim (drop from xs)
+    → take (end - from) (drop from xs) ≡ twin.trim (drop from xs)
+trim-stop xs from end c above found other so-far =
+    let cut = split-last xs from end c above found in
+    cut ∙ sym (trim-snoc-other (take (end - 1 - from) (drop from xs)) c other)
+    ∙ ap twin.trim (sym cut) ∙ so-far
+
+pub trim-none : (xs : List ℕ) (from end : ℕ) → end ≤ from
+    → twin.trim (take (end - from) (drop from xs)) ≡ twin.trim (drop from xs)
+    → take (end - from) (drop from xs) ≡ twin.trim (drop from xs)
+trim-none xs from end empty so-far =
+    let zeroed : end - from ≡ 0 = omega in
+    let nothing : take (end - from) (drop from xs) ≡ [] = ap (λ n. take n (drop from xs)) zeroed ∙ take-none (drop from xs) in
+    nothing ∙ sym (ap twin.trim nothing) ∙ so-far
+  where
+    take-none : (l : List ℕ) → take 0 l ≡ []
+    take-none [] = refl
+    take-none (_ ∷ _) = refl
+
+take-all : (l : List ℕ) → take (length l) l ≡ l
+take-all [] = refl
+take-all (x ∷ rest) = ap (λ t. x ∷ t) (take-all rest)
+
+drop-length : (xs : List ℕ) (from : ℕ) → length (drop from xs) ≡ length xs - from
+drop-length xs zero = grind
+drop-length [] (suc from) = grind
+drop-length (x ∷ rest) (suc from) = grind only (drop-length rest from)
+
+pub trim-start : (xs : List ℕ) (from : ℕ)
+    → twin.trim (take (length xs - from) (drop from xs)) ≡ twin.trim (drop from xs)
+trim-start xs from =
+    ap (λ n. twin.trim (take n (drop from xs))) (sym (drop-length xs from))
+    ∙ ap twin.trim (take-all (drop from xs))
+
+pub digit-eaten : (xs : List ℕ) (i c w n : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → n ≡ w * 10 + (c - 48)
+    → value_after w (twin.digits (drop i xs)) ≡ value_after n (twin.digits (drop (i + 1) xs))
+digit-eaten xs i c w n found low high made =
+    ap (value_after w) (digits-step xs i c found low high)
+    ∙ ap (λ m. value_after m (twin.digits (drop (i + 1) xs))) (sym made)
+
+pub digit-counted : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57
+    → length (twin.digits (drop i xs)) ≡ suc (length (twin.digits (drop (i + 1) xs)))
+digit-counted xs i c found low high = ap length (digits-step xs i c found low high)
+
+first-nil : (k : ℕ) → twin.first k [] ≡ []
+first-nil zero = refl
+first-nil (suc _) = refl
+
+first-step : (k c : ℕ) (rest : List ℕ) → k < 18
+    → twin.first (18 - k) (c ∷ rest) ≡ c ∷ twin.first (18 - (k + 1)) rest
+first-step k c rest small =
+    let size : 18 - k ≡ suc (18 - (k + 1)) = omega in
+    ap (λ n. twin.first n (c ∷ rest)) size
+
+first-full : (k : ℕ) (l : List ℕ) → 18 ≤ k → twin.first (18 - k) l ≡ []
+first-full k l big =
+    let size : 18 - k ≡ 0 = omega in
+    ap (λ n. twin.first n l) size
+
+pick : (a b : ℕ) → (a < b) ⊎ (b ≤ a)
+pick a zero = inr omega
+pick zero (suc b) = inl omega
+pick (suc a) (suc b) = next-pick a b (pick a b)
+  where
+    next-pick : (a b : ℕ) → (a < b) ⊎ (b ≤ a) → (suc a < suc b) ⊎ (suc b ≤ suc a)
+    next-pick a b (inl low) = inl (omega only low)
+    next-pick a b (inr high) = inr (omega only high)
+
+pub scale-bound : (k s : ℕ) → ((k < 18) × (s ≡ 10 ^ k)) ⊎ ((18 ≤ k) × (s ≡ 1000000000000000000))
+    → s ≤ 1000000000000000000
+scale-bound k s (inl (small, same)) =
+    let grown : 10 ^ k ≤ 10 ^ 18 = power-grows 10 k 18 omega (omega only small) in
+    omega only (grown, same)
+scale-bound k s (inr (_, same)) = omega only same
+
+pub still-small : (k s : ℕ) → ((k < 18) × (s ≡ 10 ^ k)) ⊎ ((18 ≤ k) × (s ≡ 1000000000000000000))
+    → s < 1000000000000000000 → (k < 18) × (s ≡ 10 ^ k)
+still-small k s (inl held) below = held
+still-small k s (inr (_, same)) below = absurd (omega only (same, below))
+
+pub now-full : (k s : ℕ) → ((k < 18) × (s ≡ 10 ^ k)) ⊎ ((18 ≤ k) × (s ≡ 1000000000000000000))
+    → 1000000000000000000 ≤ s → (18 ≤ k) × (s ≡ 1000000000000000000)
+now-full k s (inl (small, same)) above =
+    let grown : 10 ^ k ≤ 10 ^ 17 = power-grows 10 k 17 omega (omega only small) in
+    absurd (omega only (grown, same, above))
+now-full k s (inr held) above = held
+
+power-next : (k : ℕ) → 10 ^ (k + 1) ≡ 10 ^ k * 10
+power-next k = grind
+
+advance : (k s : ℕ) → k < 18 → s ≡ 10 ^ k
+    → (((k + 1 < 18) × (s * 10 ≡ 10 ^ (k + 1))) ⊎ ((18 ≤ k + 1) × (s * 10 ≡ 1000000000000000000)))
+advance k s small same = decide (pick (k + 1) 18)
+  where
+    grown : s * 10 ≡ 10 ^ (k + 1)
+    grown = ap (λ n. n * 10) same ∙ sym (power-next k)
+
+    decide : (k + 1 < 18) ⊎ (18 ≤ k + 1)
+        → (((k + 1 < 18) × (s * 10 ≡ 10 ^ (k + 1))) ⊎ ((18 ≤ k + 1) × (s * 10 ≡ 1000000000000000000)))
+    decide (inl low) = inl (low, grown)
+    decide (inr high) =
+        let top : k + 1 ≡ 18 = omega in
+        inr (high, grown ∙ ap (λ n. 10 ^ n) top)
+
+times-power : (s m : ℕ) → s * 10 * 10 ^ m ≡ s * 10 ^ suc m
+times-power s m = grind
+
+pub fraction-kept : (xs : List ℕ) (i k c frac scale frac2 scale2 value total : ℕ)
+    → get_elem? xs i ≡ some c → 48 ≤ c → c ≤ 57 → k < 18
+    → frac2 ≡ frac * 10 + (c - 48) → scale2 ≡ scale * 10
+    → value_after frac (twin.first (18 - k) (twin.digits (drop i xs))) ≡ value
+    → scale * 10 ^ length (twin.first (18 - k) (twin.digits (drop i xs))) ≡ total
+    → (value_after frac2 (twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs))) ≡ value)
+      × (scale2 * 10 ^ length (twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs))) ≡ total)
+fraction-kept xs i k c frac scale frac2 scale2 value total found low high small made grown old-value old-total =
+    let taken : twin.first (18 - k) (twin.digits (drop i xs))
+            ≡ c ∷ twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs)) =
+          ap (twin.first (18 - k)) (digits-step xs i c found low high)
+          ∙ first-step k c (twin.digits (drop (i + 1) xs)) small in
+    let rest = twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs)) in
+    (ap (λ m. value_after m rest) made ∙ sym (ap (value_after frac) taken) ∙ old-value,
+     ap (λ s. s * 10 ^ length rest) grown ∙ times-power scale (length rest)
+       ∙ sym (ap (λ l. scale * 10 ^ length l) taken) ∙ old-total)
+
+pub fraction-dropped : (xs : List ℕ) (i k frac scale value total : ℕ) → 18 ≤ k
+    → value_after frac (twin.first (18 - k) (twin.digits (drop i xs))) ≡ value
+    → scale * 10 ^ length (twin.first (18 - k) (twin.digits (drop i xs))) ≡ total
+    → (value_after frac (twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs))) ≡ value)
+      × (scale * 10 ^ length (twin.first (18 - (k + 1)) (twin.digits (drop (i + 1) xs))) ≡ total)
+fraction-dropped xs i k frac scale value total full old-value old-total =
+    let before = first-full k (twin.digits (drop i xs)) full in
+    let later = first-full (k + 1) (twin.digits (drop (i + 1) xs)) (omega only full) in
+    (ap (value_after frac) (later ∙ sym before) ∙ old-value,
+     ap (λ l. scale * 10 ^ length l) (later ∙ sym before) ∙ old-total)
+
+abbrev pub Stage : ℕ → ℕ → Type 0
+Stage j t = ((j < 18) × (t ≡ 10 ^ j)) ⊎ ((18 ≤ j) × (t ≡ 1000000000000000000))
+
+pub advance-scale : (k k2 s s2 : ℕ) → k < 18 → s ≡ 10 ^ k → k2 ≡ k + 1 → s2 ≡ s * 10
+    → ((k2 < 18) × (s2 ≡ 10 ^ k2)) ⊎ ((18 ≤ k2) × (s2 ≡ 1000000000000000000))
+advance-scale k k2 s s2 small same next grown =
+    let stepped : Stage (k + 1) (s * 10) = advance k s small same in
+    let valued : Stage (k + 1) s2 = transport (λ i. Stage (k + 1) (sym grown i)) stepped in
+    transport (λ i. Stage (sym next i) s2) valued
+
+pub fraction-value : (xs : List ℕ) (i k frac value : ℕ) → twin.digits (drop i xs) ≡ []
+    → value_after frac (twin.first (18 - k) (twin.digits (drop i xs))) ≡ value
+    → frac ≡ value
+fraction-value xs i k frac value done old =
+    sym (ap (value_after frac) (ap (twin.first (18 - k)) done ∙ first-nil (18 - k))) ∙ old
+
+pub fraction-total : (xs : List ℕ) (i k scale total : ℕ) → twin.digits (drop i xs) ≡ []
+    → scale * 10 ^ length (twin.first (18 - k) (twin.digits (drop i xs))) ≡ total
+    → scale ≡ total
+fraction-total xs i k scale total done old =
+    let none-left = ap (twin.first (18 - k)) done ∙ first-nil (18 - k) in
+    let one : scale * 10 ^ 0 ≡ total = sym (ap (λ l. scale * 10 ^ length l) none-left) ∙ old in
+    grind only one
+
+abbrev pub pair-of : Option (ℕ × ℕ) → ℕ × ℕ
+pair-of none = (0, 0)
+pair-of (some p) = p
+
+abbrev pub number-of : Option ℕ → ℕ
+number-of none = 0
+number-of (some n) = n
+
+not-above : (v : ℕ) → v ≤ 18446744073709551615 → ltb 18446744073709551615 v ≡ false
+not-above v low = grind
+
+above : (v : ℕ) → 18446744073709551615 < v → ltb 18446744073709551615 v ≡ true
+above v high = grind
+
+pub bounded-fits : (t : ℕ) → t ≤ 18446744073709551615 → twin.bounded t ≡ some t
+bounded-fits t low = ap (λ b. cond b none (some t)) (not-above t low)
+
+pub bounded-over : (t : ℕ) → 18446744073709551615 < t → twin.bounded t ≡ none
+bounded-over t high = ap (λ b. cond b none (some t)) (above t high)
+
+pub wrapped : (t : ℕ) → t ≤ 18446744073709551615 → t % 18446744073709551616 ≡ t
+wrapped t low = omega
+
+numbered-some : (part rest : List ℕ) (whole : ℕ) → (length part ≡ 0 → ⊥)
+    → whole ≡ value_after 0 part → whole ≤ 18446744073709551615
+    → twin.numbered part rest ≡ twin.pointed whole rest
+numbered-some [] rest whole full same low = absurd (full refl)
+numbered-some (c ∷ part) rest whole full same low =
+    ap (λ v. cond (ltb 18446744073709551615 v) none (twin.pointed v rest)) (sym same)
+    ∙ ap (λ b. cond b none (twin.pointed whole rest)) (not-above whole low)
+
+pub headed : (xs : List ℕ) (start i whole : ℕ) → drop start xs ≡ twin.skip xs
+    → whole ≡ value_after 0 (twin.digits (drop start xs)) → whole ≤ 18446744073709551615
+    → i ≡ start + length (twin.digits (drop start xs)) → (i ≡ start → ⊥)
+    → drop i xs ≡ twin.after (drop start xs)
+    → twin.parsed xs ≡ twin.pointed whole (drop i xs)
+headed xs start i whole skipped same low counted moved rest =
+    ap (λ s. twin.numbered (twin.digits s) (twin.after s)) (sym skipped)
+    ∙ numbered-some (twin.digits (drop start xs)) (twin.after (drop start xs)) whole
+        (λ none-read. moved (omega only (counted, none-read))) same low
+    ∙ ap (twin.pointed whole) (sym rest)
+
+pub pointed-dot : (xs : List ℕ) (i c whole : ℕ) → get_elem? xs i ≡ some c → c ≡ 46
+    → twin.pointed whole (drop i xs)
+      ≡ twin.fractional whole (twin.digits (drop (i + 1) xs)) (twin.after (drop (i + 1) xs))
+pointed-dot xs i c whole found dot =
+    ap (twin.pointed whole) (drop_next xs i found ∙ ap (λ d. d ∷ drop (i + 1) xs) dot)
+
+pub fraction-none : (whole : ℕ) (part rest : List ℕ) → length part ≡ 0
+    → twin.fractional whole part rest ≡ none
+fraction-none whole [] rest empty = refl
+fraction-none whole (_ ∷ _) rest empty = absurd (omega only empty)
+
+fraction-some : (whole : ℕ) (part rest : List ℕ) → (length part ≡ 0 → ⊥)
+    → twin.fractional whole part rest
+      ≡ twin.finish whole (value_after 0 (twin.first 18 part)) (10 ^ length (twin.first 18 part)) rest
+fraction-some whole [] rest full = absurd (full refl)
+fraction-some whole (_ ∷ _) rest full = refl
+
+pub dot-reached : (xs : List ℕ) (i c whole fstart end frac scale i2 frac2 scale2 : ℕ)
+    → get_elem? xs i ≡ some c → c ≡ 46 → fstart ≡ i + 1
+    → frac ≡ value_after 0 (twin.first 18 (twin.digits (drop fstart xs)))
+    → scale ≡ 10 ^ length (twin.first 18 (twin.digits (drop fstart xs)))
+    → end ≡ fstart + length (twin.digits (drop fstart xs))
+    → drop end xs ≡ twin.after (drop fstart xs)
+    → (end ≡ fstart → ⊥)
+    → frac2 ≡ frac → scale2 ≡ scale → i2 ≡ end
+    → twin.pointed whole (drop i xs) ≡ twin.finish whole frac2 scale2 (drop i2 xs)
+dot-reached xs i c whole fstart end frac scale i2 frac2 scale2 found dot next value power counted rest moved kept-frac kept-scale kept-i =
+    pointed-dot xs i c whole found dot
+    ∙ ap (λ n. twin.fractional whole (twin.digits (drop n xs)) (twin.after (drop n xs))) (sym next)
+    ∙ fraction-some whole (twin.digits (drop fstart xs)) (twin.after (drop fstart xs))
+        (λ none-read. moved (omega only (counted, none-read)))
+    ∙ ap (λ f. twin.finish whole f (10 ^ length (twin.first 18 (twin.digits (drop fstart xs)))) (twin.after (drop fstart xs)))
+        (sym (kept-frac ∙ value))
+    ∙ ap (λ s. twin.finish whole frac2 s (twin.after (drop fstart xs))) (sym (kept-scale ∙ power))
+    ∙ ap (twin.finish whole frac2 scale2) (sym rest ∙ ap (λ n. drop n xs) (sym kept-i))
+
+pointed-cons : (whole c : ℕ) (rest : List ℕ) → (c ≡ 46 → ⊥)
+    → twin.pointed whole (c ∷ rest) ≡ twin.finish whole 0 1 (c ∷ rest)
+pointed-cons whole c rest other = grind
+
+pub plain-reached : (xs : List ℕ) (i whole i2 frac2 scale2 : ℕ)
+    → twin.pointed whole (drop i xs) ≡ twin.finish whole 0 1 (drop i xs)
+    → frac2 ≡ 0 → scale2 ≡ 1 → i2 ≡ i
+    → twin.pointed whole (drop i xs) ≡ twin.finish whole frac2 scale2 (drop i2 xs)
+plain-reached xs i whole i2 frac2 scale2 plain no-frac one kept =
+    plain
+    ∙ ap (λ f. twin.finish whole f 1 (drop i xs)) (sym no-frac)
+    ∙ ap (λ s. twin.finish whole frac2 s (drop i xs)) (sym one)
+    ∙ ap (λ n. twin.finish whole frac2 scale2 (drop n xs)) (sym kept)
+
+pub plain-end : (xs : List ℕ) (i whole : ℕ) → length xs ≤ i
+    → twin.pointed whole (drop i xs) ≡ twin.finish whole 0 1 (drop i xs)
+plain-end xs i whole ended =
+    ap (twin.pointed whole) (drop_of_length-le xs ended)
+    ∙ ap (twin.finish whole 0 1) (sym (drop_of_length-le xs ended))
+
+pub plain-other : (xs : List ℕ) (i c whole : ℕ) → get_elem? xs i ≡ some c → (c ≡ 46 → ⊥)
+    → twin.pointed whole (drop i xs) ≡ twin.finish whole 0 1 (drop i xs)
+plain-other xs i c whole found other =
+    ap (twin.pointed whole) (drop_next xs i found)
+    ∙ pointed-cons whole c (drop (i + 1) xs) other
+    ∙ ap (twin.finish whole 0 1) (sym (drop_next xs i found))
+
+pub finished : (xs u : List ℕ) (i unit end whole frac scale : ℕ)
+    → drop unit xs ≡ twin.skip (drop i xs)
+    → take (end - unit) (drop unit xs) ≡ twin.trim (drop unit xs)
+    → u ≡ take (end - unit) (drop unit xs)
+    → twin.finish whole frac scale (drop i xs) ≡ twin.scaled whole frac scale (twin.unit_value (twin.lowered u))
+finished xs u i unit end whole frac scale skipped trimmed picked =
+    ap (λ s. twin.scaled whole frac scale (twin.unit_value (twin.lowered (twin.trim s)))) (sym skipped)
+    ∙ ap (λ s. twin.scaled whole frac scale (twin.unit_value (twin.lowered s))) (sym (picked ∙ trimmed))
+
+take-empty : (n : ℕ) {l : List ℕ} → l ≡ [] → take n l ≡ []
+take-empty n empty = ap (take n) empty ∙ nil-taken n
+  where
+    nil-taken : (k : ℕ) → take {A = ℕ} k [] ≡ []
+    nil-taken zero = refl
+    nil-taken (suc _) = refl
+
+drop-empty : (n : ℕ) → drop {A = ℕ} n [] ≡ []
+drop-empty zero = refl
+drop-empty (suc _) = refl
+
+pub drop-take : (l : List ℕ) (s e : ℕ) → drop s (take e l) ≡ take (e - s) (drop s l)
+drop-take [] s e =
+    ap (drop s) (take-empty e refl) ∙ drop-empty s ∙ sym (take-empty (e - s) (drop-empty s))
+drop-take (x ∷ rest) zero e =
+    let whole : e - 0 ≡ e = omega in
+    ap (λ n. take n (x ∷ rest)) (sym whole)
+drop-take (x ∷ rest) (suc s) zero =
+    let none : zero - suc s ≡ 0 = omega in
+    sym (ap (λ n. take n (drop s rest)) none ∙ take-zero (drop s rest))
+  where
+    take-zero : (l : List ℕ) → take 0 l ≡ []
+    take-zero [] = refl
+    take-zero (_ ∷ _) = refl
+drop-take (x ∷ rest) (suc s) (suc e) =
+    let same : suc e - suc s ≡ e - s = omega in
+    drop-take rest s e ∙ ap (λ n. take n (drop s rest)) (sym same)

@@ -22,11 +22,8 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
+It also proves two things for every input. Formatting gives the plain byte count below one unit, and otherwise the largest unit the value reaches with one decimal, cut off rather than rounded. `parse` returns `Ok(n)` exactly when the text fits the grammar in `specs/HumanSize.antt` and stands for n bytes, n at most `u64::MAX`.
 
-- `parse` of `format_binary` and of `format_decimal` is exact for whole multiples of each unit, and never above the input otherwise.
-- The rounding error of a formatted value is under one tenth of the chosen unit.
-- Formatting picks the largest unit that keeps the number at least 1, up to EiB and EB, for every power of 1024 and 1000.
-- Parsing accepts spaces and any case in units, fractions up to 18 digits, and reports overflow above `u64::MAX` and bad input.
+Tested, not proved: which error `parse` returns, and that `parse` gives back a formatted value exactly for whole multiples of each unit and never above it otherwise.
 
 Licence: Apache-2.0.
