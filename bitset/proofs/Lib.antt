@@ -11,6 +11,7 @@ from Rattle.bitset.crate.needs use
     impl-BitSet-get-returns-goal,
     impl-BitSet-set-invariant_of-self-goal,
     impl-BitSet-set-returns-clause-contents-goal,
+    impl-BitSet-set-returns-clause-others-goal,
     impl-BitSet-clear-invariant_of-self-goal,
     impl-BitSet-clear-returns-clause-contents-goal,
     impl-BitSet-toggle-invariant_of-self-goal,
@@ -114,6 +115,11 @@ impl-BitSet-set-returns-clause-contents known =
     ∙ laws.states len len (sets.bit new) (λ j. sets.bit ws j || (eqb j i && ltb i len)) refl
         (λ j. ap (λ x. sets.bit x j) written ∙ laws.inserted ws len i known.invariant_of-self.fits inside j)
     ∙ sym (ap (λ s. sets.insert s i) known.fields_of-self.is)
+
+pub impl-BitSet-set-returns-clause-others {𝓁} : impl-BitSet-set-returns-clause-others-goal {𝓁}
+impl-BitSet-set-returns-clause-others known = λ j other.
+    let apart : eqb j known.args.i ≡ false = grind in
+    ap (λ s. laws.has_at s j) (impl-BitSet-set-returns-clause-contents known) ∙ grind
 
 pub impl-BitSet-clear-invariant_of-self {𝓁} : impl-BitSet-clear-invariant_of-self-goal {𝓁}
 impl-BitSet-clear-invariant_of-self known =

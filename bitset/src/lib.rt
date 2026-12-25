@@ -21,7 +21,7 @@ impl Model for BitSet {
 
 impl BitSet {
     pub fn new(len: usize) -> BitSet
-        ensures { result ≡ sets.empty len }
+        ensures value { result ≡ sets.empty len }
     {
         let n = len / 64 + if len % 64 != 0 { 1 } else { 0 };
         let mut words: Vec<u64> = Vec::new();
@@ -34,19 +34,20 @@ impl BitSet {
     }
 
     pub fn len(&self) -> usize
-        ensures { result ≡ self.now.size }
+        ensures value { result ≡ self.now.size }
     {
         self.len
     }
 
     pub fn is_empty(&self) -> bool
-        ensures { result ≡ eqb self.now.size 0 }
+        ensures value { result ≡ eqb self.now.size 0 }
     {
         self.len == 0
     }
 
     pub fn get(&self, i: usize) -> bool
-        ensures { result ≡ self.now.has i }
+        ensures value { result ≡ self.now.has i }
+        ensures beyond { self.now.size ≤ i → result ≡ false }
     {
         if i >= self.len {
             return false;
@@ -57,6 +58,7 @@ impl BitSet {
     pub fn set(&mut self, i: usize) -> bool
         ensures value { result ≡ ltb i self.old.size }
         ensures contents { self.new ≡ sets.insert self.old i }
+        ensures others { (j : ℕ) → (j ≡ i → ⊥) → self.new.has j ≡ self.old.has j }
     {
         if i >= self.len {
             return false;
@@ -88,7 +90,7 @@ impl BitSet {
     }
 
     pub fn count_ones(&self) -> usize
-        ensures { result ≡ length (sets.members self.now) }
+        ensures value { result ≡ length (sets.members self.now) }
     {
         let mut n: usize = 0;
         let mut i: usize = 0;
@@ -102,7 +104,7 @@ impl BitSet {
     }
 
     pub fn ones(&self) -> Vec<usize>
-        ensures { result ≡ sets.members self.now }
+        ensures value { result ≡ sets.members self.now }
     {
         let mut out: Vec<usize> = Vec::new();
         let mut i: usize = 0;
@@ -116,7 +118,7 @@ impl BitSet {
     }
 
     fn combine(&self, other: &BitSet, op: u8) -> BitSet
-        ensures { result ≡ sets.combined self.now other.now op }
+        ensures value { result ≡ sets.combined self.now other.now op }
     {
         let n = self.words.len();
         let rem = self.len % 64;
@@ -140,19 +142,19 @@ impl BitSet {
     }
 
     pub fn union(&self, other: &BitSet) -> BitSet
-        ensures { result ≡ sets.union self.now other.now }
+        ensures value { result ≡ sets.union self.now other.now }
     {
         self.combine(other, 0)
     }
 
     pub fn intersection(&self, other: &BitSet) -> BitSet
-        ensures { result ≡ sets.intersection self.now other.now }
+        ensures value { result ≡ sets.intersection self.now other.now }
     {
         self.combine(other, 1)
     }
 
     pub fn difference(&self, other: &BitSet) -> BitSet
-        ensures { result ≡ sets.difference self.now other.now }
+        ensures value { result ≡ sets.difference self.now other.now }
     {
         self.combine(other, 2)
     }
@@ -291,13 +293,15 @@ mod tests {
 }
 
 pub fn word_index(bit: usize) -> usize
-    ensures { result ≤ bit }
+    ensures value { result ≡ bit / 64 }
+    ensures bound { result ≤ bit }
 {
     bit / 64
 }
 
 pub fn bit_offset(bit: usize) -> usize
-    ensures { result ≤ 63 }
+    ensures value { result ≡ bit % 64 }
+    ensures bound { result ≤ 63 }
 {
     bit % 64
 }
