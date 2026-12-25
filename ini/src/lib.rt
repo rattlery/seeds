@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.ini.specs.Ini as twin };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
@@ -17,9 +18,13 @@ pub enum ParseError {
 pub struct Ini {
     names: Vec<String>,
     entries: Vec<Vec<(String, String)>>,
+
+    ghost paired: { length names ≡ length entries },
 }
 
 fn text(b: &[u8], lo: usize, hi: usize) -> String
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
     ensures value { IsUtf8 (twin.window b.now lo hi) → result ≡ twin.window b.now lo hi }
 {
     match String::from_utf8(b[lo..hi].to_vec()) {
@@ -53,7 +58,10 @@ fn is_space(c: u8) -> bool
 }
 
 fn bounds(b: &[u8], lo: usize, hi: usize) -> (usize, usize)
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
     ensures value { lo ≤ hi → result ≡ twin.bounds b.now lo hi }
+    ensures within { (lo ≤ result.0) × (result.0 ≤ result.1) × (result.1 ≤ hi) }
 {
     let mut a = lo;
     let mut z = hi;
@@ -67,7 +75,10 @@ fn bounds(b: &[u8], lo: usize, hi: usize) -> (usize, usize)
 }
 
 fn separator(b: &[u8], lo: usize, hi: usize) -> usize
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
     ensures value { result ≡ twin.separator b.now lo hi }
+    ensures within { (lo ≤ result) × (result ≤ hi) }
 {
     let mut eq = lo;
     while eq < hi && b[eq] != b'=' {
@@ -77,6 +88,8 @@ fn separator(b: &[u8], lo: usize, hi: usize) -> usize
 }
 
 fn trimmed(b: &[u8], lo: usize, hi: usize) -> String
+    requires { lo ≤ hi }
+    requires { hi ≤ length b.now }
     ensures value { lo ≤ hi → hi ≤ length b.now → IsUtf8 (twin.window b.now lo hi) → result ≡ twin.trim (twin.window b.now lo hi) }
 {
     let (a, z) = bounds(b, lo, hi);
@@ -226,6 +239,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError>
 mod tests {
     use super::*;
 
+    #[partial]
     fn doc(s: &str) -> Ini {
         match parse(s) {
             Ok(d) => d,
@@ -237,6 +251,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn global_and_sections() {
         let d = doc("a=1\n[s]\nb = 2\n[t]\nc=3");
         assert!(d.get("", "a") == Some("1"));
@@ -248,12 +263,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trimming_and_inner_spaces() {
         let d = doc("[ s ]\n  key name  =  some value  \n");
         assert!(d.get("s", "key name") == Some("some value"));
     }
 
     #[test]
+    #[partial]
     fn later_duplicate_wins() {
         let d = doc("[s]\nk=1\nk=2\n[s]\nk=3\nj=9\n");
         assert!(d.get("s", "k") == Some("3"));
@@ -262,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn comments_blanks_and_crlf() {
         let d = doc("; one\r\n# two\r\n\r\n   \r\n[s]\r\nk=v\r\n");
         assert!(d.get("s", "k") == Some("v"));
@@ -269,6 +287,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn first_equals_splits() {
         let d = doc("url=http://x/?a=b\nempty=\n");
         assert!(d.get("", "url") == Some("http://x/?a=b"));
@@ -276,6 +295,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_malformed_with_line() {
         assert!(matches!(parse("a=1\n[oops\n"), Err(ParseError::UnclosedSection(2))));
         assert!(matches!(parse("a=1\n\njunk\n"), Err(ParseError::MissingEquals(3))));
@@ -284,6 +304,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_input() {
         let d = doc("");
         assert!(d.sections().len() == 0 && d.keys("").len() == 0);

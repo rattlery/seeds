@@ -20,6 +20,7 @@ from Rattle.ini.crate.needs use
     impl-Ini-sections-returns-goal,
     impl-Ini-keys-loop-j-init-goal,
     impl-Ini-keys-loop-j-preserved-goal,
+    impl-Ini-keys-loop-j-smaller-goal,
     impl-Ini-keys-loop-i-preserved-goal,
     impl-Ini-keys-returns-goal,
     text-returns-goal,
@@ -225,9 +226,11 @@ separator-loop-eq-preserved known =
     let count : twin.before_equals (window b at hi) ≡ suc (twin.before_equals (window b (at + 1) hi)) =
       ap twin.before_equals split ∙ laws.until-other c (window b (at + 1) hi) known.if-b-ne61.is in
     let next : known.eq.result ≡ at + 1 = known.eq.is in
-    known.loop-eq.invariant ∙ ap (λ t. at + t) count
-    ∙ plus at (twin.before_equals (window b (at + 1) hi))
-    ∙ (λ k. (sym next) k + twin.before_equals (window b ((sym next) k) hi))
+    (known.loop-eq.invariant.0 ∙ ap (λ t. at + t) count
+      ∙ plus at (twin.before_equals (window b (at + 1) hi))
+      ∙ (λ k. (sym next) k + twin.before_equals (window b ((sym next) k) hi)),
+      omega only (known.loop-eq.invariant.1, next),
+      omega only (known.if-eq-hi.is, next))
   where
     plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
     plus x y = omega
@@ -244,7 +247,7 @@ separator-returns known =
             ap twin.before_equals
               (laws.window-step b at hi way.element-b.value way.if-eq-hi.is way.element-b.is)
             ∙ laws.until-equals way.element-b.value (window b (at + 1) hi) way.if-b-ne61.is) in
-    sym (known.loop-eq.invariant ∙ ap (λ t. at + t) none-left ∙ zero-right at)
+    sym (known.loop-eq.invariant.0 ∙ ap (λ t. at + t) none-left ∙ zero-right at)
   where
     zero-right : (x : ℕ) → x + 0 ≡ x
     zero-right x = omega
@@ -417,6 +420,16 @@ impl-Ini-keys-loop-j-preserved known =
         ++ (twin.keys_of (drop m (twin.head_entries (drop i entries))) ++ rest)) known.j.is
     ∙ ap (λ l. known.borrow-push.new ++ (twin.keys_of (drop (j + 1) l) ++ rest)) head
     ∙ step
+
+pub impl-Ini-keys-loop-j-smaller {𝓁} : impl-Ini-keys-loop-j-smaller-goal {𝓁}
+impl-Ini-keys-loop-j-smaller known =
+    let entries = known.args.self.now.entries in
+    let i = known.loop-i.i in
+    let list = known.element-value-2.value in
+    let fe : get_elem? entries i ≡ some list =
+      grind (known.element-value-2.is, known.deref-then-same.ensures.value) in
+    let size : length (twin.head_entries (drop i entries)) ≡ length list = ap length (laws.head-drop entries i list fe) in
+    omega only (size, known.j.is, known.loop-j-test.is, known.len-then-same.ensures.value)
 
 pub impl-Ini-keys-loop-i-preserved {𝓁} : impl-Ini-keys-loop-i-preserved-goal {𝓁}
 impl-Ini-keys-loop-i-preserved known =
@@ -635,7 +648,8 @@ parse-loop-start-init known =
       subst laws.Unique (sym names-is) (laws.unique-add [] [] tt),
       ap (twin.declare_all ([] ∷ [])) whole ∙ (λ i. twin.declare_all ((sym names-is) i) (laws.left b 0)),
       (λ s. (λ i. twin.list_walk s []
-          ((sym ((λ j. twin.keys (names-is j) (tables-is j) s) ∙ laws.keys-add [] [] [] s refl)) i) (whole i))))
+          ((sym ((λ j. twin.keys (names-is j) (tables-is j) s) ∙ laws.keys-add [] [] [] s refl)) i) (whole i))),
+      omega)
 
 pub parse-loop-end-preserved {𝓁} : parse-loop-end-preserved-goal {𝓁}
 parse-loop-end-preserved known =
@@ -888,4 +902,5 @@ parse-loop-start-preserved known =
               (sym way.doc-names-is)
               inv.10
               (λ s. (λ i. twin.keys ((sym way.doc-names-is) i) ((sym way.doc-entries-is) i) s))) in
-    (kept.0, kept.1, kept.2, kept.3, kept.4, kept.5, inv.6, line.2, kept.6, kept.7, kept.8)
+    (kept.0, kept.1, kept.2, kept.3, kept.4, kept.5, inv.6, line.2, kept.6, kept.7, kept.8,
+      omega only (inv.11, more, span.0))
