@@ -1,3 +1,383 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod SlugLaws
+from Rattle.slug.crate.needs use
+    text-returns-goal,
+    slugify-loop-i-preserved-goal,
+    slugify-returns-goal,
+    slugify-returns-clause-shape-goal,
+    slugify-returns-clause-twice-goal,
+    slugify-text-requires-goal,
+    slugify_max-loop-i-preserved-goal,
+    slugify_max-returns-goal,
+    slugify_max-returns-clause-shape-goal,
+    slugify_max-returns-clause-short-goal,
+    slugify_max-returns-then-len-max-goal,
+    slugify_max-text-requires-goal
+use Rattle.slug.crate.proofs.SlugLaws as laws
+use Rattle.slug.specs.Slug as twin
+from RattleGenerated.Prelude use Err, Ok, inl, inr
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ℕ
+from native.Bool use eqb
+from native.List use drop, length, take
+from std.Bool use cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub text-returns {𝓁} : text-returns-goal {𝓁}
+text-returns known = 
+    let out = known.args.out in
+    elim known.match-from_utf8.branch [
+      | inl way ↦
+          let holds = subst (λ r. elim r [
+              Ok text ↦ IsUtf8 out × (text ≡ out)
+              | Err _ ↦ ¬ (IsUtf8 out)
+            ]) way.in-Ok.is known.from_utf8.ensures.value in
+          way.value-2-is ∙ holds.1
+      | inr way ↦
+          let fails = subst (λ r. elim r [
+              Ok text ↦ IsUtf8 out × (text ≡ out)
+              | Err _ ↦ ¬ (IsUtf8 out)
+            ]) way.in-Err.is known.from_utf8.ensures.value in
+          absurd (fails (laws.ascii-utf8 out known.requires))
+    ]
+
+pub slugify-loop-i-preserved {𝓁} : slugify-loop-i-preserved-goal {𝓁}
+slugify-loop-i-preserved known = 
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let c = known.element-b.value in
+    let step = known.if-c-lt128.step in
+    let code = known.if-c-lt128.code in
+    let next = known.i.result in
+    let inside : i < length b = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let here = drop_next b i known.element-b.is in
+    let stepped : (twin.pieces 0 (drop i b) ≡ twin.piece code ∷ twin.pieces 0 (drop (i + step) b))
+          × (i + step ≤ length b) =
+      elim known.if-c-lt128.branch [
+        | inl way ↦
+            let same : i + step ≡ i + 1 = omega only (way.step-is) in
+            (ap (twin.pieces 0) here
+              ∙ laws.pieces-ascii c (drop (i + 1) b) way.if-c-lt128.is
+              ∙ ap (λ x. twin.piece x ∷ twin.pieces 0 (drop (i + 1) b)) (sym way.code-is)
+              ∙ ap (λ n. twin.piece code ∷ twin.pieces 0 (drop n b)) (sym same),
+             omega only (same, inside))
+        | inr way ↦ elim way.after-if-c-eq195.branch [
+            | inl pair ↦
+                let d = pair.element-b-2.value in
+                let same : i + step ≡ i + 1 + 1 = omega only (way.step-is, pair.step-is) in
+                let value : code ≡ d + 64 = omega only (way.code-is, pair.code-is) in
+                let two = ap (λ x. x ∷ drop (i + 1) b) pair.if-c-eq195.is
+                  ∙ ap (λ l. 195 ∷ l) (drop_next b (i + 1) pair.element-b-2.is) in
+                (ap (twin.pieces 0) (here ∙ two)
+                  ∙ laws.pieces-pair d (drop (i + 1 + 1) b) pair.if-b-ge128.is pair.if-b-le191.is
+                  ∙ ap (λ x. twin.piece x ∷ twin.pieces 0 (drop (i + 1 + 1) b)) (sym value)
+                  ∙ ap (λ n. twin.piece code ∷ twin.pieces 0 (drop n b)) (sym same),
+                 omega only (same, pair.if-sub-gt1.is, pair.len-then-c-eq195.ensures.value))
+            | inr other ↦
+                let same : i + step ≡ i + 1 = omega only (way.step-is, other.step-is) in
+                let none : code ≡ 0 = omega only (way.code-is, other.code-is) in
+                let alone : c ≡ 195 → twin.within 128 191 (twin.second (drop (i + 1) b)) ≡ false =
+                  elim other.not-then-c-eq195.branch [
+                    | inl first ↦ λ is. absurd (first.if-c-eq195.is is)
+                    | inr (inl last) ↦ λ _.
+                        let gone = laws.short b (i + 1)
+                            (omega only (last.if-sub-gt1.is, last.len-then-c-eq195.ensures.value)) in
+                        ap (λ l. twin.within 128 191 (twin.second l)) gone
+                    | inr (inr (inl low)) ↦ λ _.
+                        ap (λ l. twin.within 128 191 (twin.second l))
+                            (drop_next b (i + 1) low.element-b-2.is)
+                        ∙ laws.below 128 191 low.element-b-2.value low.if-b-ge128.is
+                    | inr (inr (inr high)) ↦ λ _.
+                        ap (λ l. twin.within 128 191 (twin.second l))
+                            (drop_next b (i + 1) high.element-b-2.is)
+                        ∙ laws.above 128 191 high.element-b-2.value high.if-b-le191.is
+                  ] in
+                (ap (twin.pieces 0) here
+                  ∙ laws.pieces-other c (drop (i + 1) b) way.if-c-lt128.is alone
+                  ∙ ap (λ x. twin.piece x ∷ twin.pieces 0 (drop (i + 1) b)) (sym none)
+                  ∙ ap (λ n. twin.piece code ∷ twin.pieces 0 (drop n b)) (sym same),
+                 omega only (same, inside))
+          ]
+      ] in
+    let piece = known.piece_of-piece.result in
+    let out = known.loop-i.out in
+    let pending = known.loop-i.pending in
+    let rest = twin.pieces 0 (drop (i + step) b) in
+    let spelt : piece ≡ twin.piece code = known.piece_of-piece.ensures.value in
+    let empty-is : known.is_empty.result ≡ eqb (length piece) 0 = known.is_empty.ensures.value in
+    let turned : laws.scan out pending (piece ∷ rest)
+          ≡ laws.scan known.if-is_empty.out known.if-is_empty.pending rest =
+      elim known.if-is_empty.branch [
+        | inl way ↦
+            laws.took-empty out pending piece rest (sym empty-is ∙ way.if-is_empty.is)
+            ∙ ap (λ o. laws.scan o true rest) (sym way.out-is)
+            ∙ ap (λ p. laws.scan known.if-is_empty.out p rest) (sym way.pending-is)
+        | inr way ↦
+            let full : eqb (length piece) 0 ≡ false = sym empty-is ∙ way.if-is_empty.is in
+            let joined : way.after-if-pending.out ≡ laws.glue out pending =
+              elim way.after-if-pending.branch [
+                | inl dashed ↦
+                    dashed.out-is ∙ dashed.push.ensures.value
+                    ∙ sym (ap (laws.glue out) dashed.if-pending.is
+                      ∙ laws.glue-yes out (sym dashed.is_empty-then-pending.ensures.value
+                          ∙ dashed.if-not-is_empty.is))
+                | inr plain-way ↦
+                    plain-way.out-is
+                    ∙ elim plain-way.not-then-pending.branch [
+                        | inl idle ↦ sym (ap (laws.glue out) idle.if-pending.is ∙ laws.glue-no out)
+                        | inr start ↦ sym (laws.glue-empty out pending
+                            (sym start.is_empty-then-pending.ensures.value ∙ start.if-not-is_empty.is))
+                      ]
+              ] in
+            let grown : known.if-is_empty.out ≡ way.after-if-pending.out ++ piece =
+              way.out-is ∙ way.append.ensures.elements in
+            laws.took out pending way.after-if-pending.out piece rest full joined
+            ∙ ap (λ o. laws.scan o false rest) (sym grown)
+            ∙ ap (λ p. laws.scan known.if-is_empty.out p rest) (sym way.pending-is)
+      ] in
+    let at : next ≡ i + step = omega only (known.i.is) in
+    (omega only (at, stepped.1),
+      ap (λ n. laws.scan known.if-is_empty.out known.if-is_empty.pending
+            (twin.pieces 0 (drop n b))) at
+      ∙ sym turned
+      ∙ ap (λ p. laws.scan out pending (p ∷ rest)) spelt
+      ∙ ap (laws.scan out pending) (sym stepped.0)
+      ∙ known.loop-i.invariant.1)
+
+pub slugify-text-requires {𝓁} : slugify-text-requires-goal {𝓁}
+slugify-text-requires known = 
+    let b = known.as_bytes-b.result.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let spelt : out ≡ twin.slug known.args.input.now =
+      ap (λ l. laws.scan out known.loop-i.pending (twin.pieces 0 l)) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ laws.scan-all false (twin.pieces 0 b)
+      ∙ ap twin.slug known.as_bytes-b.ensures.same in
+    let shaped : twin.IsSlug out =
+      (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
+    laws.slug-ascii out shaped
+
+pub slugify-returns {𝓁} : slugify-returns-goal {𝓁}
+slugify-returns known = 
+    let b = known.as_bytes-b.result.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let spelt : out ≡ twin.slug known.args.input.now =
+      ap (λ l. laws.scan out known.loop-i.pending (twin.pieces 0 l)) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ laws.scan-all false (twin.pieces 0 b)
+      ∙ ap twin.slug known.as_bytes-b.ensures.same in
+    let shaped : twin.IsSlug out =
+      (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
+    known.text.ensures.value ∙ spelt
+
+pub slugify-returns-clause-shape {𝓁} : slugify-returns-clause-shape-goal {𝓁}
+slugify-returns-clause-shape known = 
+    let b = known.as_bytes-b.result.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let spelt : out ≡ twin.slug known.args.input.now =
+      ap (λ l. laws.scan out known.loop-i.pending (twin.pieces 0 l)) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ laws.scan-all false (twin.pieces 0 b)
+      ∙ ap twin.slug known.as_bytes-b.ensures.same in
+    let shaped : twin.IsSlug out =
+      (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
+    subst twin.IsSlug (sym known.text.ensures.value) shaped
+
+pub slugify-returns-clause-twice {𝓁} : slugify-returns-clause-twice-goal {𝓁}
+slugify-returns-clause-twice known = λ already.
+    let b = known.as_bytes-b.result.now in
+    let out = known.loop-i.out in
+    let past = laws.short b known.loop-i.i
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let spelt : out ≡ twin.slug known.args.input.now =
+      ap (λ l. laws.scan out known.loop-i.pending (twin.pieces 0 l)) (sym past)
+      ∙ known.loop-i.invariant.1
+      ∙ laws.scan-all false (twin.pieces 0 b)
+      ∙ ap twin.slug known.as_bytes-b.ensures.same in
+    let shaped : twin.IsSlug out =
+      (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
+    known.text.ensures.value ∙ spelt ∙ laws.idem known.args.input.now already
+
+pub slugify_max-loop-i-preserved {𝓁} : slugify_max-loop-i-preserved-goal {𝓁}
+slugify_max-loop-i-preserved known = 
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i.i in
+    let max = known.args.max in
+    let x = known.element-b.value in
+    let chosen : known.if-b-eq45.cut ≡ cond (eqb x 45) i known.loop-i.cut =
+      elim known.if-b-eq45.branch [
+        | inl way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z i known.loop-i.cut) (laws.dash-yes x way.if-b-eq45.is))
+        | inr way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z i known.loop-i.cut) (laws.dash-no x way.if-b-eq45.is))
+      ] in
+    let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
+    (omega only (at, known.loop-i-test.is),
+      ap (λ n. twin.mark n known.if-b-eq45.cut (take (max + 1 - n) (drop n b))) at
+      ∙ sym (laws.mark-step b max i known.loop-i.cut known.if-b-eq45.cut x known.element-b.is
+          known.loop-i-test.is chosen)
+      ∙ known.loop-i.invariant.1)
+
+pub slugify_max-text-requires {𝓁} : slugify_max-text-requires-goal {𝓁}
+slugify_max-text-requires known = 
+    let b = known.as_bytes-b.result.now in
+    let max = known.args.max in
+    let ws = twin.words_of known.args.input.now in
+    let good = laws.words-good known.args.input.now in
+    let full = known.slugify-full.result in
+    let whole : b ≡ twin.join ws =
+      known.as_bytes-b.ensures.same ∙ known.slugify-full.ensures.value in
+    let longer : max < length (twin.join ws) =
+      subst (λ l. max < length l) known.slugify-full.ensures.value
+        (omega only (known.if-len-max.is, known.len.ensures.value)) in
+    let over : known.loop-i.i ≡ max + 1 =
+      omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let marked : known.loop-i.cut ≡ twin.mark 0 0 (take (max + 1) b) =
+      let none : max + 1 - known.loop-i.i ≡ 0 = omega only (over) in
+      sym (ap (twin.mark known.loop-i.i known.loop-i.cut)
+            (ap (λ n. take n (drop known.loop-i.i b)) none ∙ laws.take0 (drop known.loop-i.i b)))
+      ∙ known.loop-i.invariant.1 in
+    let chosen : known.if-cut-eq0.cut ≡ laws.or_room max known.loop-i.cut =
+      elim known.if-cut-eq0.branch [
+        | inl way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond (eqb z 0) max z) way.if-cut-eq0.is)
+        | inr way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z max known.loop-i.cut) (laws.nonzero known.loop-i.cut way.if-cut-eq0.is))
+      ] in
+    let taken : take known.if-cut-eq0.cut b ≡ twin.shortened max ws =
+      ap (λ n. take n b) (chosen ∙ ap (laws.or_room max) marked)
+      ∙ ap (λ l. take (laws.or_room max (twin.mark 0 0 (take (max + 1) l))) l) whole
+      ∙ laws.cut-all ws max good longer in
+    let shaped = laws.shortened-slug ws max good in
+    let out : known.borrow-truncate.new ≡ twin.shortened max ws =
+      known.truncate.ensures.keeps ∙ ap (take known.if-cut-eq0.cut)
+          (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
+    subst twin.IsAscii (sym out) (laws.slug-ascii (twin.shortened max ws) shaped)
+
+pub slugify_max-returns {𝓁} : slugify_max-returns-goal {𝓁}
+slugify_max-returns known = 
+    let b = known.as_bytes-b.result.now in
+    let max = known.args.max in
+    let ws = twin.words_of known.args.input.now in
+    let good = laws.words-good known.args.input.now in
+    let full = known.slugify-full.result in
+    let whole : b ≡ twin.join ws =
+      known.as_bytes-b.ensures.same ∙ known.slugify-full.ensures.value in
+    let longer : max < length (twin.join ws) =
+      subst (λ l. max < length l) known.slugify-full.ensures.value
+        (omega only (known.if-len-max.is, known.len.ensures.value)) in
+    let over : known.loop-i.i ≡ max + 1 =
+      omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let marked : known.loop-i.cut ≡ twin.mark 0 0 (take (max + 1) b) =
+      let none : max + 1 - known.loop-i.i ≡ 0 = omega only (over) in
+      sym (ap (twin.mark known.loop-i.i known.loop-i.cut)
+            (ap (λ n. take n (drop known.loop-i.i b)) none ∙ laws.take0 (drop known.loop-i.i b)))
+      ∙ known.loop-i.invariant.1 in
+    let chosen : known.if-cut-eq0.cut ≡ laws.or_room max known.loop-i.cut =
+      elim known.if-cut-eq0.branch [
+        | inl way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond (eqb z 0) max z) way.if-cut-eq0.is)
+        | inr way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z max known.loop-i.cut) (laws.nonzero known.loop-i.cut way.if-cut-eq0.is))
+      ] in
+    let taken : take known.if-cut-eq0.cut b ≡ twin.shortened max ws =
+      ap (λ n. take n b) (chosen ∙ ap (laws.or_room max) marked)
+      ∙ ap (λ l. take (laws.or_room max (twin.mark 0 0 (take (max + 1) l))) l) whole
+      ∙ laws.cut-all ws max good longer in
+    let shaped = laws.shortened-slug ws max good in
+    let out : known.borrow-truncate.new ≡ twin.shortened max ws =
+      known.truncate.ensures.keeps ∙ ap (take known.if-cut-eq0.cut)
+          (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
+    known.text.ensures.value ∙ out
+
+pub slugify_max-returns-clause-shape {𝓁} : slugify_max-returns-clause-shape-goal {𝓁}
+slugify_max-returns-clause-shape known = 
+    let b = known.as_bytes-b.result.now in
+    let max = known.args.max in
+    let ws = twin.words_of known.args.input.now in
+    let good = laws.words-good known.args.input.now in
+    let full = known.slugify-full.result in
+    let whole : b ≡ twin.join ws =
+      known.as_bytes-b.ensures.same ∙ known.slugify-full.ensures.value in
+    let longer : max < length (twin.join ws) =
+      subst (λ l. max < length l) known.slugify-full.ensures.value
+        (omega only (known.if-len-max.is, known.len.ensures.value)) in
+    let over : known.loop-i.i ≡ max + 1 =
+      omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let marked : known.loop-i.cut ≡ twin.mark 0 0 (take (max + 1) b) =
+      let none : max + 1 - known.loop-i.i ≡ 0 = omega only (over) in
+      sym (ap (twin.mark known.loop-i.i known.loop-i.cut)
+            (ap (λ n. take n (drop known.loop-i.i b)) none ∙ laws.take0 (drop known.loop-i.i b)))
+      ∙ known.loop-i.invariant.1 in
+    let chosen : known.if-cut-eq0.cut ≡ laws.or_room max known.loop-i.cut =
+      elim known.if-cut-eq0.branch [
+        | inl way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond (eqb z 0) max z) way.if-cut-eq0.is)
+        | inr way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z max known.loop-i.cut) (laws.nonzero known.loop-i.cut way.if-cut-eq0.is))
+      ] in
+    let taken : take known.if-cut-eq0.cut b ≡ twin.shortened max ws =
+      ap (λ n. take n b) (chosen ∙ ap (laws.or_room max) marked)
+      ∙ ap (λ l. take (laws.or_room max (twin.mark 0 0 (take (max + 1) l))) l) whole
+      ∙ laws.cut-all ws max good longer in
+    let shaped = laws.shortened-slug ws max good in
+    let out : known.borrow-truncate.new ≡ twin.shortened max ws =
+      known.truncate.ensures.keeps ∙ ap (take known.if-cut-eq0.cut)
+          (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
+    subst twin.IsSlug (sym (known.text.ensures.value ∙ out)) shaped
+
+pub slugify_max-returns-clause-short {𝓁} : slugify_max-returns-clause-short-goal {𝓁}
+slugify_max-returns-clause-short known = 
+    let b = known.as_bytes-b.result.now in
+    let max = known.args.max in
+    let ws = twin.words_of known.args.input.now in
+    let good = laws.words-good known.args.input.now in
+    let full = known.slugify-full.result in
+    let whole : b ≡ twin.join ws =
+      known.as_bytes-b.ensures.same ∙ known.slugify-full.ensures.value in
+    let longer : max < length (twin.join ws) =
+      subst (λ l. max < length l) known.slugify-full.ensures.value
+        (omega only (known.if-len-max.is, known.len.ensures.value)) in
+    let over : known.loop-i.i ≡ max + 1 =
+      omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
+    let marked : known.loop-i.cut ≡ twin.mark 0 0 (take (max + 1) b) =
+      let none : max + 1 - known.loop-i.i ≡ 0 = omega only (over) in
+      sym (ap (twin.mark known.loop-i.i known.loop-i.cut)
+            (ap (λ n. take n (drop known.loop-i.i b)) none ∙ laws.take0 (drop known.loop-i.i b)))
+      ∙ known.loop-i.invariant.1 in
+    let chosen : known.if-cut-eq0.cut ≡ laws.or_room max known.loop-i.cut =
+      elim known.if-cut-eq0.branch [
+        | inl way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond (eqb z 0) max z) way.if-cut-eq0.is)
+        | inr way ↦ way.cut-is
+            ∙ sym (ap (λ z. cond z max known.loop-i.cut) (laws.nonzero known.loop-i.cut way.if-cut-eq0.is))
+      ] in
+    let taken : take known.if-cut-eq0.cut b ≡ twin.shortened max ws =
+      ap (λ n. take n b) (chosen ∙ ap (laws.or_room max) marked)
+      ∙ ap (λ l. take (laws.or_room max (twin.mark 0 0 (take (max + 1) l))) l) whole
+      ∙ laws.cut-all ws max good longer in
+    let shaped = laws.shortened-slug ws max good in
+    let out : known.borrow-truncate.new ≡ twin.shortened max ws =
+      known.truncate.ensures.keeps ∙ ap (take known.if-cut-eq0.cut)
+          (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
+    subst (λ l. length l ≤ max) (sym (known.text.ensures.value ∙ out))
+        (laws.shortened-size ws max good)
+
+pub slugify_max-returns-then-len-max {𝓁} : slugify_max-returns-then-len-max-goal {𝓁}
+slugify_max-returns-then-len-max known = 
+    let ws = twin.words_of known.args.input.now in
+    let fits : length (twin.join ws) ≤ known.args.max =
+      subst (λ l. length l ≤ known.args.max) known.slugify-full.ensures.value
+        (omega only (known.if-len-max.is, known.len.ensures.value)) in
+    known.slugify-full.ensures.value
+    ∙ sym (laws.shortened-all ws known.args.max (laws.words-good known.args.input.now) fits)

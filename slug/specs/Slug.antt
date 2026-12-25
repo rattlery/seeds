@@ -1,0 +1,117 @@
+-- A slug is zero or more non-empty words of a-z and 0-9, joined by single hyphens.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from native.List use length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub within : (low high c : ℕ) → Bool
+within low high c = cond (ltb c low) false (ltb c (high + 1))
+
+-- U+00C0 to U+00FF, each letter as its plain ASCII spelling; the two signs among them are dropped.
+abbrev pub fold : ℕ → List ℕ
+fold c =
+    cond (within 0xc0 0xc5 c || within 0xe0 0xe5 c) [ 97 ] (
+    cond (eqb c 0xc6 || eqb c 0xe6) [ 97, 101 ] (
+    cond (eqb c 0xc7 || eqb c 0xe7) [ 99 ] (
+    cond (within 0xc8 0xcb c || within 0xe8 0xeb c) [ 101 ] (
+    cond (within 0xcc 0xcf c || within 0xec 0xef c) [ 105 ] (
+    cond (eqb c 0xd0 || eqb c 0xf0) [ 100 ] (
+    cond (eqb c 0xd1 || eqb c 0xf1) [ 110 ] (
+    cond (within 0xd2 0xd6 c || eqb c 0xd8 || within 0xf2 0xf6 c || eqb c 0xf8) [ 111 ] (
+    cond (within 0xd9 0xdc c || within 0xf9 0xfc c) [ 117 ] (
+    cond (eqb c 0xdd || eqb c 0xfd || eqb c 0xff) [ 121 ] (
+    cond (eqb c 0xde || eqb c 0xfe) [ 116, 104 ] (
+    cond (eqb c 0xdf) [ 115, 115 ] [])))))))))))
+
+abbrev pub piece : ℕ → List ℕ
+piece c =
+    cond (within 97 122 c) [ c ] (
+    cond (within 65 90 c) [ c + 32 ] (
+    cond (within 48 57 c) [ c ] (fold c)))
+
+abbrev pub second : List ℕ → ℕ
+second [] = 0
+second (b ∷ _) = b
+
+-- One piece per character. U+00C0 to U+00FF are the bytes 0xC3, x, and stand for x + 0x40;
+-- every other byte above ASCII separates.
+abbrev pub pieces : (skip : ℕ) → List ℕ → List (List ℕ)
+pieces _ [] = []
+pieces (suc skip) (_ ∷ rest) = pieces skip rest
+pieces zero (a ∷ rest) =
+    cond (ltb a 0x80) (piece a ∷ pieces 0 rest) (
+    cond (eqb a 0xc3 && within 0x80 0xbf (second rest))
+        (fold (second rest + 0x40) ∷ pieces 1 rest)
+        ([] ∷ pieces 0 rest))
+
+abbrev pub word_byte : ℕ → Bool
+word_byte b = within 97 122 b || within 48 57 b
+
+abbrev pub all_word : List ℕ → Bool
+all_word [] = true
+all_word (b ∷ rest) = word_byte b && all_word rest
+
+abbrev pub is_word : List ℕ → Bool
+is_word [] = false
+is_word (b ∷ rest) = word_byte b && all_word rest
+
+abbrev pub all_words : List (List ℕ) → Bool
+all_words [] = true
+all_words (w ∷ rest) = is_word w && all_words rest
+
+abbrev pub join : List (List ℕ) → List ℕ
+join [] = []
+join (w ∷ []) = w
+join (w ∷ v ∷ rest) = w ++ 45 ∷ join (v ∷ rest)
+
+abbrev pub IsSlug : List ℕ → Type 0
+IsSlug text = (words : List (List ℕ)) × (all_words words ≡ true) × (text ≡ join words)
+
+abbrev pub ending : List ℕ → List (List ℕ)
+ending [] = []
+ending (b ∷ rest) = [ b ∷ rest ]
+
+-- Adjacent non-empty pieces are one word; an empty piece ends it.
+abbrev pub gather : (word : List ℕ) → List (List ℕ) → List (List ℕ)
+gather word [] = ending word
+gather word ([] ∷ rest) = ending word ++ gather [] rest
+gather word ((b ∷ bytes) ∷ rest) = gather (word ++ b ∷ bytes) rest
+
+abbrev pub words_of : List ℕ → List (List ℕ)
+words_of text = gather [] (pieces 0 text)
+
+abbrev pub slug : List ℕ → List ℕ
+slug text = join (words_of text)
+
+-- As many whole words as fit in `room` bytes, hyphens included.
+abbrev pub fitting : (room : ℕ) → List (List ℕ) → List (List ℕ)
+fitting room [] = []
+fitting room (w ∷ rest) = cond (leb (length w) room) (w ∷ fitting (room - (length w + 1)) rest) []
+
+abbrev pub first_word : List (List ℕ) → List ℕ
+first_word [] = []
+first_word (w ∷ _) = w
+
+abbrev pub or_cut : (room : ℕ) (words fit : List (List ℕ)) → List ℕ
+or_cut room words [] = take room (first_word words)
+or_cut room words (w ∷ rest) = join (w ∷ rest)
+
+abbrev pub shortened : (room : ℕ) → List (List ℕ) → List ℕ
+shortened room words = or_cut room words (fitting room words)
+
+abbrev pub mark : (at last : ℕ) → List ℕ → ℕ
+mark at last [] = last
+mark at last (b ∷ rest) = mark (at + 1) (cond (eqb b 45) at last) rest
+
+abbrev pub IsAscii : List ℕ → Type 0
+IsAscii [] = Unit {0}
+IsAscii (b ∷ rest) = (b ≤ 127) × IsAscii rest
+
+abbrev pub size : List ℕ → ℕ
+size text = length text
+
+abbrev pub is_dash : ℕ → Bool
+is_dash b = eqb b 45

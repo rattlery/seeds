@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
+from native.List use drop, length, take
+from std.Bool use false
+from std.List use [], ◌∷◌
+from std.Path use ◌≡◌
+use Rattle.slug.crate.given {𝓁} as given
+use Rattle.slug.specs.Slug as twin
+use Rattle.slug.crate.proofs.SlugLaws as laws
+
+abbrev pub slugify : given.slugify-given
+slugify = record {
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (laws.scan now.out now.pending (twin.pieces 0 (drop now.i now.b.now))
+          ≡ laws.scan [] false (twin.pieces 0 now.b.now));
+}
+
+abbrev pub slugify_max : given.slugify_max-given
+slugify_max = record {
+  loop-i = λ now.
+      (now.i ≤ now.max + 1)
+      × (twin.mark now.i now.cut (take (now.max + 1 - now.i) (drop now.i now.b.now))
+          ≡ twin.mark 0 0 (take (now.max + 1) now.b.now));
+}

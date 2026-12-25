@@ -1,0 +1,669 @@
+from RattleGenerated.Prelude use ThisTarget
+mod SlugLaws ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from native.List use drop, get_elem?, length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌, append_assoc, append-nil
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii, utf8_append, utf8_empty, utf8_encode
+use Rattle.slug.specs.Slug as twin
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub either : (t : Bool) → t ≡ true ⊎ t ≡ false
+either true = inl refl
+either false = inr refl
+
+pub side : (a b : ℕ) → a ≤ b ⊎ b < a
+side zero _ = inl omega
+side (suc _) zero = inr omega
+side (suc a) (suc b) = elim (side a b) [ inl low ↦ inl (omega only low) | inr high ↦ inr (omega only high) ]
+
+pub both : (a b : Bool) → (a && b) ≡ true → a ≡ true × b ≡ true
+both true b is = (refl, is)
+both false b is = absurd (grind only is)
+
+pub and-true : (a b : Bool) → a ≡ true → b ≡ true → (a && b) ≡ true
+and-true a b one two = grind
+
+pub ascii-utf8 : (l : List ℕ) → twin.IsAscii l → IsUtf8 l
+ascii-utf8 [] _ = utf8_empty
+ascii-utf8 (b ∷ rest) is =
+    let low : b < 0x80 = omega only is.0 in
+    let one : IsUtf8 [ b ] = subst IsUtf8 (encode_ascii low) (utf8_encode b (inl (omega only low))) in
+    utf8_append one (ascii-utf8 rest is.1)
+
+abbrev pub glue : List ℕ → Bool → List ℕ
+glue [] _ = []
+glue (x ∷ xs) pending = cond pending ((x ∷ xs) ++ [ 45 ]) (x ∷ xs)
+
+abbrev pub scan : (out : List ℕ) (pending : Bool) → List (List ℕ) → List ℕ
+scan out pending [] = out
+scan out pending ([] ∷ rest) = scan out true rest
+scan out pending ((b ∷ bytes) ∷ rest) = scan (glue out pending ++ b ∷ bytes) false rest
+
+abbrev pub sep_join : List (List ℕ) → List ℕ
+sep_join [] = []
+sep_join (w ∷ rest) = 45 ∷ twin.join (w ∷ rest)
+
+join-cons : (w : List ℕ) (ws : List (List ℕ)) → twin.join (w ∷ ws) ≡ w ++ sep_join ws
+join-cons w [] = sym (append-nil w)
+join-cons w (_ ∷ _) = refl
+
+sep-word : (ps : List (List ℕ)) (b : ℕ) (bs : List ℕ)
+    → sep_join (twin.gather (b ∷ bs) ps) ≡ 45 ∷ twin.join (twin.gather (b ∷ bs) ps)
+sep-word [] b bs = refl
+sep-word ([] ∷ rest) b bs = refl
+sep-word ((y ∷ ys) ∷ rest) b bs = sep-word rest b (bs ++ y ∷ ys)
+
+glued : (pre : List ℕ) (b : ℕ) (bs add : List ℕ)
+    → glue (pre ++ b ∷ bs) false ++ add ≡ pre ++ ((b ∷ bs) ++ add)
+glued [] b bs add = refl
+glued (p ∷ pre) b bs add = append_assoc (p ∷ pre) (b ∷ bs) add
+
+closed : (rest : List (List ℕ))
+    → ((o : ℕ) (os : List ℕ) → scan (o ∷ os) true rest ≡ (o ∷ os) ++ sep_join (twin.gather [] rest))
+    → (pre : List ℕ) (b : ℕ) (bs : List ℕ)
+    → scan (pre ++ b ∷ bs) true rest ≡ pre ++ twin.join ((b ∷ bs) ∷ twin.gather [] rest)
+closed rest after [] b bs =
+    after b bs ∙ sym (join-cons (b ∷ bs) (twin.gather [] rest))
+closed rest after (p ∷ pre) b bs =
+    after p (pre ++ b ∷ bs)
+    ∙ append_assoc (p ∷ pre) (b ∷ bs) (sep_join (twin.gather [] rest))
+    ∙ ap (λ x. (p ∷ pre) ++ x) (sym (join-cons (b ∷ bs) (twin.gather [] rest)))
+
+scanned : (ps : List (List ℕ))
+    → ((pre : List ℕ) (b : ℕ) (bs : List ℕ)
+        → scan (pre ++ b ∷ bs) false ps ≡ pre ++ twin.join (twin.gather (b ∷ bs) ps))
+    × ((o : ℕ) (os : List ℕ) → scan (o ∷ os) true ps ≡ (o ∷ os) ++ sep_join (twin.gather [] ps))
+scanned [] = (λ pre b bs. refl, λ o os. sym (append-nil (o ∷ os)))
+scanned ([] ∷ rest) =
+    let next = scanned rest in
+    (λ pre b bs. closed rest next.1 pre b bs, next.1)
+scanned ((y ∷ ys) ∷ rest) =
+    let next = scanned rest in
+    (λ pre b bs.
+        ap (λ o. scan o false rest)
+            (glued pre b bs (y ∷ ys))
+        ∙ next.0 pre b (bs ++ y ∷ ys),
+     λ o os.
+        next.0 ((o ∷ os) ++ [ 45 ]) y ys
+        ∙ append_assoc (o ∷ os) [ 45 ] (twin.join (twin.gather (y ∷ ys) rest))
+        ∙ ap (λ x. (o ∷ os) ++ x) (sym (sep-word rest y ys)))
+
+pub scan-all : (pending : Bool) (ps : List (List ℕ)) → scan [] pending ps ≡ twin.join (twin.gather [] ps)
+scan-all pending [] = refl
+scan-all pending ([] ∷ rest) = scan-all true rest
+scan-all pending ((y ∷ ys) ∷ rest) = (scanned rest).0 [] y ys
+
+abbrev pub AllPieces : List (List ℕ) → Type 0
+AllPieces [] = Unit {0}
+AllPieces (p ∷ rest) = (twin.all_word p ≡ true) × AllPieces rest
+
+pub fold-word : (c : ℕ) → twin.all_word (twin.fold c) ≡ true
+fold-word c = grind
+
+pub piece-word : (c : ℕ) → twin.all_word (twin.piece c) ≡ true
+piece-word c = grind
+
+choose : (t : Bool) (x y : List (List ℕ)) → AllPieces x → AllPieces y → AllPieces (cond t x y)
+choose true x y left right = left
+choose false x y left right = right
+
+pub pieces-good : (skip : ℕ) (bytes : List ℕ) → AllPieces (twin.pieces skip bytes)
+pieces-good zero [] = tt
+pieces-good (suc _) [] = tt
+pieces-good (suc skip) (_ ∷ rest) = pieces-good skip rest
+pieces-good zero (a ∷ rest) =
+    choose (ltb a 0x80) _ _ (piece-word a, pieces-good 0 rest)
+        (choose (eqb a 0xc3 && twin.within 0x80 0xbf (twin.second rest)) _ _
+            (fold-word (twin.second rest + 0x40), pieces-good 1 rest)
+            (refl, pieces-good 0 rest))
+
+word-append : (a b : List ℕ) → twin.all_word a ≡ true → twin.all_word b ≡ true
+    → twin.all_word (a ++ b) ≡ true
+word-append [] b _ right = right
+word-append (x ∷ a) b left right =
+    let parts = both (twin.word_byte x) (twin.all_word a) left in
+    and-true (twin.word_byte x) (twin.all_word (a ++ b)) parts.0 (word-append a b parts.1 right)
+
+words-append : (word : List ℕ) (ws : List (List ℕ)) → twin.all_word word ≡ true
+    → twin.all_words ws ≡ true → twin.all_words (twin.ending word ++ ws) ≡ true
+words-append [] ws _ rest = rest
+words-append (b ∷ bs) ws good rest = and-true (twin.is_word (b ∷ bs)) (twin.all_words ws) good rest
+
+gather-good : (ps : List (List ℕ)) (word : List ℕ) → twin.all_word word ≡ true → AllPieces ps
+    → twin.all_words (twin.gather word ps) ≡ true
+gather-good [] [] _ _ = refl
+gather-good [] (b ∷ bs) good _ = and-true (twin.is_word (b ∷ bs)) true good refl
+gather-good ([] ∷ rest) word good all =
+    words-append word (twin.gather [] rest) good (gather-good rest [] refl all.1)
+gather-good ((y ∷ ys) ∷ rest) word good all =
+    gather-good rest (word ++ y ∷ ys) (word-append word (y ∷ ys) good all.0) all.1
+
+pub words-good : (text : List ℕ) → twin.all_words (twin.words_of text) ≡ true
+words-good text = gather-good (twin.pieces 0 text) [] refl (pieces-good 0 text)
+
+pub word-byte : (b : ℕ) → twin.word_byte b ≡ true → 48 ≤ b × b ≤ 122
+word-byte b is = (grind, grind)
+
+pub plain : (b : ℕ) (rest : List ℕ) → twin.word_byte b ≡ true
+    → twin.pieces 0 (b ∷ rest) ≡ [ b ] ∷ twin.pieces 0 rest
+plain b rest is = grind
+
+walk : (w word rest : List ℕ) → twin.all_word w ≡ true
+    → twin.gather word (twin.pieces 0 (w ++ rest)) ≡ twin.gather (word ++ w) (twin.pieces 0 rest)
+walk [] word rest _ = ap (λ x. twin.gather x (twin.pieces 0 rest)) (sym (append-nil word))
+walk (b ∷ w) word rest good =
+    let parts = both (twin.word_byte b) (twin.all_word w) good in
+    ap (twin.gather word) (plain b (w ++ rest) parts.0)
+    ∙ walk w (word ++ [ b ]) rest parts.1
+    ∙ ap (λ x. twin.gather x (twin.pieces 0 rest)) (append_assoc word [ b ] w)
+
+pub round : (ws : List (List ℕ)) → twin.all_words ws ≡ true
+    → twin.words_of (twin.join ws) ≡ ws
+round [] _ = refl
+round ([] ∷ rest) good = absurd (grind only good)
+round ((b ∷ bs) ∷ []) good =
+    let word = (both (twin.is_word (b ∷ bs)) true good).0 in
+    ap (λ x. twin.words_of x) (sym (append-nil (b ∷ bs))) ∙ walk (b ∷ bs) [] [] word
+round ((b ∷ bs) ∷ v ∷ rest) good =
+    let parts = both (twin.is_word (b ∷ bs)) (twin.all_words (v ∷ rest)) good in
+    walk (b ∷ bs) [] (45 ∷ twin.join (v ∷ rest)) parts.0
+    ∙ ap (λ x. (b ∷ bs) ∷ x) (round (v ∷ rest) parts.1)
+
+pub idem : (text : List ℕ) → twin.IsSlug text → twin.slug text ≡ text
+idem text is =
+    ap twin.slug is.2 ∙ ap twin.join (round is.0 is.1) ∙ sym is.2
+
+ascii-append : (a b : List ℕ) → twin.IsAscii a → twin.IsAscii b → twin.IsAscii (a ++ b)
+ascii-append [] b _ right = right
+ascii-append (x ∷ a) b left right = (left.0, ascii-append a b left.1 right)
+
+word-ascii : (w : List ℕ) → twin.all_word w ≡ true → twin.IsAscii w
+word-ascii [] _ = tt
+word-ascii (b ∷ w) good =
+    let parts = both (twin.word_byte b) (twin.all_word w) good in
+    (omega only (word-byte b parts.0).1, word-ascii w parts.1)
+
+word-of : (w : List ℕ) → twin.is_word w ≡ true → twin.all_word w ≡ true
+word-of [] is = absurd (grind only is)
+word-of (_ ∷ _) is = is
+
+join-ascii : (ws : List (List ℕ)) → twin.all_words ws ≡ true → twin.IsAscii (twin.join ws)
+join-ascii [] _ = tt
+join-ascii (w ∷ []) good = word-ascii w (word-of w (both (twin.is_word w) true good).0)
+join-ascii (w ∷ v ∷ rest) good =
+    let parts = both (twin.is_word w) (twin.all_words (v ∷ rest)) good in
+    ascii-append w (45 ∷ twin.join (v ∷ rest)) (word-ascii w (word-of w parts.0))
+        (omega, join-ascii (v ∷ rest) parts.1)
+
+pub slug-ascii : (text : List ℕ) → twin.IsSlug text → twin.IsAscii text
+slug-ascii text is = subst twin.IsAscii (sym is.2) (join-ascii is.0 is.1)
+
+pub take0 : (l : List ℕ) → take 0 l ≡ []
+take0 [] = refl
+take0 (_ ∷ _) = refl
+
+abbrev pub nil : List ℕ
+nil = []
+
+pub take-nil : (n : ℕ) → take n nil ≡ []
+take-nil zero = refl
+take-nil (suc _) = refl
+
+pub take-all : (n : ℕ) (l : List ℕ) → length l ≤ n → take n l ≡ l
+take-all zero [] _ = refl
+take-all zero (_ ∷ _) fits = absurd (omega only fits)
+take-all (suc _) [] _ = refl
+take-all (suc n) (x ∷ rest) fits = ap (λ t. x ∷ t) (take-all n rest (omega only fits))
+
+take-front : (n : ℕ) (w r : List ℕ) → n ≤ length w → take n (w ++ r) ≡ take n w
+take-front zero w r _ = take0 (w ++ r) ∙ sym (take0 w)
+take-front (suc _) [] _ fits = absurd (omega only fits)
+take-front (suc n) (x ∷ w) r fits = ap (λ t. x ∷ t) (take-front n w r (omega only fits))
+
+take-past : (w : List ℕ) (n : ℕ) (r : List ℕ) → take (length w + n) (w ++ r) ≡ w ++ take n r
+take-past [] n r =
+    let same : 0 + n ≡ n = omega in
+    ap (λ k. take k r) same
+take-past (x ∷ w) n r =
+    let same : suc (length w) + n ≡ suc (length w + n) = omega in
+    ap (λ k. take k (x ∷ w ++ r)) same ∙ ap (λ t. x ∷ t) (take-past w n r)
+
+pub take-past-to : (w : List ℕ) (k n : ℕ) (r : List ℕ) → k ≡ length w + n
+    → take k (w ++ r) ≡ w ++ take n r
+take-past-to w k n r is = ap (λ x. take x (w ++ r)) is ∙ take-past w n r
+
+take-length-le : (n : ℕ) (l : List ℕ) → length (take n l) ≤ n
+take-length-le zero [] = omega
+take-length-le zero (_ ∷ _) = omega
+take-length-le (suc _) [] = omega
+take-length-le (suc n) (_ ∷ rest) = omega only (take-length-le n rest)
+
+take-word : (n : ℕ) (w : List ℕ) → twin.all_word w ≡ true → twin.all_word (take n w) ≡ true
+take-word zero w _ = ap twin.all_word (take0 w)
+take-word (suc _) [] _ = refl
+take-word (suc n) (x ∷ rest) good =
+    let parts = both (twin.word_byte x) (twin.all_word rest) good in
+    and-true (twin.word_byte x) (twin.all_word (take n rest)) parts.0 (take-word n rest parts.1)
+
+not-dash : (b : ℕ) → twin.word_byte b ≡ true → eqb b 45 ≡ false
+not-dash b is =
+    let range = word-byte b is in
+    grind
+
+pub dash-yes : (x : ℕ) → x ≡ 45 → eqb x 45 ≡ true
+dash-yes x is = ap (λ y. eqb y 45) is
+
+pub dash-no : (x : ℕ) → (x ≡ 45 → ⊥) → eqb x 45 ≡ false
+dash-no x isnt = grind
+
+word-mark : (w : List ℕ) (at last : ℕ) (rest : List ℕ) → twin.all_word w ≡ true
+    → twin.mark at last (w ++ rest) ≡ twin.mark (at + length w) last rest
+word-mark [] at last rest _ =
+    let same : at ≡ at + 0 = omega in
+    ap (λ n. twin.mark n last rest) same
+word-mark (x ∷ w) at last rest good =
+    let parts = both (twin.word_byte x) (twin.all_word w) good in
+    let same : at + 1 + length w ≡ at + suc (length w) = omega in
+    ap (λ d. twin.mark (at + 1) (cond d at last) (w ++ rest)) (not-dash x parts.0)
+    ∙ word-mark w (at + 1) last rest parts.1
+    ∙ ap (λ n. twin.mark n last rest) same
+
+mark-word : (w : List ℕ) (at last : ℕ) → twin.all_word w ≡ true → twin.mark at last w ≡ last
+mark-word w at last good = ap (twin.mark at last) (sym (append-nil w)) ∙ word-mark w at last [] good
+
+pub mark-step : (b : List ℕ) (max i cut next x : ℕ) → get_elem? b i ≡ some x → i ≤ max
+    → next ≡ cond (eqb x 45) i cut
+    → twin.mark i cut (take (max + 1 - i) (drop i b))
+        ≡ twin.mark (i + 1) next (take (max + 1 - (i + 1)) (drop (i + 1) b))
+mark-step b max i cut next x found inside chosen =
+    let one : max + 1 - i ≡ suc (max - i) = omega only inside in
+    let two : max + 1 - (i + 1) ≡ max - i = omega only inside in
+    ap (λ n. twin.mark i cut (take n (drop i b))) one
+    ∙ ap (λ l. twin.mark i cut (take (suc (max - i)) l)) (drop_next b i found)
+    ∙ ap (λ c. twin.mark (i + 1) c (take (max - i) (drop (i + 1) b))) (sym chosen)
+    ∙ ap (λ n. twin.mark (i + 1) next (take n (drop (i + 1) b))) (sym two)
+
+abbrev pub pick : (d base found : ℕ) → ℕ
+pick d base found = cond (eqb found 0) base (d + found)
+
+shift : (text : List ℕ) (d at base last : ℕ) → 1 ≤ at
+    → twin.mark (d + at) (pick d base last) text ≡ pick d base (twin.mark at last text)
+shift [] d at base last _ = refl
+shift (x ∷ rest) d at base last positive =
+    let next : d + at + 1 ≡ d + (at + 1) = omega in
+    elim (either (eqb x 45)) [
+      | inl dash ↦
+          let nonzero : eqb at 0 ≡ false = grind in
+          let here : pick d base at ≡ d + at = ap (λ z. cond z base (d + at)) nonzero in
+          ap (λ z. twin.mark (d + at + 1) (cond z (d + at) (pick d base last)) rest) dash
+          ∙ ap (λ n. twin.mark n (d + at) rest) next
+          ∙ ap (λ c. twin.mark (d + (at + 1)) c rest) (sym here)
+          ∙ shift rest d (at + 1) base at (omega)
+          ∙ ap (λ z. pick d base (twin.mark (at + 1) (cond z at last) rest)) (sym dash)
+      | inr plain-byte ↦
+          ap (λ z. twin.mark (d + at + 1) (cond z (d + at) (pick d base last)) rest) plain-byte
+          ∙ ap (λ n. twin.mark n (pick d base last) rest) next
+          ∙ shift rest d (at + 1) base last (omega)
+          ∙ ap (λ z. pick d base (twin.mark (at + 1) (cond z at last) rest)) (sym plain-byte)
+    ]
+
+fits-yes : (room : ℕ) (w : List ℕ) (ws : List (List ℕ)) → length w ≤ room
+    → twin.fitting room (w ∷ ws) ≡ w ∷ twin.fitting (room - (length w + 1)) ws
+fits-yes room w ws fits = grind
+
+fits-no : (room : ℕ) (w : List ℕ) (ws : List (List ℕ)) → room < length w
+    → twin.fitting room (w ∷ ws) ≡ []
+fits-no room w ws over = grind
+
+word-size : (w : List ℕ) → twin.is_word w ≡ true → 1 ≤ length w
+word-size [] is = absurd (grind only is)
+word-size (_ ∷ _) _ = omega
+
+abbrev pub or_room : (room found : ℕ) → ℕ
+or_room room found = cond (eqb found 0) room found
+
+length-append : (a b : List ℕ) → length (a ++ b) ≡ length a + length b
+length-append [] b = omega
+length-append (_ ∷ a) b = omega only (length-append a b)
+
+join-size : (v u : List ℕ) (ws : List (List ℕ))
+    → length (twin.join (v ∷ u ∷ ws)) ≡ length v + suc (length (twin.join (u ∷ ws)))
+join-size v u ws = length-append v (45 ∷ twin.join (u ∷ ws))
+
+abbrev Cut : (room : ℕ) (v : List ℕ) (ws : List (List ℕ)) → ℕ → Type 0
+Cut room v ws m =
+    (m ≡ 0 → room < length v)
+    × ((m ≡ 0 → ⊥) → length v ≤ room × m ≤ room)
+    × (take (or_room room m) (twin.join (v ∷ ws)) ≡ twin.shortened room (v ∷ ws))
+
+lift : (u : List ℕ) (rest : List (List ℕ)) (less d : ℕ) → twin.is_word u ≡ true
+    → twin.mark (d + 1) d (take (less + 1) (twin.join (u ∷ rest)))
+        ≡ pick (d + 1) d (twin.mark 0 0 (take (less + 1) (twin.join (u ∷ rest))))
+lift [] rest less d is = absurd (grind only is)
+lift (c ∷ cs) rest less d is =
+    let parts = both (twin.word_byte c) (twin.all_word cs) is in
+    let plain-byte = not-dash c parts.0 in
+    let tail = cs ++ sep_join rest in
+    let spelt : take (less + 1) (twin.join ((c ∷ cs) ∷ rest)) ≡ c ∷ take less tail =
+      let same : less + 1 ≡ suc less = omega in
+      ap (λ n. take n (twin.join ((c ∷ cs) ∷ rest))) same
+      ∙ ap (take (suc less)) (join-cons (c ∷ cs) rest) in
+    let left : twin.mark (d + 1) d (c ∷ take less tail) ≡ twin.mark (d + 1 + 1) d (take less tail) =
+      ap (λ z. twin.mark (d + 1 + 1) (cond z (d + 1) d) (take less tail)) plain-byte in
+    let right : twin.mark 0 0 (c ∷ take less tail) ≡ twin.mark 1 0 (take less tail) =
+      let one : 0 + 1 ≡ 1 = omega in
+      ap (λ z. twin.mark (0 + 1) (cond z 0 0) (take less tail)) plain-byte
+      ∙ ap (λ n. twin.mark n 0 (take less tail)) one in
+    ap (twin.mark (d + 1) d) spelt ∙ left
+    ∙ shift (take less tail) (d + 1) 1 d 0 (omega)
+    ∙ sym (ap (pick (d + 1) d) (ap (twin.mark 0 0) spelt ∙ right))
+
+longer : (u : List ℕ) (rest : List (List ℕ)) (v : List ℕ) (room : ℕ)
+    → twin.all_words (v ∷ u ∷ rest) ≡ true
+    → room < length (twin.join (v ∷ u ∷ rest)) → length v ≤ room
+    → ((below : ℕ) → twin.all_words (u ∷ rest) ≡ true → below < length (twin.join (u ∷ rest))
+        → Cut below u rest (twin.mark 0 0 (take (below + 1) (twin.join (u ∷ rest)))))
+    → Cut room v (u ∷ rest) (twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest))))
+longer u rest v room good over fits smaller =
+    let parts = both (twin.is_word v) (twin.all_words (u ∷ rest)) good in
+    let word = word-of v parts.0 in
+    let size = word-size v parts.0 in
+    let others = both (twin.is_word u) (twin.all_words rest) parts.1 in
+    let k = room - length v in
+    let j = twin.join (u ∷ rest) in
+    let front : take (room + 1) (twin.join (v ∷ u ∷ rest)) ≡ v ++ 45 ∷ take k j =
+      take-past-to v (room + 1) (suc k) (45 ∷ j) (omega only fits) in
+    let marked : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest)))
+          ≡ twin.mark (length v + 1) (length v) (take k j) =
+      let start : 0 + length v ≡ length v = omega in
+      ap (twin.mark 0 0) front
+      ∙ word-mark v 0 0 (45 ∷ take k j) word
+      ∙ ap (λ n. twin.mark n 0 (45 ∷ take k j)) start in
+    let size-all = join-size v u rest in
+    elim (side k 0) [
+      | inl none ↦
+          let empty : take k j ≡ [] =
+            let zeroed : k ≡ 0 = omega only none in
+            ap (λ n. take n j) zeroed ∙ take0 j in
+          let at-v : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest))) ≡ length v =
+            marked ∙ ap (twin.mark (length v + 1) (length v)) empty in
+          let kept : take (length v) (twin.join (v ∷ u ∷ rest)) ≡ v =
+            take-front (length v) v (45 ∷ j) (omega) ∙ take-all (length v) v (omega) in
+          let stops : twin.fitting (room - (length v + 1)) (u ∷ rest) ≡ [] =
+            fits-no (room - (length v + 1)) u rest
+              (omega only (word-size u others.0, none, fits)) in
+          let short : twin.shortened room (v ∷ u ∷ rest) ≡ v =
+            ap (twin.or_cut room (v ∷ u ∷ rest))
+              (fits-yes room v (u ∷ rest) fits ∙ ap (λ f. v ∷ f) stops) in
+          let nonzero : eqb (length v) 0 ≡ false = grind in
+          let chosen : or_room room (length v) ≡ length v = ap (λ z. cond z room (length v)) nonzero in
+          let whole : take (or_room room (length v)) (twin.join (v ∷ u ∷ rest))
+                ≡ twin.shortened room (v ∷ u ∷ rest) =
+            ap (λ n. take n (twin.join (v ∷ u ∷ rest))) chosen ∙ kept ∙ sym short in
+          subst (Cut room v (u ∷ rest)) (sym at-v)
+            (λ zeroed. absurd (omega only (zeroed, size)), λ _. (fits, fits), whole)
+      | inr spare ↦
+          let less = k - 1 in
+          let more : k ≡ suc less = omega only spare in
+          let bound : less < length j = omega only (over, size-all, spare, fits) in
+          let inner = smaller less parts.1 bound in
+          let m = twin.mark 0 0 (take (less + 1) j) in
+          let first : take (less + 1) j ≡ take k j =
+            let same : less + 1 ≡ k = omega only spare in
+            ap (λ n. take n j) same in
+          let lifted : twin.mark (length v + 1) (length v) (take k j)
+                ≡ pick (length v + 1) (length v) m =
+            ap (twin.mark (length v + 1) (length v)) (sym first)
+            ∙ lift u rest less (length v) others.0
+            ∙ refl in
+          let at-m : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest)))
+                ≡ pick (length v + 1) (length v) m =
+            marked ∙ lifted in
+          let space : room - (length v + 1) ≡ less = omega only (spare, fits) in
+          elim (either (eqb m 0)) [
+            | inl none ↦
+                let zeroed : m ≡ 0 = grind in
+                let at-v : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest))) ≡ length v =
+                  at-m ∙ ap (λ z. cond z (length v) (length v + 1 + m)) none in
+                let kept : take (length v) (twin.join (v ∷ u ∷ rest)) ≡ v =
+                  take-front (length v) v (45 ∷ j) (omega) ∙ take-all (length v) v (omega) in
+                let stops : twin.fitting (room - (length v + 1)) (u ∷ rest) ≡ [] =
+                  ap (λ n. twin.fitting n (u ∷ rest)) space
+                  ∙ fits-no less u rest (inner.0 zeroed) in
+                let short : twin.shortened room (v ∷ u ∷ rest) ≡ v =
+                  ap (twin.or_cut room (v ∷ u ∷ rest))
+                    (fits-yes room v (u ∷ rest) fits ∙ ap (λ f. v ∷ f) stops) in
+                let nonzero : eqb (length v) 0 ≡ false = grind in
+                let chosen : or_room room (length v) ≡ length v =
+                  ap (λ z. cond z room (length v)) nonzero in
+                let whole : take (or_room room (length v)) (twin.join (v ∷ u ∷ rest))
+                      ≡ twin.shortened room (v ∷ u ∷ rest) =
+                  ap (λ n. take n (twin.join (v ∷ u ∷ rest))) chosen ∙ kept ∙ sym short in
+                subst (Cut room v (u ∷ rest)) (sym at-v)
+                  (λ zeroed-v. absurd (omega only (zeroed-v, size)), λ _. (fits, fits), whole)
+            | inr found ↦
+                let dash : m ≡ 0 → ⊥ = λ is. absurd (grind only (ap (λ z. eqb z 0) is, found)) in
+                let inside = inner.1 dash in
+                let at-far : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ u ∷ rest)))
+                      ≡ length v + 1 + m =
+                  at-m ∙ ap (λ z. cond z (length v) (length v + 1 + m)) found in
+                let inner-take : take m j ≡ twin.shortened less (u ∷ rest) =
+                  ap (λ z. take (cond z less m) j) (sym found) ∙ inner.2 in
+                let kept : take (length v + 1 + m) (twin.join (v ∷ u ∷ rest))
+                      ≡ v ++ 45 ∷ take m j =
+                  take-past-to v (length v + 1 + m) (suc m) (45 ∷ j) (omega) in
+                let next = fits-yes less u rest inside.0 in
+                let deeper : twin.shortened less (u ∷ rest)
+                      ≡ twin.join (u ∷ twin.fitting (less - (length u + 1)) rest) =
+                  ap (twin.or_cut less (u ∷ rest)) next in
+                let short : twin.shortened room (v ∷ u ∷ rest)
+                      ≡ v ++ 45 ∷ twin.join (u ∷ twin.fitting (less - (length u + 1)) rest) =
+                  ap (twin.or_cut room (v ∷ u ∷ rest))
+                    (fits-yes room v (u ∷ rest) fits
+                      ∙ ap (λ n. v ∷ twin.fitting n (u ∷ rest)) space
+                      ∙ ap (λ f. v ∷ f) next) in
+                let nonzero : eqb (length v + 1 + m) 0 ≡ false = grind in
+                let chosen : or_room room (length v + 1 + m) ≡ length v + 1 + m =
+                  ap (λ z. cond z room (length v + 1 + m)) nonzero in
+                let whole : take (or_room room (length v + 1 + m)) (twin.join (v ∷ u ∷ rest))
+                      ≡ twin.shortened room (v ∷ u ∷ rest) =
+                  ap (λ n. take n (twin.join (v ∷ u ∷ rest))) chosen ∙ kept
+                  ∙ ap (λ t. v ++ 45 ∷ t) (inner-take ∙ deeper) ∙ sym short in
+                subst (Cut room v (u ∷ rest)) (sym at-far)
+                  (λ zeroed-far. absurd (omega only zeroed-far),
+                   λ _. (fits, omega only (inside.1, spare, fits)),
+                   whole)
+          ]
+    ]
+
+cut-long : (ws : List (List ℕ)) (v : List ℕ) (room : ℕ) → twin.all_words (v ∷ ws) ≡ true
+    → room < length v
+    → Cut room v ws (twin.mark 0 0 (take (room + 1) (twin.join (v ∷ ws))))
+cut-long ws v room good long =
+    let parts = both (twin.is_word v) (twin.all_words ws) good in
+    let word = word-of v parts.0 in
+    let size = word-size v parts.0 in
+          let front : take (room + 1) (twin.join (v ∷ ws)) ≡ take (room + 1) v =
+            ap (take (room + 1)) (join-cons v ws)
+            ∙ take-front (room + 1) v (sep_join ws) (omega only long) in
+          let none : twin.mark 0 0 (take (room + 1) (twin.join (v ∷ ws))) ≡ 0 =
+            ap (twin.mark 0 0) front ∙ mark-word (take (room + 1) v) 0 0 (take-word (room + 1) v word) in
+          let kept : take room (twin.join (v ∷ ws)) ≡ take room v =
+            ap (take room) (join-cons v ws) ∙ take-front room v (sep_join ws) (omega only long) in
+          let short : twin.shortened room (v ∷ ws) ≡ take room v =
+            ap (twin.or_cut room (v ∷ ws)) (fits-no room v ws long) in
+          (λ _. long,
+           λ some-dash. absurd (some-dash none),
+           ap (λ m. take (or_room room m) (twin.join (v ∷ ws))) none ∙ kept ∙ sym short)
+
+cut : (ws : List (List ℕ)) (v : List ℕ) (room : ℕ) → twin.all_words (v ∷ ws) ≡ true
+    → room < length (twin.join (v ∷ ws))
+    → Cut room v ws (twin.mark 0 0 (take (room + 1) (twin.join (v ∷ ws))))
+cut [] v room good over =
+    elim (side (length v) room) [
+      | inl fits ↦ absurd (omega only (over, fits))
+      | inr long ↦ cut-long [] v room good long
+    ]
+cut (u ∷ rest) v room good over =
+    elim (side (length v) room) [
+      | inl fits ↦ longer u rest v room good over fits (cut rest u)
+      | inr long ↦ cut-long (u ∷ rest) v room good long
+    ]
+
+pub cut-all : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → room < length (twin.join ws)
+    → take (or_room room (twin.mark 0 0 (take (room + 1) (twin.join ws)))) (twin.join ws)
+        ≡ twin.shortened room ws
+cut-all [] room _ over = absurd (omega only over)
+cut-all (v ∷ ws) room good over = (cut ws v room good over).2
+
+fitting-all : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → length (twin.join ws) ≤ room → twin.fitting room ws ≡ ws
+fitting-all [] _ _ _ = refl
+fitting-all (v ∷ []) room _ fits =
+    fits-yes room v [] fits
+fitting-all (v ∷ u ∷ rest) room good fits =
+    let parts = both (twin.is_word v) (twin.all_words (u ∷ rest)) good in
+    let size = join-size v u rest in
+    fits-yes room v (u ∷ rest) (omega only (size, fits))
+    ∙ ap (λ f. v ∷ f)
+        (fitting-all (u ∷ rest) (room - (length v + 1)) parts.1 (omega only (size, fits)))
+
+pub shortened-all : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → length (twin.join ws) ≤ room → twin.shortened room ws ≡ twin.join ws
+shortened-all [] room _ _ = take-nil room
+shortened-all (v ∷ ws) room good fits =
+    ap (twin.or_cut room (v ∷ ws)) (fitting-all (v ∷ ws) room good fits)
+
+fitting-good : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → twin.all_words (twin.fitting room ws) ≡ true
+fitting-good [] _ _ = refl
+fitting-good (v ∷ ws) room good =
+    let parts = both (twin.is_word v) (twin.all_words ws) good in
+    elim (side (length v) room) [
+      | inl fits ↦
+          ap twin.all_words (fits-yes room v ws fits)
+          ∙ and-true (twin.is_word v) (twin.all_words (twin.fitting (room - (length v + 1)) ws))
+              parts.0 (fitting-good ws (room - (length v + 1)) parts.1)
+      | inr over ↦ ap twin.all_words (fits-no room v ws over)
+    ]
+
+slug-of-word : (w : List ℕ) → twin.all_word w ≡ true → twin.IsSlug w
+slug-of-word [] _ = ([], refl, refl)
+slug-of-word (c ∷ cs) good =
+    ([ c ∷ cs ], and-true (twin.is_word (c ∷ cs)) true good refl, refl)
+
+or-cut-good : (room : ℕ) (ws fit : List (List ℕ)) → twin.all_words ws ≡ true
+    → twin.all_words fit ≡ true → twin.IsSlug (twin.or_cut room ws fit)
+or-cut-good room [] [] _ _ = subst twin.IsSlug (sym (take-nil room)) ([], refl, refl)
+or-cut-good room (v ∷ ws) [] good _ =
+    let parts = both (twin.is_word v) (twin.all_words ws) good in
+    slug-of-word (take room v) (take-word room v (word-of v parts.0))
+or-cut-good room ws (w ∷ rest) _ kept = (w ∷ rest, kept, refl)
+
+pub shortened-slug : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → twin.IsSlug (twin.shortened room ws)
+shortened-slug ws room good =
+    or-cut-good room ws (twin.fitting room ws) good (fitting-good ws room good)
+
+join-fit : (ws : List (List ℕ)) (v : List ℕ) (room : ℕ) → twin.all_words (v ∷ ws) ≡ true
+    → length v ≤ room
+    → length (twin.join (v ∷ twin.fitting (room - (length v + 1)) ws)) ≤ room
+join-fit [] v room _ fits = fits
+join-fit (u ∷ rest) v room good fits =
+    let parts = both (twin.is_word v) (twin.all_words (u ∷ rest)) good in
+    let others = both (twin.is_word u) (twin.all_words rest) parts.1 in
+    let less = room - (length v + 1) in
+    elim (side (length u) less) [
+      | inl next ↦
+          let below = join-fit rest u less parts.1 next in
+          let size = join-size v u (twin.fitting (less - (length u + 1)) rest) in
+          let total : length (twin.join (v ∷ u ∷ twin.fitting (less - (length u + 1)) rest)) ≤ room =
+            omega only (size, below, next, word-size u others.0) in
+          subst (λ f. length (twin.join (v ∷ f)) ≤ room) (sym (fits-yes less u rest next)) total
+      | inr over ↦
+          subst (λ f. length (twin.join (v ∷ f)) ≤ room) (sym (fits-no less u rest over)) fits
+    ]
+
+pub shortened-size : (ws : List (List ℕ)) (room : ℕ) → twin.all_words ws ≡ true
+    → length (twin.shortened room ws) ≤ room
+shortened-size [] room _ = subst (λ l. length l ≤ room) (sym (take-nil room)) (omega)
+shortened-size (v ∷ ws) room good =
+    elim (side (length v) room) [
+      | inl fits ↦
+          subst (λ f. length (twin.or_cut room (v ∷ ws) f) ≤ room)
+            (sym (fits-yes room v ws fits)) (join-fit ws v room good fits)
+      | inr over ↦
+          subst (λ f. length (twin.or_cut room (v ∷ ws) f) ≤ room)
+            (sym (fits-no room v ws over)) (take-length-le room v)
+    ]
+
+pub short : (text : List ℕ) (n : ℕ) → length text ≤ n → drop n text ≡ []
+short [] zero _ = refl
+short [] (suc _) _ = refl
+short (_ ∷ _) zero fits = absurd (omega only fits)
+short (_ ∷ rest) (suc n) fits = short rest n (omega only fits)
+
+pub below : (low high b : ℕ) → b < low → twin.within low high b ≡ false
+below low high b under = grind
+
+pub above : (low high b : ℕ) → high < b → twin.within low high b ≡ false
+above low high b over = grind
+
+pub pieces-ascii : (a : ℕ) (r : List ℕ) → a < 128
+    → twin.pieces 0 (a ∷ r) ≡ twin.piece a ∷ twin.pieces 0 r
+pieces-ascii a r low = grind
+
+high-piece : (x : ℕ) → 128 ≤ x → twin.piece x ≡ twin.fold x
+high-piece x high = grind
+
+pub pieces-pair : (d : ℕ) (r : List ℕ) → 128 ≤ d → d ≤ 191
+    → twin.pieces 0 (195 ∷ d ∷ r) ≡ twin.piece (d + 64) ∷ twin.pieces 0 r
+pieces-pair d r above-low below-high =
+    let folded = high-piece (d + 64) (omega only (above-low)) in
+    grind
+
+pub pieces-other : (a : ℕ) (r : List ℕ) → 128 ≤ a
+    → (a ≡ 195 → twin.within 128 191 (twin.second r) ≡ false)
+    → twin.pieces 0 (a ∷ r) ≡ [] ∷ twin.pieces 0 r
+pieces-other a r high alone =
+    elim (either (eqb a 195)) [
+      | inl is ↦
+          let same : a ≡ 195 = grind in
+          let out = alone same in
+          grind
+      | inr isnt ↦ grind
+    ]
+
+pub took-empty : (out : List ℕ) (pending : Bool) (p : List ℕ) (r : List (List ℕ))
+    → eqb (length p) 0 ≡ true → scan out pending (p ∷ r) ≡ scan out true r
+took-empty out pending [] r _ = refl
+took-empty out pending (_ ∷ _) r is = absurd (grind only is)
+
+pub took : (out : List ℕ) (pending : Bool) (mid p : List ℕ) (r : List (List ℕ))
+    → eqb (length p) 0 ≡ false → mid ≡ glue out pending
+    → scan out pending (p ∷ r) ≡ scan (mid ++ p) false r
+took out pending mid [] r is _ = absurd (grind only is)
+took out pending mid (b ∷ bytes) r _ joined = ap (λ m. scan (m ++ b ∷ bytes) false r) (sym joined)
+
+pub glue-yes : (out : List ℕ) → eqb (length out) 0 ≡ false → glue out true ≡ out ++ [ 45 ]
+glue-yes [] is = absurd (grind only is)
+glue-yes (_ ∷ _) _ = refl
+
+pub glue-no : (out : List ℕ) → glue out false ≡ out
+glue-no [] = refl
+glue-no (_ ∷ _) = refl
+
+pub glue-empty : (out : List ℕ) (pending : Bool) → eqb (length out) 0 ≡ true → glue out pending ≡ out
+glue-empty [] _ _ = refl
+glue-empty (_ ∷ _) _ is = absurd (grind only is)
+
+pub nonzero : (x : ℕ) → (x ≡ 0 → ⊥) → eqb x 0 ≡ false
+nonzero x isnt = grind
