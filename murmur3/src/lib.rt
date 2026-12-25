@@ -3,10 +3,14 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.murmur3.specs.Murmur3 as twin };
+
 const C1: u32 = 0xcc9e2d51;
 const C2: u32 = 0x1b873593;
 
-pub fn murmur3_32(data: &[u8], seed: u32) -> u32 {
+pub fn murmur3_32(data: &[u8], seed: u32) -> u32
+    ensures value { result ≡ twin.murmur3_32 data.now seed }
+{
     let mut h = seed;
     let blocks = data.len() / 4;
     let mut i: usize = 0;
@@ -117,13 +121,16 @@ mod tests {
 }
 
 pub fn tail_len(n: u64) -> u64
-    ensures { result ≤ 3 }
+    ensures value { result ≡ twin.tail_len n }
+    ensures small { result ≤ 3 }
 {
     n % 4
 }
 
 pub fn body_len(n: u64) -> u64
-    ensures { result ≤ n }
+    ensures value { result ≡ twin.body_len n }
+    ensures within { result ≤ n }
+    ensures whole { result % 4 ≡ 0 }
 {
     n / 4 * 4
 }

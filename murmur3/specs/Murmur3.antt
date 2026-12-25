@@ -1,0 +1,43 @@
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from native.List use drop, length
+from std.List use List, [], ◌∷◌
+
+-- MurmurHash3_x86_32, as published with SMHasher.
+
+abbrev pub rotl : ℕ → ℕ → ℕ
+rotl n x = (x * 2 ^ n + x / 2 ^ (32 - n)) % 4294967296
+
+abbrev pub mul : ℕ → ℕ → ℕ
+mul x y = (x * y) % 4294967296
+
+abbrev pub scramble : ℕ → ℕ
+scramble k = mul (rotl 15 (mul k 3432918353)) 461845907
+
+abbrev pub mix_block : ℕ → ℕ → ℕ
+mix_block h k = (mul (rotl 13 (bit_xor h (scramble k))) 5 + 3864292196) % 4294967296
+
+abbrev pub body : ℕ → List ℕ → ℕ
+body h (a ∷ b ∷ c ∷ d ∷ rest) = body (mix_block h (a + b * 256 + c * 65536 + d * 16777216)) rest
+body h _ = h
+
+abbrev pub tail : ℕ → List ℕ → ℕ
+tail h (a ∷ []) = bit_xor h (scramble a)
+tail h (a ∷ b ∷ []) = bit_xor h (scramble (bit_xor (b * 256) a))
+tail h (a ∷ b ∷ c ∷ []) = bit_xor h (scramble (bit_xor (bit_xor (c * 65536) (b * 256)) a))
+tail h _ = h
+
+abbrev pub shift_xor : ℕ → ℕ → ℕ
+shift_xor n h = bit_xor h (h / 2 ^ n)
+
+abbrev pub final_mix : ℕ → ℕ
+final_mix h = shift_xor 16 (mul (shift_xor 13 (mul (shift_xor 16 h) 2246822507)) 3266489909)
+
+abbrev pub murmur3_32 : List ℕ → ℕ → ℕ
+murmur3_32 message seed =
+    final_mix (bit_xor (tail (body seed message) (drop (4 * (length message / 4)) message)) (length message % 4294967296))
+
+abbrev pub tail_len : ℕ → ℕ
+tail_len n = n % 4
+
+abbrev pub body_len : ℕ → ℕ
+body_len n = n - n % 4
