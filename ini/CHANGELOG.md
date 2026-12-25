@@ -2,7 +2,8 @@
 
 ## 0.1.3
 
-- Proves which value `get` returns, how names and values are trimmed, and which lines `parse` refuses.
+- Proves which value `get` returns, how names and values are trimmed, which lines `parse` refuses, and which sections and keys are listed.
+- Looks up a section or key about 40% faster in a large file.
 - The README shows the full package name, `github.com/rattlery/ini`.
 
 ## 0.1.2
