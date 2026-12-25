@@ -21,18 +21,59 @@ pub struct Url {
     pub fragment: Option<String>,
 }
 
-fn text(b: &[u8], lo: usize, hi: usize) -> String {
-    match String::from_utf8(b[lo..hi].to_vec()) {
-        Ok(s) => s,
-        Err(_) => String::new(),
-    }
+ghost { use Rattle.url_parts.specs.Url as twin };
+ghost { use Rattle.core.specs.Text.Str as strs };
+ghost { from native.List use drop, get_elem?, length, take };
+ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
+
+fn text(s: &str, lo: usize, hi: usize) -> String
+    requires { lo ≤ hi × strs.IsBoundary s.now lo × strs.IsBoundary s.now hi }
+    ensures value { result ≡ twin.between s.now lo hi }
+{
+    let (front, _) = s.split_at(hi);
+    let (_, part) = front.split_at(lo);
+    String::from(part)
 }
 
-fn is_alpha(c: u8) -> bool {
+fn is_alpha(c: u8) -> bool
+    ensures value { result ≡ twin.is_alpha c }
+{
     (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
 }
 
-fn find(b: &[u8], from: usize, to: usize, want: u8) -> Option<usize> {
+fn clean(b: &[u8]) -> bool
+    ensures value { result ≡ true → twin.Every twin.is_clean b.now 0 (length b.now) }
+{
+    let mut i: usize = 0;
+    while i < b.len() {
+        if b[i] <= 0x20 || b[i] == 0x7f {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn scheme_ok(b: &[u8], colon: usize) -> bool
+    requires { colon ≤ length b.now }
+    ensures value { result ≡ true → twin.Every twin.is_scheme_byte b.now 0 colon }
+{
+    let mut i: usize = 0;
+    while i < colon {
+        let c = b[i];
+        if !(is_alpha(c) || (c >= b'0' && c <= b'9') || c == b'+' || c == b'-' || c == b'.') {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn find(b: &[u8], from: usize, to: usize, want: u8) -> Option<usize>
+    requires { from ≤ to × to ≤ length b.now }
+    ensures found { (at : ℕ) → result ≡ Some(at) → from ≤ at × at < to × (get_elem? b.now at ≡ Some(want)) × twin.Every (twin.other want) b.now from at }
+    ensures missing { result ≡ None → twin.Every (twin.other want) b.now from to }
+{
     let mut i = from;
     while i < to {
         if b[i] == want {
@@ -43,7 +84,51 @@ fn find(b: &[u8], from: usize, to: usize, want: u8) -> Option<usize> {
     None
 }
 
-fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError> {
+fn find_last(b: &[u8], from: usize, to: usize, want: u8) -> Option<usize>
+    requires { from ≤ to × to ≤ length b.now }
+    ensures found { (at : ℕ) → result ≡ Some(at) → from ≤ at × at < to × (get_elem? b.now at ≡ Some(want)) × twin.Every (twin.other want) b.now (at + 1) to }
+    ensures missing { result ≡ None → twin.Every (twin.other want) b.now from to }
+{
+    let mut at = to;
+    while at > from {
+        at -= 1;
+        if b[at] == want {
+            return Some(at);
+        }
+    }
+    None
+}
+
+fn authority_end(b: &[u8], from: usize) -> usize
+    requires { from ≤ length b.now }
+    ensures bounds { from ≤ result × result ≤ length b.now }
+    ensures inside { twin.Every twin.in_authority b.now from result }
+    ensures stops { (c : ℕ) → get_elem? b.now result ≡ Some(c) → twin.in_authority c ≡ false }
+{
+    let mut i = from;
+    while i < b.len() && b[i] != b'/' && b[i] != b'?' && b[i] != b'#' {
+        i += 1;
+    }
+    i
+}
+
+fn path_end(b: &[u8], from: usize) -> usize
+    requires { from ≤ length b.now }
+    ensures bounds { from ≤ result × result ≤ length b.now }
+    ensures inside { twin.Every twin.in_path b.now from result }
+    ensures stops { (c : ℕ) → get_elem? b.now result ≡ Some(c) → twin.in_path c ≡ false }
+{
+    let mut i = from;
+    while i < b.len() && b[i] != b'?' && b[i] != b'#' {
+        i += 1;
+    }
+    i
+}
+
+fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError>
+    requires { lo ≤ length b.now × hi ≤ length b.now }
+    ensures digits { (v : ℕ) → result ≡ Ok(v) → lo < hi × (twin.between b.now lo hi ≡ of_natural v) }
+{
     if lo >= hi || hi - lo > 5 {
         return Err(UrlError::BadPort);
     }
@@ -65,15 +150,66 @@ fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError> {
     Ok(v as u16)
 }
 
-pub fn parse(input: &str) -> Result<Url, UrlError> {
+fn split_host(b: &[u8], lo: usize, hi: usize) -> Result<(usize, Option<u16>), UrlError>
+    requires { lo ≤ hi × hi ≤ length b.now }
+    ensures parts { (end : ℕ) (port : Option ℕ) → result ≡ Ok((end, port)) → lo ≤ end × end ≤ hi × (twin.between b.now lo hi ≡ twin.between b.now lo end ++ twin.port_part port) × twin.IsHost (twin.between b.now lo end) × (end ≡ hi ⊎ (get_elem? b.now end ≡ Some(58))) }
+{
+    if lo < hi && b[lo] == b'[' {
+        let close = match find(b, lo, hi, b']') {
+            Some(c) => c,
+            None => return Err(UrlError::BadHost),
+        };
+        let end = close + 1;
+        if end < hi {
+            if b[end] != b':' {
+                return Err(UrlError::BadHost);
+            }
+            let port = parse_port(b, end + 1, hi)?;
+            return Ok((end, Some(port)));
+        }
+        return Ok((end, None));
+    }
+    match find(b, lo, hi, b':') {
+        Some(c) => {
+            let port = parse_port(b, c + 1, hi)?;
+            Ok((c, Some(port)))
+        }
+        None => Ok((hi, None)),
+    }
+}
+
+fn split_tail(s: &str, from: usize) -> (String, Option<String>, Option<String>)
+    requires { from ≤ length s.now × strs.IsBoundary s.now from × ((c : ℕ) → get_elem? s.now from ≡ Some(c) → twin.in_authority c ≡ false) }
+    ensures parts { (p : List ℕ) (q f : Option (List ℕ)) → result ≡ (p, q, f) → (drop from s.now ≡ p ++ twin.query_part q ++ twin.fragment_part f) × twin.IsPath p × twin.IsQuery q }
+{
+    let b = s.as_bytes();
+    let n = b.len();
+    let stop = path_end(b, from);
+    let path = text(s, from, stop);
+    let mut query: Option<String> = None;
+    let mut frag_start = stop;
+    if stop < n && b[stop] == b'?' {
+        let q_end = match find(b, stop + 1, n, b'#') {
+            Some(c) => c,
+            None => n,
+        };
+        query = Some(text(s, stop + 1, q_end));
+        frag_start = q_end;
+    }
+    let mut fragment: Option<String> = None;
+    if frag_start < n {
+        fragment = Some(text(s, frag_start + 1, n));
+    }
+    (path, query, fragment)
+}
+
+pub fn parse(input: &str) -> Result<Url, UrlError>
+    ensures splits { (u : _) → result ≡ Ok(u) → twin.IsSplit input.now u.scheme u.userinfo u.host u.port u.path u.query u.fragment }
+{
     let b = input.as_bytes();
     let n = b.len();
-    let mut i: usize = 0;
-    while i < n {
-        if b[i] <= 0x20 || b[i] == 0x7f {
-            return Err(UrlError::InvalidChar);
-        }
-        i += 1;
+    if !clean(b) {
+        return Err(UrlError::InvalidChar);
     }
     let colon = match find(b, 0, n, b':') {
         Some(c) => c,
@@ -82,81 +218,33 @@ pub fn parse(input: &str) -> Result<Url, UrlError> {
     if colon == 0 || !is_alpha(b[0]) {
         return Err(UrlError::BadScheme);
     }
-    i = 0;
-    while i < colon {
-        let c = b[i];
-        if !(is_alpha(c) || (c >= b'0' && c <= b'9') || c == b'+' || c == b'-' || c == b'.') {
-            return Err(UrlError::BadScheme);
-        }
-        i += 1;
+    if !scheme_ok(b, colon) {
+        return Err(UrlError::BadScheme);
     }
     if colon + 2 >= n || b[colon + 1] != b'/' || b[colon + 2] != b'/' {
         return Err(UrlError::MissingScheme);
     }
     let auth_start = colon + 3;
-    let mut auth_end = auth_start;
-    while auth_end < n && b[auth_end] != b'/' && b[auth_end] != b'?' && b[auth_end] != b'#' {
-        auth_end += 1;
-    }
+    let auth_end = authority_end(b, auth_start);
     let mut host_start = auth_start;
     let mut userinfo: Option<String> = None;
-    let mut at = auth_end;
-    while at > auth_start {
-        at -= 1;
-        if b[at] == b'@' {
-            userinfo = Some(text(b, auth_start, at));
+    match find_last(b, auth_start, auth_end, b'@') {
+        Some(at) => {
+            userinfo = Some(text(input, auth_start, at));
             host_start = at + 1;
-            break;
         }
+        None => {}
     }
-    let host_end: usize;
-    let mut port: Option<u16> = None;
-    if host_start < auth_end && b[host_start] == b'[' {
-        let close = match find(b, host_start, auth_end, b']') {
-            Some(c) => c,
-            None => return Err(UrlError::BadHost),
-        };
-        host_end = close + 1;
-        if host_end < auth_end {
-            if b[host_end] != b':' {
-                return Err(UrlError::BadHost);
-            }
-            port = Some(parse_port(b, host_end + 1, auth_end)?);
-        }
-    } else {
-        match find(b, host_start, auth_end, b':') {
-            Some(c) => {
-                host_end = c;
-                port = Some(parse_port(b, c + 1, auth_end)?);
-            }
-            None => host_end = auth_end,
-        }
-    }
-    let host = text(b, host_start, host_end);
-    let mut path_end = auth_end;
-    while path_end < n && b[path_end] != b'?' && b[path_end] != b'#' {
-        path_end += 1;
-    }
-    let path = text(b, auth_end, path_end);
-    let mut query: Option<String> = None;
-    let mut frag_start = path_end;
-    if path_end < n && b[path_end] == b'?' {
-        let mut q_end = path_end + 1;
-        while q_end < n && b[q_end] != b'#' {
-            q_end += 1;
-        }
-        query = Some(text(b, path_end + 1, q_end));
-        frag_start = q_end;
-    }
-    let mut fragment: Option<String> = None;
-    if frag_start < n {
-        fragment = Some(text(b, frag_start + 1, n));
-    }
-    Ok(Url { scheme: text(b, 0, colon), userinfo, host, port, path, query, fragment })
+    let (host_end, port) = split_host(b, host_start, auth_end)?;
+    let host = text(input, host_start, host_end);
+    let (path, query, fragment) = split_tail(input, auth_end);
+    Ok(Url { scheme: text(input, 0, colon), userinfo, host, port, path, query, fragment })
 }
 
 impl Url {
-    pub fn format(&self) -> String {
+    pub fn format(&self) -> String
+        ensures value { result ≡ twin.recompose self.now.scheme self.now.userinfo self.now.host self.now.port self.now.path self.now.query self.now.fragment }
+    {
         let mut out = String::new();
         out.push_str(self.scheme.as_str());
         out.push_str("://");
@@ -182,19 +270,21 @@ impl Url {
     }
 }
 
-pub fn query_pairs(query: &str) -> Vec<(String, String)> {
+pub fn query_pairs(query: &str) -> Vec<(String, String)>
+    ensures value { result ≡ twin.pairs query.now }
+{
     let b = query.as_bytes();
     let mut out: Vec<(String, String)> = Vec::new();
     let mut start: usize = 0;
     while start <= b.len() {
-        let mut end = start;
-        while end < b.len() && b[end] != b'&' {
-            end += 1;
-        }
+        let end = match find(b, start, b.len(), b'&') {
+            Some(at) => at,
+            None => b.len(),
+        };
         if end > start {
             match find(b, start, end, b'=') {
-                Some(eq) => out.push((text(b, start, eq), text(b, eq + 1, end))),
-                None => out.push((text(b, start, end), String::new())),
+                Some(eq) => out.push((text(query, start, eq), text(query, eq + 1, end))),
+                None => out.push((text(query, start, end), String::new())),
             }
         }
         start = end + 1;
@@ -297,14 +387,13 @@ mod tests {
 }
 
 pub fn is_port_digit(b: u8) -> bool
-    ensures is_port_digit_1 { result ≡ true → 48 ≤ b }
-    ensures is_port_digit_2 { result ≡ true → b ≤ 57 }
+    ensures { result ≡ true ↔ 48 ≤ b × b ≤ 57 }
 {
     b >= 48 && b <= 57
 }
 
 pub fn port_ok(p: u64) -> bool
-    ensures { result ≡ true → p ≤ 65535 }
+    ensures { result ≡ true ↔ p ≤ 65535 }
 {
     p <= 65535
 }

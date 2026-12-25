@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌<◌, ◌^◌, ◌-◌, ◌+◌
+from native.Bool use leb
+from native.List use drop, length
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.core.specs.Text.Str use IsBoundary
+from std.Bool use cond
+from std.List use [], ◌++◌
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+use Rattle.url_parts.crate.given {𝓁} as given
+use Rattle.url_parts.specs.Url as ds
+
+abbrev pub clean : given.clean-given
+clean = record {
+  loop-i = λ now. (now.i ≤ length now.b.now) × ds.Every ds.is_clean now.b.now 0 now.i;
+}
+
+abbrev pub scheme_ok : given.scheme_ok-given
+scheme_ok = record {
+  loop-i = λ now. (now.i ≤ now.colon) × ds.Every ds.is_scheme_byte now.b.now 0 now.i;
+}
+
+abbrev pub find : given.find-given
+find = record {
+  loop-i = λ now. (now.args.from ≤ now.i) × (now.i ≤ now.to) × ds.Every (ds.other now.want) now.b.now now.args.from now.i;
+}
+
+abbrev pub find_last : given.find_last-given
+find_last = record {
+  loop-at = λ now. (now.from ≤ now.at) × (now.at ≤ now.args.to) × ds.Every (ds.other now.want) now.b.now now.at now.args.to;
+}
+
+abbrev pub authority_end : given.authority_end-given
+authority_end = record {
+  loop-i = λ now. (now.args.from ≤ now.i) × (now.i ≤ length now.b.now) × ds.Every ds.in_authority now.b.now now.args.from now.i;
+}
+
+abbrev pub path_end : given.path_end-given
+path_end = record {
+  loop-i = λ now. (now.args.from ≤ now.i) × (now.i ≤ length now.b.now) × ds.Every ds.in_path now.b.now now.args.from now.i;
+}
+
+abbrev pub parse_port : given.parse_port-given
+parse_port = record {
+  loop-i = λ now.
+      (now.lo ≤ now.i) × (now.i ≤ now.hi) × (now.v < 10 ^ (now.i - now.lo))
+      × (((now.i ≡ now.lo) × (now.v ≡ 0))
+         ⊎ ((now.lo < now.i) × (ds.between now.b.now now.lo now.i ≡ of_natural now.v)
+             × ((1 ≤ now.v) ⊎ (now.hi ≡ now.lo + 1))));
+}
+
+abbrev pub query_pairs : given.query_pairs-given
+query_pairs = record {
+  loop-start = λ now.
+      (now.start ≤ length now.b.now + 1)
+      × (now.start ≤ length now.b.now → IsBoundary now.b.now now.start)
+      × (ds.pairs now.b.now ≡ now.out ++ cond (leb now.start (length now.b.now)) (ds.pairs (drop now.start now.b.now)) []);
+}

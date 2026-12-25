@@ -1,0 +1,411 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, get_elem?-eq-none, length, take
+from native.Nat use pow-suc
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Lemmas.Numbers.Decimal use last_digit
+from Rattle.core.specs.Lemmas.Text.Str use after_ascii, before_ascii, test_in
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.core.specs.Text.Str use IsBoundary
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from RattleGenerated.Prelude use Err, Ok, Result
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.url_parts.specs.Url as twin
+
+abbrev pub held : Option ℕ → ℕ
+held none = 0
+held (some n) = n
+
+abbrev pub ok-of : {A E : Type 0} → A → Result A E → A
+ok-of _ (Ok x) = x
+ok-of d (Err _) = d
+
+pub same-byte : (xs : List ℕ) (i c v : ℕ) → get_elem? xs i ≡ some c → get_elem? xs i ≡ some v → c ≡ v
+same-byte xs i c v found here = ap held (sym found ∙ here)
+
+pub past : (xs : List ℕ) (i c : ℕ) → length xs ≤ i → get_elem? xs i ≡ some c → ⊥
+past xs i c ended found = absurd (grind only (get_elem?-eq-none, found, ended))
+
+pub eqb-false : (a b : ℕ) → (a ≡ b → ⊥) → eqb a b ≡ false
+eqb-false a b differ = grind
+
+pub split : (xs : List ℕ) (i j : ℕ) → i ≤ j → drop i xs ≡ twin.between xs i j ++ drop j xs
+split [] zero zero _ = refl
+split (x ∷ xs) zero zero _ = refl
+split [] zero (suc j) _ = refl
+split (x ∷ xs) zero (suc j) _ = ap (λ l. x ∷ l) (split xs zero j omega)
+split [] (suc i) zero le = absurd (omega only le)
+split (x ∷ xs) (suc i) zero le = absurd (omega only le)
+split [] (suc i) (suc j) _ = refl
+split (x ∷ xs) (suc i) (suc j) le = split xs i j (omega only le)
+
+pub to-end : (xs : List ℕ) (i : ℕ) → i ≤ length xs → drop i xs ≡ twin.between xs i (length xs)
+to-end xs i le =
+    split xs i (length xs) le
+    ∙ ap (λ l. twin.between xs i (length xs) ++ l) (drop_of_length-le xs omega)
+    ∙ append-nil (twin.between xs i (length xs))
+
+pub whole : (xs : List ℕ) → twin.between xs 0 (length xs) ≡ xs
+whole [] = refl
+whole (x ∷ xs) = ap (λ l. x ∷ l) (whole xs)
+
+pub empty : (xs : List ℕ) (i : ℕ) → twin.between xs i i ≡ []
+empty [] zero = refl
+empty [] (suc i) = refl
+empty (x ∷ xs) zero = refl
+empty (x ∷ xs) (suc i) = empty xs i
+
+first : (xs : List ℕ) (lo hi c : ℕ) → lo < hi → get_elem? xs lo ≡ some c
+    → twin.between xs lo hi ≡ c ∷ twin.between xs (suc lo) hi
+first [] lo hi c _ found = absurd (grind only (get_elem?-eq-none, found))
+first (x ∷ xs) zero zero c lt _ = absurd (omega only lt)
+first (x ∷ xs) (suc lo) zero c lt _ = absurd (omega only lt)
+first (x ∷ xs) zero (suc hi) c _ found = ap (λ y. y ∷ take hi xs) (ap held found)
+first (x ∷ xs) (suc lo) (suc hi) c lt found = first xs lo hi c (omega only lt) found
+
+pub head : (xs : List ℕ) (lo hi c : ℕ) → lo < hi → get_elem? xs lo ≡ some c
+    → twin.between xs lo hi ≡ c ∷ twin.between xs (lo + 1) hi
+head xs lo hi c lt found =
+    let same : suc lo ≡ lo + 1 = omega in
+    first xs lo hi c lt found ∙ ap (λ k. c ∷ twin.between xs k hi) same
+
+last : (xs : List ℕ) (lo i c : ℕ) → lo ≤ i → get_elem? xs i ≡ some c
+    → twin.between xs lo (suc i) ≡ twin.between xs lo i ++ (c ∷ [])
+last [] lo i c _ found = absurd (grind only (get_elem?-eq-none, found))
+last (x ∷ []) zero zero c _ found = ap (λ y. y ∷ []) (ap held found)
+last (x ∷ y ∷ xs) zero zero c _ found = ap (λ y. y ∷ []) (ap held found)
+last (x ∷ xs) (suc lo) zero c le _ = absurd (omega only le)
+last (x ∷ xs) zero (suc i) c _ found = ap (λ l. x ∷ l) (last xs zero i c omega found)
+last (x ∷ xs) (suc lo) (suc i) c le found = last xs lo i c (omega only le) found
+
+pub snoc : (xs : List ℕ) (lo i c : ℕ) → lo ≤ i → get_elem? xs i ≡ some c
+    → twin.between xs lo (i + 1) ≡ twin.between xs lo i ++ (c ∷ [])
+snoc xs lo i c le found =
+    let same : i + 1 ≡ suc i = omega in
+    ap (twin.between xs lo) same ∙ last xs lo i c le found
+
+both : (a b : Bool) → a ≡ true → b ≡ true → (a && b) ≡ true
+both a b one two = ap (λ x. x && b) one ∙ two
+
+pub all-between : (p : ℕ → Bool) (xs : List ℕ) (lo hi : ℕ) → twin.Every p xs lo hi
+    → twin.every p (twin.between xs lo hi) ≡ true
+all-between p [] zero zero _ = refl
+all-between p [] (suc lo) zero _ = refl
+all-between p [] zero (suc hi) _ = refl
+all-between p [] (suc lo) (suc hi) _ = refl
+all-between p (x ∷ xs) zero zero _ = refl
+all-between p (x ∷ xs) (suc lo) zero _ = refl
+all-between p (x ∷ xs) zero (suc hi) all =
+    both (p x) (twin.every p (take hi xs))
+      (all 0 x omega omega refl)
+      (all-between p xs zero hi (λ k c low high found.
+          all (suc k) c omega (omega only high) found))
+all-between p (x ∷ xs) (suc lo) (suc hi) all =
+    all-between p xs lo hi (λ k c low high found.
+        all (suc k) c (omega only low) (omega only high) found)
+
+pub within : (p : ℕ → Bool) (xs : List ℕ) (from to lo hi : ℕ) → twin.Every p xs from to
+    → from ≤ lo → hi ≤ to → twin.every p (twin.between xs lo hi) ≡ true
+within p xs from to lo hi all low high =
+    all-between p xs lo hi (λ k c a b found. all k c (omega only (a, low)) (omega only (b, high)) found)
+
+pub unbracketed : (xs : List ℕ) (lo hi : ℕ) → lo ≤ hi
+    → ((c : ℕ) → lo < hi → get_elem? xs lo ≡ some c → c ≡ 91 → ⊥)
+    → twin.starts (λ c. eqb c 91) (twin.between xs lo hi) ≡ false
+unbracketed [] zero zero _ _ = refl
+unbracketed [] (suc lo) zero _ _ = refl
+unbracketed [] zero (suc hi) _ _ = refl
+unbracketed [] (suc lo) (suc hi) _ _ = refl
+unbracketed (x ∷ xs) zero zero _ _ = refl
+unbracketed (x ∷ xs) (suc lo) zero le _ = absurd (omega only le)
+unbracketed (x ∷ xs) zero (suc hi) _ differ = eqb-false x 91 (differ x omega refl)
+unbracketed (x ∷ xs) (suc lo) (suc hi) le differ =
+    unbracketed xs lo hi (omega only le) (λ c lt found. differ c (omega only lt) found)
+
+pub at-end : (xs : List ℕ) (i : ℕ) → i ≡ length xs → IsBoundary xs i
+at-end xs i here =
+    (omega only here, λ _ _ found. absurd (grind only (get_elem?-eq-none, found, here)))
+
+pub before : (xs : List ℕ) (i c : ℕ) → get_elem? xs i ≡ some c → c < 128 → IsBoundary xs i
+before xs i c found small = before_ascii xs i c found small
+
+pub after : (xs : List ℕ) (i c : ℕ) → IsUtf8 xs → get_elem? xs i ≡ some c → c < 128
+    → IsBoundary xs (i + 1)
+after xs i c utf found small =
+    let same : suc i ≡ i + 1 = omega in
+    subst (IsBoundary xs) same
+      (after_ascii xs i c (test_in utf) found small)
+
+high : (c : ℕ) → 128 ≤ c → twin.in_authority c ≡ true
+high c big =
+    ap (λ b. not b && (not (eqb c 63) && not (eqb c 35))) (eqb-false c 47 (λ e. absurd (omega only (e, big))))
+    ∙ ap (λ b. not b && not (eqb c 35)) (eqb-false c 63 (λ e. absurd (omega only (e, big))))
+    ∙ ap not (eqb-false c 35 (λ e. absurd (omega only (e, big))))
+
+clash : false ≡ true → ⊥
+clash same = absurd (grind only (same))
+
+pub at-stop : (xs : List ℕ) (i : ℕ) → i ≤ length xs
+    → ((c : ℕ) → get_elem? xs i ≡ some c → twin.in_authority c ≡ false) → IsBoundary xs i
+at-stop xs i le out =
+    (le, λ byte _ found bad. clash (sym (out byte found) ∙ high byte (omega only bad)))
+
+pub grown : (xs : List ℕ) (lo i v d : ℕ) → lo ≤ i → get_elem? xs i ≡ some d → 48 ≤ d → d ≤ 57
+    → ((i ≡ lo) × (v ≡ 0)) ⊎ ((lo < i) × (twin.between xs lo i ≡ of_natural v) × (1 ≤ v))
+    → twin.between xs lo (i + 1) ≡ of_natural (v * 10 + (d - 48))
+grown xs lo i v d le found low high (inl start) =
+    let n = v * 10 + (d - 48) in
+    let small : ltb n 10 ≡ true = grind only (start.1, low, high) in
+    let digit : 48 + (n % 10) ≡ d = omega only (start.1, low, high) in
+    let numeral : of_natural n ≡ d ∷ [] =
+          last_digit n
+          ∙ ap (λ b. cond b [] (of_natural (n / 10)) ++ ((48 + (n % 10)) ∷ [])) small
+          ∙ ap (λ x. x ∷ []) digit in
+    snoc xs lo i d le found
+    ∙ ap (λ l. l ++ (d ∷ [])) (ap (twin.between xs lo) start.0 ∙ empty xs lo)
+    ∙ sym numeral
+grown xs lo i v d le found low high (inr more) =
+    let n = v * 10 + (d - 48) in
+    let big : ltb n 10 ≡ false = grind only (more.2, low) in
+    let rest : n / 10 ≡ v = omega only (low, high) in
+    let digit : 48 + (n % 10) ≡ d = omega only (low, high) in
+    let numeral : of_natural n ≡ of_natural v ++ (d ∷ []) =
+          last_digit n
+          ∙ ap (λ b. cond b [] (of_natural (n / 10)) ++ ((48 + (n % 10)) ∷ [])) big
+          ∙ ap (λ x. of_natural x ++ ((48 + (n % 10)) ∷ [])) rest
+          ∙ ap (λ x. of_natural v ++ (x ∷ [])) digit in
+    snoc xs lo i d le found
+    ∙ ap (λ l. l ++ (d ∷ [])) more.1
+    ∙ sym numeral
+
+abbrev pub HostParts : List ℕ → ℕ → ℕ → ℕ → Option ℕ → Type 0
+HostParts xs lo hi end port =
+    (lo ≤ end) × (end ≤ hi) × (twin.between xs lo hi ≡ twin.between xs lo end ++ twin.port_part port)
+    × twin.IsHost (twin.between xs lo end) × ((end ≡ hi) ⊎ (get_elem? xs end ≡ some 58))
+
+pub range : (xs : List ℕ) (lo mid hi : ℕ) → lo ≤ mid → mid ≤ hi
+    → twin.between xs lo hi ≡ twin.between xs lo mid ++ twin.between xs mid hi
+range [] zero zero zero _ _ = refl
+range [] zero zero (suc hi) _ _ = refl
+range [] zero (suc mid) (suc hi) _ _ = refl
+range [] (suc lo) (suc mid) (suc hi) _ _ = refl
+range [] zero (suc mid) zero _ le = absurd (omega only le)
+range [] (suc lo) zero hi le _ = absurd (omega only le)
+range [] (suc lo) (suc mid) zero _ le = absurd (omega only le)
+range (x ∷ xs) zero zero zero _ _ = refl
+range (x ∷ xs) zero zero (suc hi) _ _ = refl
+range (x ∷ xs) zero (suc mid) (suc hi) _ le = ap (λ l. x ∷ l) (range xs zero mid hi omega (omega only le))
+range (x ∷ xs) (suc lo) (suc mid) (suc hi) low le = range xs lo mid hi (omega only low) (omega only le)
+range (x ∷ xs) zero (suc mid) zero _ le = absurd (omega only le)
+range (x ∷ xs) (suc lo) zero hi le _ = absurd (omega only le)
+range (x ∷ xs) (suc lo) (suc mid) zero _ le = absurd (omega only le)
+
+pub with-port : (xs : List ℕ) (lo hi end v : ℕ) → lo ≤ end → end < hi → get_elem? xs end ≡ some 58
+    → twin.between xs (end + 1) hi ≡ of_natural v
+    → twin.IsHost (twin.between xs lo end) → HostParts xs lo hi end (some v)
+with-port xs lo hi end v low high colon digits host =
+    let whole-part : twin.between xs lo hi ≡ twin.between xs lo end ++ twin.between xs end hi =
+          range xs lo end hi low (omega only high) in
+    (low, omega only high,
+     whole-part ∙ ap (λ l. twin.between xs lo end ++ l)
+       (head xs end hi 58 high colon ∙ ap (λ l. 58 ∷ l) digits),
+     host, inr colon)
+
+pub bracketed : (xs : List ℕ) (lo close : ℕ) → lo ≤ close → get_elem? xs lo ≡ some 91
+    → get_elem? xs close ≡ some 93 → twin.Every (twin.other 93) xs lo close
+    → twin.IsHost (twin.between xs lo (close + 1))
+bracketed xs lo close le opening shut none-before =
+    let apart : lo ≡ close → ⊥ =
+          λ same. absurd (omega only (same-byte xs close 91 93 (ap (get_elem? xs) (sym same) ∙ opening) shut)) in
+    let inner = twin.between xs (lo + 1) close in
+    inl (inner,
+         head xs lo (close + 1) 91 (omega only le) opening
+           ∙ ap (λ l. 91 ∷ l) (snoc xs (lo + 1) close 93 (omega only (le, apart)) shut),
+         within (twin.other 93) xs lo close (lo + 1) close none-before omega omega)
+
+pub host-result : (xs : List ℕ) (lo hi a : ℕ) (b : Option ℕ) (e : ℕ) (p : Option ℕ)
+    → HostParts xs lo hi a b → a ≡ e → b ≡ p → HostParts xs lo hi e p
+host-result xs lo hi a b e p parts left right =
+    subst (λ y. HostParts xs lo hi e y) right (subst (λ x. HostParts xs lo hi x b) left parts)
+
+pub joined : (s sep u h q p r f : List ℕ)
+    → s ++ (sep ++ (u ++ ((h ++ q) ++ ((p ++ r) ++ f))))
+      ≡ ((((((s ++ sep) ++ u) ++ h) ++ q) ++ p) ++ r) ++ f
+joined s sep u h q p r f =
+    let rest = (p ++ r) ++ f in
+    let one = s ++ sep in
+    let two = one ++ u in
+    let three = (two ++ h) ++ q in
+    sym (append_assoc s sep (u ++ ((h ++ q) ++ rest)))
+    ∙ sym (append_assoc one u ((h ++ q) ++ rest))
+    ∙ ap (λ l. two ++ l) (append_assoc h q rest)
+    ∙ sym (append_assoc two h (q ++ rest))
+    ∙ sym (append_assoc (two ++ h) q rest)
+    ∙ sym (append_assoc three (p ++ r) f)
+    ∙ ap (λ l. l ++ f) (sym (append_assoc three p r))
+
+pub not-false : (a b : Bool) → (not a && b) ≡ false → b ≡ true → a ≡ true
+not-false true _ _ _ = refl
+not-false false true bad _ = absurd (clash (sym bad))
+not-false false false _ bad = absurd (clash bad)
+
+shape : (xs : List ℕ) (lo hi : ℕ) → lo ≤ hi → twin.Every twin.in_path xs lo hi
+    → ((c : ℕ) → get_elem? xs lo ≡ some c → twin.in_authority c ≡ false)
+    → (twin.between xs lo hi ≡ []) ⊎ (twin.starts (λ c. eqb c 47) (twin.between xs lo hi) ≡ true)
+shape [] zero zero _ _ _ = inl refl
+shape [] (suc lo) zero _ _ _ = inl refl
+shape [] zero (suc hi) _ _ _ = inl refl
+shape [] (suc lo) (suc hi) _ _ _ = inl refl
+shape (x ∷ xs) zero zero _ _ _ = inl refl
+shape (x ∷ xs) (suc lo) zero le _ _ = absurd (omega only le)
+shape (x ∷ xs) zero (suc hi) _ every out =
+    inr (not-false (eqb x 47) (twin.in_path x) (out x refl) (every 0 x omega omega refl))
+shape (x ∷ xs) (suc lo) (suc hi) le every out =
+    shape xs lo hi (omega only le)
+      (λ k c low high found. every (suc k) c (omega only low) (omega only high) found) out
+
+pub path-shape : (xs : List ℕ) (lo hi : ℕ) → lo ≤ hi → twin.Every twin.in_path xs lo hi
+    → ((c : ℕ) → get_elem? xs lo ≡ some c → twin.in_authority c ≡ false)
+    → twin.IsPath (twin.between xs lo hi)
+path-shape xs lo hi le every out =
+    (all-between twin.in_path xs lo hi every, shape xs lo hi le every out)
+
+pub not-path : (c : ℕ) → twin.in_path c ≡ false → (c ≡ 63 → ⊥) → c ≡ 35
+not-path c stops other = grind
+
+pub separator : (xs : List ℕ) (c : ℕ) → get_elem? xs c ≡ some 58 → get_elem? xs (c + 1) ≡ some 47
+    → get_elem? xs (c + 2) ≡ some 47 → drop c xs ≡ 58 ∷ 47 ∷ 47 ∷ drop (c + 3) xs
+separator xs c one two three =
+    let next : c + 1 + 1 ≡ c + 2 = omega in
+    let after : c + 2 + 1 ≡ c + 3 = omega in
+    drop_next xs c one
+    ∙ ap (λ l. 58 ∷ l)
+        (drop_next xs (c + 1) two
+         ∙ ap (λ l. 47 ∷ l)
+             (ap (λ k. drop k xs) next ∙ drop_next xs (c + 2) three
+              ∙ ap (λ k. 47 ∷ drop k xs) after))
+
+pub split-and : (a b : Bool) → a && b ≡ true → (a ≡ true) × (b ≡ true)
+split-and true true _ = (refl, refl)
+split-and true false bad = absurd (clash bad)
+split-and false _ bad = absurd (clash bad)
+
+pub fields-sep : (s t : List ℕ) → twin.every (twin.other 38) s ≡ true → twin.fields (s ++ (38 ∷ t)) ≡ s ∷ twin.fields t
+fields-sep [] t _ = refl
+fields-sep (c ∷ s) t clear =
+    let both : (not (eqb c 38) ≡ true) × (twin.every (twin.other 38) s ≡ true) = split-and _ _ clear in
+    let next = fields-sep s t both.1 in
+    grind
+
+pub fields-end : (s : List ℕ) → twin.every (twin.other 38) s ≡ true → twin.fields s ≡ s ∷ []
+fields-end [] _ = refl
+fields-end (c ∷ s) clear =
+    let both : (not (eqb c 38) ≡ true) × (twin.every (twin.other 38) s ≡ true) = split-and _ _ clear in
+    let next = fields-end s both.1 in
+    grind
+
+pub entry-sep : (k v : List ℕ) → twin.every (twin.other 61) k ≡ true → twin.entry (k ++ (61 ∷ v)) ≡ (k, v)
+entry-sep [] v _ = refl
+entry-sep (c ∷ k) v clear =
+    let both : (not (eqb c 61) ≡ true) × (twin.every (twin.other 61) k ≡ true) = split-and _ _ clear in
+    let next = entry-sep k v both.1 in
+    grind
+
+pub entry-end : (k : List ℕ) → twin.every (twin.other 61) k ≡ true → twin.entry k ≡ (k, [])
+entry-end [] _ = refl
+entry-end (c ∷ k) clear =
+    let both : (not (eqb c 61) ≡ true) × (twin.every (twin.other 61) k ≡ true) = split-and _ _ clear in
+    let next = entry-end k both.1 in
+    grind
+
+pub entries-some : (s : List ℕ) (r : List (List ℕ)) (c : ℕ) (m : List ℕ) → s ≡ c ∷ m → twin.entries (s ∷ r) ≡ twin.entry s ∷ twin.entries r
+entries-some s r c m is = subst (λ l. twin.entries (l ∷ r) ≡ twin.entry l ∷ twin.entries r) (sym is) refl
+
+pub leb-true : (a b : ℕ) → a ≤ b → leb a b ≡ true
+leb-true a b le = grind
+
+pub leb-false : (a b : ℕ) → b < a → leb a b ≡ false
+leb-false a b lt = grind
+
+pub entries-cons : (h : List ℕ) (r : List (List ℕ)) → twin.entries (h ∷ r) ≡ twin.entries (h ∷ []) ++ twin.entries r
+entries-cons [] r = refl
+entries-cons (c ∷ h) r = refl
+
+pub chunk : (xs : List ℕ) (lo hi : ℕ) → lo ≤ hi → hi ≤ length xs → twin.Every (twin.other 38) xs lo hi
+    → ((get_elem? xs hi ≡ some 38) × (hi < length xs)) ⊎ (hi ≡ length xs)
+    → twin.pairs (drop lo xs) ≡ twin.entries (twin.between xs lo hi ∷ []) ++ cond (leb (hi + 1) (length xs)) (twin.pairs (drop (hi + 1) xs)) []
+chunk xs lo hi low high every end =
+    let clear = all-between (twin.other 38) xs lo hi every in
+    elim end [
+      | inl amp ↦
+          let parted : drop lo xs ≡ twin.between xs lo hi ++ (38 ∷ drop (hi + 1) xs) =
+                split xs lo hi low ∙ ap (λ l. twin.between xs lo hi ++ l) (drop_next xs hi amp.0) in
+          let inside : hi + 1 ≤ length xs = omega only (amp.1) in
+          ap twin.pairs parted
+          ∙ ap twin.entries (fields-sep (twin.between xs lo hi) (drop (hi + 1) xs) clear)
+          ∙ entries-cons (twin.between xs lo hi) (twin.fields (drop (hi + 1) xs))
+          ∙ ap (λ b. twin.entries (twin.between xs lo hi ∷ []) ++ cond b (twin.pairs (drop (hi + 1) xs)) []) (sym (leb-true (hi + 1) (length xs) inside))
+      | inr last ↦
+          let parted : drop lo xs ≡ twin.between xs lo hi =
+                to-end xs lo (omega only (low, high)) ∙ ap (twin.between xs lo) (sym last) in
+          let outside : length xs < hi + 1 = omega only (last) in
+          ap twin.pairs parted
+          ∙ ap twin.entries (fields-end (twin.between xs lo hi) clear)
+          ∙ sym (append-nil (twin.entries (twin.between xs lo hi ∷ [])))
+          ∙ ap (λ b. twin.entries (twin.between xs lo hi ∷ []) ++ cond b (twin.pairs (drop (hi + 1) xs)) []) (sym (leb-false (hi + 1) (length xs) outside))
+    ]
+
+pub empty-cons : {c : ℕ} {l : List ℕ} → [] ≡ c ∷ l → ⊥
+empty-cons bad = clash (sym (ap is-empty bad))
+  where
+    is-empty : List ℕ → Bool
+    is-empty [] = true
+    is-empty (_ ∷ _) = false
+
+pub filled : (xs : List ℕ) (lo hi : ℕ) → lo < hi → hi ≤ length xs → twin.between xs lo hi ≡ [] → ⊥
+filled [] lo zero less _ _ = absurd (omega only less)
+filled [] lo (suc hi) _ within _ = absurd (omega only (within))
+filled (x ∷ xs) zero zero less _ _ = absurd (omega only less)
+filled (x ∷ xs) (suc lo) zero less _ _ = absurd (omega only less)
+filled (x ∷ xs) zero (suc hi) _ _ bad = empty-cons (sym bad)
+filled (x ∷ xs) (suc lo) (suc hi) less within bad = filled xs lo hi (omega only less) (omega only (within)) bad
+
+pub one-entry : (s : List ℕ) → (s ≡ [] → ⊥) → twin.entries (s ∷ []) ≡ twin.entry s ∷ []
+one-entry [] bad = absurd (bad refl)
+one-entry (c ∷ s) _ = refl
+
+pub with-value : (xs : List ℕ) (lo at hi : ℕ) → lo ≤ at → at < hi → hi ≤ length xs → get_elem? xs at ≡ some 61
+    → twin.Every (twin.other 61) xs lo at
+    → twin.entries (twin.between xs lo hi ∷ []) ≡ (twin.between xs lo at, twin.between xs (at + 1) hi) ∷ []
+with-value xs lo at hi low high within found every =
+    let clear = all-between (twin.other 61) xs lo at every in
+    let parted : twin.between xs lo hi ≡ twin.between xs lo at ++ (61 ∷ twin.between xs (at + 1) hi) =
+          range xs lo at hi low (omega only (high))
+          ∙ ap (λ l. twin.between xs lo at ++ l) (head xs at hi 61 high found) in
+    one-entry (twin.between xs lo hi) (filled xs lo hi (omega only (low, high)) within)
+    ∙ ap (λ e. e ∷ []) (ap twin.entry parted ∙ entry-sep (twin.between xs lo at) (twin.between xs (at + 1) hi) clear)
+
+pub without-value : (xs : List ℕ) (lo hi : ℕ) → lo < hi → hi ≤ length xs → twin.Every (twin.other 61) xs lo hi
+    → twin.entries (twin.between xs lo hi ∷ []) ≡ (twin.between xs lo hi, []) ∷ []
+without-value xs lo hi less within every =
+    let clear = all-between (twin.other 61) xs lo hi every in
+    one-entry (twin.between xs lo hi) (filled xs lo hi less within)
+    ∙ ap (λ e. e ∷ []) (entry-end (twin.between xs lo hi) clear)
+
+pub none-between : (xs : List ℕ) (lo hi : ℕ) → hi ≤ lo → twin.between xs lo hi ≡ []
+none-between [] zero zero _ = refl
+none-between [] (suc lo) zero _ = refl
+none-between [] zero (suc hi) le = absurd (omega only le)
+none-between [] (suc lo) (suc hi) _ = refl
+none-between (x ∷ xs) zero zero _ = refl
+none-between (x ∷ xs) (suc lo) zero _ = refl
+none-between (x ∷ xs) zero (suc hi) le = absurd (omega only le)
+none-between (x ∷ xs) (suc lo) (suc hi) le = none-between xs lo hi (omega only le)
+
+pub nothing : (xs : List ℕ) (lo hi : ℕ) → hi ≤ lo → twin.entries (twin.between xs lo hi ∷ []) ≡ []
+nothing xs lo hi le = ap (λ s. twin.entries (s ∷ [])) (none-between xs lo hi le)
+

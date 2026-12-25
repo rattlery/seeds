@@ -27,12 +27,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
-
-- `format` of `parse` returns the input text unchanged for a range of valid URLs.
-- Scheme, userinfo, host, IPv6 host, port, path, query and fragment are split at the right places.
-- Ports are 0 to 65535 with no leading zeros.
-- Missing schemes, bad scheme characters, spaces and control bytes, empty or oversized ports and unclosed IPv6 brackets are rejected.
-- `query_pairs` splits on `&` and the first `=`.
+It also proves that the parts `parse` returns rebuild the input exactly with `format`, each cut at its own delimiter, and that `query_pairs` splits on `&` and the first `=`. Which inputs are rejected, and with which error, is only tested.
 
 Licence: Apache-2.0.
