@@ -1,0 +1,95 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌
+from Rattle.binary_heap.specs.MinHeap use Gains, LosesTop, Same, top
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set_same, drop_at, swap_permutes, with_last
+from Rattle.core.specs.Sequences.Slice use Swaps, set
+from RattleOwnership.References use MutValue
+from native.List use drop, get_elem?, length, lengths, take
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+use std.List.Perm
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} where
+  last-first : (list : List A) (x : A) → Same (list ++ [ x ]) (x ∷ list)
+  last-first [] _ = Perm.rfl
+  last-first (y ∷ rest) x = Perm.trans (Perm.cons y (last-first rest x)) (Perm.swap x y rest)
+
+  pub appended : {old new was : List A} {item : A} → old ≡ was → new ≡ was ++ [ item ] → Gains old item new
+  appended {new = new} {was} {item} starts pushed =
+      subst⁻¹ (Same new) (ap (λ list. item ∷ list) starts)
+        (subst⁻¹ (λ list. Same list (item ∷ was)) pushed (last-first was item))
+
+  swapped : (list : MutValue (List A)) (one other : ℕ) → Swaps list one other → Same list.new list.old
+  swapped list one other (_, _, at_one, at_other, is) =
+      subst⁻¹ (λ new. Same new list.old) is (swap_permutes list.old one other at_one at_other)
+
+  pub moved : {was now : List A} (list : MutValue (List A)) (one other : ℕ)
+      → list.old ≡ was
+      → list.new ≡ now
+      → Swaps list one other
+      → Same now was
+  moved {was} list one other before after swaps =
+      subst (λ new. Same new was) after (subst (Same list.new) before (swapped list one other swaps))
+
+  drained : (list : MutValue (List A)) (last : ℕ)
+      → last ≡ length list.old - 1
+      → Swaps list 0 last
+      → (get_elem? list.new (length list.new - 1) ≡ top list.old)
+        × LosesTop list.old (take (length list.new - 1) list.new)
+  drained list last is_last swaps =
+      let (x, y, at_first, at_last, is) = swaps in
+      let once = set list.old 0 y in
+      let sizes : length (set once last x) ≡ length list.old = grind only (lengths) in
+      let size : length list.new ≡ length list.old = ap length is ∙ sizes in
+      let inside : last < length once = grind only (lengths, at_bound list.old last at_last) in
+      let place : length list.new - 1 ≡ last = omega only (size, is_last) in
+      let found : get_elem? list.new last ≡ some x =
+        ap (λ new. get_elem? new last) is ∙ at_set_same once last x inside in
+      let rest = take last list.new in
+      let whole : list.new ≡ rest ++ [ x ] = with_last list.new last (omega only (size, is_last)) found in
+      let old : list.old ≡ x ∷ drop 1 list.old = drop_at list.old 0 at_first in
+      let ends : Same (x ∷ rest) (x ∷ drop 1 list.old) =
+        Perm.trans (Perm.symm (last-first rest x))
+          (subst (λ new. Same new (x ∷ drop 1 list.old)) whole
+            (subst (Same list.new) old (swapped list 0 last swaps))) in
+      (ap (get_elem? list.new) place ∙ found ∙ sym at_first,
+        subst⁻¹ (λ n. LosesTop list.old (take n list.new)) place (Perm.cons_inv ends))
+
+  pub popped : {old was now rest : List A} {got : Option A} (list : MutValue (List A)) (last : ℕ)
+      → old ≡ was
+      → list.old ≡ was
+      → list.new ≡ now
+      → last ≡ length was - 1
+      → Swaps list 0 last
+      → got ≡ get_elem? now (length now - 1)
+      → rest ≡ take (length now - 1) now
+      → (got ≡ top old) × LosesTop old rest
+  popped {old} {rest = rest} list last starts before after is_last swaps gives keeps =
+      let place : last ≡ length list.old - 1 = is_last ∙ ap (λ it. length it - 1) (sym before) in
+      let (first, others) = drained list last place swaps in
+      let same : list.old ≡ old = before ∙ sym starts in
+      (gives ∙ ap (λ it. get_elem? it (length it - 1)) (sym after) ∙ first ∙ ap top same,
+        subst (λ it. LosesTop it rest) same
+          (subst⁻¹ (LosesTop list.old) (keeps ∙ ap (λ it. take (length it - 1) it) (sym after)) others))
+
+  pub nothing : (old : List A) {new : List A} → length old ≡ 0 → new ≡ old → LosesTop old new
+  nothing [] _ same = subst⁻¹ (λ it. Same it []) same Perm.rfl
+  nothing (_ ∷ _) empty _ = absurd (omega only empty)
+
+  no-top : (heap : List A) → top heap ≡ none → heap ≡ []
+  no-top [] _ = refl
+  no-top (_ ∷ _) is = absurd (grind only is)
+
+  pub emptied : (out heap : List A) {all : List A} → top heap ≡ none → Same (out ++ heap) all → Same out all
+  emptied out heap {all} is =
+      subst (λ list. Same list all) (ap (λ list. out ++ list) (no-top heap is) ∙ append-nil out)
+
+  pub taken : (out heap rest : List A) {all : List A} {x : A}
+      → top heap ≡ some x
+      → LosesTop heap rest
+      → Same (out ++ heap) all
+      → Same ((out ++ [ x ]) ++ rest) all
+  taken out heap rest {all} {x} is loses same =
+      subst⁻¹ (λ list. Same list all) (append_assoc out [ x ] rest)
+        (Perm.trans (Perm.append_left out (subst⁻¹ (Same (x ∷ rest)) (drop_at heap 0 is) (Perm.cons x loses)))
+          same)

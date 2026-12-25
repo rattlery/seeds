@@ -1,0 +1,24 @@
+from RattleOwnership.References use RefValue
+from native.List use drop, get_elem?
+from std.List use List, Perm, ◌∷◌
+from std.Option use Option, none, some
+
+mod _ {A : Type 0} where
+  abbrev pub top : List A → Option A
+  top heap = get_elem? heap 0
+
+  abbrev pub lend : Option A → Option (RefValue A)
+  lend none = none
+  lend (some x) = some (record { now = x })
+
+  abbrev pub peek : List A → Option (RefValue A)
+  peek heap = lend (top heap)
+
+  abbrev pub Same : List A → List A → Type 0
+  Same one other = Perm one other
+
+  abbrev pub Gains : (old : List A) → A → (new : List A) → Type 0
+  Gains old item new = Perm new (item ∷ old)
+
+  abbrev pub LosesTop : (old new : List A) → Type 0
+  LosesTop old new = Perm new (drop 1 old)

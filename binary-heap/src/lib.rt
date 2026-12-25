@@ -3,28 +3,47 @@
 
 #![dialect(Rust)]
 
+use core::marker::Model;
+
+ghost { use Rattle.binary_heap.specs.MinHeap as twin };
+
 pub struct MinHeap<T> {
     data: Vec<T>,
 }
 
+impl<T> Model for MinHeap<T> {
+    ghost Value = { List T };
+    ghost MinHeap = { λ items. items };
+}
+
 impl<T: Ord> MinHeap<T> {
-    pub fn new() -> MinHeap<T> {
+    pub fn new() -> MinHeap<T>
+        ensures { result ≡ [] }
+    {
         MinHeap { data: Vec::new() }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now }
+    {
         self.data.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool
+        ensures { result ≡ eqb (length self.now) 0 }
+    {
         self.data.len() == 0
     }
 
-    pub fn peek(&self) -> Option<&T> {
+    pub fn peek(&self) -> Option<&T>
+        ensures { result ≡ twin.peek self.now }
+    {
         self.data.get(0)
     }
 
-    pub fn push(&mut self, item: T) {
+    pub fn push(&mut self, item: T)
+        ensures { twin.Gains self.old item self.new }
+    {
         self.data.push(item);
         let mut i = self.data.len() - 1;
         while i > 0 {
@@ -38,7 +57,10 @@ impl<T: Ord> MinHeap<T> {
         }
     }
 
-    pub fn pop(&mut self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<T>
+        ensures value { result ≡ twin.top self.old }
+        ensures contents { twin.LosesTop self.old self.new }
+    {
         if self.data.is_empty() {
             return None;
         }
@@ -66,7 +88,9 @@ impl<T: Ord> MinHeap<T> {
         out
     }
 
-    pub fn into_sorted_vec(self) -> Vec<T> {
+    pub fn into_sorted_vec(self) -> Vec<T>
+        ensures { twin.Same result self }
+    {
         let mut heap = self;
         let mut out: Vec<T> = Vec::new();
         while let Some(x) = heap.pop() {
