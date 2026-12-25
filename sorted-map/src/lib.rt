@@ -330,5 +330,5 @@ pub fn upper_mid(lo: usize, hi: usize) -> usize
     ensures upper_gt_lo { lo < result }
     ensures upper_le_hi { result ≤ hi }
 {
-    lo + (hi - lo + 1) / 2
+    lo + (hi - lo) / 2 + (hi - lo) % 2
 }
