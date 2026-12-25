@@ -23,13 +23,22 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
+
+It also proves what `parse` accepts. When it returns `Ok`, the whole input is one JSON text as RFC 8259 writes it:
+
+- One value, with only space, tab, line feed and carriage return around it.
+- The value is `null`, `true`, `false`, a string, a number, an array or an object.
+- A string is quoted. It holds no byte below 0x20, and each backslash starts one of the RFC's escapes.
+- A number is an optional `-`, then `0` or digits that do not start with `0`, then an optional fraction and exponent.
+- Arrays and objects have their commas, colons and closing brackets where the RFC puts them, with no trailing comma.
+- Arrays and objects are nested at most 128 deep.
 
 Tested, not proved:
 
-- Parse accepts exactly the RFC 8259 grammar.
+- That every such text is accepted. Numbers too large for `f64` and unpaired surrogate escapes are rejected.
+- That the returned value is the one the text spells.
 - Errors carry the byte offset of the fault.
-- Nesting deeper than 128 is rejected.
 - Print then parse gives the same value.
 - Printer output is compact and escapes control characters.
 - Object member order is preserved.

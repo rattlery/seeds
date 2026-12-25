@@ -1,0 +1,499 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from native.List use drop, get_elem?, get_elem?-eq-none, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use Err, Ok, ⊤
+from Rattle.core.crate.declarations use result-Result-Value
+use Rattle.json.specs.Json as twin
+
+pub snoc : (b : List ℕ) (lo i c : ℕ) → lo ≤ i → get_elem? b i ≡ some c
+    → twin.between b lo (suc i) ≡ twin.between b lo i ++ (c ∷ [])
+snoc [] lo i c _ g = absurd (grind only (g, get_elem?-eq-none))
+snoc (x ∷ r) zero zero c _ g = ap (λ v. v ∷ []) (cc only g)
+snoc (x ∷ r) zero (suc i) c h g = ap (λ t. x ∷ t) (snoc r 0 i c (omega only) g)
+snoc (x ∷ r) (suc lo) zero c h g = absurd (omega only h)
+snoc (x ∷ r) (suc lo) (suc i) c h g = snoc r lo i c (omega only h) g
+
+pub split : (b : List ℕ) (i j : ℕ) → i ≤ j → drop i b ≡ twin.between b i j ++ drop j b
+split [] zero zero _ = refl
+split [] zero (suc _) _ = refl
+split [] (suc _) zero h = absurd (omega only h)
+split [] (suc _) (suc _) _ = refl
+split (_ ∷ _) zero zero _ = refl
+split (x ∷ r) zero (suc j) _ = ap (λ t. x ∷ t) (split r 0 j (omega only))
+split (_ ∷ _) (suc _) zero h = absurd (omega only h)
+split (_ ∷ r) (suc i) (suc j) h = split r i j (omega only h)
+
+pub empty : (b : List ℕ) (i : ℕ) → twin.between b i i ≡ []
+empty [] zero = refl
+empty [] (suc _) = refl
+empty (_ ∷ _) zero = refl
+empty (_ ∷ r) (suc i) = empty r i
+
+pub both : (t y : Bool) → cond t y false ≡ true → (t ≡ true) × (y ≡ true)
+both true _ e = (refl, e)
+both false _ e = absurd (cc only e)
+
+pub every_snoc : (p : ℕ → Bool) (xs : List ℕ) (c : ℕ) → twin.every p xs ≡ true → p c ≡ true
+    → twin.every p (xs ++ (c ∷ [])) ≡ true
+every_snoc p [] c _ h = ap (λ t. cond t true false) h
+every_snoc p (x ∷ r) c e h =
+    let parts = both (p x) (twin.every p r) e in
+    ap (λ t. cond t (twin.every p (r ++ (c ∷ []))) false) parts.0 ∙ every_snoc p r c parts.1 h
+
+pub grow : (p : ℕ → Bool) (b : List ℕ) (lo i j c : ℕ) → j ≡ i + 1 → lo ≤ i → get_elem? b i ≡ some c
+    → twin.every p (twin.between b lo i) ≡ true → p c ≡ true
+    → twin.every p (twin.between b lo j) ≡ true
+grow p b lo i j c next low found so_far good =
+    let as_suc : j ≡ suc i = omega only next in
+    ap (λ n. twin.every p (twin.between b lo n)) as_suc
+    ∙ ap (twin.every p) (snoc b lo i c low found) ∙ every_snoc p (twin.between b lo i) c so_far good
+
+pub from_here : (b : List ℕ) (i c : ℕ) → get_elem? b i ≡ some c → drop i b ≡ c ∷ drop (suc i) b
+from_here [] i c g = absurd (grind only (g, get_elem?-eq-none))
+from_here (x ∷ r) zero c g = ap (λ v. v ∷ r) (cc only g)
+from_here (x ∷ r) (suc i) c g = from_here r i c g
+
+pub taken : (b : List ℕ) (i j : ℕ) → i ≤ j → take i (take j b) ≡ take i b
+taken [] zero zero _ = refl
+taken [] zero (suc _) _ = refl
+taken [] (suc _) zero h = absurd (omega only h)
+taken [] (suc _) (suc _) _ = refl
+taken (_ ∷ _) zero zero _ = refl
+taken (_ ∷ _) zero (suc _) _ = refl
+taken (_ ∷ _) (suc _) zero h = absurd (omega only h)
+taken (x ∷ r) (suc i) (suc j) h = ap (λ t. x ∷ t) (taken r i j (omega only h))
+
+pub kept : (b : List ℕ) (i j c : ℕ) → i < j → get_elem? b i ≡ some c → get_elem? (take j b) i ≡ some c
+kept [] i j c _ g = absurd (grind only (g, get_elem?-eq-none))
+kept (x ∷ r) zero zero c h _ = absurd (omega only h)
+kept (x ∷ r) zero (suc j) c _ g = g
+kept (x ∷ r) (suc i) zero c h _ = absurd (omega only h)
+kept (x ∷ r) (suc i) (suc j) c h g = kept r i j c (omega only h) g
+
+pub parted : (b : List ℕ) (lo mid next hi c : ℕ) → next ≡ mid + 1 → lo ≤ mid → mid < hi → get_elem? b mid ≡ some c
+    → twin.between b lo hi ≡ twin.between b lo mid ++ (c ∷ twin.between b next hi)
+parted b lo mid next hi c one low high found =
+    let as_suc : suc mid ≡ next = omega only one in
+    split (take hi b) lo mid low
+    ∙ ap (λ t. drop lo t ++ drop mid (take hi b)) (taken b mid hi (omega only high))
+    ∙ ap (λ t. twin.between b lo mid ++ t)
+        (from_here (take hi b) mid c (kept b mid hi c high found) ∙ ap (λ n. c ∷ drop n (take hi b)) as_suc)
+
+pub sliced : (b : List ℕ) (lo i hi : ℕ) → lo ≤ i → i ≤ hi
+    → twin.between b lo hi ≡ twin.between b lo i ++ twin.between b i hi
+sliced b lo i hi low high =
+    split (take hi b) lo i low ∙ ap (λ t. drop lo t ++ drop i (take hi b)) (taken b i hi high)
+
+pub below : (b : List ℕ) (i c : ℕ) → get_elem? b i ≡ some c → i < length b
+below [] i c g = absurd (grind only (g, get_elem?-eq-none))
+below (x ∷ r) zero c _ = grind only
+below (x ∷ r) (suc i) c g = grind only (below r i c g)
+
+pub front : (b : List ℕ) (i j hi c : ℕ) → j ≡ i + 1 → i < hi → get_elem? b i ≡ some c
+    → twin.between b i hi ≡ c ∷ twin.between b j hi
+front b i j hi c next high found =
+    parted b i i j hi c next (omega only) high found
+    ∙ ap (λ t. t ++ (c ∷ twin.between b j hi)) (empty b i)
+
+pub one : (b : List ℕ) (i j c : ℕ) → j ≡ i + 1 → get_elem? b i ≡ some c → twin.between b i j ≡ c ∷ []
+one b i j c next found =
+    front b i j j c next (omega only next) found ∙ ap (λ t. c ∷ t) (empty b j)
+
+pub onto : (b : List ℕ) (lo i j c : ℕ) → j ≡ i + 1 → lo ≤ i → get_elem? b i ≡ some c
+    → twin.between b lo j ≡ twin.between b lo i ++ (c ∷ [])
+onto b lo i j c next low found =
+    let as_suc : j ≡ suc i = omega only next in
+    ap (twin.between b lo) as_suc ∙ snoc b lo i c low found
+
+pub some_head : (b : List ℕ) (i hi : ℕ) → i < hi → hi ≤ length b
+    → (d : ℕ) × (rest : List ℕ) × (twin.between b i hi ≡ d ∷ rest)
+some_head [] i hi less under = absurd (grind only (less, under))
+some_head (x ∷ r) zero zero less _ = absurd (omega only less)
+some_head (x ∷ r) zero (suc hi) _ _ = (x, take hi r, refl)
+some_head (x ∷ r) (suc i) zero less _ = absurd (omega only less)
+some_head (x ∷ r) (suc i) (suc hi) less under = some_head r i hi (omega only less) (grind only under)
+
+pub spacey : (c : ℕ) → (c ≡ 32) ⊎ (c ≡ 9) ⊎ (c ≡ 10) ⊎ (c ≡ 13) → twin.is_space c ≡ true
+spacey c ways = elim ways [
+  | inl e ↦ ap twin.is_space e
+  | inr (inl e) ↦ ap twin.is_space e
+  | inr (inr (inl e)) ↦ ap twin.is_space e
+  | inr (inr (inr e)) ↦ ap twin.is_space e
+]
+
+pub digity : (c : ℕ) → 48 ≤ c → c ≤ 57 → twin.is_digit c ≡ true
+digity c a b = grind
+
+pub hexy : (c : ℕ) → ((48 ≤ c) × (c ≤ 57)) ⊎ ((97 ≤ c) × (c ≤ 102)) ⊎ ((65 ≤ c) × (c ≤ 70))
+    → twin.is_hex c ≡ true
+hexy c ways = elim ways [
+  | inl w ↦ grind
+  | inr (inl w) ↦ grind
+  | inr (inr w) ↦ grind
+]
+
+pub take_all : (b : List ℕ) → take (length b) b ≡ b
+take_all [] = refl
+take_all (x ∷ r) = ap (λ t. x ∷ t) (take_all r)
+
+pub whole : (b : List ℕ) (i : ℕ) → length b ≤ i → i ≤ length b → take i b ≡ b
+whole b i over under =
+    let same : i ≡ length b = omega only (over, under) in
+    ap (λ n. take n b) same ∙ take_all b
+
+pub len_between : (b : List ℕ) (lo hi n : ℕ) → hi ≡ lo + n → hi ≤ length b → length (twin.between b lo hi) ≡ n
+len_between [] zero zero zero _ _ = refl
+len_between [] zero zero (suc n) e _ = absurd (omega only e)
+len_between [] zero (suc hi) n _ u = absurd (grind only u)
+len_between [] (suc lo) zero n e _ = absurd (omega only e)
+len_between [] (suc lo) (suc hi) n _ u = absurd (grind only u)
+len_between (x ∷ r) zero zero zero _ _ = refl
+len_between (x ∷ r) zero zero (suc n) e _ = absurd (omega only e)
+len_between (x ∷ r) zero (suc hi) zero e _ = absurd (omega only e)
+len_between (x ∷ r) zero (suc hi) (suc n) e u =
+    ap suc (len_between r 0 hi n (omega only e) (grind only u))
+len_between (x ∷ r) (suc lo) zero n e _ = absurd (omega only e)
+len_between (x ∷ r) (suc lo) (suc hi) n e u = len_between r lo hi n (omega only e) (grind only u)
+
+pub nothing : (a : List ℕ) → a ≡ a ++ []
+nothing [] = refl
+nothing (x ∷ rest) = ap (λ t. x ∷ t) (nothing rest)
+
+pub simple : (c : ℕ) → (c ≡ 34) ⊎ (c ≡ 92) ⊎ (c ≡ 47) ⊎ (c ≡ 98) ⊎ (c ≡ 102) ⊎ (c ≡ 110) ⊎ (c ≡ 114) ⊎ (c ≡ 116)
+    → twin.is_simple c ≡ true
+simple c ways = elim ways [
+  | inl e ↦ ap twin.is_simple e
+  | inr (inl e) ↦ ap twin.is_simple e
+  | inr (inr (inl e)) ↦ ap twin.is_simple e
+  | inr (inr (inr (inl e))) ↦ ap twin.is_simple e
+  | inr (inr (inr (inr (inl e)))) ↦ ap twin.is_simple e
+  | inr (inr (inr (inr (inr (inl e))))) ↦ ap twin.is_simple e
+  | inr (inr (inr (inr (inr (inr (inl e)))))) ↦ ap twin.is_simple e
+  | inr (inr (inr (inr (inr (inr (inr e)))))) ↦ ap twin.is_simple e
+]
+
+pub escaped : (b : List ℕ) (p q c : ℕ) → q ≡ p + 1 → get_elem? b p ≡ some c → twin.is_simple c ≡ true
+    → twin.Body (92 ∷ twin.between b p q)
+escaped b p q c next found good =
+    let u : List ℕ = 92 ∷ c ∷ [] in
+    (u ∷ [], (inr (inl (c, refl, good)), tt), ap (λ t. 92 ∷ t) (one b p q c next found))
+
+abbrev pub Four : (b : List ℕ) (lo hi : ℕ) → Type 0
+Four b lo hi =
+    (lo ≤ hi) × (hi ≤ length b) × (hi ≡ lo + 4) × (twin.every twin.is_hex (twin.between b lo hi) ≡ true)
+
+pub hexed : (b : List ℕ) (p q r : ℕ) → q ≡ p + 1 → get_elem? b p ≡ some 117 → Four b q r
+    → twin.Body (92 ∷ twin.between b p r)
+hexed b p q r next found four =
+    let h = twin.between b q r in
+    let shape : twin.between b p r ≡ 117 ∷ h = front b p q r 117 next (omega only (next, four.0)) found in
+    let unit : twin.Unit (92 ∷ 117 ∷ h) =
+      inr (inr (h, refl, len_between b q r 4 four.2 four.1, four.3)) in
+    ((92 ∷ 117 ∷ h) ∷ [], (unit, tt),
+     ap (λ t. 92 ∷ t) shape ∙ nothing (92 ∷ 117 ∷ h))
+
+pub paired : (b : List ℕ) (p q r s t v : ℕ) → q ≡ p + 1 → get_elem? b p ≡ some 117 → Four b q r
+    → s ≡ r + 1 → get_elem? b r ≡ some 92 → t ≡ s + 1 → get_elem? b s ≡ some 117 → Four b t v
+    → twin.Body (92 ∷ twin.between b p v)
+paired b p q r s t v next found first step1 slash step2 mark second =
+    let h = twin.between b q r in
+    let g = twin.between b t v in
+    let tail : twin.between b r v ≡ 92 ∷ 117 ∷ g =
+      front b r s v 92 step1 (omega only (step1, step2, second.0)) slash
+      ∙ ap (λ x. 92 ∷ x) (front b s t v 117 step2 (omega only (step2, second.0)) mark) in
+    let shape : twin.between b p v ≡ 117 ∷ h ++ (92 ∷ 117 ∷ g) =
+      front b p q v 117 next (omega only (next, first.0, step1, step2, second.0)) found
+      ∙ ap (λ x. 117 ∷ x)
+          (sliced b q r v first.0 (omega only (step1, step2, second.0)) ∙ ap (λ x. h ++ x) tail) in
+    let one_unit : twin.Unit (92 ∷ 117 ∷ h) =
+      inr (inr (h, refl, len_between b q r 4 first.2 first.1, first.3)) in
+    let two_unit : twin.Unit (92 ∷ 117 ∷ g) =
+      inr (inr (g, refl, len_between b t v 4 second.2 second.1, second.3)) in
+    ((92 ∷ 117 ∷ h) ∷ (92 ∷ 117 ∷ g) ∷ [], (one_unit, (two_unit, tt)),
+     ap (λ x. 92 ∷ x) shape
+     ∙ ap (λ x. 92 ∷ 117 ∷ (h ++ (92 ∷ 117 ∷ x))) (nothing g))
+
+abbrev pub Read : (b : List ℕ) (p q : ℕ) → Type 0
+Read b p q = (p ≤ q) × (q ≤ length b) × twin.Body (92 ∷ twin.between b p q)
+
+pub assoc : (a b c : List ℕ) → (a ++ b) ++ c ≡ a ++ (b ++ c)
+assoc [] b c = refl
+assoc (x ∷ rest) b c = ap (λ t. x ∷ t) (assoc rest b c)
+
+pub joined_units : (us vs : List (List ℕ)) → twin.All twin.Unit us → twin.All twin.Unit vs → twin.All twin.Unit (us ++ vs)
+joined_units [] vs _ h = h
+joined_units (x ∷ r) vs g h = (g.0, joined_units r vs g.1 h)
+
+pub flattened : (us vs : List (List ℕ)) → twin.flat (us ++ vs) ≡ twin.flat us ++ twin.flat vs
+flattened [] vs = refl
+flattened (x ∷ r) vs = ap (λ t. x ++ t) (flattened r vs) ∙ sym (assoc x (twin.flat r) (twin.flat vs))
+
+pub joined : (b : List ℕ) (lo i j : ℕ) → lo ≤ i → i ≤ j
+    → twin.Body (twin.between b lo i) → twin.Body (twin.between b i j) → twin.Body (twin.between b lo j)
+joined b lo i j low high first second =
+    (first.0 ++ second.0, joined_units first.0 second.0 first.1 second.1,
+     sliced b lo i j low high
+     ∙ ap (λ t. t ++ twin.between b i j) first.2
+     ∙ ap (λ t. twin.flat first.0 ++ t) second.2
+     ∙ sym (flattened first.0 second.0))
+
+pub plain : (c : ℕ) → 32 ≤ c → ¬ (c ≡ 34) → ¬ (c ≡ 92) → twin.is_plain c ≡ true
+plain c a x y = grind
+
+pub bare_unit : (b : List ℕ) (i j c : ℕ) → j ≡ i + 1 → get_elem? b i ≡ some c → twin.is_plain c ≡ true
+    → twin.Body (twin.between b i j)
+bare_unit b i j c next found good =
+    let u : List ℕ = c ∷ [] in
+    (u ∷ [], (inl (c, refl, good), tt), one b i j c next found)
+
+pub escape_unit : (b : List ℕ) (i s j : ℕ) → s ≡ i + 1 → s ≤ j → get_elem? b i ≡ some 92
+    → twin.Body (92 ∷ twin.between b s j) → twin.Body (twin.between b i j)
+escape_unit b i s j next high found body =
+    let shape : twin.between b i j ≡ 92 ∷ twin.between b s j =
+      front b i s j 92 next (omega only (next, high)) found in
+    subst twin.Body (sym shape) body
+
+pub nothing_yet : (b : List ℕ) (i j : ℕ) → j ≡ i → twin.Body (twin.between b i j)
+nothing_yet b i j same =
+    ([], tt, ap (λ n. twin.between b i n) same ∙ empty b i)
+
+pub quoted : (b : List ℕ) (p s i j : ℕ) → s ≡ p + 1 → s ≤ i → j ≡ i + 1
+    → get_elem? b p ≡ some 34 → get_elem? b i ≡ some 34
+    → twin.Body (twin.between b s i) → twin.Text (twin.between b p j)
+quoted b p s i j next high last begins shut body =
+    (twin.between b s i, body,
+     front b p s j 34 next (omega only (next, high, last)) begins
+     ∙ ap (λ t. 34 ∷ t) (onto b s i j 34 last high shut))
+
+pub either : (A E P : Type 0) (r : result-Result-Value A E) → P
+    → elim r [ Ok _ ↦ P | Err _ ↦ ⊤ ]
+either A E P (Ok _) found = found
+either A E P (Err _) _ = tt
+
+pub nil : (a : List ℕ) → a ++ [] ≡ a
+nil [] = refl
+nil (x ∷ r) = ap (λ t. x ∷ t) (nil r)
+
+pub every_append : (p : ℕ → Bool) (a b : List ℕ) → twin.every p a ≡ true → twin.every p b ≡ true
+    → twin.every p (a ++ b) ≡ true
+every_append p [] b _ h = h
+every_append p (x ∷ r) b g h =
+    let parts = both (p x) (twin.every p r) g in
+    ap (λ t. cond t (twin.every p (r ++ b)) false) parts.0 ∙ every_append p r b parts.1 h
+
+pub listed_snoc : (xs : List (List ℕ)) (x : List ℕ) → twin.listed (xs ++ (x ∷ [])) ≡ twin.listed xs ++ (x ++ (44 ∷ []))
+listed_snoc [] x = refl
+listed_snoc (y ∷ r) x =
+    ap (λ t. y ++ (44 ∷ t)) (listed_snoc r x) ∙ sym (assoc y (44 ∷ twin.listed r) (x ++ (44 ∷ [])))
+
+pub all_snoc : (P : List ℕ → Type 0) (xs : List (List ℕ)) (x : List ℕ) → twin.All P xs → P x → twin.All P (xs ++ (x ∷ []))
+all_snoc P [] x _ h = (h, tt)
+all_snoc P (y ∷ r) x g h = (g.0, all_snoc P r x g.1 h)
+
+abbrev pub Items : (P : List ℕ → Type 0) (left : ℕ) (b : List ℕ) (p q : ℕ) → Type 0
+Items P left b p q =
+    (items : List (List ℕ)) × twin.All P items × (tail : List ℕ) × (twin.every twin.is_space tail ≡ true)
+    × (twin.between b p q ≡ left ∷ (twin.listed items ++ tail))
+
+pub opened : (P : List ℕ → Type 0) (left : ℕ) (b : List ℕ) (p s k : ℕ) → s ≡ p + 1 → p < k
+    → get_elem? b p ≡ some left → twin.every twin.is_space (twin.between b s k) ≡ true
+    → Items P left b p k
+opened P left b p s k next high found spaces =
+    ([], tt, twin.between b s k, spaces, front b p s k left next high found)
+
+pub run : (left : ℕ) (b : List ℕ) (p q m : ℕ) (items : List (List ℕ)) (tail : List ℕ) → p ≤ q → q ≤ m
+    → twin.between b p q ≡ left ∷ (twin.listed items ++ tail)
+    → twin.between b p m ≡ left ∷ (twin.listed items ++ (tail ++ twin.between b q m))
+run left b p q m items tail low high so_far =
+    sliced b p q m low high
+    ∙ ap (λ t. t ++ twin.between b q m) so_far
+    ∙ ap (λ t. left ∷ t) (assoc (twin.listed items) tail (twin.between b q m))
+
+pub ended : (left c : ℕ) (b : List ℕ) (p m j : ℕ) (items : List (List ℕ)) (x : List ℕ) → j ≡ m + 1 → p ≤ m
+    → get_elem? b m ≡ some c → twin.between b p m ≡ left ∷ (twin.listed items ++ x)
+    → twin.between b p j ≡ left ∷ (twin.listed items ++ (x ++ (c ∷ [])))
+ended left c b p m j items x next low found so_far =
+    onto b p m j c next low found
+    ∙ ap (λ t. t ++ (c ∷ [])) so_far
+    ∙ ap (λ t. left ∷ t) (assoc (twin.listed items) x (c ∷ []))
+
+pub comma : (P : List ℕ → Type 0) (left : ℕ) (b : List ℕ) (p q m j : ℕ) → p ≤ q → q ≤ m → j ≡ m + 1
+    → get_elem? b m ≡ some 44 → Items P left b p q
+    → ((tail : List ℕ) → twin.every twin.is_space tail ≡ true → P (tail ++ twin.between b q m))
+    → Items P left b p j
+comma P left b p q m j low high next found so_far item =
+    let x = so_far.2 ++ twin.between b q m in
+    let made = item so_far.2 so_far.3 in
+    let all = all_snoc P so_far.0 x so_far.1 made in
+    let shape = ended left 44 b p m j so_far.0 x next (omega only (low, high)) found
+        (run left b p q m so_far.0 so_far.2 low high so_far.4) in
+    (so_far.0 ++ (x ∷ []), all, [], refl,
+     shape
+     ∙ ap (λ t. left ∷ t) (sym (listed_snoc so_far.0 x))
+     ∙ ap (λ t. left ∷ t) (sym (nil (twin.listed (so_far.0 ++ (x ∷ []))))))
+
+pub close : (P : List ℕ → Type 0) (left right : ℕ) (b : List ℕ) (p q m j : ℕ) → p ≤ q → q ≤ m → j ≡ m + 1
+    → get_elem? b m ≡ some right → Items P left b p q
+    → ((tail : List ℕ) → twin.every twin.is_space tail ≡ true → P (tail ++ twin.between b q m))
+    → twin.Container left right P (twin.between b p j)
+close P left right b p q m j low high next found so_far item =
+    let x = so_far.2 ++ twin.between b q m in
+    inr (so_far.0, x, so_far.1, item so_far.2 so_far.3,
+         ended left right b p m j so_far.0 x next (omega only (low, high)) found
+             (run left b p q m so_far.0 so_far.2 low high so_far.4)
+         ∙ ap (λ t. left ∷ t) (sym (assoc (twin.listed so_far.0) x (right ∷ []))))
+
+pub hollow : (P : List ℕ → Type 0) (left right : ℕ) (b : List ℕ) (p s k j : ℕ) → s ≡ p + 1 → s ≤ k → j ≡ k + 1
+    → get_elem? b p ≡ some left → get_elem? b k ≡ some right
+    → twin.every twin.is_space (twin.between b s k) ≡ true
+    → twin.Container left right P (twin.between b p j)
+hollow P left right b p s k j next low after begins shut spaces =
+    inl (twin.between b s k, spaces,
+         front b p s j left next (omega only (next, low, after)) begins
+         ∙ ap (λ t. left ∷ t) (onto b s k j right after low shut))
+
+pub padded : (P : List ℕ → Type 0) (b : List ℕ) (q k v m : ℕ) (tail : List ℕ) → q ≤ k → k ≤ v → v ≤ m
+    → twin.every twin.is_space tail ≡ true → twin.every twin.is_space (twin.between b q k) ≡ true
+    → P (twin.between b k v) → twin.every twin.is_space (twin.between b v m) ≡ true
+    → twin.Padded P (tail ++ twin.between b q m)
+padded P b q k v m tail one two three before spaces inner after =
+    (tail ++ twin.between b q k, twin.between b k v, twin.between b v m,
+     every_append twin.is_space tail (twin.between b q k) before spaces, inner, after,
+     ap (λ t. tail ++ t) (sliced b q k m one (omega only (two, three)) ∙ ap (λ t. twin.between b q k ++ t) (sliced b k v m two three))
+     ∙ sym (assoc tail (twin.between b q k) (twin.between b k v ++ twin.between b v m))
+     ∙ sym (assoc (tail ++ twin.between b q k) (twin.between b k v) (twin.between b v m)))
+
+pub member : (P : List ℕ → Type 0) (b : List ℕ) (q k w c d m : ℕ) (tail : List ℕ) → q ≤ k → k ≤ w → w ≤ c → d ≡ c + 1 → d ≤ m
+    → get_elem? b c ≡ some 58
+    → twin.every twin.is_space tail ≡ true → twin.every twin.is_space (twin.between b q k) ≡ true
+    → twin.Text (twin.between b k w) → twin.every twin.is_space (twin.between b w c) ≡ true
+    → twin.Padded P (twin.between b d m)
+    → twin.Member P (tail ++ twin.between b q m)
+member P b q k w c d m tail one two three next last colon before spaces key gap rest =
+    let shape : twin.between b q m ≡ twin.between b q k ++ (twin.between b k w ++ (twin.between b w c ++ (58 ∷ twin.between b d m))) =
+      sliced b q k m one (omega only (two, three, next, last))
+      ∙ ap (λ t. twin.between b q k ++ t)
+          (sliced b k w m two (omega only (three, next, last))
+           ∙ ap (λ t. twin.between b k w ++ t)
+               (sliced b w c m three (omega only (next, last))
+                ∙ ap (λ t. twin.between b w c ++ t) (front b c d m 58 next (omega only (next, last)) colon))) in
+    (tail ++ twin.between b q k, twin.between b k w, twin.between b w c, twin.between b d m,
+     every_append twin.is_space tail (twin.between b q k) before spaces, key, gap, rest,
+     ap (λ t. tail ++ t) shape
+     ∙ sym (assoc tail (twin.between b q k) (twin.between b k w ++ (twin.between b w c ++ (58 ∷ twin.between b d m))))
+     ∙ sym (assoc (tail ++ twin.between b q k) (twin.between b k w) (twin.between b w c ++ (58 ∷ twin.between b d m)))
+     ∙ sym (assoc ((tail ++ twin.between b q k) ++ twin.between b k w) (twin.between b w c) (58 ∷ twin.between b d m)))
+
+pub mapped : (V E A B : Type 0) (r : result-Result-Value V E) → (A → B)
+    → elim r [ Ok _ ↦ A | Err _ ↦ ⊤ ] → elim r [ Ok _ ↦ B | Err _ ↦ ⊤ ]
+mapped V E A B (Ok _) f h = f h
+mapped V E A B (Err _) _ _ = tt
+
+pub scalar : (room : ℕ) (w : List ℕ) → twin.Scalar w → twin.Value room w
+unfolding twin.Value
+scalar zero w s = s
+scalar (suc _) w s = inl s
+
+pub sequence : (d : ℕ) (w : List ℕ) → d < 128 → twin.Container 91 93 (twin.Padded (twin.Value (127 - d))) w
+    → twin.Value (128 - d) w
+unfolding twin.Value
+sequence d w under c =
+    let room : suc (127 - d) ≡ 128 - d = omega only (under) in
+    let made : twin.Value (suc (127 - d)) w = inr (inl c) in
+    subst (λ n. twin.Value n w) room made
+
+pub keyed : (d : ℕ) (w : List ℕ) → d < 128 → twin.Container 123 125 (twin.Member (twin.Value (127 - d))) w
+    → twin.Value (128 - d) w
+unfolding twin.Value
+keyed d w under c =
+    let room : suc (127 - d) ≡ 128 - d = omega only (under) in
+    let made : twin.Value (suc (127 - d)) w = inr (inr c) in
+    subst (λ n. twin.Value n w) room made
+
+abbrev pub Span : (b : List ℕ) (p d j : ℕ) → Type 0
+Span b p d j = (p ≤ j) × (j ≤ length b) × twin.Value (128 - d) (twin.between b p j)
+
+abbrev pub Minus : (w : List ℕ) → Type 0
+Minus w = (w ≡ []) ⊎ (w ≡ 45 ∷ [])
+
+abbrev pub Piece : (P : List ℕ → Type 0) (b : List ℕ) (r q : ℕ) → Type 0
+Piece P b r q = (r ≤ q) × (q ≤ length b) × P (twin.between b r q)
+
+pub sole : (b : List ℕ) (r : ℕ) → r ≤ length b → Piece Minus b r r
+sole b r under = (omega only, under, inl (empty b r))
+
+pub dash : (b : List ℕ) (r q : ℕ) → q ≡ r + 1 → get_elem? b r ≡ some 45 → Piece Minus b r q
+dash b r q next found =
+    let under : r < length b = below b r 45 found in
+    (omega only (next), omega only (under, next), inr (one b r q 45 next found))
+
+pub naught : (b : List ℕ) (r q : ℕ) → q ≡ r + 1 → get_elem? b r ≡ some 48 → Piece twin.Integer b r q
+naught b r q next found =
+    let under : r < length b = below b r 48 found in
+    (omega only (next), omega only (under, next), inl (one b r q 48 next found))
+
+pub leading : (c : ℕ) → 49 ≤ c → c ≤ 57 → twin.within 49 57 c ≡ true
+leading c low high = grind
+
+pub counting : (b : List ℕ) (r a q c : ℕ) → a ≡ r + 1 → a ≤ q → q ≤ length b → get_elem? b r ≡ some c
+    → 49 ≤ c → c ≤ 57 → twin.every twin.is_digit (twin.between b a q) ≡ true → Piece twin.Integer b r q
+counting b r a q c next high under found low top digits =
+    (omega only (next, high), under,
+     inr (c, twin.between b a q, front b r a q c next (omega only (next, high)) found, leading c low top, digits))
+
+pub whole_part : (b : List ℕ) (r : ℕ) → r ≤ length b → Piece twin.Fraction b r r
+whole_part b r under = (omega only, under, inl (empty b r))
+
+pub dotted : (b : List ℕ) (r a q : ℕ) → a ≡ r + 1 → a ≤ q → q ≤ length b → get_elem? b r ≡ some 46
+    → ¬ (q - a ≡ 0) → twin.every twin.is_digit (twin.between b a q) ≡ true → Piece twin.Fraction b r q
+dotted b r a q next high under found more digits =
+    let split_head = some_head b a q (omega only (high, more)) under in
+    let shape = split_head.2 in
+    (omega only (next, high), under,
+     inr (split_head.0, split_head.1,
+          front b r a q 46 next (omega only (next, high)) found ∙ ap (λ t. 46 ∷ t) shape,
+          subst (λ t. twin.every twin.is_digit t ≡ true) shape digits))
+
+pub unraised : (b : List ℕ) (r : ℕ) → r ≤ length b → Piece twin.Exponent b r r
+unraised b r under = (omega only, under, inl (empty b r))
+
+pub raised : (b : List ℕ) (r a s q e : ℕ) → a ≡ r + 1 → a ≤ s → s ≤ q → q ≤ length b → get_elem? b r ≡ some e
+    → (e ≡ 101) ⊎ (e ≡ 69) → twin.Sign (twin.between b a s)
+    → ¬ (q - s ≡ 0) → twin.every twin.is_digit (twin.between b s q) ≡ true → Piece twin.Exponent b r q
+raised b r a s q e next low high under found letter sign more digits =
+    let split_head = some_head b s q (omega only (high, more)) under in
+    let shape = split_head.2 in
+    (omega only (next, low, high), under,
+     inr (e, twin.between b a s, split_head.0, split_head.1,
+          front b r a q e next (omega only (next, low, high)) found
+          ∙ ap (λ t. e ∷ t) (sliced b a s q low high ∙ ap (λ t. twin.between b a s ++ t) shape),
+          letter, sign, subst (λ t. twin.every twin.is_digit t ≡ true) shape digits))
+
+pub unsigned : (b : List ℕ) (a : ℕ) → twin.Sign (twin.between b a a)
+unsigned b a = inl (empty b a)
+
+pub signed : (b : List ℕ) (a s c : ℕ) → s ≡ a + 1 → get_elem? b a ≡ some c → (c ≡ 43) ⊎ (c ≡ 45)
+    → twin.Sign (twin.between b a s)
+signed b a s c next found which =
+    let shape = one b a s c next found in
+    elim which [
+      | inl plus ↦ inr (inl (shape ∙ ap (λ t. t ∷ []) plus))
+      | inr minus ↦ inr (inr (shape ∙ ap (λ t. t ∷ []) minus))
+    ]
+
+pub numeral : (b : List ℕ) (p r s t q : ℕ) → Piece Minus b p r → Piece twin.Integer b r s → Piece twin.Fraction b s t
+    → Piece twin.Exponent b t q → (p ≤ q) × (q ≤ length b) × twin.Number (twin.between b p q)
+numeral b p r s t q sign whole fraction exponent =
+    let shape : twin.between b p q
+          ≡ twin.between b p r ++ twin.between b r s ++ twin.between b s t ++ twin.between b t q =
+      sliced b p t q (omega only (sign.0, whole.0, fraction.0)) exponent.0
+      ∙ ap (λ w. w ++ twin.between b t q)
+          (sliced b p s t (omega only (sign.0, whole.0)) fraction.0
+           ∙ ap (λ w. w ++ twin.between b s t) (sliced b p r s sign.0 whole.0)) in
+    (omega only (sign.0, whole.0, fraction.0, exponent.0), exponent.1,
+     (twin.between b p r, twin.between b r s, twin.between b s t, twin.between b t q,
+      sign.2, whole.2, fraction.2, exponent.2, shape))
