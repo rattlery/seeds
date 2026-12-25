@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The build proves that the encoders write the shortest form, that decoding it returns the number and its byte count, and that the decoders refuse cut-off, padded and too-large input.
+
 ## 0.1.3
 
 - The README shows the full package name, `github.com/rattlery/varint`.

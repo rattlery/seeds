@@ -1,54 +1,280 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Shapes
+from RattleGenerated.Prelude use inl, inr
 mod VarintLaws
-from Rattle.varint.crate.needs use
-    encode_u64-loop-v-init-goal,
-    encode_u64-loop-v-preserved-goal,
-    encode_u64-returns-goal
-use Rattle.varint.crate.proofs.VarintLaws as laws
-use Rattle.varint.specs.Varint as twin
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌^◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
-from std.List use append_assoc, ◌++◌, ◌∷◌, []
-from std.Path use ap, sym, refl, subst, ◌∙◌, ◌≡◌
-from native.List use length
+from Rattle.varint.crate.proofs.VarintLaws use
+    accept-fine, accept-overlong, appended, canonical, continued-snoc, counted, cut,
+    emit-low, encode-step, fits, found, length-snoc, more, number-bound, number-snoc,
+    overflow, round-trip, scale-ten, snoc-overlong, snoc-plain, take-step, tight,
+    unzig-back, width, zig-back
+from Rattle.varint.specs.Varint use
+    accept, emit, group, leb, number, scale
+from Rattle.varint.crate.proofs.Shapes use Continued, glue
+from native.List use drop, drop_of_length-le, length, take
+from std.Path use ap, refl, sym, transport, ◌∙◌, ◌≡◌
+from std.Option use none, some
+from std.Bool use false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from Rattle.varint.crate.needs use encode_u64-loop-v-preserved-goal
+from Rattle.varint.crate.needs use encode_u64-returns-goal
+from Rattle.varint.crate.needs use encode_u64-returns-clause-length-goal
+from Rattle.varint.crate.needs use encode_u64-returns-clause-shortest-goal
+from Rattle.varint.crate.needs use encode_u64-returns-clause-cut-goal
+from Rattle.varint.crate.needs use decode_u64-returns-then-b-gt1-goal
+from Rattle.varint.crate.needs use decode_u64-returns-then-i-gt1-goal
+from Rattle.varint.crate.needs use decode_u64-returns-then-b-lt128-goal
+from Rattle.varint.crate.needs use decode_u64-returns-then-b-lt128-clause-only-goal
+from Rattle.varint.crate.needs use decode_u64-loop-i-preserved-goal
+from Rattle.varint.crate.needs use decode_u64-returns-goal
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
-
-pub encode_u64-loop-v-init {𝓁} : encode_u64-loop-v-init-goal {𝓁}
-encode_u64-loop-v-init known =
-    let top : 2 * twin.pow128 9 ≡ 18446744073709551616 = refl in
-    (omega only, omega, refl, omega only)
 
 pub encode_u64-loop-v-preserved {𝓁} : encode_u64-loop-v-preserved-goal {𝓁}
 encode_u64-loop-v-preserved known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
-    let most : 128 ≤ v = omega only (known.loop-v-test.is) in
-    let next = laws.advance (9 - n) v most known.loop-v.invariant.1 in
-    let room : 9 - known.n.result ≡ 9 - n - 1 = omega only (known.n.is) in
-    let byte = v % 128 + 128 in
-    let kept : v % 128 % 2 ^ 8 ≡ v % 128 = omega only in
-    let inner = twin.encode_within (9 - n - 1) (v / 128) in
-    let same : twin.encode_within (9 - known.n.result) known.v.result ≡ inner =
-      λ i. twin.encode_within (room i) (known.v.is i) in
-    let low : known.v.result < 2 * twin.pow128 (9 - n - 1) = omega only (next.1, known.v.is) in
-    let bound = subst (λ j. known.v.result < 2 * twin.pow128 j) (sym room) low in
-    let count : length (twin.encode_within (9 - n) v) ≡ suc (length inner) = ap length next.2 in
-    let after : length (twin.encode_within (9 - known.n.result) known.v.result) ≡ length inner = ap length same in
-    let written = ap (λ r. known.borrow-push.new ++ r) same
-        ∙ ap (λ front. front ++ inner) (known.push.ensures.value
-            ∙ ap (λ b. known.loop-v.out ++ (b + 128) ∷ []) kept)
-        ∙ append_assoc known.loop-v.out (byte ∷ []) inner
-        ∙ ap (λ r. known.loop-v.out ++ r) (sym next.2)
-        ∙ known.loop-v.invariant.2 in
-    (omega only (most, known.n.is, known.loop-v.invariant.0, next.0), bound, written,
-      omega only (known.loop-v.invariant.3, count, after, known.n.is))
+    let big : 128 ≤ v = known.loop-v-test.is in
+    let deeper : 10 - n ≡ suc (9 - n) = omega in
+    let room : v < scale (suc (9 - n)) =
+        transport (λ j. v < scale (deeper j)) known.loop-v.invariant.1 in
+    let facts = encode-step (9 - n) v big room in
+    let few : n ≤ 8 = omega only (facts.1) in
+    let byte : ((v % 128) % (2 ^ 8)) + 128 ≡ v % 128 + 128 = omega in
+    let written = known.push.ensures.value ∙ ap (λ x. known.loop-v.out ++ [ x ]) byte in
+    let next : known.n.result ≡ n + 1 = known.n.is in
+    let lower : 9 - n - 1 ≡ 9 - (n + 1) = omega in
+    let width : 9 - n ≡ 10 - (n + 1) = omega in
+    let split = facts.2 ∙ ap (λ j. (v % 128 + 128) ∷ emit j (v / 128)) lower in
+    let grown = ap length written ∙ length-snoc known.loop-v.out (v % 128 + 128) in
+    let kept = known.loop-v.invariant.3 in
+    (omega,
+     transport (λ j. (sym known.v.is) j < scale ((width ∙ ap (λ m. 10 - m) (sym next)) j)) facts.0,
+     ap (λ t. known.borrow-push.new ++ t)
+         (ap (λ x. emit (9 - x) known.v.result) next ∙ ap (λ x. emit (9 - (n + 1)) x) known.v.is)
+     ∙ appended _ _ _ _ _ _ written split known.loop-v.invariant.2,
+     omega only (grown, kept, next))
 
 pub encode_u64-returns {𝓁} : encode_u64-returns-goal {𝓁}
 encode_u64-returns known =
-    let done : known.loop-v.v < 128 = omega only (known.loop-v-test.is) in
-    let shape = laws.small (9 - known.loop-v.n) known.loop-v.v done in
-    let kept : known.loop-v.v % 2 ^ 8 ≡ known.loop-v.v = omega only done in
-    known.push-2.ensures.value
-    ∙ ap (λ b. known.loop-v.out ++ b ∷ []) kept
-    ∙ ap (λ t. known.loop-v.out ++ t) (sym shape)
-    ∙ known.loop-v.invariant.2
+    let v = known.loop-v.v in
+    let n = known.loop-v.n in
+    let low : v < 128 = known.loop-v-test.is in
+    let byte : v % (2 ^ 8) ≡ v = omega only (low) in
+    let written = known.push-2.ensures.value ∙ ap (λ x. known.loop-v.out ++ [ x ]) byte in
+    let same = known.loop-v.invariant.2 in
+    written ∙ ap (λ t. known.loop-v.out ++ t) (sym (emit-low (9 - n) v low)) ∙ same
+
+pub encode_u64-returns-clause-length {𝓁} : encode_u64-returns-clause-length-goal {𝓁}
+encode_u64-returns-clause-length known =
+    let v = known.loop-v.v in
+    let n = known.loop-v.n in
+    let low : v < 128 = known.loop-v-test.is in
+    let same = known.loop-v.invariant.2 in
+    let size = counted _ _ _ (9 - n) n v low same known.loop-v.invariant.3 in
+    sym size
+
+pub encode_u64-returns-clause-shortest {𝓁} : encode_u64-returns-clause-shortest-goal {𝓁}
+encode_u64-returns-clause-shortest known =
+    let v = known.loop-v.v in
+    let n = known.loop-v.n in
+    let low : v < 128 = known.loop-v-test.is in
+    let same = known.loop-v.invariant.2 in
+    let size = counted _ _ _ (9 - n) n v low same known.loop-v.invariant.3 in
+    let under : known.args.value < scale 10 = scale-ten known.args.value (omega only (known.ranges.value)) in
+    let value = known.args.value in
+    let wide = width 9 value under in
+    (transport (λ j. value < scale (size j)) wide,
+     λ two.
+       let long : 2 ≤ length (leb value) = omega only (two, size) in
+       let close = tight 9 value under long in
+       let less : length (leb value) - 1 ≡ n + 1 - 1 = omega only (size) in
+       transport (λ j. scale (less j) ≤ value) close)
+
+pub encode_u64-returns-clause-cut {𝓁} : encode_u64-returns-clause-cut-goal {𝓁}
+encode_u64-returns-clause-cut known =
+    let v = known.loop-v.v in
+    let n = known.loop-v.n in
+    let low : v < 128 = known.loop-v-test.is in
+    let same = known.loop-v.invariant.2 in
+    let size = counted _ _ _ (9 - n) n v low same known.loop-v.invariant.3 in
+    λ k inside. cut known.args.value k (omega only (inside, size))
+
+pub decode_u64-returns-then-b-gt1 {𝓁} : decode_u64-returns-then-b-gt1-goal {𝓁}
+decode_u64-returns-then-b-gt1 known =
+    let l = known.args.data.now in
+    let i = known.loop-i.i in
+    let b = known.element-data.value in
+    let front = take i l in
+    let at = known.element-data.is in
+    let seen = known.loop-i.invariant.4 in
+    let so-far = known.loop-i.invariant.5 in
+    let size = known.len.ensures.value in
+    let long : length front ≡ i = seen.0 in
+    let few : i ≤ 9 = known.loop-i.invariant.1 in
+    let small : b < 256 = omega only (known.ranges-b.b) in
+    let facts : (i ≡ 9) × (2 ≤ b) = (known.if-i-eq9.is, omega only (known.if-b-gt1.is)) in
+    let under : number front < scale 9 =
+        transport (λ j. number front < scale (facts.0 j)) (transport (λ j. (sym seen.1) j < scale i) known.loop-i.invariant.3) in
+    ap accept so-far ∙ overflow l front i b at facts.1 (long ∙ facts.0) under
+
+pub decode_u64-returns-then-i-gt1 {𝓁} : decode_u64-returns-then-i-gt1-goal {𝓁}
+decode_u64-returns-then-i-gt1 known =
+    let l = known.args.data.now in
+    let i = known.loop-i.i in
+    let b = known.element-data.value in
+    let front = take i l in
+    let at = known.element-data.is in
+    let seen = known.loop-i.invariant.4 in
+    let so-far = known.loop-i.invariant.5 in
+    let size = known.len.ensures.value in
+    let long : length front ≡ i = seen.0 in
+    let few : i ≤ 9 = known.loop-i.invariant.1 in
+    let small : b < 256 = omega only (known.ranges-b.b) in
+    let next : known.i.result ≡ i + 1 = known.i.is in
+    let one-more : i + 1 ≡ suc i = omega in
+    let grow = length-snoc front b in
+    let taken : take known.i.result l ≡ front ++ [ b ] =
+        ap (λ n. take n l) (next ∙ one-more) ∙ take-step l i b at in
+    let facts : (b ≡ 0) × (2 ≤ known.i.result) = (known.if-b-eq0.is, omega only (known.if-i-gt1.is)) in
+    let low : b < 128 = omega only (facts.0) in
+    let whole = found _ l front i b at low so-far in
+    let some-front : 1 ≤ length front = omega only (long, facts.1, next) in
+    let zeroed : front ++ [ b ] ≡ front ++ [ 0 ] = ap (λ x. front ++ [ x ]) facts.0 in
+    ap accept (whole ∙ ap some zeroed) ∙ accept-overlong (front ++ [ 0 ]) (snoc-overlong front some-front (length-snoc front 0))
+
+pub decode_u64-returns-then-b-lt128 {𝓁} : decode_u64-returns-then-b-lt128-goal {𝓁}
+decode_u64-returns-then-b-lt128 known =
+    let l = known.args.data.now in
+    let i = known.loop-i.i in
+    let b = known.element-data.value in
+    let front = take i l in
+    let at = known.element-data.is in
+    let seen = known.loop-i.invariant.4 in
+    let so-far = known.loop-i.invariant.5 in
+    let size = known.len.ensures.value in
+    let long : length front ≡ i = seen.0 in
+    let few : i ≤ 9 = known.loop-i.invariant.1 in
+    let small : b < 256 = omega only (known.ranges-b.b) in
+    let next : known.i.result ≡ i + 1 = known.i.is in
+    let one-more : i + 1 ≡ suc i = omega in
+    let grow = length-snoc front b in
+    let taken : take known.i.result l ≡ front ++ [ b ] =
+        ap (λ n. take n l) (next ∙ one-more) ∙ take-step l i b at in
+    let low : b < 128 = known.if-b-lt128.is in
+    let nonzero : 1 ≤ length front → 1 ≤ b =
+        λ one. elim known.not-then-b-eq0.branch [
+            inl way ↦ omega only (way.if-b-eq0.is)
+          | inr way ↦ absurd (omega only (way.if-i-gt1.is, one, long, next))
+        ] in
+    let same : number (front ++ [ b ]) ≡ known.result.result =
+        let snoc = number-snoc front b in
+        let width = ap scale long in
+        let held = known.loop-i.invariant.2 in
+        let times : (b % 128) * scale (length front) ≡ (b % 128) * known.loop-i.scale =
+            ap (λ x. (b % 128) * x) (width ∙ sym held) in
+        let value = seen.1 in
+        let sum = known.result.is in
+        omega only (snoc, times, value, sum) in
+    let count : length (front ++ [ b ]) ≡ known.i.result = omega only (grow, long, next) in
+    let ok : i ≡ 9 → b ≤ 1 =
+        λ top. elim known.not-then-i-eq9.branch [
+            inl way ↦ absurd (way.if-i-eq9.is top)
+          | inr way ↦ way.if-b-gt1.is
+        ] in
+    let under = fits front b i long few low ok in
+    let brief : length (front ++ [ b ]) < 11 = omega only (grow, long, few) in
+    ap accept (found _ l front i b at low so-far)
+    ∙ accept-fine (front ++ [ b ]) (snoc-plain front b nonzero grow) (omega only (under)) brief
+    ∙ ap (λ n. some (n, length (front ++ [ b ]))) same
+    ∙ ap (λ n. some (known.result.result, n)) count
+
+pub decode_u64-returns-then-b-lt128-clause-only {𝓁} : decode_u64-returns-then-b-lt128-clause-only-goal {𝓁}
+decode_u64-returns-then-b-lt128-clause-only known =
+    let l = known.args.data.now in
+    let i = known.loop-i.i in
+    let b = known.element-data.value in
+    let front = take i l in
+    let at = known.element-data.is in
+    let seen = known.loop-i.invariant.4 in
+    let so-far = known.loop-i.invariant.5 in
+    let size = known.len.ensures.value in
+    let long : length front ≡ i = seen.0 in
+    let few : i ≤ 9 = known.loop-i.invariant.1 in
+    let small : b < 256 = omega only (known.ranges-b.b) in
+    let next : known.i.result ≡ i + 1 = known.i.is in
+    let one-more : i + 1 ≡ suc i = omega in
+    let grow = length-snoc front b in
+    let taken : take known.i.result l ≡ front ++ [ b ] =
+        ap (λ n. take n l) (next ∙ one-more) ∙ take-step l i b at in
+    let low : b < 128 = known.if-b-lt128.is in
+    let nonzero : 1 ≤ length front → 1 ≤ b =
+        λ one. elim known.not-then-b-eq0.branch [
+            inl way ↦ omega only (way.if-b-eq0.is)
+          | inr way ↦ absurd (omega only (way.if-i-gt1.is, one, long, next))
+        ] in
+    let same : number (front ++ [ b ]) ≡ known.result.result =
+        let snoc = number-snoc front b in
+        let width = ap scale long in
+        let held = known.loop-i.invariant.2 in
+        let times : (b % 128) * scale (length front) ≡ (b % 128) * known.loop-i.scale =
+            ap (λ x. (b % 128) * x) (width ∙ sym held) in
+        let value = seen.1 in
+        let sum = known.result.is in
+        omega only (snoc, times, value, sum) in
+    let count : length (front ++ [ b ]) ≡ known.i.result = omega only (grow, long, next) in
+    let room : length front ≤ 9 = omega only (long, few) in
+    taken ∙ sym (canonical front b 9 seen.2 low nonzero room) ∙ ap (emit 9) same
+
+pub decode_u64-loop-i-preserved {𝓁} : decode_u64-loop-i-preserved-goal {𝓁}
+decode_u64-loop-i-preserved known =
+    let l = known.args.data.now in
+    let i = known.loop-i.i in
+    let b = known.element-data.value in
+    let front = take i l in
+    let at = known.element-data.is in
+    let seen = known.loop-i.invariant.4 in
+    let so-far = known.loop-i.invariant.5 in
+    let size = known.len.ensures.value in
+    let long : length front ≡ i = seen.0 in
+    let few : i ≤ 9 = known.loop-i.invariant.1 in
+    let small : b < 256 = omega only (known.ranges-b.b) in
+    let next : known.i.result ≡ i + 1 = known.i.is in
+    let one-more : i + 1 ≡ suc i = omega in
+    let grow = length-snoc front b in
+    let taken : take known.i.result l ≡ front ++ [ b ] =
+        ap (λ n. take n l) (next ∙ one-more) ∙ take-step l i b at in
+    let high : 128 ≤ b = omega only (known.if-b-lt128.is) in
+    let lower : i ≤ 8 =
+        elim known.not-then-i-eq9.branch [
+            inl way ↦ omega only (way.if-i-eq9.is, few)
+          | inr way ↦ omega only (way.if-b-gt1.is, high)
+        ] in
+    let held = known.loop-i.invariant.2 in
+    let same : number (front ++ [ b ]) ≡ known.result.result =
+        let snoc = number-snoc front b in
+        let times : (b % 128) * scale (length front) ≡ (b % 128) * known.loop-i.scale =
+            ap (λ x. (b % 128) * x) (ap scale long ∙ sym held) in
+        let value = seen.1 in
+        let sum = known.result.is in
+        omega only (snoc, times, value, sum) in
+    let count : length (front ++ [ b ]) ≡ known.i.result = omega only (grow, long, next) in
+    let wider : scale known.i.result ≡ 128 * scale i = ap scale (next ∙ one-more) in
+    let under : known.result.result < scale known.i.result =
+        transport (λ j. same j < scale (count j)) (number-bound (front ++ [ b ])) in
+    (omega,
+     omega,
+     omega only (known.scale.is, held, wider),
+     under,
+     (ap length taken ∙ count, ap number taken ∙ same,
+      transport (λ j. Continued ((sym taken) j)) (continued-snoc front b seen.2 high small)),
+     more _ l front i b at high so-far
+     ∙ ap (λ t. glue t (group (drop (i + 1) l))) (sym taken)
+     ∙ ap (λ n. glue (take known.i.result l) (group (drop n l))) (sym next))
+
+pub decode_u64-returns {𝓁} : decode_u64-returns-goal {𝓁}
+decode_u64-returns known =
+    let l = known.args.data.now in
+    let size = known.len.ensures.value in
+    let none-left : drop known.loop-i.i l ≡ [] = drop_of_length-le l (omega) in
+    ap accept (known.loop-i.invariant.5 ∙ ap (λ t. glue (take known.loop-i.i l) (group t)) none-left)

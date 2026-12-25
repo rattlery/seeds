@@ -1,179 +1,472 @@
-from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
-from Rattle.varint.specs.Varint use accept, decode, encode, encode_within, extend, pow128, read
+from Prim.Native.Nat use ◌^◌, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.varint.specs.Varint use
+    accept, decode, emit, ends-zero, group, leb, number, overlong, prepend, scale, unzig, zig
+from Rattle.varint.crate.proofs.Shapes use Continued, glue
+from RattleIntegers.Integer use negsuc, pos, ℤ
 from native.Bool use eqb, ltb
-from native.List use length, take
+from native.List use drop, get_elem?, length, take
 from std.Bool use Bool, cond, false, true
-from std.List use List, [], ◌++◌, ◌∷◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from std.Option use Option, none, some
-from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, sym, transport, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 
-eqb-sound : (a b : ℕ) → eqb a b ≡ true → a ≡ b
-eqb-sound a b is = grind
+pub scale-positive : (k : ℕ) → 1 ≤ scale k
+scale-positive zero = omega
+scale-positive (suc k) = omega only (scale-positive k)
 
-pub eqb-false : (a b : ℕ) → (a ≡ b → ⊥) → eqb a b ≡ false
-eqb-false a b differ = go (eqb a b) refl
+pub scale-grows : (i j : ℕ) → i ≤ j → scale i ≤ scale j
+scale-grows zero j _ = scale-positive j
+scale-grows (suc i) zero over = absurd (omega only (over))
+scale-grows (suc i) (suc j) over = omega only (scale-grows i j (omega only (over)))
+
+pub scale-ten : (v : ℕ) → v < 2 ^ 64 → v < scale 10
+scale-ten v small = omega only (small)
+
+pub scale-nine : (b : ℕ) → 2 ≤ b → 2 ^ 64 ≤ b * scale 9
+scale-nine b two = omega only (two)
+
+pub scale-top : (b : ℕ) → b ≤ 1 → b * scale 9 ≤ 9223372036854775808
+scale-top b one = omega only (one)
+
+pub emit-low : (k v : ℕ) → v < 128 → emit k v ≡ v ∷ []
+emit-low zero v _ = refl
+emit-low (suc k) v small =
+    let is : ltb v 128 ≡ true = grind in
+    ap (λ f. cond f (v ∷ []) ((v % 128 + 128) ∷ emit k (v / 128))) is
+
+pub emit-high : (k v : ℕ) → 128 ≤ v → emit (suc k) v ≡ (v % 128 + 128) ∷ emit k (v / 128)
+emit-high k v big =
+    let is : ltb v 128 ≡ false = grind in
+    ap (λ f. cond f (v ∷ []) ((v % 128 + 128) ∷ emit k (v / 128))) is
+
+emit-some : (k v : ℕ) → 1 ≤ length (emit k v)
+emit-some zero v = omega
+emit-some (suc k) v = go (ltb v 128) refl
   where
-    go : (t : Bool) → eqb a b ≡ t → eqb a b ≡ false
-    go false found = found
-    go true found = absurd (differ (eqb-sound a b found))
+    go : (f : Bool) → ltb v 128 ≡ f → 1 ≤ length (emit (suc k) v)
+    go true at =
+        let small : v < 128 = grind in
+        let is = ap length (emit-low (suc k) v small) in
+        omega only (is)
+    go false at =
+        let big : 128 ≤ v = grind in
+        let is = ap length (emit-high k v big) in
+        omega only (is)
 
-ltb-true : (a b : ℕ) → a < b → ltb a b ≡ true
-ltb-true a b less = grind
-
-ltb-false : (a b : ℕ) → b ≤ a → ltb a b ≡ false
-ltb-false a b most = grind
-
-ltb-sound : (a b : ℕ) → ltb a b ≡ true → a < b
-ltb-sound a b is = grind
-
-ltb-over : (a b : ℕ) → ltb a b ≡ false → b ≤ a
-ltb-over a b is = grind
-
-by-size : {G : Type 0} (n : ℕ) → (n < 128 → G) → (128 ≤ n → G) → G
-by-size {G = G} n little large = go (ltb n 128) refl
+pub emit-cases : (P : List ℕ → Type 0) (k v : ℕ) → (v < 128 → P (v ∷ []))
+    → (128 ≤ v → P ((v % 128 + 128) ∷ emit k (v / 128))) → P (emit (suc k) v)
+emit-cases P k v low high = go (ltb v 128) refl
   where
-    go : (t : Bool) → ltb n 128 ≡ t → G
-    go true is = little (ltb-sound n 128 is)
-    go false is = large (ltb-over n 128 is)
+    go : (f : Bool) → ltb v 128 ≡ f → P (emit (suc k) v)
+    go true at =
+        let small : v < 128 = grind in
+        transport (λ i. P (sym (emit-low (suc k) v small) i)) (low small)
+    go false at =
+        let big : 128 ≤ v = grind in
+        transport (λ i. P (sym (emit-high k v big) i)) (high big)
 
-pub small : (more n : ℕ) → n < 128 → encode_within more n ≡ n ∷ []
-small zero n less = refl
-small (suc more) n less =
-    ap (λ t. cond t (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))) (ltb-true n 128 less)
+pub width : (k v : ℕ) → v < scale (suc k) → v < scale (length (emit k v))
+width zero v small = small
+width (suc k) v small =
+    emit-cases (λ l. v < scale (length l)) k v (λ low. omega only (low))
+        (λ big.
+          let under : v / 128 < scale (suc k) = omega only (small) in
+          let inner = width k (v / 128) under in
+          omega only (inner))
 
-pub big : (more n : ℕ) → 128 ≤ n
-    → encode_within (suc more) n ≡ (n % 128 + 128) ∷ encode_within more (n / 128)
-big more n most =
-    ap (λ t. cond t (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))) (ltb-false n 128 most)
+pub tight : (k v : ℕ) → v < scale (suc k) → 2 ≤ length (emit k v) → scale (length (emit k v) - 1) ≤ v
+tight zero v _ long = absurd (omega only (long))
+tight (suc k) v small long =
+    emit-cases (λ l. 2 ≤ length l → scale (length l - 1) ≤ v) k v
+        (λ low two. absurd (omega only (two)))
+        (λ big _.
+          let under : v / 128 < scale (suc k) = omega only (small) in
+          let one = emit-some k (v / 128) in
+          go (λ two. tight k (v / 128) under two) (length (emit k (v / 128))) refl one big)
+        long
+  where
+    go : (2 ≤ length (emit k (v / 128)) → scale (length (emit k (v / 128)) - 1) ≤ v / 128)
+        → (n : ℕ) → length (emit k (v / 128)) ≡ n → 1 ≤ length (emit k (v / 128))
+        → 128 ≤ v → scale (suc (length (emit k (v / 128))) - 1) ≤ v
+    go _ zero at one _ = absurd (omega only (at, one))
+    go _ (suc zero) at _ big =
+        let is : suc (length (emit k (v / 128))) - 1 ≡ 1 = omega only (at) in
+        let same = ap scale is in
+        omega only (same, big)
+    go ih (suc (suc n)) at _ _ =
+        let two : 2 ≤ length (emit k (v / 128)) = omega only (at) in
+        let inner = ih two in
+        let less : length (emit k (v / 128)) - 1 ≡ suc n = omega only (at) in
+        let is : suc (length (emit k (v / 128))) - 1 ≡ suc (suc n) = omega only (at) in
+        let low : scale (suc n) ≤ v / 128 = transport (λ i. scale (less i) ≤ v / 128) inner in
+        let same = ap scale is in
+        omega only (same, low)
 
-accepted : (before n : ℕ) → cond (eqb before 0) false (eqb n 0) ≡ false → accept before n ≡ some (n, 1)
-accepted before n kept = ap (λ t. cond t none (some (n, 1))) kept
+pub short : (k v : ℕ) → length (emit k v) ≤ suc k
+short zero v = omega
+short (suc k) v =
+    emit-cases (λ l. length l ≤ suc (suc k)) k v (λ _. omega)
+        (λ _. let inner = short k (v / 128) in omega only (inner))
 
-pub read-small : (before more n : ℕ) (tail : List ℕ) → n < 128 → n < 2 * pow128 more
-    → cond (eqb before 0) false (eqb n 0) ≡ false
-    → read before more (n ∷ tail) ≡ some (n, 1)
-read-small before zero n tail less bound kept =
-    ap (λ t. cond t (accept before n) none) (ltb-true n 2 bound) ∙ accepted before n kept
-read-small before (suc more) n tail less bound kept =
-    ap (λ t. cond t (accept before n) (extend (n % 128) (read (suc before) more tail))) (ltb-true n 128 less)
-    ∙ accepted before n kept
+pub group-emit : (k v : ℕ) (rest : List ℕ) → v < scale (suc k) → group (emit k v ++ rest) ≡ some (emit k v)
+group-emit zero v rest small =
+    let is : ltb v 128 ≡ true = grind in
+    ap (λ f. cond f (some (v ∷ [])) (prepend v (group rest))) is
+group-emit (suc k) v rest small =
+    emit-cases (λ l. group (l ++ rest) ≡ some l) k v
+        (λ low.
+          let is : ltb v 128 ≡ true = grind in
+          ap (λ f. cond f (some (v ∷ [])) (prepend v (group rest))) is)
+        (λ big.
+          let is : ltb (v % 128 + 128) 128 ≡ false = grind in
+          let under : v / 128 < scale (suc k) = omega only (small) in
+          ap (λ f. cond f (some ((v % 128 + 128) ∷ [])) (prepend (v % 128 + 128) (group (emit k (v / 128) ++ rest)))) is
+          ∙ ap (prepend (v % 128 + 128)) (group-emit k (v / 128) rest under))
 
-pub back : (before more n : ℕ) (tail : List ℕ) → n < 2 * pow128 more
-    → cond (eqb before 0) false (eqb n 0) ≡ false
-    → read before more (encode_within more n ++ tail) ≡ some (n, length (encode_within more n))
-back before zero n tail bound kept =
-    read-small before zero n tail (let h : n < 2 = bound in omega only h) bound kept
-back before (suc more) n tail bound kept = by-size n
-    (λ less. subst (λ e. read before (suc more) (e ++ tail) ≡ some (n, length e))
-        (sym (small (suc more) n less))
-        (read-small before (suc more) n tail less bound kept))
-    (λ most.
-        let low = n % 128 + 128 in
-        let high = n / 128 in
-        let wide : n < 2 * (128 * pow128 more) = bound in
-        let inner = back (suc before) more high tail (omega only wide)
-              (ap (λ t. cond t false (eqb high 0)) (eqb-false (suc before) 0 (λ z. omega only z))
-                ∙ eqb-false high 0 (λ z. omega only (z, most))) in
-        let skip = ap (λ t. cond t (accept before low)
-                (extend (low % 128) (read (suc before) more (encode_within more high ++ tail))))
-              (ltb-false low 128 (omega only)) in
-        let whole : low % 128 + 128 * high ≡ n = omega only in
-        let counted : length (encode_within more high) + 1 ≡ suc (length (encode_within more high)) = omega only in
-        let found : read before (suc more) ((low ∷ encode_within more high) ++ tail)
-              ≡ some (n, length (low ∷ encode_within more high)) =
-              skip ∙ ap (extend (low % 128)) inner
-              ∙ ap (λ k. some (k, length (encode_within more high) + 1)) whole
-              ∙ ap (λ c. some (n, c)) counted in
-        subst (λ e. read before (suc more) (e ++ tail) ≡ some (n, length e)) (sym (big more n most)) found)
+pub number-emit : (k v : ℕ) → v < scale (suc k) → number (emit k v) ≡ v
+number-emit zero v small =
+    let low : v < 128 = omega only (small) in
+    omega only (low)
+number-emit (suc k) v small =
+    emit-cases (λ l. number l ≡ v) k v
+        (λ low. omega only (low))
+        (λ big.
+          let under : v / 128 < scale (suc k) = omega only (small) in
+          let inner = number-emit k (v / 128) under in
+          omega only (inner))
 
-pub empty : (before more : ℕ) → read before more [] ≡ none
-empty before zero = refl
-empty before (suc more) = refl
+pub ends-cons : (a : ℕ) (l : List ℕ) → 1 ≤ length l → ends-zero (a ∷ l) ≡ ends-zero l
+ends-cons a [] one = absurd (omega only (one))
+ends-cons a (b ∷ rest) _ = refl
 
-single : (before more n k : ℕ) → k < 1 → read before more (take k (n ∷ [])) ≡ none
-single before more n zero less = empty before more
-single before more n (suc k) less = absurd (omega only less)
+pub ends-emit : (k v : ℕ) → v < scale (suc k) → 1 ≤ v → ends-zero (emit k v) ≡ false
+ends-emit zero v _ one = grind
+ends-emit (suc k) v small one =
+    emit-cases (λ l. ends-zero l ≡ false) k v
+        (λ _. grind)
+        (λ big.
+          let under : v / 128 < scale (suc k) = omega only (small) in
+          let positive : 1 ≤ v / 128 = omega only (big) in
+          ends-cons (v % 128 + 128) (emit k (v / 128)) (emit-some k (v / 128))
+          ∙ ends-emit k (v / 128) under positive)
 
-longer : (before more n k : ℕ) → 128 ≤ n
-    → ((j : ℕ) → j < length (encode_within more (n / 128))
-        → read (suc before) more (take j (encode_within more (n / 128))) ≡ none)
-    → k < length ((n % 128 + 128) ∷ encode_within more (n / 128))
-    → read before (suc more) (take k ((n % 128 + 128) ∷ encode_within more (n / 128))) ≡ none
-longer before more n zero most inner room = empty before (suc more)
-longer before more n (suc j) most inner room =
-    let low = n % 128 + 128 in
-    let rest = take j (encode_within more (n / 128)) in
-    let skip = ap (λ t. cond t (accept before low) (extend (low % 128) (read (suc before) more rest)))
-          (ltb-false low 128 (omega only)) in
-    skip ∙ ap (extend (low % 128)) (inner j (omega only room))
+pub overlong-emit : (k v : ℕ) → v < scale (suc k) → overlong (emit k v) ≡ false
+overlong-emit k v small = go (ltb 1 (length (emit k v))) refl
+  where
+    go : (f : Bool) → ltb 1 (length (emit k v)) ≡ f → overlong (emit k v) ≡ false
+    go false at = ap (λ f. cond f (ends-zero (emit k v)) false) at
+    go true at =
+        let long : 2 ≤ length (emit k v) = grind in
+        let low = tight k v small long in
+        let some-scale = scale-positive (length (emit k v) - 1) in
+        let positive : 1 ≤ v = omega only (low, some-scale) in
+        ap (λ f. cond f (ends-zero (emit k v)) false) at ∙ ends-emit k v small positive
 
-pub cut : (before more n k : ℕ) → k < length (encode_within more n)
-    → read before more (take k (encode_within more n)) ≡ none
-cut before zero n k less = single before zero n k less
-cut before (suc more) n k less = by-size n
-    (λ little.
-        let shape = small (suc more) n little in
-        subst (λ e. read before (suc more) (take k e) ≡ none) (sym shape)
-            (single before (suc more) n k (subst (λ e. k < length e) shape less)))
-    (λ most.
-        let shape = big more n most in
-        subst (λ e. read before (suc more) (take k e) ≡ none) (sym shape)
-            (longer before more n k most (λ j room. cut (suc before) more (n / 128) j room)
-                (subst (λ e. k < length e) shape less)))
+pub accept-fine : (g : List ℕ) → overlong g ≡ false → number g < 18446744073709551616 → length g < 11
+    → accept (some g) ≡ some (number g, length g)
+accept-fine g fine small brief =
+    let below : ltb (number g) 18446744073709551616 ≡ true = grind in
+    let within : ltb (length g) 11 ≡ true = grind in
+    ap (λ f. cond f none (cond (ltb (number g) 18446744073709551616)
+        (cond (ltb (length g) 11) (some (number g, length g)) none) none)) fine
+    ∙ ap (λ f. cond f (cond (ltb (length g) 11) (some (number g, length g)) none) none) below
+    ∙ ap (λ f. cond f (some (number g, length g)) none) within
 
-pub holds : (more n : ℕ) → n < 2 * pow128 more → n < pow128 (length (encode_within more n))
-holds zero n bound = let h : n < 2 = bound in omega only h
-holds (suc more) n bound = by-size n
-    (λ less. subst (λ e. n < pow128 (length e)) (sym (small (suc more) n less))
-        (let h : n < pow128 1 = less in h))
-    (λ most.
-        let wide : n < 2 * (128 * pow128 more) = bound in
-        let inner = holds more (n / 128) (omega only wide) in
-        let grown : n < 128 * pow128 (length (encode_within more (n / 128))) = omega only inner in
-        subst (λ e. n < pow128 (length e)) (sym (big more n most)) grown)
+pub accept-overlong : (g : List ℕ) → overlong g ≡ true → accept (some g) ≡ none
+accept-overlong g is =
+    ap (λ f. cond f none (cond (ltb (number g) 18446744073709551616)
+        (cond (ltb (length g) 11) (some (number g, length g)) none) none)) is
 
-pub advance : (more v : ℕ) → 128 ≤ v → v < 2 * pow128 more
-    → (1 ≤ more) × (v / 128 < 2 * pow128 (more - 1))
-        × (encode_within more v ≡ (v % 128 + 128) ∷ encode_within (more - 1) (v / 128))
-advance zero v most bound =
-    absurd (omega only (most, let h : v < 2 = bound in h))
-advance (suc more) v most bound =
-    let wide : v < 2 * (128 * pow128 more) = bound in
-    let halved : v / 128 < 2 * pow128 more = omega only wide in
-    let shape = big more v most in
-    let same : more ≡ suc more - 1 = omega only in
-    (omega only, subst (λ j. v / 128 < 2 * pow128 j) same halved,
-        subst (λ j. encode_within (suc more) v ≡ (v % 128 + 128) ∷ encode_within j (v / 128))
-            same shape)
+pub accept-big : (g : List ℕ) → 18446744073709551616 ≤ number g → accept (some g) ≡ none
+accept-big g big = go (overlong g) refl
+  where
+    go : (f : Bool) → overlong g ≡ f → accept (some g) ≡ none
+    go true at = accept-overlong g at
+    go false at =
+        let over : ltb (number g) 18446744073709551616 ≡ false = grind in
+        ap (λ f. cond f none (cond (ltb (number g) 18446744073709551616)
+            (cond (ltb (length g) 11) (some (number g, length g)) none) none)) at
+        ∙ ap (λ f. cond f (cond (ltb (length g) 11) (some (number g, length g)) none) none) over
 
-over : (n size : ℕ) → 128 ≤ n → ((j : ℕ) → size ≡ suc j → pow128 j ≤ n / 128) → pow128 size ≤ n
-over n zero most inner = let h : 1 ≤ n = omega only most in h
-over n (suc j) most inner =
-    let found = inner j refl in
-    let grown : 128 * pow128 j ≤ n = omega only found in
-    grown
+either : (s : Bool) (x : Option (ℕ × ℕ)) → cond s x x ≡ x
+either true x = refl
+either false x = refl
 
-pub floor : (more n k : ℕ) → 1 ≤ n → length (encode_within more n) ≡ suc k → pow128 k ≤ n
-floor zero n k some-of one =
-    subst (λ j. pow128 j ≤ n) (let z : 0 ≡ k = omega only one in z) (let h : 1 ≤ n = some-of in h)
-floor (suc more) n k some-of one = by-size n
-    (λ less.
-        let shape = small (suc more) n less in
-        let count = subst (λ e. length e ≡ suc k) shape one in
-        subst (λ j. pow128 j ≤ n) (let z : 0 ≡ k = omega only count in z)
-            (let h : 1 ≤ n = some-of in h))
-    (λ most.
-        let count = subst (λ e. length e ≡ suc k) (big more n most) one in
-        over n k most (λ j found.
-            floor more (n / 128) j (omega only most)
-                (let h : length (encode_within more (n / 128)) ≡ suc j = omega only (count, found) in h)))
+pub accept-long : (g : List ℕ) → 11 ≤ length g → accept (some g) ≡ none
+accept-long g long = go (overlong g) refl
+  where
+    go : (f : Bool) → overlong g ≡ f → accept (some g) ≡ none
+    go true at = accept-overlong g at
+    go false at = small (ltb (number g) 18446744073709551616) refl
+      where
+        small : (s : Bool) → ltb (number g) 18446744073709551616 ≡ s → accept (some g) ≡ none
+        small s is =
+            let over : ltb (length g) 11 ≡ false = grind in
+            ap (λ f. cond f none (cond (ltb (number g) 18446744073709551616)
+                (cond (ltb (length g) 11) (some (number g, length g)) none) none)) at
+            ∙ ap (λ f. cond (ltb (number g) 18446744073709551616)
+                (cond f (some (number g, length g)) none) none) over
+            ∙ ap (λ f. cond f none none) is
+            ∙ either s none
 
-pub most : (more n : ℕ) → length (encode_within more n) ≤ suc more
-most zero n = omega only
-most (suc more) n = by-size n
-    (λ less. subst (λ e. length e ≤ suc (suc more)) (sym (small (suc more) n less))
-        (let h : 1 ≤ suc (suc more) = omega only in h))
-    (λ large.
-        let inner = most more (n / 128) in
-        subst (λ e. length e ≤ suc (suc more)) (sym (big more n large))
-            (let h : suc (length (encode_within more (n / 128))) ≤ suc (suc more) = omega only inner in h))
+pub round-trip : (v : ℕ) (rest : List ℕ) → v < 2 ^ 64 → decode (leb v ++ rest) ≡ some (v, length (leb v))
+round-trip v rest small =
+    let under : v < scale 10 = scale-ten v small in
+    let value : number (leb v) ≡ v = number-emit 9 v under in
+    let brief = short 9 v in
+    let within : number (leb v) < 18446744073709551616 = omega only (value, small) in
+    let few : length (leb v) < 11 = omega only (brief) in
+    ap accept (group-emit 9 v rest under)
+    ∙ accept-fine (leb v) (overlong-emit 9 v under) within few
+    ∙ ap (λ n. some (n, length (leb v))) value
+
+cut-group : (k v j : ℕ) → j < length (emit k v) → group (take j (emit k v)) ≡ none
+cut-group zero v zero _ = refl
+cut-group zero v (suc j) inside = absurd (omega only (inside))
+cut-group (suc k) v zero _ = refl
+cut-group (suc k) v (suc j) inside =
+    emit-cases (λ l. suc j < length l → group (take (suc j) l) ≡ none) k v
+        (λ _ under. absurd (omega only (under)))
+        (λ big under.
+          let is : ltb (v % 128 + 128) 128 ≡ false = grind in
+          let fewer : j < length (emit k (v / 128)) = omega only (under) in
+          ap (λ f. cond f (some ((v % 128 + 128) ∷ []))
+              (prepend (v % 128 + 128) (group (take j (emit k (v / 128)))))) is
+          ∙ ap (prepend (v % 128 + 128)) (cut-group k (v / 128) j fewer))
+        inside
+
+pub cut : (v j : ℕ) → j < length (leb v) → decode (take j (leb v)) ≡ none
+cut v j inside = ap accept (cut-group 9 v j inside)
+
+pub number-bound : (g : List ℕ) → number g < scale (length g)
+number-bound [] = omega
+number-bound (b ∷ rest) =
+    let inner = number-bound rest in
+    omega only (inner)
+
+pub number-snoc : (f : List ℕ) (b : ℕ) → number (f ++ [ b ]) ≡ number f + (b % 128) * scale (length f)
+number-snoc [] b = omega
+number-snoc (a ∷ f) b =
+    let inner = number-snoc f b in
+    let apart : (b % 128) * (128 * scale (length f)) ≡ 128 * ((b % 128) * scale (length f)) = grind in
+    omega only (inner, apart)
+
+positive-snoc : (f : List ℕ) (b : ℕ) → 1 ≤ b → b < 128 → 1 ≤ number (f ++ [ b ])
+positive-snoc [] b one low = omega only (one, low)
+positive-snoc (a ∷ f) b one low = omega only (positive-snoc f b one low)
+
+pub canonical : (f : List ℕ) (b k : ℕ) → Continued f → b < 128 → (1 ≤ length f → 1 ≤ b) → length f ≤ k
+    → emit k (number (f ++ [ b ])) ≡ f ++ [ b ]
+canonical [] b k _ low _ _ =
+    let is : number (b ∷ []) ≡ b = omega only (low) in
+    ap (emit k) is ∙ emit-low k b low
+canonical (a ∷ f) b zero _ _ _ over = absurd (omega only (over))
+canonical (a ∷ f) b (suc k) front low nonzero over =
+    let one : 1 ≤ b = nonzero (omega) in
+    let rest = positive-snoc f b one low in
+    let high = front.0 in
+    let top = front.1 in
+    let n = number (f ++ [ b ]) in
+    let big : 128 ≤ a % 128 + 128 * n = omega only (rest) in
+    let head : (a % 128 + 128 * n) % 128 + 128 ≡ a = omega only (high, top) in
+    let tail : (a % 128 + 128 * n) / 128 ≡ n = omega in
+    let fewer : length f ≤ k = omega only (over) in
+    emit-high k (a % 128 + 128 * n) big
+    ∙ ap (λ h. h ∷ emit k ((a % 128 + 128 * n) / 128)) head
+    ∙ ap (λ t. a ∷ emit k t) tail
+    ∙ ap (λ t. a ∷ t) (canonical f b k front.2 low (λ _. one) fewer)
+
+pub ends-snoc : (f : List ℕ) (b : ℕ) → ends-zero (f ++ [ b ]) ≡ eqb b 0
+ends-snoc [] b = refl
+ends-snoc (a ∷ []) b = refl
+ends-snoc (a ∷ c ∷ f) b = ends-snoc (c ∷ f) b
+
+pub snoc-overlong : (f : List ℕ) → 1 ≤ length f → length (f ++ [ 0 ]) ≡ length f + 1
+    → overlong (f ++ [ 0 ]) ≡ true
+snoc-overlong f some-front longer =
+    let long : ltb 1 (length (f ++ [ 0 ])) ≡ true = grind in
+    ap (λ x. cond x (ends-zero (f ++ [ 0 ])) false) long ∙ ends-snoc f 0
+
+pub snoc-plain : (f : List ℕ) (b : ℕ) → (1 ≤ length f → 1 ≤ b) → length (f ++ [ b ]) ≡ length f + 1
+    → overlong (f ++ [ b ]) ≡ false
+snoc-plain f b nonzero longer = go (length f) refl
+  where
+    go : (n : ℕ) → length f ≡ n → overlong (f ++ [ b ]) ≡ false
+    go zero at =
+        let lone : ltb 1 (length (f ++ [ b ])) ≡ false = grind in
+        ap (λ x. cond x (ends-zero (f ++ [ b ])) false) lone
+    go (suc n) at =
+        let long : ltb 1 (length (f ++ [ b ])) ≡ true = grind in
+        let one : 1 ≤ b = nonzero (omega only (at)) in
+        let is : eqb b 0 ≡ false = grind in
+        ap (λ x. cond x (ends-zero (f ++ [ b ])) false) long ∙ ends-snoc f b ∙ is
+
+pub length-snoc : (f : List ℕ) (b : ℕ) → length (f ++ [ b ]) ≡ length f + 1
+length-snoc [] b = refl
+length-snoc (a ∷ f) b =
+    let inner = length-snoc f b in
+    omega only (inner)
+
+pub length-append : (f g : List ℕ) → length (f ++ g) ≡ length f + length g
+length-append [] g = omega
+length-append (a ∷ f) g =
+    let inner = length-append f g in
+    omega only (inner)
+
+pub continued-snoc : (f : List ℕ) (b : ℕ) → Continued f → 128 ≤ b → b < 256 → Continued (f ++ [ b ])
+continued-snoc [] b _ high top = (high, top, record {})
+continued-snoc (a ∷ f) b front high top = (front.0, front.1, continued-snoc f b front.2 high top)
+
+pub glue-nil : (g : Option (List ℕ)) → g ≡ glue [] g
+glue-nil none = refl
+glue-nil (some g) = refl
+
+glue-one : (f : List ℕ) (b : ℕ) (g : Option (List ℕ)) → glue f (prepend b g) ≡ glue (f ++ [ b ]) g
+glue-one f b none = refl
+glue-one f b (some g) = ap some (sym (append_assoc f [ b ] g))
+
+group-high : (b : ℕ) (rest : List ℕ) → 128 ≤ b → group (b ∷ rest) ≡ prepend b (group rest)
+group-high b rest high =
+    let is : ltb b 128 ≡ false = grind in
+    ap (λ f. cond f (some (b ∷ [])) (prepend b (group rest))) is
+
+group-low : (b : ℕ) (rest : List ℕ) → b < 128 → group (b ∷ rest) ≡ some (b ∷ [])
+group-low b rest low =
+    let is : ltb b 128 ≡ true = grind in
+    ap (λ f. cond f (some (b ∷ [])) (prepend b (group rest))) is
+
+pub more : (whole : Option (List ℕ)) (l f : List ℕ) (i b : ℕ) → get_elem? l i ≡ some b → 128 ≤ b
+    → whole ≡ glue f (group (drop i l)) → whole ≡ glue (f ++ [ b ]) (group (drop (i + 1) l))
+more whole l f i b at high so-far =
+    so-far ∙ ap (λ t. glue f (group t)) (drop_next l i at)
+    ∙ ap (glue f) (group-high b (drop (i + 1) l) high)
+    ∙ glue-one f b (group (drop (i + 1) l))
+
+pub found : (whole : Option (List ℕ)) (l f : List ℕ) (i b : ℕ) → get_elem? l i ≡ some b → b < 128
+    → whole ≡ glue f (group (drop i l)) → whole ≡ some (f ++ [ b ])
+found whole l f i b at low so-far =
+    so-far ∙ ap (λ t. glue f (group t)) (drop_next l i at) ∙ ap (glue f) (group-low b (drop (i + 1) l) low)
+
+pub take-step : (l : List ℕ) (i b : ℕ) → get_elem? l i ≡ some b → take (suc i) l ≡ take i l ++ [ b ]
+take-step [] i b at = absurd (grind)
+take-step (a ∷ rest) zero b at = grind
+take-step (a ∷ rest) (suc i) b at = ap (λ t. a ∷ t) (take-step rest i b at)
+
+group-some : (l g : List ℕ) → group l ≡ some g → 1 ≤ length g
+group-some [] g is = absurd (grind)
+group-some (b ∷ rest) g is = go (ltb b 128) refl
+  where
+    go : (f : Bool) → ltb b 128 ≡ f → 1 ≤ length g
+    go true at =
+        let same : some (b ∷ []) ≡ some g =
+            sym (ap (λ x. cond x (some (b ∷ [])) (prepend b (group rest))) at) ∙ is in
+        grind
+    go false at = tail (group rest) refl
+      where
+        tail : (t : Option (List ℕ)) → group rest ≡ t → 1 ≤ length g
+        tail t was =
+            let same : prepend b t ≡ some g =
+                sym (ap (prepend b) was)
+                ∙ sym (ap (λ x. cond x (some (b ∷ [])) (prepend b (group rest))) at) ∙ is in
+            shaped t same
+          where
+            shaped : (t : Option (List ℕ)) → prepend b t ≡ some g → 1 ≤ length g
+            shaped none bad = absurd (grind)
+            shaped (some x) same = grind
+
+pub overflow : (l f : List ℕ) (i b : ℕ) → get_elem? l i ≡ some b → 2 ≤ b → length f ≡ 9 → number f < scale 9
+    → accept (glue f (group (drop i l))) ≡ none
+overflow l f i b at two nine under =
+    ap (λ t. accept (glue f (group t))) (drop_next l i at) ∙ go (ltb b 128) refl
+  where
+    go : (s : Bool) → ltb b 128 ≡ s → accept (glue f (group (b ∷ drop (i + 1) l))) ≡ none
+    go true is =
+        let low : b < 128 = grind in
+        let snoc = number-snoc f b in
+        let same : b % 128 ≡ b = omega only (low) in
+        let large = scale-nine b two in
+        let width = ap scale nine in
+        let times : (b % 128) * scale (length f) ≡ b * scale 9 = ap (λ x. x * scale (length f)) same ∙ ap (λ x. b * x) width in
+        let big : 18446744073709551616 ≤ number (f ++ [ b ]) = omega only (snoc, times, large) in
+        ap (λ t. accept (glue f t)) (group-low b (drop (i + 1) l) low) ∙ accept-big (f ++ [ b ]) big
+    go false is =
+        let high : 128 ≤ b = grind in
+        ap (λ t. accept (glue f t)) (group-high b (drop (i + 1) l) high) ∙ rest (group (drop (i + 1) l)) refl
+      where
+        rest : (t : Option (List ℕ)) → group (drop (i + 1) l) ≡ t → accept (glue f (prepend b t)) ≡ none
+        rest none _ = refl
+        rest (some g) was =
+            let one = group-some (drop (i + 1) l) g was in
+            let total = length-append f (b ∷ g) in
+            let long : 11 ≤ length (f ++ (b ∷ g)) = omega only (total, one, nine) in
+            accept-long (f ++ (b ∷ g)) long
+
+pub zig-back : (v : ℤ) → unzig (zig v) ≡ v
+zig-back (pos n) =
+    let even : eqb ((n * 2) % 2) 0 ≡ true = grind in
+    let half : (n * 2) / 2 ≡ n = omega in
+    ap (λ f. cond f (pos ((n * 2) / 2)) (negsuc ((n * 2) / 2))) even ∙ ap pos half
+zig-back (negsuc n) =
+    let odd : eqb ((n * 2 + 1) % 2) 0 ≡ false = grind in
+    let half : (n * 2 + 1) / 2 ≡ n = omega in
+    ap (λ f. cond f (pos ((n * 2 + 1) / 2)) (negsuc ((n * 2 + 1) / 2))) odd ∙ ap negsuc half
+
+pub unzig-back : (n : ℕ) → zig (unzig n) ≡ n
+unzig-back n = go (eqb (n % 2) 0) refl
+  where
+    go : (f : Bool) → eqb (n % 2) 0 ≡ f → zig (unzig n) ≡ n
+    go true at =
+        let even : n % 2 ≡ 0 = grind in
+        let whole : (n / 2) * 2 ≡ n = omega only (even) in
+        ap (λ f. zig (cond f (pos (n / 2)) (negsuc (n / 2)))) at ∙ whole
+    go false at =
+        let odd : ¬ (n % 2 ≡ 0) = grind in
+        let whole : (n / 2) * 2 + 1 ≡ n = omega only (odd) in
+        ap (λ f. zig (cond f (pos (n / 2)) (negsuc (n / 2)))) at ∙ whole
+
+pub encode-step : (d v : ℕ) → 128 ≤ v → v < scale (suc d)
+    → (v / 128 < scale d) × (1 ≤ d) × (emit d v ≡ (v % 128 + 128) ∷ emit (d - 1) (v / 128))
+encode-step zero v big small = absurd (omega only (big, small))
+encode-step (suc k) v big small =
+    let less : suc k - 1 ≡ k = omega in
+    (omega only (small), omega, emit-high k v big ∙ ap (λ j. (v % 128 + 128) ∷ emit j (v / 128)) (sym less))
+
+pub appended : (old new first after whole : List ℕ) (x : ℕ) → new ≡ old ++ [ x ]
+    → first ≡ x ∷ after → old ++ first ≡ whole → new ++ after ≡ whole
+appended old new first after whole x is split so-far =
+    ap (λ t. t ++ after) is ∙ append_assoc old [ x ] after ∙ ap (λ t. old ++ t) (sym split) ∙ so-far
+
+pub counted : (before now all : List ℕ) (k n v : ℕ) → v < 128 → now ++ emit k v ≡ before ++ all
+    → length now ≡ length before + n → length all ≡ n + 1
+counted before now all k n v low same long =
+    let left = length-append now (emit k v) in
+    let right = length-append before all in
+    let both = ap length same in
+    let one = ap length (emit-low k v low) in
+    omega only (left, right, both, one, long)
+
+pub fits : (f : List ℕ) (b i : ℕ) → length f ≡ i → i ≤ 9 → b < 128 → (i ≡ 9 → b ≤ 1)
+    → number (f ++ [ b ]) < 2 ^ 64
+fits f b i long few low ok = go (eqb i 9) refl
+  where
+    go : (s : Bool) → eqb i 9 ≡ s → number (f ++ [ b ]) < 2 ^ 64
+    go true is =
+        let top : i ≡ 9 = grind in
+        let one : b ≤ 1 = ok top in
+        let snoc = number-snoc f b in
+        let same : b % 128 ≡ b = omega only (low) in
+        let width = ap scale (long ∙ top) in
+        let times : (b % 128) * scale (length f) ≡ b * scale 9 = ap (λ x. x * scale (length f)) same ∙ ap (λ x. b * x) width in
+        let under = number-bound f in
+        let cap = scale-top b one in
+        let nine : scale 9 ≡ 9223372036854775808 = refl in
+        omega only (snoc, times, under, width, cap, nine)
+    go false is =
+        let lower : i ≤ 8 = grind in
+        let bound = number-bound (f ++ [ b ]) in
+        let size = length-snoc f b in
+        let width : length (f ++ [ b ]) ≤ 9 = omega only (size, long, lower) in
+        let grows = scale-grows (length (f ++ [ b ])) 9 width in
+        let nine : scale 9 ≡ 9223372036854775808 = refl in
+        omega only (bound, grows, nine)

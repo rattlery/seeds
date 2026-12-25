@@ -22,8 +22,13 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves that `encode_u64` and `encode_i64` write the LEB128 form of the number, at the stated length of at most 10 bytes, and that decoding it gives the number back. `decode_u64` and `decode_i64` agree with that definition on every input, so cut-off input, a needless trailing zero byte and values over 64 bits are refused.
+The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Which error a refused input gets is tested, not proved.
+The build also proves that `encode_u64` writes the shortest LEB128 form of a number, in at most ten bytes, that `decode_u64` returns that number and its length even with bytes following, that the decoders refuse cut-off, over-long and too large input, and that `i64` values round-trip through zigzag the same way. The definitions behind these claims are in `specs/Varint.antt`.
+
+Tested, not proved:
+
+- Output matches the LEB128 test vectors.
+- Which of the three errors a refused input gets.
 
 Licence: Apache-2.0.

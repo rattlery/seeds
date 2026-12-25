@@ -1,47 +1,63 @@
-from Prim.Native.Nat use zero, suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌
-from RattleIntegers.Integer use negsuc, pos, ℤ
+from std.Path use ◌≡◌
+from Prim.Native.Nat use ℕ, suc, zero, ◌<◌, ◌%◌, ◌*◌, ◌+◌, ◌/◌
 from native.Bool use eqb, ltb
+from native.List use length
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
+from RattleIntegers.Integer use negsuc, pos, ℤ
 
-abbrev pub pow128 : ℕ → ℕ
-pow128 zero = 1
-pow128 (suc n) = 128 * pow128 n
+abbrev pub scale : ℕ → ℕ
+scale zero = 1
+scale (suc k) = 128 * scale k
 
-abbrev pub encode_within : ℕ → ℕ → List ℕ
-encode_within zero n = n ∷ []
-encode_within (suc more) n = cond (ltb n 128) (n ∷ []) ((n % 128 + 128) ∷ encode_within more (n / 128))
+abbrev pub emit : ℕ → ℕ → List ℕ
+emit zero n = n ∷ []
+emit (suc k) n = cond (ltb n 128) (n ∷ []) ((n % 128 + 128) ∷ emit k (n / 128))
 
-abbrev pub encode : ℕ → List ℕ
-encode n = encode_within 9 n
+abbrev pub leb : ℕ → List ℕ
+leb n = emit 9 n
 
-abbrev pub accept : ℕ → ℕ → Option (ℕ × ℕ)
-accept before b = cond (cond (eqb before 0) false (eqb b 0)) none (some (b, 1))
+abbrev pub prepend : ℕ → Option (List ℕ) → Option (List ℕ)
+prepend b none = none
+prepend b (some rest) = some (b ∷ rest)
 
-abbrev pub extend : ℕ → Option (ℕ × ℕ) → Option (ℕ × ℕ)
-extend low none = none
-extend low (some (high, used)) = some (low + 128 * high, used + 1)
+abbrev pub group : List ℕ → Option (List ℕ)
+group [] = none
+group (b ∷ rest) = cond (ltb b 128) (some (b ∷ [])) (prepend b (group rest))
 
-abbrev pub read : ℕ → ℕ → List ℕ → Option (ℕ × ℕ)
-read before more [] = none
-read before zero (b ∷ rest) = cond (ltb b 2) (accept before b) none
-read before (suc more) (b ∷ rest) =
-    cond (ltb b 128) (accept before b) (extend (b % 128) (read (suc before) more rest))
+abbrev pub number : List ℕ → ℕ
+number [] = 0
+number (b ∷ rest) = b % 128 + 128 * number rest
+
+abbrev pub ends-zero : List ℕ → Bool
+ends-zero [] = false
+ends-zero (b ∷ []) = eqb b 0
+ends-zero (_ ∷ b ∷ rest) = ends-zero (b ∷ rest)
+
+abbrev pub overlong : List ℕ → Bool
+overlong g = cond (ltb 1 (length g)) (ends-zero g) false
+
+abbrev pub accept : Option (List ℕ) → Option (ℕ × ℕ)
+accept none = none
+accept (some g) = cond (overlong g) none (
+    cond (ltb (number g) 18446744073709551616) (
+      cond (ltb (length g) 11) (some (number g, length g)) none)
+    none)
 
 abbrev pub decode : List ℕ → Option (ℕ × ℕ)
-decode bytes = read 0 9 bytes
+decode bytes = accept (group bytes)
 
-abbrev pub zigzag : ℤ → ℕ
-zigzag (pos n) = 2 * n
-zigzag (negsuc n) = 2 * n + 1
+abbrev pub zig : ℤ → ℕ
+zig (pos n) = n * 2
+zig (negsuc n) = n * 2 + 1
 
-abbrev pub unzigzag : ℕ → ℤ
-unzigzag n = cond (eqb (n % 2) 0) (pos (n / 2)) (negsuc (n / 2))
+abbrev pub unzig : ℕ → ℤ
+unzig n = cond (eqb (n % 2) 0) (pos (n / 2)) (negsuc (n / 2))
 
 abbrev pub signed : Option (ℕ × ℕ) → Option (ℤ × ℕ)
 signed none = none
-signed (some (n, used)) = some (unzigzag n, used)
+signed (some (n, used)) = some (unzig n, used)
 
 abbrev pub groups_for_bits : ℕ → ℕ
 groups_for_bits bits = (bits + 6) / 7
