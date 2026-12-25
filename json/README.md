@@ -2,7 +2,9 @@
 
 A strict RFC 8259 JSON parser and compact printer.
 
-    rtly add github.com/rattlery/json
+```
+rtly add github.com/rattlery/json
+```
 
 ```rust
 use json::{parse, Value};
@@ -25,7 +27,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves what `parse` accepts. When it returns `Ok`, the whole input is one JSON text as RFC 8259 writes it:
+It also proves what `parse` accepts. When it returns `Ok`, the whole input is one JSON text as RFC 8259 writes it (the grammar is in `specs/Json.antt`):
 
 - One value, with only space, tab, line feed and carriage return around it.
 - The value is `null`, `true`, `false`, a string, a number, an array or an object.
@@ -35,6 +37,8 @@ It also proves what `parse` accepts. When it returns `Ok`, the whole input is on
 - Arrays and objects are nested at most 128 deep.
 
 It also proves that a string survives printing and parsing. For any Rust string `s`, `Value::String(s).to_string()` puts `s` between quotes, escapes `"`, `\` and every byte below 0x20, and leaves all other bytes as they are. `parse` returns `Value::String(s)` for that text.
+
+`to_string` gives `null`, `true` and `false` for those values.
 
 Tested, not proved:
 

@@ -8,6 +8,8 @@ use std::vec::Vec;
 
 ghost { use Rattle.json.specs.Json as twin };
 ghost { from native.List use drop, get_elem?, length };
+ghost { from native.Bool use leb };
+ghost { from std.Bool use cond };
 
 pub enum Value {
     Null,
@@ -419,6 +421,8 @@ impl<'a> Parser<'a> {
 impl Value {
     pub fn to_string(&self) -> String
     ensures quoted { (text : _) → self.now ≡ types.Value.String text → result ≡ twin.quoted text }
+    ensures null { self.now ≡ types.Value.Null → result ≡ [ 110, 117, 108, 108 ] }
+    ensures truth { (b : Bool) → self.now ≡ types.Value.Bool b → result ≡ cond b [ 116, 114, 117, 101 ] [ 102, 97, 108, 115, 101 ] }
     {
         let mut out = String::new();
         write_value(self, &mut out);
@@ -428,6 +432,8 @@ impl Value {
 
 fn write_value(v: &Value, out: &mut String)
 ensures quoted { (text : _) → v.now ≡ types.Value.String text → out.new ≡ out.old ++ twin.quoted text }
+ensures null { v.now ≡ types.Value.Null → out.new ≡ out.old ++ [ 110, 117, 108, 108 ] }
+ensures truth { (b : Bool) → v.now ≡ types.Value.Bool b → out.new ≡ out.old ++ cond b [ 116, 114, 117, 101 ] [ 102, 97, 108, 115, 101 ] }
 {
     match v {
         Value::Null => out.push_str("null"),
@@ -812,6 +818,7 @@ mod tests {
 
 pub fn is_space_byte(b: u8) -> bool
     ensures { result ≡ true → b ≤ 32 }
+    ensures exact { result ≡ twin.is_space b }
 {
     b == 32 || b == 9 || b == 10 || b == 13
 }
@@ -819,12 +826,14 @@ pub fn is_space_byte(b: u8) -> bool
 pub fn is_digit_byte(b: u8) -> bool
     ensures digit_lo { result ≡ true → 48 ≤ b }
     ensures digit_hi { result ≡ true → b ≤ 57 }
+    ensures exact { result ≡ twin.is_digit b }
 {
     b >= 48 && b <= 57
 }
 
 pub fn depth_ok(depth: u64, max: u64) -> bool
     ensures { result ≡ true → depth ≤ max }
+    ensures exact { result ≡ leb depth max }
 {
     depth <= max
 }
