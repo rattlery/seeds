@@ -4,7 +4,7 @@ mod UrlLaws
 from Rattle.url_parts.crate.needs use
     text-returns-goal,
     find-loop-i-preserved-goal,
-    parse_port-loop-i-preserved-goal,
+    parse_port-loop-i-preserved-goal, parse_port-mul-allowed-goal, parse_port-add-v-allowed-goal,
     parse_port-returns-then-sub-gt5-goal,
     parse_port-returns-then-sub-gt1-goal,
     parse_port-returns-then-b-gt57-goal,
@@ -123,7 +123,29 @@ parse_port-loop-i-preserved known =
              let head : c ≡ known.element-b.value =
                grind only (known.element-b-2.is, known.element-b.is, same) in
              omega only (first, head, known.if-b-lt48.is)
-       ])
+       ],
+     laws.cap_step (i - lo) (known.i.result - lo) v (c - 48) (v * 10 + (c - 48))
+       (omega only (known.loop-i.invariant.0, known.i.is)) known.loop-i.invariant.5
+       (omega only (known.if-b-gt57.is)) refl,
+     known.loop-i.invariant.6)
+
+pub parse_port-mul-allowed {𝓁} : parse_port-mul-allowed-goal {𝓁}
+parse_port-mul-allowed known =
+    λ over.
+    let i = known.loop-i.i in
+    let lo = known.args.lo in
+    let most = laws.cap_bound (i - lo)
+        (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
+    absurd (omega only (over, most, known.loop-i.invariant.5))
+
+pub parse_port-add-v-allowed {𝓁} : parse_port-add-v-allowed-goal {𝓁}
+parse_port-add-v-allowed known =
+    λ over.
+    let i = known.loop-i.i in
+    let lo = known.args.lo in
+    let most = laws.cap_bound (i - lo)
+        (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
+    absurd (omega only (over, most, known.loop-i.invariant.5, known.if-b-gt57.is))
 
 pub parse_port-returns-then-sub-gt5 {𝓁} : parse_port-returns-then-sub-gt5-goal {𝓁}
 parse_port-returns-then-sub-gt5 known =

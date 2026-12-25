@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.url_parts.specs.Url as twin };
 ghost { use Rattle.core.specs.Text.Str as str };
@@ -232,6 +233,7 @@ pub fn query_pairs(query: &str) -> Vec<(String, String)>
 mod tests {
     use super::*;
 
+    #[partial]
     fn parsed(s: &str) -> Url {
         match parse(s) {
             Ok(u) => u,
@@ -243,6 +245,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn format_returns_input() {
         let urls = [
             "http://example.com",
@@ -266,6 +269,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn splits_fields() {
         let u = parsed("https://user:pw@example.com:8080/a/b?x=1#top");
         assert!(u.scheme == "https");
@@ -281,6 +285,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn ipv6_and_at_in_path() {
         let u = parsed("http://[::1]:8080/p@q");
         assert!(u.host == "[::1]" && u.port == Some(8080) && u.userinfo.is_none());
@@ -288,6 +293,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn port_limits() {
         assert!(parsed("http://h:65535/").port == Some(65535));
         assert!(matches!(parse("http://h:65536/"), Err(UrlError::BadPort)));
@@ -298,6 +304,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_malformed() {
         assert!(matches!(parse("example.com"), Err(UrlError::MissingScheme)));
         assert!(matches!(parse("http:/x"), Err(UrlError::MissingScheme)));
@@ -311,6 +318,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn query_pairs_split() {
         let p = query_pairs("a=1&b=&c&d=x=y&&");
         assert!(p.len() == 4);

@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌+◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌, ◌<◌
 from native.Bool use leb
 from native.List use drop, length, take
 from RattleGenerated.Prelude use None
@@ -11,9 +11,11 @@ from Rattle.core.specs.Numbers.Decimal use of_natural
 from Rattle.core.specs.Text.Str use IsBoundary
 use Rattle.url_parts.crate.given {𝓁} as given
 use Rattle.url_parts.specs.Url as twin
+use Rattle.url_parts.crate.proofs.UrlLaws as url
 
 abbrev pub find : given.find-given
 find = record {
+  loop-i-measure = λ now. now.to - now.i;
   loop-i = λ now.
       (now.«from» ≤ now.i) × (now.i ≤ now.to)
       × (twin.every (twin.other_than now.want) (twin.between now.b.now now.«from» now.i) ≡ true);
@@ -21,15 +23,23 @@ find = record {
 
 abbrev pub parse_port : given.parse_port-given
 parse_port = record {
+  loop-i-measure = λ now. now.hi - now.i;
   loop-i = λ now.
       (now.lo ≤ now.i) × (now.i ≤ now.hi)
       × (now.lo < now.i → twin.between now.b.now now.lo now.i ≡ of_natural now.v)
       × (now.i ≡ now.lo → now.v ≡ 0)
-      × (now.lo < now.i → now.lo + 1 < now.hi → 1 ≤ now.v);
+      × ((now.lo < now.i → now.lo + 1 < now.hi → 1 ≤ now.v))
+      × (now.v ≤ url.cap (now.i - now.lo)) × (now.hi - now.lo ≤ 5);
 }
 
 abbrev pub parse : given.parse-given
 parse = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i-2-measure = λ now. now.colon - now.i;
+  loop-auth_end-measure = λ now. length now.b - now.auth_end;
+  loop-at-measure = λ now. now.at;
+  loop-path_end-measure = λ now. length now.b - now.path_end;
+  loop-q_end-measure = λ now. length now.b - now.q_end;
   loop-i = λ now.
       (now.i ≤ length now.b.now) × (twin.every twin.visible (take now.i now.b.now) ≡ true);
   loop-i-2 = λ now.
@@ -51,6 +61,8 @@ parse = record {
 
 abbrev pub query_pairs : given.query_pairs-given
 query_pairs = record {
+  loop-start-measure = λ now. length now.b + 1 - now.start;
+  loop-end-measure = λ now. length now.b - now.end;
   loop-start = λ now.
       (now.start ≤ length now.b.now + 1)
       × (now.out ++ cond (leb now.start (length now.b.now)) (twin.pairs (drop now.start now.b.now)) []

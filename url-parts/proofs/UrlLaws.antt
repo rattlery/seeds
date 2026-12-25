@@ -1173,3 +1173,24 @@ padded v r e more =
           more (cc only (e, flat))
       | inr positive ↦ unpadded v v (omega only) positive r e
     ]
+
+pub cap : ℕ → ℕ
+cap zero = 0
+cap (suc n) = cap n * 10 + 9
+
+pub cap_bound : (n : ℕ) → n ≤ 5 → cap n ≤ 99999
+unfolding cap
+cap_bound zero small = omega
+cap_bound (suc zero) small = omega
+cap_bound (suc (suc zero)) small = omega
+cap_bound (suc (suc (suc zero))) small = omega
+cap_bound (suc (suc (suc (suc zero)))) small = omega
+cap_bound (suc (suc (suc (suc (suc zero))))) small = omega
+cap_bound (suc (suc (suc (suc (suc (suc n)))))) small = absurd (omega only (small))
+
+pub cap_step : (n m v d w : ℕ) → m ≡ n + 1 → v ≤ cap n → d ≤ 9 → w ≡ v * 10 + d → w ≤ cap m
+unfolding cap
+cap_step n m v d w next small digit is =
+    let same : m ≡ suc n = omega in
+    let top : cap m ≡ cap n * 10 + 9 = ap cap same in
+    omega only (top, small, digit, is)
