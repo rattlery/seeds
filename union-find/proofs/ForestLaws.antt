@@ -1,0 +1,412 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.union_find.specs.UnionFind use Reach, apart, at, classes, climb, entry, labels, members, relabel, represented_from, root, roots_from, upward
+from native.Bool use eqb, ltb, eqb-eq-false_iff, eqb-eq-true_iff, ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use get_elem?, length, set
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌≢◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+on : {P : Type 0} (b : Bool) → (b ≡ true → P) → (b ≡ false → P) → P
+on true high low = high refl
+on false high low = low refl
+
+pub either : {P : Type 0} (i j : ℕ) → (i ≡ j → P) → (i ≢ j → P) → P
+either i j same other =
+    on (eqb i j) (λ e. same ((eqb-eq-true_iff i j).0 e)) (λ e. other ((eqb-eq-false_iff i j).0 e))
+
+pub below : {P : Type 0} (i j : ℕ) → (i < j → P) → (j ≤ i → P) → P
+below i j less more =
+    on (ltb i j) (λ e. less ((ltb-eq-true_iff i j).0 e)) (λ e. more ((ltb-eq-false_iff i j).0 e))
+
+pub taken : {A : Type 0} (i j : ℕ) (x y : A) → i ≡ j → cond (eqb i j) x y ≡ x
+taken i j x y is = ap (λ b. cond b x y) ((eqb-eq-true_iff i j).1 is)
+
+pub skipped : {A : Type 0} (i j : ℕ) (x y : A) → i ≢ j → cond (eqb i j) x y ≡ y
+skipped i j x y differs = ap (λ b. cond b x y) ((eqb-eq-false_iff i j).1 differs)
+
+entry-past : (p : List ℕ) (i d : ℕ) → length p ≤ i → entry p i d ≡ d
+entry-past [] i d h = refl
+entry-past (x ∷ rest) zero d h = absurd omega
+entry-past (x ∷ rest) (suc i) d h = entry-past rest i d (omega)
+
+entry-get : (p : List ℕ) (i d : ℕ) → i < length p → get_elem? p i ≡ some (entry p i d)
+entry-get [] i d h = absurd omega
+entry-get (x ∷ rest) zero d h = refl
+entry-get (x ∷ rest) (suc i) d h = entry-get rest i d (omega)
+
+entry-set-same : (p : List ℕ) (r v d : ℕ) → r < length p → entry (set p r v) r d ≡ v
+entry-set-same [] r v d h = absurd omega
+entry-set-same (x ∷ rest) zero v d h = refl
+entry-set-same (x ∷ rest) (suc r) v d h = entry-set-same rest r v d (omega)
+
+entry-set-other : (p : List ℕ) (r v i d : ℕ) → i ≢ r → entry (set p r v) i d ≡ entry p i d
+entry-set-other [] r v i d h = refl
+entry-set-other (x ∷ rest) zero v zero d h = absurd omega
+entry-set-other (x ∷ rest) zero v (suc i) d h = refl
+entry-set-other (x ∷ rest) (suc r) v zero d h = refl
+entry-set-other (x ∷ rest) (suc r) v (suc i) d h = entry-set-other rest r v i d (omega)
+
+pub at-beyond : (p : List ℕ) (i : ℕ) → length p ≤ i → at p i ≡ i
+at-beyond p i h = entry-past p i i h
+
+pub at-get : (p : List ℕ) (i : ℕ) → i < length p → get_elem? p i ≡ some (at p i)
+at-get p i h = entry-get p i i h
+
+pub at-set-same : (p : List ℕ) (r v : ℕ) → r < length p → at (set p r v) r ≡ v
+at-set-same p r v h = entry-set-same p r v r h
+
+pub at-set-other : (p : List ℕ) (r v i : ℕ) → i ≢ r → at (set p r v) i ≡ at p i
+at-set-other p r v i h = entry-set-other p r v i i h
+
+pub moves-inside : (p : List ℕ) (i : ℕ) → at p i ≢ i → i < length p
+moves-inside p i moves = below i (length p) (λ h. h) (λ h. absurd (moves (at-beyond p i h)))
+
+pub one-root : (p : List ℕ) (i a b d e : ℕ) → Reach p i a d → Reach p i b e → (a ≡ b) × (d ≡ e)
+one-root p i a b zero zero x y = (sym x.0 ∙ y.0, refl)
+one-root p i a b zero (suc e) x y = absurd (y.0 (ap (at p) x.0 ∙ x.1 ∙ sym x.0))
+one-root p i a b (suc d) zero x y = absurd (x.0 (ap (at p) y.0 ∙ y.1 ∙ sym y.0))
+one-root p i a b (suc d) (suc e) x y =
+    let rest = one-root p (at p i) a b d e x.1 y.1 in
+    (rest.0, ap suc rest.1)
+
+pub root-fixed : (p : List ℕ) (i r d : ℕ) → Reach p i r d → at p r ≡ r
+root-fixed p i r zero x = x.1
+root-fixed p i r (suc d) x = root-fixed p (at p i) r d x.1
+
+pub root-inside : (p : List ℕ) (i r d : ℕ) → ((j : ℕ) → j < length p → at p j < length p)
+    → i < length p → Reach p i r d → r < length p
+root-inside p i r zero closed h x = subst (λ j. j < length p) x.0 h
+root-inside p i r (suc d) closed h x = root-inside p (at p i) r d closed (closed i h) x.1
+
+climb-stays : (p : List ℕ) (fuel r : ℕ) → at p r ≡ r → climb p fuel r ≡ r
+climb-stays p zero r fixed = refl
+climb-stays p (suc fuel) r fixed = ap (climb p fuel) fixed ∙ climb-stays p fuel r fixed
+
+climb-reaches : (p : List ℕ) (fuel i r d : ℕ) → Reach p i r d → d ≤ fuel → climb p fuel i ≡ r
+climb-reaches p fuel i r zero x h = ap (climb p fuel) x.0 ∙ climb-stays p fuel r x.1
+climb-reaches p zero i r (suc d) x h = absurd omega
+climb-reaches p (suc fuel) i r (suc d) x h = climb-reaches p fuel (at p i) r d x.1 (omega)
+
+pub root-reaches : (p : List ℕ) (i r d : ℕ) → Reach p i r d → d < length p → root p i ≡ r
+root-reaches p i r d x h = climb-reaches p (length p) i r d x (omega)
+
+pub root-of-fixed : (p : List ℕ) (r : ℕ) → at p r ≡ r → root p r ≡ r
+root-of-fixed p r fixed = climb-stays p (length p) r fixed
+
+roots-get : (p : List ℕ) (k left i : ℕ) → i < left → get_elem? (roots_from p k left) i ≡ some (root p (k + i))
+roots-get p k zero i h = absurd omega
+roots-get p k (suc left) zero h = ap (λ j. some (root p j)) (omega)
+roots-get p k (suc left) (suc i) h =
+    let shift : suc k + i ≡ k + suc i = omega in
+    roots-get p (suc k) left i (omega) ∙ ap (λ j. some (root p j)) shift
+
+roots-length : (p : List ℕ) (k left : ℕ) → length (roots_from p k left) ≡ left
+roots-length p k zero = refl
+roots-length p k (suc left) = ap suc (roots-length p (suc k) left)
+
+pub labels-length : (p : List ℕ) → length (labels p) ≡ length p
+labels-length p = roots-length p 0 (length p)
+
+pub labels-get : (p : List ℕ) (i : ℕ) → i < length p → get_elem? (labels p) i ≡ some (root p i)
+labels-get p i h = roots-get p 0 (length p) i h ∙ ap (λ j. some (root p j)) (omega)
+
+past-none : (l : List ℕ) (j : ℕ) → length l ≤ j → get_elem? l j ≡ none
+past-none [] j h = refl
+past-none (x ∷ rest) zero h = absurd omega
+past-none (x ∷ rest) (suc j) h = past-none rest j (omega)
+
+pub labels-past : (p : List ℕ) (i : ℕ) → length p ≤ i → get_elem? (labels p) i ≡ none
+labels-past p i h = past-none (labels p) i (subst (λ n. n ≤ i) (sym (labels-length p)) h)
+
+roots-same : (p q : List ℕ) (n k left : ℕ) → k + left ≡ n
+    → ((i : ℕ) → i < n → root q i ≡ root p i) → roots_from q k left ≡ roots_from p k left
+roots-same p q n k zero total same = refl
+roots-same p q n k (suc left) total same =
+    ap (λ x. x ∷ roots_from q (suc k) left) (same k (omega))
+    ∙ ap (λ rest. root p k ∷ rest) (roots-same p q n (suc k) left (omega) same)
+
+pub labels-same : (p q : List ℕ) → length q ≡ length p
+    → ((i : ℕ) → i < length p → root q i ≡ root p i) → labels q ≡ labels p
+labels-same p q same-length same =
+    ap (roots_from q 0) same-length ∙ roots-same p q (length p) 0 (length p) (omega) same
+
+roots-relabel : (p q : List ℕ) (s b n k left : ℕ) → k + left ≡ n
+    → ((i : ℕ) → i < n → root q i ≡ cond (eqb (root p i) s) b (root p i))
+    → roots_from q k left ≡ relabel s b (roots_from p k left)
+roots-relabel p q s b n k zero total each = refl
+roots-relabel p q s b n k (suc left) total each =
+    ap (λ x. x ∷ roots_from q (suc k) left) (each k (omega))
+    ∙ ap (λ rest. cond (eqb (root p k) s) b (root p k) ∷ rest) (roots-relabel p q s b n (suc k) left (omega) each)
+
+pub labels-relabel : (p q : List ℕ) (s b : ℕ) → length q ≡ length p
+    → ((i : ℕ) → i < length p → root q i ≡ cond (eqb (root p i) s) b (root p i))
+    → labels q ≡ relabel s b (labels p)
+labels-relabel p q s b same-length each =
+    ap (roots_from q 0) same-length ∙ roots-relabel p q s b (length p) 0 (length p) (omega) each
+
+pub relabel-length : (s b : ℕ) (l : List ℕ) → length (relabel s b l) ≡ length l
+relabel-length s b [] = refl
+relabel-length s b (x ∷ rest) = ap suc (relabel-length s b rest)
+
+pub relabel-get : (s b : ℕ) (l : List ℕ) (i x : ℕ) → get_elem? l i ≡ some x
+    → get_elem? (relabel s b l) i ≡ some (cond (eqb x s) b x)
+relabel-get s b [] i x is = absurd (cc only is)
+relabel-get s b (y ∷ rest) zero x is = ap (λ v. some (cond (eqb v s) b v)) (cc only is)
+relabel-get s b (y ∷ rest) (suc i) x is = relabel-get s b rest i x is
+
+pub relabel-past : (s b : ℕ) (l : List ℕ) (i : ℕ) → get_elem? l i ≡ none → get_elem? (relabel s b l) i ≡ none
+relabel-past s b [] i is = refl
+relabel-past s b (y ∷ rest) zero is = absurd (cc only is)
+relabel-past s b (y ∷ rest) (suc i) is = relabel-past s b rest i is
+
+members-hit : (v x : ℕ) (rest : List ℕ) → x ≡ v → members v (x ∷ rest) ≡ suc (members v rest)
+members-hit v x rest is = taken x v _ _ is
+
+members-miss : (v x : ℕ) (rest : List ℕ) → x ≢ v → members v (x ∷ rest) ≡ members v rest
+members-miss v x rest differs = skipped x v _ _ differs
+
+pub members-le : (v : ℕ) (l : List ℕ) → members v l ≤ length l
+members-le v [] = omega
+members-le v (x ∷ rest) =
+    let ih = members-le v rest in
+    either x v
+        (λ is. omega only (members-hit v x rest is, ih))
+        (λ differs. omega only (members-miss v x rest differs, ih))
+
+pub members-two : (a b : ℕ) (l : List ℕ) → a ≢ b → members a l + members b l ≤ length l
+members-two a b [] differs = omega
+members-two a b (x ∷ rest) differs =
+    let ih = members-two a b rest differs in
+    either x a
+        (λ is. let other : x ≢ b = λ e. differs (sym is ∙ e) in
+            omega only (members-hit a x rest is, members-miss b x rest other, ih))
+        (λ miss. either x b
+            (λ is. omega only (members-miss a x rest miss, members-hit b x rest is, ih))
+            (λ other. omega only (members-miss a x rest miss, members-miss b x rest other, ih)))
+
+pub members-some : (v : ℕ) (l : List ℕ) (i : ℕ) → get_elem? l i ≡ some v → 0 < members v l
+members-some v [] i is = absurd (cc only is)
+members-some v (x ∷ rest) zero is = omega only (members-hit v x rest (cc only is))
+members-some v (x ∷ rest) (suc i) is =
+    let ih = members-some v rest i is in
+    either x v
+        (λ e. omega only (members-hit v x rest e))
+        (λ differs. omega only (members-miss v x rest differs, ih))
+
+members-head : (v s b x : ℕ) (rest : List ℕ) → members v (relabel s b (x ∷ rest)) ≡ members v (cond (eqb x s) b x ∷ relabel s b rest)
+members-head v s b x rest = refl
+
+pub members-other : (v s b : ℕ) (l : List ℕ) → v ≢ s → v ≢ b → members v (relabel s b l) ≡ members v l
+members-other v s b [] not-s not-b = refl
+members-other v s b (x ∷ rest) not-s not-b =
+    let ih = members-other v s b rest not-s not-b in
+    either x s
+        (λ is. let moved : cond (eqb x s) b x ≡ b = taken x s b x is in
+            members-miss v (cond (eqb x s) b x) (relabel s b rest) (λ e. not-b (sym e ∙ moved))
+            ∙ ih
+            ∙ sym (members-miss v x rest (λ e. not-s (sym e ∙ is))))
+        (λ differs. let kept : cond (eqb x s) b x ≡ x = skipped x s b x differs in
+            ap (λ y. members v (y ∷ relabel s b rest)) kept
+            ∙ ap (λ n. cond (eqb x v) (suc n) n) ih)
+
+pub members-joined : (s b : ℕ) (l : List ℕ) → s ≢ b → members b (relabel s b l) ≡ members b l + members s l
+members-joined s b [] differs = refl
+members-joined s b (x ∷ rest) differs =
+    let ih = members-joined s b rest differs in
+    either x s
+        (λ is. let moved : cond (eqb x s) b x ≡ b = taken x s b x is in
+            let other : x ≢ b = λ e. differs (sym is ∙ e) in
+            let now = members-hit b (cond (eqb x s) b x) (relabel s b rest) moved in
+            omega only (now, ih, members-miss b x rest other, members-hit s x rest is))
+        (λ miss. let kept : cond (eqb x s) b x ≡ x = skipped x s b x miss in
+            either x b
+                (λ is. omega only (members-hit b (cond (eqb x s) b x) (relabel s b rest) (kept ∙ is), ih,
+                    members-hit b x rest is, members-miss s x rest miss))
+                (λ other. omega only (members-miss b (cond (eqb x s) b x) (relabel s b rest) (λ e. other (sym kept ∙ e)), ih,
+                    members-miss b x rest other, members-miss s x rest miss)))
+
+represented-hit : (k x : ℕ) (rest : List ℕ) → x ≡ k → represented_from k (x ∷ rest) ≡ suc (represented_from (suc k) rest)
+represented-hit k x rest is = taken x k _ _ is
+
+represented-miss : (k x : ℕ) (rest : List ℕ) → x ≢ k → represented_from k (x ∷ rest) ≡ represented_from (suc k) rest
+represented-miss k x rest differs = skipped x k _ _ differs
+
+abbrev pub Rooted : ℕ → ℕ → ℕ → List ℕ → Type 0
+Rooted s b k l = (j x : ℕ) → get_elem? l j ≡ some x → (k + j ≡ b → x ≡ b) × (k + j ≡ s → x ≡ s)
+
+rooted-rest : (s b k x : ℕ) (rest : List ℕ) → Rooted s b k (x ∷ rest) → Rooted s b (suc k) rest
+rooted-rest s b k x rest rooted j y is =
+    let here = rooted (suc j) y is in
+    let shift : k + suc j ≡ suc k + j = omega in
+    (λ e. here.0 (shift ∙ e), λ e. here.1 (shift ∙ e))
+
+represented-past : (s b k : ℕ) (l : List ℕ) → s ≢ b → s < k → Rooted s b k l
+    → represented_from k (relabel s b l) ≡ represented_from k l
+represented-past s b k [] differs past rooted = refl
+represented-past s b k (x ∷ rest) differs past rooted =
+    let ih = represented-past s b (suc k) rest differs (omega) (rooted-rest s b k x rest rooted) in
+    let here = rooted 0 x refl in
+    let zeroed : k + 0 ≡ k = omega in
+    let same : eqb (cond (eqb x s) b x) k ≡ eqb x k =
+        either x s
+            (λ is. let not-k : x ≢ k = λ e. absurd (omega only (is, e, past)) in
+                let not-b : b ≢ k = λ e. not-k (here.0 (zeroed ∙ sym e) ∙ e) in
+                ap (λ y. eqb y k) (taken x s b x is)
+                ∙ (eqb-eq-false_iff b k).1 not-b
+                ∙ sym ((eqb-eq-false_iff x k).1 not-k))
+            (λ miss. ap (λ y. eqb y k) (skipped x s b x miss)) in
+    ap (λ c. cond c (suc (represented_from (suc k) (relabel s b rest))) (represented_from (suc k) (relabel s b rest))) same
+    ∙ ap (λ n. cond (eqb x k) (suc n) n) ih
+
+represented-drop : (s b k : ℕ) (l : List ℕ) → s ≢ b → k ≤ s → s < k + length l → Rooted s b k l
+    → suc (represented_from k (relabel s b l)) ≡ represented_from k l
+represented-drop s b k [] differs low high rooted = absurd (omega only (low, high))
+represented-drop s b k (x ∷ rest) differs low high rooted =
+    let here = rooted 0 x refl in
+    let zeroed : k + 0 ≡ k = omega in
+    either k s
+        (λ at-s. let is : x ≡ s = here.1 (zeroed ∙ at-s) in
+            let moved : cond (eqb x s) b x ≡ b = taken x s b x is in
+            let gone = represented-miss k (cond (eqb x s) b x) (relabel s b rest) (λ e. differs (sym at-s ∙ sym e ∙ moved)) in
+            let after = represented-past s b (suc k) rest differs (omega) (rooted-rest s b k x rest rooted) in
+            ap suc (gone ∙ after) ∙ sym (represented-hit k x rest (is ∙ sym at-s)))
+        (λ not-s. let ih = represented-drop s b (suc k) rest differs (omega) (omega) (rooted-rest s b k x rest rooted) in
+            let same : eqb (cond (eqb x s) b x) k ≡ eqb x k =
+                either x s
+                    (λ is. let not-k : x ≢ k = λ e. not-s (sym e ∙ is) in
+                        let not-b : b ≢ k = λ e. not-k (here.0 (zeroed ∙ sym e) ∙ e) in
+                        ap (λ y. eqb y k) (taken x s b x is)
+                        ∙ (eqb-eq-false_iff b k).1 not-b
+                        ∙ sym ((eqb-eq-false_iff x k).1 not-k))
+                    (λ miss. ap (λ y. eqb y k) (skipped x s b x miss)) in
+            either x k
+                (λ is. let was : eqb x k ≡ true = (eqb-eq-true_iff x k).1 is in
+                    ap (λ c. suc (cond c (suc (represented_from (suc k) (relabel s b rest))) (represented_from (suc k) (relabel s b rest)))) (same ∙ was)
+                    ∙ ap suc ih
+                    ∙ sym (represented-hit k x rest is))
+                (λ other. let was : eqb x k ≡ false = (eqb-eq-false_iff x k).1 other in
+                    ap (λ c. suc (cond c (suc (represented_from (suc k) (relabel s b rest))) (represented_from (suc k) (relabel s b rest)))) (same ∙ was)
+                    ∙ ih
+                    ∙ sym (represented-miss k x rest other)))
+
+pub one-class-fewer : (s b : ℕ) (l : List ℕ) → s ≢ b → s < length l
+    → get_elem? l s ≡ some s → get_elem? l b ≡ some b → suc (classes (relabel s b l)) ≡ classes l
+one-class-fewer s b l differs inside s-own b-own =
+    represented-drop s b 0 l differs (omega) (omega) (λ j x is.
+        let zeroed : 0 + j ≡ j = omega in
+        ( λ e. cc only (ap (get_elem? l) (sym zeroed ∙ e), is, b-own)
+        , λ e. cc only (ap (get_elem? l) (sym zeroed ∙ e), is, s-own) ))
+
+pub Depths : List ℕ → List ℕ → Type 0
+Depths p names = (i : ℕ) → i < length p
+    → (d : ℕ) × Reach p i (root p i) d × (d < members (root p i) names)
+
+abbrev pub Halved : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Halved p r i t d = (e : ℕ) × Reach (set p r (at p (at p r))) i t e × (e ≤ d)
+
+halved-plain : (p : List ℕ) (r i t d : ℕ) → i ≢ r → Reach p i t (suc d) → Halved p r (at p i) t d → Halved p r i t (suc d)
+halved-plain p r i t d not-r x rest =
+    let same = at-set-other p r (at p (at p r)) i not-r in
+    (suc rest.0, ((λ e. x.0 (sym same ∙ e)), subst (λ j. Reach (set p r (at p (at p r))) j t rest.0) (sym same) rest.1), omega only (rest.2))
+
+halved-child : (p : List ℕ) (r i t : ℕ) → r < length p → at p r ≢ r → i ≡ r → Reach p i t 1 → Halved p r i t 1
+halved-child p r i t inside moves is x =
+    let up : at p r ≡ t = ap (at p) (sym is) ∙ x.1.0 in
+    let fixed : at p (at p r) ≡ at p r = ap (at p) up ∙ x.1.1 ∙ sym up in
+    let now : at (set p r (at p (at p r))) i ≡ t =
+        ap (at (set p r (at p (at p r)))) is ∙ at-set-same p r (at p (at p r)) inside ∙ fixed ∙ up in
+    let top : t ≢ r = λ e. moves (up ∙ e) in
+    let stays : at (set p r (at p (at p r))) t ≡ t = at-set-other p r (at p (at p r)) t top ∙ x.1.1 in
+    let steps : at (set p r (at p (at p r))) i ≢ i = λ e. top (sym now ∙ e ∙ is) in
+    (1, (steps, (now, stays)), omega)
+
+halved-far : (p : List ℕ) (r i t d : ℕ) → i ≡ r → Reach p i t (suc (suc d)) → Reach p (at p (at p r)) t d
+halved-far p r i t d is x =
+    let grand : at p (at p i) ≡ at p (at p r) = ap (λ j. at p (at p j)) is in
+    subst (λ j. Reach p j t d) grand x.1.1
+
+halved-jump : (p : List ℕ) (r i t d : ℕ) → r < length p → i ≡ r → Reach p i t (suc (suc d))
+    → Halved p r (at p (at p r)) t d → Halved p r i t (suc (suc d))
+halved-jump p r i t d inside is x rest =
+    let far = halved-far p r i t d is x in
+    let now : at (set p r (at p (at p r))) i ≡ at p (at p r) =
+        ap (at (set p r (at p (at p r)))) is ∙ at-set-same p r (at p (at p r)) inside in
+    let steps : at (set p r (at p (at p r))) i ≢ i = λ e.
+        let back : at p (at p r) ≡ r = sym now ∙ e ∙ is in
+        let again : Reach p r t d = subst (λ j. Reach p j t d) back far in
+        let whole : Reach p r t (suc (suc d)) = subst (λ j. Reach p j t (suc (suc d))) is x in
+        absurd (omega only ((one-root p r t t d (suc (suc d)) again whole).1)) in
+    (suc rest.0, (steps, subst (λ j. Reach (set p r (at p (at p r))) j t rest.0) (sym now) rest.1), omega only (rest.2))
+
+-- Pointing r at its grandparent lengthens differs path and moves differs root.
+pub halved : (p : List ℕ) (r : ℕ) → r < length p → at p r ≢ r
+    → (d i t : ℕ) → Reach p i t d → Halved p r i t d
+halved p r inside moves zero i t x =
+    let not-r : t ≢ r = λ e. moves (ap (at p) (sym e) ∙ x.1 ∙ e) in
+    (0, (x.0, at-set-other p r (at p (at p r)) t not-r ∙ x.1), omega)
+halved p r inside moves (suc zero) i t x =
+    either i r
+        (λ is. halved-child p r i t inside moves is x)
+        (λ not-r. halved-plain p r i t zero not-r x (halved p r inside moves zero (at p i) t x.1))
+halved p r inside moves (suc (suc d)) i t x =
+    either i r
+        (λ is. halved-jump p r i t d inside is x
+            (halved p r inside moves d (at p (at p r)) t (halved-far p r i t d is x)))
+        (λ not-r. halved-plain p r i t (suc d) not-r x (halved p r inside moves (suc d) (at p i) t x.1))
+
+-- Hanging the root s under the root b moves s's class to b, one step deeper.
+pub linked : (p : List ℕ) (s b : ℕ) → s < length p → s ≢ b → at p s ≡ s → at p b ≡ b
+    → (d i t : ℕ) → Reach p i t d
+    → (e : ℕ) × Reach (set p s b) i (cond (eqb t s) b t) e × (e ≤ suc d) × (t ≢ s → e ≤ d)
+linked p s b inside apart-roots s-fixed b-fixed zero i t x =
+    either t s
+        (λ is. let to-b : cond (eqb t s) b t ≡ b = taken t s b t is in
+            let now : at (set p s b) i ≡ b = ap (at (set p s b)) (x.0 ∙ is) ∙ at-set-same p s b inside in
+            let stays : at (set p s b) b ≡ b = at-set-other p s b b (λ e. apart-roots (sym e)) ∙ b-fixed in
+            let steps : at (set p s b) i ≢ i = λ e. apart-roots (sym (x.0 ∙ is) ∙ sym e ∙ now) in
+            (1, subst (λ u. Reach (set p s b) i u 1) (sym to-b) (steps, (now, stays)), omega, λ other. absurd (other is)))
+        (λ not-s. let same : cond (eqb t s) b t ≡ t = skipped t s b t not-s in
+            (0, subst (λ u. Reach (set p s b) i u 0) (sym same) (x.0, at-set-other p s b t not-s ∙ x.1), omega, λ other. omega))
+linked p s b inside apart-roots s-fixed b-fixed (suc d) i t x =
+    let not-s : i ≢ s = λ e. x.0 (ap (at p) e ∙ s-fixed ∙ sym e) in
+    let same = at-set-other p s b i not-s in
+    let rest = linked p s b inside apart-roots s-fixed b-fixed d (at p i) t x.1 in
+    (suc rest.0, ((λ e. x.0 (sym same ∙ e)), subst (λ j. Reach (set p s b) j (cond (eqb t s) b t) rest.0) (sym same) rest.1), omega only (rest.2), λ other. omega only (rest.3 other))
+
+pub apart-length : (k left : ℕ) → length (upward k left) ≡ left
+apart-length k zero = refl
+apart-length k (suc left) = ap suc (apart-length (suc k) left)
+
+upward-at : (k left i d : ℕ) → i < left → entry (upward k left) i d ≡ k + i
+upward-at k zero i d h = absurd omega
+upward-at k (suc left) zero d h = omega
+upward-at k (suc left) (suc i) d h = upward-at (suc k) left i d (omega) ∙ omega
+
+pub apart-at : (n i : ℕ) → at (apart n) i ≡ i
+apart-at n i = below i n
+    (λ h. upward-at 0 n i i h ∙ omega)
+    (λ h. at-beyond (apart n) i (subst (λ m. m ≤ i) (sym (apart-length 0 n)) h))
+
+roots-apart : (n k left : ℕ) → roots_from (apart n) k left ≡ upward k left
+roots-apart n k zero = refl
+roots-apart n k (suc left) =
+    ap (λ x. x ∷ roots_from (apart n) (suc k) left) (root-of-fixed (apart n) k (apart-at n k))
+    ∙ ap (λ rest. k ∷ rest) (roots-apart n (suc k) left)
+
+pub labels-apart : (n : ℕ) → labels (apart n) ≡ apart n
+labels-apart n = ap (roots_from (apart n) 0) (apart-length 0 n) ∙ roots-apart n 0 n
+
+represented-upward : (k left : ℕ) → represented_from k (upward k left) ≡ left
+represented-upward k zero = refl
+represented-upward k (suc left) =
+    represented-hit k k (upward (suc k) left) refl ∙ ap suc (represented-upward (suc k) left)
+
+pub classes-apart : (n : ℕ) → classes (apart n) ≡ n
+classes-apart n = represented-upward 0 n
+
+abbrev pub depth : List ℕ → ℕ → ℕ → ℕ
+depth parent zero i = 0
+depth parent (suc fuel) i = cond (eqb (at parent i) i) 0 (suc (depth parent fuel (at parent i)))

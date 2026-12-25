@@ -1,0 +1,113 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Logic use ◌≢◌
+from std.Path use ◌≡◌
+
+abbrev pub entry : List ℕ → ℕ → ℕ → ℕ
+entry [] i fallback = fallback
+entry (x ∷ _) zero fallback = x
+entry (_ ∷ rest) (suc i) fallback = entry rest i fallback
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at list i = entry list i i
+
+abbrev pub Reach : List ℕ → ℕ → ℕ → ℕ → Type 0
+Reach parent i r zero = (i ≡ r) × (at parent r ≡ r)
+Reach parent i r (suc d) = (at parent i ≢ i) × Reach parent (at parent i) r d
+
+abbrev pub climb : List ℕ → ℕ → ℕ → ℕ
+climb parent zero i = i
+climb parent (suc fuel) i = climb parent fuel (at parent i)
+
+abbrev pub root : List ℕ → ℕ → ℕ
+root parent i = climb parent (length parent) i
+
+abbrev pub roots_from : List ℕ → ℕ → ℕ → List ℕ
+roots_from parent i zero = []
+roots_from parent i (suc left) = root parent i ∷ roots_from parent (suc i) left
+
+abbrev pub labels : List ℕ → List ℕ
+labels parent = roots_from parent 0 (length parent)
+
+abbrev pub upward : ℕ → ℕ → List ℕ
+upward i zero = []
+upward i (suc left) = i ∷ upward (suc i) left
+
+abbrev pub apart : ℕ → List ℕ
+apart n = upward 0 n
+
+abbrev pub members : ℕ → List ℕ → ℕ
+members v [] = 0
+members v (x ∷ rest) = cond (eqb x v) (suc (members v rest)) (members v rest)
+
+abbrev pub represented_from : ℕ → List ℕ → ℕ
+represented_from i [] = 0
+represented_from i (x ∷ rest) =
+    cond (eqb x i) (suc (represented_from (suc i) rest)) (represented_from (suc i) rest)
+
+abbrev pub classes : List ℕ → ℕ
+classes list = represented_from 0 list
+
+abbrev pub relabel : ℕ → ℕ → List ℕ → List ℕ
+relabel from to [] = []
+relabel from to (x ∷ rest) = cond (eqb x from) to x ∷ relabel from to rest
+
+abbrev pub equal : Option ℕ → Option ℕ → Option Bool
+equal none _ = none
+equal (some _) none = none
+equal (some x) (some y) = some (eqb x y)
+
+abbrev pub holds : Option Bool → Bool
+holds none = false
+holds (some b) = b
+
+abbrev pub together : List ℕ → ℕ → ℕ → Bool
+together list i j = holds (equal (get_elem? list i) (get_elem? list j))
+
+abbrev pub size_at : List ℕ → Option ℕ → Option ℕ
+size_at list none = none
+size_at list (some r) = some (members r list)
+
+abbrev pub differ : Option Bool → Bool
+differ none = false
+differ (some true) = false
+differ (some false) = true
+
+abbrev pub merges : List ℕ → ℕ → ℕ → Bool
+merges list a b = differ (equal (get_elem? list a) (get_elem? list b))
+
+abbrev pub join : ℕ → ℕ → List ℕ → List ℕ
+join ra rb list =
+    cond (eqb ra rb) list (
+      cond (ltb (members ra list) (members rb list)) (relabel ra rb list) (relabel rb ra list))
+
+abbrev pub union_of : Option ℕ → Option ℕ → List ℕ → List ℕ
+union_of none _ list = list
+union_of (some _) none list = list
+union_of (some ra) (some rb) list = join ra rb list
+
+abbrev pub union : List ℕ → ℕ → ℕ → List ℕ
+union list a b = union_of (get_elem? list a) (get_elem? list b) list
+
+abbrev pub below : ℕ → ℕ → Bool
+below i n = ltb i n
+
+abbrev pub least : ℕ → ℕ → ℕ
+least a b = cond (ltb a b) a b
+
+abbrev pub Forest : List ℕ → Type 0
+Forest parent =
+    ((i : ℕ) → i < length parent → at parent i < length parent)
+    × ((i : ℕ) → i < length parent
+        → (d : ℕ) × Reach parent i (root parent i) d × (d < members (root parent i) (labels parent)))
+
+abbrev pub Wf : List ℕ → List ℕ → ℕ → Type 0
+Wf parent size sets =
+    (length size ≡ length parent)
+    × Forest parent
+    × ((r : ℕ) → r < length parent → at parent r ≡ r → at size r ≡ members r (labels parent))
+    × (sets ≡ classes (labels parent))

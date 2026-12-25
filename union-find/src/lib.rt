@@ -3,14 +3,27 @@
 
 #![dialect(Rust)]
 
+use core::marker::Model;
+
+ghost { use Rattle.union_find.specs.UnionFind as twin };
+ghost { from native.List use get_elem? };
+
 pub struct UnionFind {
     parent: Vec<usize>,
     size: Vec<usize>,
     sets: usize,
+    ghost wf: { twin.Wf parent size sets },
+}
+
+impl Model for UnionFind {
+    ghost Value = { List ℕ };
+    ghost UnionFind = { λ parent size sets. twin.labels parent };
 }
 
 impl UnionFind {
-    pub fn new(n: usize) -> UnionFind {
+    pub fn new(n: usize) -> UnionFind
+        ensures value { result ≡ twin.apart n }
+    {
         let mut parent: Vec<usize> = Vec::new();
         let mut size: Vec<usize> = Vec::new();
         let mut i: usize = 0;
@@ -22,32 +35,55 @@ impl UnionFind {
         UnionFind { parent, size, sets: n }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn len(&self) -> usize
+        ensures value { result ≡ length self.now }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         self.parent.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool
+        ensures value { (result ≡ true) ↔ (self.now ≡ []) }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         self.parent.len() == 0
     }
 
-    pub fn count(&self) -> usize {
+    pub fn count(&self) -> usize
+        ensures value { result ≡ twin.classes self.now }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         self.sets
     }
 
-    pub fn find(&mut self, x: usize) -> Option<usize> {
+    pub fn find(&mut self, x: usize) -> Option<usize>
+        ensures value { result ≡ get_elem? self.old x }
+        ensures kept { self.new ≡ self.old }
+        ensures representative { (r : ℕ) → result ≡ Some r → get_elem? self.old r ≡ Some r }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         if x >= self.parent.len() {
             return None;
         }
-        let mut r = x;
-        while self.parent[r] != r {
-            let up = self.parent[self.parent[r]];
-            self.parent[r] = up;
-            r = up;
-        }
-        Some(r)
+        Some(climb(&mut self.parent, x))
     }
 
-    pub fn union(&mut self, a: usize, b: usize) -> bool {
+    pub fn union(&mut self, a: usize, b: usize) -> bool
+        ensures value { result ≡ twin.merges self.old a b }
+        ensures contents { self.new ≡ twin.union self.old a b }
+        ensures joins {
+            (i j : ℕ) → twin.together self.new i j
+                ≡ (twin.together self.old i j
+                    || (twin.together self.old i a && twin.together self.old j b)
+                    || (twin.together self.old i b && twin.together self.old j a))
+        }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         let ra = match self.find(a) {
             Some(r) => r,
             None => return false,
@@ -66,13 +102,23 @@ impl UnionFind {
         true
     }
 
-    pub fn connected(&mut self, a: usize, b: usize) -> Option<bool> {
+    pub fn connected(&mut self, a: usize, b: usize) -> Option<bool>
+        ensures value { result ≡ twin.equal (get_elem? self.old a) (get_elem? self.old b) }
+        ensures kept { self.new ≡ self.old }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         let ra = self.find(a)?;
         let rb = self.find(b)?;
         Some(ra == rb)
     }
 
-    pub fn size_of(&mut self, x: usize) -> Option<usize> {
+    pub fn size_of(&mut self, x: usize) -> Option<usize>
+        ensures value { result ≡ twin.size_at self.old (get_elem? self.old x) }
+        ensures kept { self.new ≡ self.old }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
         let r = self.find(x)?;
         Some(self.size[r])
     }
@@ -186,13 +232,33 @@ mod tests {
     }
 }
 
+fn climb(parent: &mut [usize], mut r: usize) -> usize
+    requires inside { r < length parent.old }
+    requires forest { twin.Forest parent.old }
+    ensures value { result ≡ twin.root parent.old r }
+    ensures classes { twin.labels parent.new ≡ twin.labels parent.old }
+    ensures size { length parent.new ≡ length parent.old }
+    ensures shaped { twin.Forest parent.new }
+    total_if { ⊤ }
+    panics_only_if { ⊥ }
+{
+    while parent[r] != r {
+        let up = parent[parent[r]];
+        parent[r] = up;
+        r = up;
+    }
+    r
+}
+
 pub fn in_range(i: usize, n: usize) -> bool
-    ensures { result ≡ true → i < n }
+    ensures value { result ≡ twin.below i n }
+    ensures implies { result ≡ true → i < n }
 {
     i < n
 }
 
 pub fn smaller(a: usize, b: usize) -> usize
+    ensures value { result ≡ twin.least a b }
     ensures smaller_1 { result ≤ a }
     ensures smaller_2 { result ≤ b }
 {
