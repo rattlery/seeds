@@ -4,6 +4,7 @@
 #![dialect(Rust)]
 
 ghost { from native.List use drop };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 ghost { use Rattle.percent_encoding.specs.PercentEncoding as twin };
 
 pub enum DecodeError {
@@ -169,6 +170,9 @@ pub fn decode_form(input: &str) -> Result<Vec<u8>, DecodeError>
 
 pub fn decode_string(input: &str) -> Result<String, DecodeError>
     ensures value { (text : _) → result ≡ Ok text → twin.decode false input.now ≡ Some text }
+    ensures refused {
+        elim result [ Ok _ ↦ Unit | Err _ ↦ (bytes : _) → twin.decode false input.now ≡ Some bytes → ¬ (IsUtf8 bytes) ]
+    }
 {
     let bytes = match decode_with(input, false) {
         Ok(bytes) => bytes,
