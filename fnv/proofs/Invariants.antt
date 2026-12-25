@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from native.List use drop
+from std.Path use ◌≡◌
+use Rattle.fnv.crate.given {𝓁} as given
+use Rattle.fnv.specs.Fnv as twin
+
+abbrev pub impl-Fnv1a32-update : given.impl-Fnv1a32-update-given
+impl-Fnv1a32-update = record {
+  loop-i = λ now.
+      (twin.fnv1a_32 now.self.old.state (drop now.i now.data.now) ≡ twin.fnv1a_32 now.self-initial.old.state now.data.now);
+}
+
+abbrev pub impl-Fnv1a64-update : given.impl-Fnv1a64-update-given
+impl-Fnv1a64-update = record {
+  loop-i = λ now.
+      (twin.fnv1a_64 now.self.old.state (drop now.i now.data.now) ≡ twin.fnv1a_64 now.self-initial.old.state now.data.now);
+}
+
+abbrev pub fnv1_32 : given.fnv1_32-given
+fnv1_32 = record {
+  loop-i = λ now.
+      (twin.fnv1_32 now.h (drop now.i now.data.now) ≡ twin.fnv1_32 2166136261 now.data.now);
+}
+
+abbrev pub fnv1_64 : given.fnv1_64-given
+fnv1_64 = record {
+  loop-i = λ now.
+      (twin.fnv1_64 now.h (drop now.i now.data.now) ≡ twin.fnv1_64 14695981039346656037 now.data.now);
+}

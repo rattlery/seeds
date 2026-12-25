@@ -20,13 +20,8 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
+The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
-Tested, not proved:
-
-- Output matches the published FNV test vectors for the empty input, `a` and `foobar`.
-- The empty input hashes to the offset basis.
-- Incremental hashing matches the one-shot hash at every split point.
-- FNV-1 and FNV-1a differ on multi-byte input, and changing any byte of a sample changes the hash.
+It also proves that every hash equals the published FNV-1 or FNV-1a recurrence for every input, and that feeding the bytes in pieces gives the same result as in one go.
 
 Licence: Apache-2.0.

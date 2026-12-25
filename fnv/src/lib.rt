@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.fnv.specs.Fnv as twin };
+
 const OFFSET_32: u32 = 0x811c9dc5;
 const PRIME_32: u32 = 0x01000193;
 const OFFSET_64: u64 = 0xcbf29ce484222325;
@@ -17,11 +19,15 @@ pub struct Fnv1a64 {
 }
 
 impl Fnv1a32 {
-    pub fn new() -> Fnv1a32 {
+    pub fn new() -> Fnv1a32
+        ensures value { result ≡ record { state = 2166136261 } }
+    {
         Fnv1a32 { state: OFFSET_32 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ record { state = twin.fnv1a_32 self.old.state data.now } }
+    {
         let mut i: usize = 0;
         while i < data.len() {
             self.state = (self.state ^ data[i] as u32).wrapping_mul(PRIME_32);
@@ -29,17 +35,23 @@ impl Fnv1a32 {
         }
     }
 
-    pub fn finish(&self) -> u32 {
+    pub fn finish(&self) -> u32
+        ensures value { result ≡ self.now.state }
+    {
         self.state
     }
 }
 
 impl Fnv1a64 {
-    pub fn new() -> Fnv1a64 {
+    pub fn new() -> Fnv1a64
+        ensures value { result ≡ record { state = 14695981039346656037 } }
+    {
         Fnv1a64 { state: OFFSET_64 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ record { state = twin.fnv1a_64 self.old.state data.now } }
+    {
         let mut i: usize = 0;
         while i < data.len() {
             self.state = (self.state ^ data[i] as u64).wrapping_mul(PRIME_64);
@@ -47,24 +59,35 @@ impl Fnv1a64 {
         }
     }
 
-    pub fn finish(&self) -> u64 {
+    pub fn finish(&self) -> u64
+        ensures value { result ≡ self.now.state }
+    {
         self.state
     }
 }
 
-pub fn fnv1a_32(data: &[u8]) -> u32 {
+pub fn fnv1a_32(data: &[u8]) -> u32
+    ensures value { result ≡ twin.fnv1a_32 2166136261 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a_32 (twin.fnv1a_32 2166136261 head) tail }
+{
     let mut h = Fnv1a32::new();
     h.update(data);
     h.finish()
 }
 
-pub fn fnv1a_64(data: &[u8]) -> u64 {
+pub fn fnv1a_64(data: &[u8]) -> u64
+    ensures value { result ≡ twin.fnv1a_64 14695981039346656037 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a_64 (twin.fnv1a_64 14695981039346656037 head) tail }
+{
     let mut h = Fnv1a64::new();
     h.update(data);
     h.finish()
 }
 
-pub fn fnv1_32(data: &[u8]) -> u32 {
+pub fn fnv1_32(data: &[u8]) -> u32
+    ensures value { result ≡ twin.fnv1_32 2166136261 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1_32 (twin.fnv1_32 2166136261 head) tail }
+{
     let mut h = OFFSET_32;
     let mut i: usize = 0;
     while i < data.len() {
@@ -74,7 +97,10 @@ pub fn fnv1_32(data: &[u8]) -> u32 {
     h
 }
 
-pub fn fnv1_64(data: &[u8]) -> u64 {
+pub fn fnv1_64(data: &[u8]) -> u64
+    ensures value { result ≡ twin.fnv1_64 14695981039346656037 data.now }
+    ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1_64 (twin.fnv1_64 14695981039346656037 head) tail }
+{
     let mut h = OFFSET_64;
     let mut i: usize = 0;
     while i < data.len() {
@@ -150,12 +176,14 @@ mod tests {
 }
 
 pub fn low_lane(x: u64) -> u64
+    ensures value { result ≡ x % 4294967296 }
     ensures { result ≤ 4294967295 }
 {
     x % 4294967296
 }
 
 pub fn step_ok(i: usize, n: usize) -> bool
+    ensures value { result ≡ twin.below i n }
     ensures { result ≡ true → i < n }
 {
     i < n

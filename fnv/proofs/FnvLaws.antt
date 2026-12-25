@@ -1,0 +1,24 @@
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+use Rattle.fnv.specs.Fnv as twin
+
+pub fnv1a_32-append : (head tail : List ℕ) (hash : ℕ)
+    → twin.fnv1a_32 hash (head ++ tail) ≡ twin.fnv1a_32 (twin.fnv1a_32 hash head) tail
+fnv1a_32-append [] tail hash = refl
+fnv1a_32-append (octet ∷ rest) tail hash = fnv1a_32-append rest tail _
+
+pub fnv1a_64-append : (head tail : List ℕ) (hash : ℕ)
+    → twin.fnv1a_64 hash (head ++ tail) ≡ twin.fnv1a_64 (twin.fnv1a_64 hash head) tail
+fnv1a_64-append [] tail hash = refl
+fnv1a_64-append (octet ∷ rest) tail hash = fnv1a_64-append rest tail _
+
+pub fnv1_32-append : (head tail : List ℕ) (hash : ℕ)
+    → twin.fnv1_32 hash (head ++ tail) ≡ twin.fnv1_32 (twin.fnv1_32 hash head) tail
+fnv1_32-append [] tail hash = refl
+fnv1_32-append (octet ∷ rest) tail hash = fnv1_32-append rest tail _
+
+pub fnv1_64-append : (head tail : List ℕ) (hash : ℕ)
+    → twin.fnv1_64 hash (head ++ tail) ≡ twin.fnv1_64 (twin.fnv1_64 hash head) tail
+fnv1_64-append [] tail hash = refl
+fnv1_64-append (octet ∷ rest) tail hash = fnv1_64-append rest tail _
