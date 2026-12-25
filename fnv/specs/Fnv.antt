@@ -1,23 +1,24 @@
 from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌
-from native.Bool use ltb
-from std.Bool use Bool
 from std.List use List, [], ◌∷◌
 
-abbrev pub fnv1a_32 : ℕ → List ℕ → ℕ
-fnv1a_32 hash [] = hash
-fnv1a_32 hash (octet ∷ rest) = fnv1a_32 (bit_xor hash octet * 16777619 % 4294967296) rest
+abbrev pub prime32 : ℕ
+prime32 = 16777619
+abbrev pub basis32 : ℕ
+basis32 = 2166136261
+abbrev pub size32 : ℕ
+size32 = 4294967296
 
-abbrev pub fnv1_32 : ℕ → List ℕ → ℕ
-fnv1_32 hash [] = hash
-fnv1_32 hash (octet ∷ rest) = fnv1_32 (bit_xor (hash * 16777619 % 4294967296) octet) rest
+abbrev pub prime64 : ℕ
+prime64 = 1099511628211
+abbrev pub basis64 : ℕ
+basis64 = 14695981039346656037
+abbrev pub size64 : ℕ
+size64 = 18446744073709551616
 
-abbrev pub fnv1a_64 : ℕ → List ℕ → ℕ
-fnv1a_64 hash [] = hash
-fnv1a_64 hash (octet ∷ rest) = fnv1a_64 (bit_xor hash octet * 1099511628211 % 18446744073709551616) rest
+abbrev pub fnv1 : ℕ → ℕ → ℕ → List ℕ → ℕ
+fnv1 prime size hash [] = hash
+fnv1 prime size hash (byte ∷ rest) = fnv1 prime size (bit_xor (hash * prime % size) byte) rest
 
-abbrev pub fnv1_64 : ℕ → List ℕ → ℕ
-fnv1_64 hash [] = hash
-fnv1_64 hash (octet ∷ rest) = fnv1_64 (bit_xor (hash * 1099511628211 % 18446744073709551616) octet) rest
-
-abbrev pub below : ℕ → ℕ → Bool
-below index length = ltb index length
+abbrev pub fnv1a : ℕ → ℕ → ℕ → List ℕ → ℕ
+fnv1a prime size hash [] = hash
+fnv1a prime size hash (byte ∷ rest) = fnv1a prime size (bit_xor hash byte * prime % size) rest

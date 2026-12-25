@@ -1,89 +1,107 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
-mod FnvLaws
-from Rattle.fnv.crate.needs use
-    impl-Fnv1a32-update-loop-i-preserved-goal, impl-Fnv1a32-update-returns-goal, impl-Fnv1a64-update-loop-i-preserved-goal, impl-Fnv1a64-update-returns-goal, fnv1_32-loop-i-preserved-goal, fnv1_32-returns-goal, fnv1_64-loop-i-preserved-goal, fnv1_64-returns-goal, fnv1a_32-returns-clause-pieces-goal, fnv1a_64-returns-clause-pieces-goal, fnv1_32-returns-clause-pieces-goal, fnv1_64-returns-clause-pieces-goal
-use Rattle.fnv.crate.proofs.FnvLaws as laws
-from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
-from native.List use drop_of_length-le
+mod HashLaws
+from Prim.Native.Nat use bit_xor, ◌≤◌
+from native.List use drop, length
 from std.Path use ap, sym, ◌∙◌, ◌≡◌
+from Rattle.fnv.crate.needs use
+    fnv1_32-loop-i-preserved-goal, fnv1_32-returns-clause-pieces-goal,
+    fnv1_64-loop-i-preserved-goal, fnv1_64-returns-clause-pieces-goal,
+    fnv1a_32-returns-clause-pieces-goal, fnv1a_64-returns-clause-pieces-goal,
+    impl-Fnv1a32-update-loop-i-preserved-goal, impl-Fnv1a32-update-returns-clause-pieces-goal,
+    impl-Fnv1a64-update-loop-i-preserved-goal, impl-Fnv1a64-update-returns-clause-pieces-goal
+use Rattle.fnv.crate.proofs.HashLaws as laws
 use Rattle.fnv.specs.Fnv as twin
-from Prim.Native.Nat use bit_xor, ◌%◌, ◌*◌, ◌+◌
-from native.List use drop
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 pub impl-Fnv1a32-update-loop-i-preserved {𝓁} : impl-Fnv1a32-update-loop-i-preserved-goal {𝓁}
 impl-Fnv1a32-update-loop-i-preserved known =
-    ap (λ product. twin.fnv1a_32 product (drop known.i.result known.args.data.now)) known.wrapping_mul-state.ensures.value
-    ∙ ap (λ index. twin.fnv1a_32 (bit_xor known.loop-i.self-state known.element-data.value * 16777619 % 4294967296) (drop index known.args.data.now)) known.i.is
-    ∙ sym (ap (twin.fnv1a_32 known.loop-i.self-state) (drop_next known.args.data.now known.loop-i.i known.element-data.is))
-    ∙ known.loop-i.invariant
+    let next = laws.next-a twin.prime32 twin.size32 known.args.data.now known.loop-i.i known.loop-i.self-state
+          known.element-data.value known.wrapping_mul-state.result
+          (twin.fnv1a twin.prime32 twin.size32 known.args.self.old.state known.args.data.now)
+          known.element-data.is known.wrapping_mul-state.ensures.value known.loop-i.invariant.1 in
+    let bound : known.i.result ≤ length known.args.data.now =
+      omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value) in
+    (bound, ap (λ j. twin.fnv1a twin.prime32 twin.size32 known.wrapping_mul-state.result (drop j known.args.data.now))
+        known.i.is ∙ next)
 
-pub impl-Fnv1a32-update-returns {𝓁} : impl-Fnv1a32-update-returns-goal {𝓁}
-impl-Fnv1a32-update-returns known =
-    let finished : known.loop-i.self-state ≡ twin.fnv1a_32 known.args.self.old.state known.args.data.now =
-      sym (ap (twin.fnv1a_32 known.loop-i.self-state) (drop_of_length-le known.args.data.now
-        (omega only (known.loop-i-test.is, known.len.ensures.value))))
-      ∙ known.loop-i.invariant in
-    grind only (known.end-self, finished)
-
-pub impl-Fnv1a64-update-loop-i-preserved {𝓁} : impl-Fnv1a64-update-loop-i-preserved-goal {𝓁}
-impl-Fnv1a64-update-loop-i-preserved known =
-    ap (λ product. twin.fnv1a_64 product (drop known.i.result known.args.data.now)) known.wrapping_mul-state.ensures.value
-    ∙ ap (λ index. twin.fnv1a_64 (bit_xor known.loop-i.self-state known.element-data.value * 1099511628211 % 18446744073709551616) (drop index known.args.data.now)) known.i.is
-    ∙ sym (ap (twin.fnv1a_64 known.loop-i.self-state) (drop_next known.args.data.now known.loop-i.i known.element-data.is))
-    ∙ known.loop-i.invariant
-
-pub impl-Fnv1a64-update-returns {𝓁} : impl-Fnv1a64-update-returns-goal {𝓁}
-impl-Fnv1a64-update-returns known =
-    let finished : known.loop-i.self-state ≡ twin.fnv1a_64 known.args.self.old.state known.args.data.now =
-      sym (ap (twin.fnv1a_64 known.loop-i.self-state) (drop_of_length-le known.args.data.now
-        (omega only (known.loop-i-test.is, known.len.ensures.value))))
-      ∙ known.loop-i.invariant in
-    grind only (known.end-self, finished)
+pub impl-Fnv1a32-update-returns-clause-pieces {𝓁} : impl-Fnv1a32-update-returns-clause-pieces-goal {𝓁}
+impl-Fnv1a32-update-returns-clause-pieces known = λ before is-before.
+    let ended = laws.end-a twin.prime32 twin.size32 known.args.data.now known.loop-i.i known.loop-i.self-state
+          (twin.fnv1a twin.prime32 twin.size32 known.args.self.old.state known.args.data.now)
+          (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1 in
+    ap (λ now. now.state) known.end-self ∙ ended
+    ∙ ap (λ h. twin.fnv1a twin.prime32 twin.size32 h known.args.data.now) is-before
+    ∙ laws.append-a twin.prime32 twin.size32 twin.basis32 before known.args.data.now
 
 pub fnv1_32-loop-i-preserved {𝓁} : fnv1_32-loop-i-preserved-goal {𝓁}
 fnv1_32-loop-i-preserved known =
-    ap (λ product. twin.fnv1_32 (bit_xor product known.element-data.value) (drop known.i.result known.args.data.now)) known.wrapping_mul.ensures.value
-    ∙ ap (λ index. twin.fnv1_32 (bit_xor (known.loop-i.h * 16777619 % 4294967296) known.element-data.value) (drop index known.args.data.now)) known.i.is
-    ∙ sym (ap (twin.fnv1_32 known.loop-i.h) (drop_next known.args.data.now known.loop-i.i known.element-data.is))
-    ∙ known.loop-i.invariant
+    let next = laws.next-1 twin.prime32 twin.size32 known.args.data.now known.loop-i.i known.loop-i.h
+          known.element-data.value known.wrapping_mul.result
+          (twin.fnv1 twin.prime32 twin.size32 twin.basis32 known.args.data.now)
+          known.element-data.is known.wrapping_mul.ensures.value known.loop-i.invariant.1 in
+    let bound : known.i.result ≤ length known.args.data.now =
+      omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value) in
+    (bound, ap (λ j. twin.fnv1 twin.prime32 twin.size32 (bit_xor known.wrapping_mul.result known.element-data.value)
+        (drop j known.args.data.now)) known.i.is ∙ next)
 
-pub fnv1_32-returns {𝓁} : fnv1_32-returns-goal {𝓁}
-fnv1_32-returns known =
-    sym (ap (twin.fnv1_32 known.loop-i.h) (drop_of_length-le known.args.data.now
-      (omega only (known.loop-i-test.is, known.len.ensures.value))))
-    ∙ known.loop-i.invariant
+pub impl-Fnv1a64-update-loop-i-preserved {𝓁} : impl-Fnv1a64-update-loop-i-preserved-goal {𝓁}
+impl-Fnv1a64-update-loop-i-preserved known =
+    let next = laws.next-a twin.prime64 twin.size64 known.args.data.now known.loop-i.i known.loop-i.self-state
+          known.element-data.value known.wrapping_mul-state.result
+          (twin.fnv1a twin.prime64 twin.size64 known.args.self.old.state known.args.data.now)
+          known.element-data.is known.wrapping_mul-state.ensures.value known.loop-i.invariant.1 in
+    let bound : known.i.result ≤ length known.args.data.now =
+      omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value) in
+    (bound, ap (λ j. twin.fnv1a twin.prime64 twin.size64 known.wrapping_mul-state.result (drop j known.args.data.now))
+        known.i.is ∙ next)
+
+pub impl-Fnv1a64-update-returns-clause-pieces {𝓁} : impl-Fnv1a64-update-returns-clause-pieces-goal {𝓁}
+impl-Fnv1a64-update-returns-clause-pieces known = λ before is-before.
+    let ended = laws.end-a twin.prime64 twin.size64 known.args.data.now known.loop-i.i known.loop-i.self-state
+          (twin.fnv1a twin.prime64 twin.size64 known.args.self.old.state known.args.data.now)
+          (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1 in
+    ap (λ now. now.state) known.end-self ∙ ended
+    ∙ ap (λ h. twin.fnv1a twin.prime64 twin.size64 h known.args.data.now) is-before
+    ∙ laws.append-a twin.prime64 twin.size64 twin.basis64 before known.args.data.now
 
 pub fnv1_64-loop-i-preserved {𝓁} : fnv1_64-loop-i-preserved-goal {𝓁}
 fnv1_64-loop-i-preserved known =
-    ap (λ product. twin.fnv1_64 (bit_xor product known.element-data.value) (drop known.i.result known.args.data.now)) known.wrapping_mul.ensures.value
-    ∙ ap (λ index. twin.fnv1_64 (bit_xor (known.loop-i.h * 1099511628211 % 18446744073709551616) known.element-data.value) (drop index known.args.data.now)) known.i.is
-    ∙ sym (ap (twin.fnv1_64 known.loop-i.h) (drop_next known.args.data.now known.loop-i.i known.element-data.is))
-    ∙ known.loop-i.invariant
-
-pub fnv1_64-returns {𝓁} : fnv1_64-returns-goal {𝓁}
-fnv1_64-returns known =
-    sym (ap (twin.fnv1_64 known.loop-i.h) (drop_of_length-le known.args.data.now
-      (omega only (known.loop-i-test.is, known.len.ensures.value))))
-    ∙ known.loop-i.invariant
+    let next = laws.next-1 twin.prime64 twin.size64 known.args.data.now known.loop-i.i known.loop-i.h
+          known.element-data.value known.wrapping_mul.result
+          (twin.fnv1 twin.prime64 twin.size64 twin.basis64 known.args.data.now)
+          known.element-data.is known.wrapping_mul.ensures.value known.loop-i.invariant.1 in
+    let bound : known.i.result ≤ length known.args.data.now =
+      omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value) in
+    (bound, ap (λ j. twin.fnv1 twin.prime64 twin.size64 (bit_xor known.wrapping_mul.result known.element-data.value)
+        (drop j known.args.data.now)) known.i.is ∙ next)
 
 pub fnv1a_32-returns-clause-pieces {𝓁} : fnv1a_32-returns-clause-pieces-goal {𝓁}
 fnv1a_32-returns-clause-pieces known = λ head tail is.
     known.finish.ensures.value ∙ ap (λ hasher. hasher.state) known.update.ensures.value
-    ∙ ap (λ hasher. twin.fnv1a_32 hasher.state known.args.data.now) known.new-h.ensures.value
-    ∙ ap (twin.fnv1a_32 2166136261) is ∙ laws.fnv1a_32-append head tail 2166136261
+    ∙ ap (λ hasher. twin.fnv1a twin.prime32 twin.size32 hasher.state known.args.data.now) known.new-h.ensures.value
+    ∙ ap (twin.fnv1a twin.prime32 twin.size32 twin.basis32) is
+    ∙ sym (laws.append-a twin.prime32 twin.size32 twin.basis32 head tail)
+
+pub fnv1_32-returns-clause-pieces {𝓁} : fnv1_32-returns-clause-pieces-goal {𝓁}
+fnv1_32-returns-clause-pieces known = λ head tail is.
+    laws.end-1 twin.prime32 twin.size32 known.args.data.now known.loop-i.i known.loop-i.h
+        (twin.fnv1 twin.prime32 twin.size32 twin.basis32 known.args.data.now)
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1
+    ∙ ap (twin.fnv1 twin.prime32 twin.size32 twin.basis32) is
+    ∙ sym (laws.append-1 twin.prime32 twin.size32 twin.basis32 head tail)
 
 pub fnv1a_64-returns-clause-pieces {𝓁} : fnv1a_64-returns-clause-pieces-goal {𝓁}
 fnv1a_64-returns-clause-pieces known = λ head tail is.
     known.finish.ensures.value ∙ ap (λ hasher. hasher.state) known.update.ensures.value
-    ∙ ap (λ hasher. twin.fnv1a_64 hasher.state known.args.data.now) known.new-h.ensures.value
-    ∙ ap (twin.fnv1a_64 14695981039346656037) is ∙ laws.fnv1a_64-append head tail 14695981039346656037
-
-pub fnv1_32-returns-clause-pieces {𝓁} : fnv1_32-returns-clause-pieces-goal {𝓁}
-fnv1_32-returns-clause-pieces known = λ head tail is.
-    fnv1_32-returns known ∙ ap (twin.fnv1_32 2166136261) is ∙ laws.fnv1_32-append head tail 2166136261
+    ∙ ap (λ hasher. twin.fnv1a twin.prime64 twin.size64 hasher.state known.args.data.now) known.new-h.ensures.value
+    ∙ ap (twin.fnv1a twin.prime64 twin.size64 twin.basis64) is
+    ∙ sym (laws.append-a twin.prime64 twin.size64 twin.basis64 head tail)
 
 pub fnv1_64-returns-clause-pieces {𝓁} : fnv1_64-returns-clause-pieces-goal {𝓁}
 fnv1_64-returns-clause-pieces known = λ head tail is.
-    fnv1_64-returns known ∙ ap (twin.fnv1_64 14695981039346656037) is ∙ laws.fnv1_64-append head tail 14695981039346656037
+    laws.end-1 twin.prime64 twin.size64 known.args.data.now known.loop-i.i known.loop-i.h
+        (twin.fnv1 twin.prime64 twin.size64 twin.basis64 known.args.data.now)
+        (omega only (known.loop-i-test.is, known.len.ensures.value)) known.loop-i.invariant.1
+    ∙ ap (twin.fnv1 twin.prime64 twin.size64 twin.basis64) is
+    ∙ sym (laws.append-1 twin.prime64 twin.size64 twin.basis64 head tail)

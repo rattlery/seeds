@@ -1,0 +1,47 @@
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌≤◌
+from native.List use drop, drop_of_length-le, get_elem?, length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, sym, refl, ◌∙◌, ◌≡◌
+from Rattle.fnv.specs.Fnv use fnv1, fnv1a
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+
+pub next-a : (prime size : ℕ) (input : List ℕ) (i hash byte after final : ℕ)
+    → get_elem? input i ≡ some byte
+    → after ≡ bit_xor hash byte * prime % size
+    → fnv1a prime size hash (drop i input) ≡ final
+    → fnv1a prime size after (drop (i + 1) input) ≡ final
+next-a prime size input i hash byte after final found is so =
+    ap (λ h. fnv1a prime size h (drop (i + 1) input)) is
+    ∙ sym (ap (fnv1a prime size hash) (drop_next input i found)) ∙ so
+
+pub next-1 : (prime size : ℕ) (input : List ℕ) (i hash byte product final : ℕ)
+    → get_elem? input i ≡ some byte
+    → product ≡ hash * prime % size
+    → fnv1 prime size hash (drop i input) ≡ final
+    → fnv1 prime size (bit_xor product byte) (drop (i + 1) input) ≡ final
+next-1 prime size input i hash byte product final found is so =
+    ap (λ h. fnv1 prime size (bit_xor h byte) (drop (i + 1) input)) is
+    ∙ sym (ap (fnv1 prime size hash) (drop_next input i found)) ∙ so
+
+pub end-a : (prime size : ℕ) (input : List ℕ) (i hash final : ℕ) → length input ≤ i
+    → fnv1a prime size hash (drop i input) ≡ final → hash ≡ final
+end-a prime size input i hash final ended so =
+    sym (ap (fnv1a prime size hash) (drop_of_length-le input ended)) ∙ so
+
+pub end-1 : (prime size : ℕ) (input : List ℕ) (i hash final : ℕ) → length input ≤ i
+    → fnv1 prime size hash (drop i input) ≡ final → hash ≡ final
+end-1 prime size input i hash final ended so =
+    sym (ap (fnv1 prime size hash) (drop_of_length-le input ended)) ∙ so
+
+pub append-a : (prime size hash : ℕ) (before after : List ℕ)
+    → fnv1a prime size (fnv1a prime size hash before) after ≡ fnv1a prime size hash (before ++ after)
+append-a prime size hash [] after = refl
+append-a prime size hash (byte ∷ before) after =
+    append-a prime size (bit_xor hash byte * prime % size) before after
+
+pub append-1 : (prime size hash : ℕ) (before after : List ℕ)
+    → fnv1 prime size (fnv1 prime size hash before) after ≡ fnv1 prime size hash (before ++ after)
+append-1 prime size hash [] after = refl
+append-1 prime size hash (byte ∷ before) after =
+    append-1 prime size (bit_xor (hash * prime % size) byte) before after
