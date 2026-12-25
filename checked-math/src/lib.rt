@@ -3,17 +3,17 @@
 
 #![dialect(Rust)]
 
-ghost { use Rattle.checked_math.specs.CheckedMath as twin };
+ghost { use Rattle.checked_math.specs.Math as twin };
 
 pub fn isqrt_u64(n: u64) -> u64
     ensures value { result ≡ twin.root n }
-    ensures floor { twin.IsRoot n result }
+    ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
 {
     n.isqrt()
 }
 
 pub fn gcd_u64(a: u64, b: u64) -> u64
-    ensures value { result ≡ twin.gcd a b }
+    ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
 {
     let mut x = a;
@@ -27,7 +27,7 @@ pub fn gcd_u64(a: u64, b: u64) -> u64
 }
 
 pub fn lcm_u64(a: u64, b: u64) -> Option<u64>
-    ensures value { result ≡ twin.fit 18446744073709551616 (twin.lcm a b) }
+    ensures value { result ≡ twin.capped 18446744073709551615 (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
 {
     if a == 0 || b == 0 {
@@ -39,13 +39,13 @@ pub fn lcm_u64(a: u64, b: u64) -> Option<u64>
 }
 
 pub fn checked_pow_u64(base: u64, exp: u32) -> Option<u64>
-    ensures value { result ≡ twin.fit 18446744073709551616 (twin.power base exp) }
+    ensures value { result ≡ twin.capped 18446744073709551615 (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
 pub fn mul_div_u64(a: u64, b: u64, c: u64) -> Option<u64>
-    ensures value { result ≡ twin.mul_div 18446744073709551616 a b c }
+    ensures value { result ≡ twin.mul_div 18446744073709551615 a b c }
 {
     let p = (a as u128) * (b as u128);
     let q = p.checked_div(c as u128)?;
@@ -54,7 +54,7 @@ pub fn mul_div_u64(a: u64, b: u64, c: u64) -> Option<u64>
 
 pub fn ceil_div_u64(a: u64, b: u64) -> Option<u64>
     ensures value { result ≡ twin.ceil_div a b }
-    ensures covers { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
+    ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
 {
     let q = a.checked_div(b)?;
     let r = a.checked_rem(b)?;
@@ -66,18 +66,19 @@ pub fn ceil_div_u64(a: u64, b: u64) -> Option<u64>
 }
 
 pub fn align_up_u64(value: u64, align: u64) -> Option<u64>
-    ensures value { result ≡ twin.align_up 18446744073709551616 value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedUp value align m }
+    ensures value { result ≡ twin.align_up 18446744073709551615 value align }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
 {
     if !align.is_power_of_two() {
         return None;
     }
-    value.checked_next_multiple_of(align)
+    let sum = value.checked_add(align - 1)?;
+    Some(sum - sum % align)
 }
 
 pub fn align_down_u64(value: u64, align: u64) -> Option<u64>
     ensures value { result ≡ twin.align_down value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedDown value align m }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
 {
     if !align.is_power_of_two() {
         return None;
@@ -87,20 +88,20 @@ pub fn align_down_u64(value: u64, align: u64) -> Option<u64>
 
 pub fn isqrt_u32(n: u32) -> u32
     ensures value { result ≡ twin.root n }
-    ensures floor { twin.IsRoot n result }
+    ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
 {
-    isqrt_u64(n as u64) as u32
+    n.isqrt()
 }
 
 pub fn gcd_u32(a: u32, b: u32) -> u32
-    ensures value { result ≡ twin.gcd a b }
+    ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
 {
     gcd_u64(a as u64, b as u64) as u32
 }
 
 pub fn lcm_u32(a: u32, b: u32) -> Option<u32>
-    ensures value { result ≡ twin.fit 4294967296 (twin.lcm a b) }
+    ensures value { result ≡ twin.capped 4294967295 (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
 {
     let x = lcm_u64(a as u64, b as u64)?;
@@ -108,13 +109,13 @@ pub fn lcm_u32(a: u32, b: u32) -> Option<u32>
 }
 
 pub fn checked_pow_u32(base: u32, exp: u32) -> Option<u32>
-    ensures value { result ≡ twin.fit 4294967296 (twin.power base exp) }
+    ensures value { result ≡ twin.capped 4294967295 (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
 pub fn mul_div_u32(a: u32, b: u32, c: u32) -> Option<u32>
-    ensures value { result ≡ twin.mul_div 4294967296 a b c }
+    ensures value { result ≡ twin.mul_div 4294967295 a b c }
 {
     let x = mul_div_u64(a as u64, b as u64, c as u64)?;
     u32::try_from(x).ok()
@@ -122,15 +123,15 @@ pub fn mul_div_u32(a: u32, b: u32, c: u32) -> Option<u32>
 
 pub fn ceil_div_u32(a: u32, b: u32) -> Option<u32>
     ensures value { result ≡ twin.ceil_div a b }
-    ensures covers { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
+    ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
 {
     let x = ceil_div_u64(a as u64, b as u64)?;
     u32::try_from(x).ok()
 }
 
 pub fn align_up_u32(value: u32, align: u32) -> Option<u32>
-    ensures value { result ≡ twin.align_up 4294967296 value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedUp value align m }
+    ensures value { result ≡ twin.align_up 4294967295 value align }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
 {
     let x = align_up_u64(value as u64, align as u64)?;
     u32::try_from(x).ok()
@@ -138,7 +139,7 @@ pub fn align_up_u32(value: u32, align: u32) -> Option<u32>
 
 pub fn align_down_u32(value: u32, align: u32) -> Option<u32>
     ensures value { result ≡ twin.align_down value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedDown value align m }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
 {
     let x = align_down_u64(value as u64, align as u64)?;
     u32::try_from(x).ok()
@@ -146,20 +147,20 @@ pub fn align_down_u32(value: u32, align: u32) -> Option<u32>
 
 pub fn isqrt_usize(n: usize) -> usize
     ensures value { result ≡ twin.root n }
-    ensures floor { twin.IsRoot n result }
+    ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
 {
-    isqrt_u64(n as u64) as usize
+    n.isqrt()
 }
 
 pub fn gcd_usize(a: usize, b: usize) -> usize
-    ensures value { result ≡ twin.gcd a b }
+    ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
 {
     gcd_u64(a as u64, b as u64) as usize
 }
 
 pub fn lcm_usize(a: usize, b: usize) -> Option<usize>
-    ensures value { result ≡ twin.fit (2 ^ usize_bits) (twin.lcm a b) }
+    ensures value { result ≡ twin.capped (2 ^ usize_bits - 1) (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
 {
     let x = lcm_u64(a as u64, b as u64)?;
@@ -167,13 +168,13 @@ pub fn lcm_usize(a: usize, b: usize) -> Option<usize>
 }
 
 pub fn checked_pow_usize(base: usize, exp: u32) -> Option<usize>
-    ensures value { result ≡ twin.fit (2 ^ usize_bits) (twin.power base exp) }
+    ensures value { result ≡ twin.capped (2 ^ usize_bits - 1) (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
 pub fn mul_div_usize(a: usize, b: usize, c: usize) -> Option<usize>
-    ensures value { result ≡ twin.mul_div (2 ^ usize_bits) a b c }
+    ensures value { result ≡ twin.mul_div (2 ^ usize_bits - 1) a b c }
 {
     let x = mul_div_u64(a as u64, b as u64, c as u64)?;
     usize::try_from(x).ok()
@@ -181,15 +182,15 @@ pub fn mul_div_usize(a: usize, b: usize, c: usize) -> Option<usize>
 
 pub fn ceil_div_usize(a: usize, b: usize) -> Option<usize>
     ensures value { result ≡ twin.ceil_div a b }
-    ensures covers { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
+    ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
 {
     let x = ceil_div_u64(a as u64, b as u64)?;
     usize::try_from(x).ok()
 }
 
 pub fn align_up_usize(value: usize, align: usize) -> Option<usize>
-    ensures value { result ≡ twin.align_up (2 ^ usize_bits) value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedUp value align m }
+    ensures value { result ≡ twin.align_up (2 ^ usize_bits - 1) value align }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
 {
     let x = align_up_u64(value as u64, align as u64)?;
     usize::try_from(x).ok()
@@ -197,7 +198,7 @@ pub fn align_up_usize(value: usize, align: usize) -> Option<usize>
 
 pub fn align_down_usize(value: usize, align: usize) -> Option<usize>
     ensures value { result ≡ twin.align_down value align }
-    ensures multiple { (m : ℕ) → result ≡ Some m → twin.IsAlignedDown value align m }
+    ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
 {
     let x = align_down_u64(value as u64, align as u64)?;
     usize::try_from(x).ok()
@@ -378,7 +379,7 @@ mod tests {
 }
 
 pub fn sat_add_u64(a: u64, b: u64) -> u64
-    ensures value { result ≡ twin.smaller (a + b) 18446744073709551615 }
+    ensures value { result ≡ twin.sat_add 18446744073709551615 a b }
     ensures sat_add_ge_a { a ≤ result }
     ensures sat_add_ge_b { b ≤ result }
 {
@@ -409,7 +410,7 @@ pub fn max_u64(a: u64, b: u64) -> u64
 }
 
 pub fn abs_diff_u64(a: u64, b: u64) -> u64
-    ensures value { result ≡ (a - b) + (b - a) }
+    ensures value { result ≡ twin.abs_diff a b }
     ensures diff_when_below { a ≤ b → result ≡ b - a }
     ensures diff_when_above { b ≤ a → result ≡ a - b }
 {

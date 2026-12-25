@@ -1,1 +1,1 @@
-pub mod CheckedMath
+pub mod Math

@@ -2,9 +2,9 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from std.Path use ◌≡◌
 use Rattle.checked_math.crate.given {𝓁} as given
-use Rattle.checked_math.specs.CheckedMath as twin
+use Rattle.checked_math.specs.Math as twin
 
 abbrev pub gcd_u64 : given.gcd_u64-given
 gcd_u64 = record {
-  loop-y = λ now. twin.gcd now.x now.y ≡ twin.gcd now.a now.b;
+  loop-y = λ now. (twin.gcd_of now.x now.y ≡ twin.gcd_of now.a now.b);
 }
