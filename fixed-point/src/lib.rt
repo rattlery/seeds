@@ -13,8 +13,8 @@ pub const ONE: Fixed = Fixed { raw: 65536 };
 pub const ZERO: Fixed = Fixed { raw: 0 };
 
 fn narrow(v: i64) -> Option<Fixed>
-        ensures value { result ≡ twin.fit (λ r. record { raw = r }) v }
-    {
+    ensures value { result ≡ twin.fit (λ r. record { raw = r }) v }
+{
     if v < i32::MIN as i64 || v > i32::MAX as i64 {
         None
     } else {
@@ -231,7 +231,7 @@ mod tests {
 
 pub fn half_raw(x: u64) -> u64
     ensures value { result ≡ x / 2 }
-    ensures { result ≤ x }
+    ensures at_most { result ≤ x }
 {
     x / 2
 }

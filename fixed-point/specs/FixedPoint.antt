@@ -16,8 +16,11 @@ is_zero b = cond (leb_ℤ b (pos 0)) (leb_ℤ (pos 0) b) false
 abbrev pub unless_zero : {A : Type 0} → ℤ → Option A → Option A
 unless_zero den answer = cond (is_zero den) none answer
 
+abbrev pub scale : ℕ
+scale = 65536
+
 abbrev pub scaled : ℤ → ℤ
-scaled v = v *ℤ pos 65536
+scaled v = v *ℤ pos scale
 
 abbrev pub sum : ℤ → ℤ → ℤ
 sum a b = a +ℤ b
@@ -26,19 +29,19 @@ abbrev pub difference : ℤ → ℤ → ℤ
 difference a b = a -ℤ b
 
 abbrev pub product : ℤ → ℤ → ℤ
-product a b = floor_div (a *ℤ b +ℤ pos 32768) 65536
+product a b = floor_div (a *ℤ b +ℤ pos 32768) scale
 
 abbrev pub quotient : ℤ → ℤ → ℤ
 quotient a b = scaled a /ℤ b
 
 abbrev pub floor : ℤ → ℤ
-floor raw = floor_div raw 65536
+floor raw = floor_div raw scale
 
 abbrev pub ceil : ℤ → ℤ
-ceil raw = neg_ℤ (floor_div (neg_ℤ raw) 65536)
+ceil raw = neg_ℤ (floor_div (neg_ℤ raw) scale)
 
 abbrev pub round : ℤ → ℤ
-round raw = floor_div (raw +ℤ pos 32768) 65536
+round raw = floor_div (raw +ℤ pos 32768) scale
 
 abbrev pub IsFloor : ℤ → ℤ → Type 0
 IsFloor raw f = (scaled f ≤ℤ raw) × (raw <ℤ scaled (f +ℤ pos 1))
