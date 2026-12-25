@@ -1,0 +1,41 @@
+from Prim.Native.Nat use bit_xor, ℕ, suc, zero, ◌%◌, ◌*◌, ◌/◌, ◌^◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub reduce : ℕ → ℕ → ℕ → ℕ
+reduce zero poly quotient = quotient
+reduce (suc _) poly quotient = bit_xor quotient poly
+
+abbrev pub msb_shift : ℕ → ℕ → ℕ
+msb_shift poly register = reduce (register / 32768 % 2) poly (register % 32768 * 2)
+
+abbrev pub msb_shifts : ℕ → ℕ → ℕ → ℕ
+msb_shifts zero poly register = register
+msb_shifts (suc count) poly register = msb_shifts count poly (msb_shift poly register)
+
+abbrev pub msb_feed : ℕ → ℕ → ℕ → ℕ → ℕ
+msb_feed zero poly register octet = register
+msb_feed (suc count) poly register octet =
+    msb_feed count poly
+      (msb_shift poly (bit_xor register (octet / 2 ^ count % 2 * 32768))) octet
+
+abbrev pub msb_remainder : ℕ → ℕ → List ℕ → ℕ
+msb_remainder poly register [] = register
+msb_remainder poly register (octet ∷ rest) =
+    msb_remainder poly (msb_feed 8 poly register octet) rest
+
+abbrev pub lsb_shift : ℕ → ℕ → ℕ
+lsb_shift poly register = reduce (register % 2) poly (register / 2)
+
+abbrev pub lsb_shifts : ℕ → ℕ → ℕ → ℕ
+lsb_shifts zero poly register = register
+lsb_shifts (suc count) poly register = lsb_shifts count poly (lsb_shift poly register)
+
+abbrev pub lsb_feed : ℕ → ℕ → ℕ → ℕ → ℕ
+lsb_feed zero poly register octet = register
+lsb_feed (suc count) poly register octet =
+    lsb_feed count poly (lsb_shift poly (bit_xor register (octet % 2))) (octet / 2)
+
+abbrev pub lsb_remainder : ℕ → ℕ → List ℕ → ℕ
+lsb_remainder poly register [] = register
+lsb_remainder poly register (octet ∷ rest) =
+    lsb_remainder poly (lsb_feed 8 poly register octet) rest
