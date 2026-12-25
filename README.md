@@ -25,6 +25,16 @@ rtly add github.com/rattlery/json
 
 Each package folder has its own README, source and proofs.
 
+## Build from source
+
+On x86-64 Linux, with Bazelisk and gcc installed, run this in the clone. The first build takes several minutes.
+
+```sh
+curl -fsSL https://rattlery.dev/install.sh | sh
+rtly toolchain install --bazelrc user.bazelrc
+bazel test //hex:all
+```
+
 [All packages](docs/packages.md) · [Why Rattlery](https://rattlery.dev/why) · [Install rtly](https://rattlery.dev/install) · [Security policy](.github/SECURITY.md)
 
 Licensed under Apache-2.0.

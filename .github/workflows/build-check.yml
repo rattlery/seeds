@@ -56,24 +56,15 @@ jobs:
           go-version-file: seeds/tools/mkpkg/go.mod
           cache: false
 
-      - name: Install rtly
-        uses: rattlery/action@506d1fa6f26ee0c3b824c761102a1f435aff18ff # v0.5.0
-        with:
-          version: v0.14.0
+      - name: Pin the toolchain version
+        working-directory: seeds
+        run: printf 'toolchain = "%s"\n' "$TOOLCHAIN_VERSION" > rtly.toml
 
-      - name: Install the toolchain from Rattlery
-        run: |
-          set -euo pipefail
-          mkdir "$RUNNER_TEMP/toolchain"
-          cd "$RUNNER_TEMP/toolchain"
-          rtly toolchain pin "$TOOLCHAIN_VERSION"
-          rtly toolchain install --json > install.json
-          workspace=$(jq -er .workspace install.json)
-          mkdir "$GITHUB_WORKSPACE/rattle-src"
-          cp -a "$(dirname "$workspace")/." "$GITHUB_WORKSPACE/rattle-src/"
-          cp "$(jq -er .dir install.json)/toolchain.json" "$GITHUB_WORKSPACE/rattle-src/"
-          : > "$GITHUB_WORKSPACE/rattle-src/rattle/user.bazelrc"
-          jq -er .bin install.json >> "$GITHUB_PATH"
+      - name: Install rtly and the toolchain from Rattlery
+        uses: rattlery/action@c271bad099cff298eb0a15123a318bfd8d33e434 # v0.6.0
+        with:
+          toolchain: true
+          path: seeds
 
       - name: Build, prove and print the claims
         working-directory: seeds
