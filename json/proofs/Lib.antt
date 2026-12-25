@@ -74,6 +74,19 @@ from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-s-clause-who
 from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-whole-goal
 from Rattle.json.crate.needs use parse-returns-in_err-v-clause-complete-goal
 from Rattle.json.crate.needs use parse-returns-then-pos-len-clause-complete-goal
+from Rattle.json.crate.needs use Value-impl-Drop-drop-drop-value-field-0-ends-goal, Value-impl-Drop-drop-drop-value-field-0-ends-2-goal
+from Rattle.json.contracts use Value-make-Array, Value-make-Object
+from Rattle.json.crate.invariants use inside_array, inside_object, under_array, under_object, items_step, members_step, weigh, weigh_items, weigh_members, below_items, below_members
+from Rattle.json.crate.needs use
+    write_value-write_value-smaller-goal,
+    write_value-write_value-in-Object-smaller-goal,
+    write_value-loop-item-init-goal,
+    write_value-loop-item-preserved-goal,
+    write_value-loop-member-init-goal,
+    write_value-loop-member-preserved-goal
+from Rattle.core.specs.Traits.Iterator use YieldsFirstRef
+from Rattle.json.contracts use Value-Value
+from Rattle.std.contracts use string-String-Value
 use Rattle.json.crate.proofs.JsonLaws as laws
 use Rattle.core.specs.Lemmas.Text.Characters as characters
 use Rattle.core.specs.Sequences.Slice as specs_slice
@@ -3161,3 +3174,69 @@ parse-returns-then-pos-len-clause-complete known =
     let size : known.len.result ≡ length b = known.len.ensures.value ∙ ap (λ y. length y) kept3 in
     let lost : ⊥ = omega only (first, after, ends, total, size, known.if-pos-len.is) in
     absurd lost
+
+pub Value-impl-Drop-drop-drop-value-field-0-ends {𝓁} : Value-impl-Drop-drop-drop-value-field-0-ends-goal {𝓁}
+unfolding Value-make-Array Value-make-Object
+Value-impl-Drop-drop-drop-value-field-0-ends known = λ total. λ limit. λ fits.
+    let top : weigh {𝓁} known.args.self ≤ limit = fits in
+    ((λ index x at. (tt, (let inside = inside_array {𝓁} _ index x at in let same = ap (weigh {𝓁}) known.in-Array.is in let done : weigh {𝓁} x < limit = omega only (inside, same, top) in done))),
+     ((λ a s n. tt), ((λ a p s n. tt), ((λ a s n. tt), ((λ a p s n m. tt), tt)))),
+     (λ alloc. tt))
+
+pub Value-impl-Drop-drop-drop-value-field-0-ends-2 {𝓁} : Value-impl-Drop-drop-drop-value-field-0-ends-2-goal {𝓁}
+unfolding Value-make-Array Value-make-Object
+Value-impl-Drop-drop-drop-value-field-0-ends-2 known = λ total. λ limit. λ fits.
+    let top : weigh {𝓁} known.args.self ≤ limit = fits in
+    ((λ index x at. record { lower = (tt, (tt, (let inside = inside_object {𝓁} _ index x at in let same = ap (weigh {𝓁}) known.in-Object.is in let done : weigh {𝓁} x.1 < limit = omega only (inside, same, top) in done))) }),
+     ((λ a s n. tt), ((λ a p s n. tt), ((λ a s n. tt), ((λ a p s n m. tt), tt)))),
+     (λ alloc. tt))
+
+pub write_value-write_value-smaller {𝓁} : write_value-write_value-smaller-goal {𝓁}
+unfolding YieldsFirstRef
+write_value-write_value-smaller known =
+    let gives : known.loop-item.item-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+      subst (λ r. YieldsFirstRef {A = Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
+    let step = items_step {𝓁} known.loop-item.item-iterator known.borrow-next.new known.in-Some.field-0.now gives in
+    omega only (step.0, known.loop-item.invariant)
+
+pub write_value-write_value-in-Object-smaller {𝓁} : write_value-write_value-in-Object-smaller-goal {𝓁}
+unfolding YieldsFirstRef
+write_value-write_value-in-Object-smaller known =
+    let gives : known.loop-member.member-iterator ≡ known.in-Some-next.field-0.now ∷ known.borrow-next-in-Object.new =
+      subst (λ r. YieldsFirstRef {A = string-String-Value × Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
+    let step = members_step {𝓁} known.loop-member.member-iterator known.borrow-next-in-Object.new known.in-Some-next.field-0.now gives in
+    omega only (step.0, known.loop-member.invariant)
+
+pub write_value-loop-item-init {𝓁} : write_value-loop-item-init-goal {𝓁}
+unfolding Value-make-Array Value-make-Object
+write_value-loop-item-init known =
+    let held : known.iter.result ≡ known.in-Array.field-0 = known.iter.ensures.value ∙ known.deref-in-Array.ensures.value in
+    let same = ap (λ t. weigh_items {𝓁} (types.Value-list-back t)) held in
+    let under = under_array {𝓁} (types.Value-list-back known.in-Array.field-0) in
+    let whole = ap (weigh {𝓁}) known.in-Array.is in
+    omega only (same, under, whole)
+
+pub write_value-loop-item-preserved {𝓁} : write_value-loop-item-preserved-goal {𝓁}
+unfolding YieldsFirstRef
+write_value-loop-item-preserved known =
+    let gives : known.loop-item.item-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+      subst (λ r. YieldsFirstRef {A = Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
+    let step = items_step {𝓁} known.loop-item.item-iterator known.borrow-next.new known.in-Some.field-0.now gives in
+    omega only (step.1, known.loop-item.invariant)
+
+pub write_value-loop-member-init {𝓁} : write_value-loop-member-init-goal {𝓁}
+unfolding Value-make-Array Value-make-Object
+write_value-loop-member-init known =
+    let held : known.iter-in-Object.result ≡ known.in-Object.field-0 = known.iter-in-Object.ensures.value ∙ known.deref-in-Object.ensures.value in
+    let same = ap (λ t. weigh_members {𝓁} (types.Value-Object-pair-list-back t)) held in
+    let under = under_object {𝓁} (types.Value-Object-pair-list-back known.in-Object.field-0) in
+    let whole = ap (weigh {𝓁}) known.in-Object.is in
+    omega only (same, under, whole)
+
+pub write_value-loop-member-preserved {𝓁} : write_value-loop-member-preserved-goal {𝓁}
+unfolding YieldsFirstRef
+write_value-loop-member-preserved known =
+    let gives : known.loop-member.member-iterator ≡ known.in-Some-next.field-0.now ∷ known.borrow-next-in-Object.new =
+      subst (λ r. YieldsFirstRef {A = string-String-Value × Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
+    let step = members_step {𝓁} known.loop-member.member-iterator known.borrow-next-in-Object.new known.in-Some-next.field-0.now gives in
+    omega only (step.1, known.loop-member.invariant)

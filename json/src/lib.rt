@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use std::string::String;
 use std::vec::Vec;
@@ -528,6 +529,7 @@ ensures quoted { out.new ≡ out.old ++ twin.quoted s.now }
 mod tests {
     use super::*;
 
+    #[partial]
     fn err_of(s: &str) -> Option<ParseError> {
         match parse(s) {
             Err(e) => Some(e),
@@ -535,6 +537,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn num(s: &str) -> f64 {
         match parse(s) {
             Ok(Value::Number(f)) => f,
@@ -542,6 +545,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn text(s: &str) -> String {
         match parse(s) {
             Ok(Value::String(t)) => t,
@@ -549,6 +553,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn same(a: &Value, b: &Value) -> bool {
         match (a, b) {
             (Value::Null, Value::Null) => true,
@@ -581,6 +586,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn roundtrip(v: &Value) -> bool {
         match parse(&v.to_string()) {
             Ok(w) => same(v, &w),
@@ -588,6 +594,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn nested(n: usize) -> String {
         let mut s = String::new();
         for _ in 0..n {
@@ -599,6 +606,7 @@ mod tests {
         s
     }
 
+    #[partial]
     fn nested_obj(n: usize) -> String {
         let mut s = String::new();
         for _ in 0..n {
@@ -612,6 +620,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn literals() {
         assert!(matches!(parse("null"), Ok(Value::Null)));
         assert!(matches!(parse("true"), Ok(Value::Bool(true))));
@@ -622,6 +631,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numbers_valid() {
         assert!(num("0") == 0.0);
         assert!(num("-0").to_bits() == (-0.0f64).to_bits());
@@ -637,6 +647,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn numbers_invalid() {
         assert!(matches!(err_of("-"), Some(ParseError { kind: ErrorKind::BadNumber, offset: 1 })));
         assert!(matches!(err_of("1."), Some(ParseError { kind: ErrorKind::BadNumber, offset: 2 })));
@@ -650,6 +661,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn string_escapes() {
         assert!(text(r#""""#) == "");
         assert!(text(r#""abc""#) == "abc");
@@ -663,6 +675,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn string_errors() {
         assert!(matches!(err_of("\"abc"), Some(ParseError { kind: ErrorKind::UnexpectedEnd, offset: 4 })));
         assert!(matches!(err_of("\"a\nb\""), Some(ParseError { kind: ErrorKind::ControlCharacter, offset: 2 })));
@@ -674,6 +687,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn structure_errors() {
         assert!(matches!(err_of(""), Some(ParseError { kind: ErrorKind::UnexpectedEnd, offset: 0 })));
         assert!(matches!(err_of("[1,]"), Some(ParseError { kind: ErrorKind::UnexpectedByte, offset: 3 })));
@@ -687,6 +701,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn whitespace() {
         assert!(matches!(parse(" \t\r\n[ ] \n"), Ok(Value::Array(_))));
         assert!(matches!(err_of("\u{c}1"), Some(ParseError { kind: ErrorKind::UnexpectedByte, offset: 0 })));
@@ -694,6 +709,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn depth_limit() {
         assert!(parse(&nested(MAX_DEPTH)).is_ok());
         assert!(matches!(err_of(&nested(MAX_DEPTH + 1)), Some(ParseError { kind: ErrorKind::TooDeep, offset: 128 })));
@@ -703,6 +719,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn object_order_and_duplicates() {
         match parse(r#"{"b":1,"a":2,"b":3}"#) {
             Ok(Value::Object(m)) => {
@@ -718,6 +735,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_basics() {
         let v = Value::Array(vec![
             Value::Null,
@@ -737,6 +755,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_string_escapes() {
         assert!(Value::String(String::from("\u{1}\u{1f}")).to_string() == r#""\u0001\u001f""#);
         assert!(Value::String(String::from("\u{8}\u{c}\n\r\t")).to_string() == r#""\b\f\n\r\t""#);
@@ -745,12 +764,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn print_non_finite_as_null() {
         assert!(Value::Number(f64::INFINITY).to_string() == "null");
         assert!(Value::Number(f64::NAN).to_string() == "null");
     }
 
     #[test]
+    #[partial]
     fn exact_document_roundtrip() {
         let src = r#"{"a":[1,2,{"b":null}],"c":"x","d":true,"e":-0.5}"#;
         match parse(src) {
@@ -764,6 +785,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_ascii_characters() {
         let mut c: u32 = 0;
         while c < 128 {
@@ -778,6 +800,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_numbers() {
         let samples = [
             0.0,
@@ -799,6 +822,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_arrays_by_length() {
         let mut n: u32 = 0;
         while n < 40 {
@@ -814,6 +838,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn roundtrip_nested() {
         let mut v = Value::Null;
         let mut d: u32 = 0;

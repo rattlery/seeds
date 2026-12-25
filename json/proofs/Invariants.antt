@@ -1,15 +1,58 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
-from native.List use drop, length, take
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from native.List use drop, get_elem?, get_elem?-eq-none, length, take
 from std.Bool use true
 from std.List use List, [], ◌++◌, ◌∷◌
-from std.Path use ◌≡◌
+from std.Option use some
+from Prim.Native.Nat use zero, suc
+from std.Path use ap, refl, sym, ◌≡◌
 use Rattle.json.crate.given {𝓁} as given
 use Rattle.json.specs.Json as twin
+use Rattle.json.types as types
+
+mutual
+  pub weigh : types.Value → ℕ
+  weigh (types.Value.Array items) = 1 + weigh_items items
+  weigh (types.Value.Object members) = 1 + weigh_members members
+  weigh _ = 0
+
+  pub weigh_items : types.Value-list → ℕ
+  weigh_items types.Value-list-nil = 0
+  weigh_items (types.Value-list-cons x rest) = 1 + weigh x + weigh_items rest
+
+  pub weigh_members : types.Value-Object-pair-list → ℕ
+  weigh_members types.Value-Object-pair-list-nil = 0
+  weigh_members (types.Value-Object-pair-list-cons (types.Value-Object-pair-make _ x) rest) = 1 + weigh x + weigh_members rest
+
+pub below_items : (xs : List types.Value) (i : ℕ) (x : types.Value) → get_elem? xs i ≡ some x
+    → weigh x < weigh_items (types.Value-list-back xs)
+unfolding weigh_items weigh
+below_items [] i x at = absurd (grind only (at, get_elem?-eq-none))
+below_items (y ∷ r) zero x at =
+    let same : weigh x ≡ weigh y = ap weigh (sym (cc only at)) in
+    let goal : weigh x < 1 + weigh y + weigh_items (types.Value-list-back r) = omega only (same) in
+    goal
+below_items (y ∷ r) (suc i) x at =
+    let below = below_items r i x at in
+    omega only (below)
+
+pub below_members : (xs : List (List ℕ × types.Value)) (i : ℕ) (x : List ℕ × types.Value) → get_elem? xs i ≡ some x
+    → weigh x.1 < weigh_members (types.Value-Object-pair-list-back xs)
+unfolding weigh_members weigh
+below_members [] i x at = absurd (grind only (at, get_elem?-eq-none))
+below_members (y ∷ r) zero x at =
+    let yx : y ≡ x = cc only (at) in
+    let same : weigh x.1 ≡ weigh y.1 = ap (λ (t : List ℕ × types.Value). weigh t.1) (sym yx) in
+    let goal : weigh x.1 < 1 + weigh y.1 + weigh_members (types.Value-Object-pair-list-back r) = omega only (same) in
+    goal
+below_members (y ∷ r) (suc i) x at =
+    let below = below_members r i x at in
+    omega only (below)
 
 abbrev pub impl-Parser-a-skip_ws : given.impl-Parser-a-skip_ws-given
 impl-Parser-a-skip_ws = record {
+  loop-self-measure = λ now. length now.self.bytes.now - now.self.pos;
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.self-initial.old.bytes.now) × (now.self-initial.old.pos ≤ now.self.old.pos) × (now.self.old.pos ≤ length now.self-initial.old.bytes.now)
       × (twin.every twin.is_space (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos) ≡ true);
@@ -17,6 +60,7 @@ impl-Parser-a-skip_ws = record {
 
 abbrev pub impl-Parser-a-literal : given.impl-Parser-a-literal-given
 impl-Parser-a-literal = record {
+  loop-i-measure = λ now. length now.word - now.i;
   loop-i = λ now.
       (now.self.old.bytes.now ≡ now.self-initial.old.bytes.now) × (now.self-initial.old.pos ≤ now.self.old.pos) × (now.self.old.pos ≤ length now.self-initial.old.bytes.now)
       × (now.i ≤ length now.word.now) × (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos ≡ take now.i now.word.now)
@@ -26,6 +70,7 @@ impl-Parser-a-literal = record {
 
 abbrev pub impl-Parser-a-digits : given.impl-Parser-a-digits-given
 impl-Parser-a-digits = record {
+  loop-self-measure = λ now. length now.self.bytes.now - now.self.pos;
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.self-initial.old.bytes.now) × (now.self-initial.old.pos ≤ now.self.old.pos) × (now.self.old.pos ≤ length now.self-initial.old.bytes.now)
       × (now.n ≡ now.self.old.pos - now.self-initial.old.pos) × (twin.every twin.is_digit (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos) ≡ true);
@@ -33,6 +78,7 @@ impl-Parser-a-digits = record {
 
 abbrev pub impl-Parser-a-array : given.impl-Parser-a-array-given
 impl-Parser-a-array = record {
+  loop-self-measure = λ now. length now.self.bytes.now - now.self.pos;
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.args.self.old.bytes.now) × (now.args.self.old.pos < now.self.old.pos) × (now.self.old.pos ≤ length now.args.self.old.bytes.now)
       × (now.depth < 128)
@@ -46,6 +92,7 @@ impl-Parser-a-array = record {
 
 abbrev pub impl-Parser-a-object : given.impl-Parser-a-object-given
 impl-Parser-a-object = record {
+  loop-self-measure = λ now. length now.self.bytes.now - now.self.pos;
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.args.self.old.bytes.now) × (now.args.self.old.pos < now.self.old.pos) × (now.self.old.pos ≤ length now.args.self.old.bytes.now)
       × (now.depth < 128)
@@ -59,6 +106,7 @@ impl-Parser-a-object = record {
 
 abbrev pub impl-Parser-a-string : given.impl-Parser-a-string-given
 impl-Parser-a-string = record {
+  loop-self-measure = λ now. length now.self.bytes.now - now.self.pos;
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.args.self.old.bytes.now) × (now.args.self.old.pos < now.self.old.pos) × (now.self.old.pos ≤ length now.args.self.old.bytes.now)
       × twin.Body (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos)
@@ -68,8 +116,74 @@ impl-Parser-a-string = record {
       × twin.Decoded (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos) now.out;
 }
 
+abbrev pub write_value : given.write_value-given
+write_value = record {
+  loop-item = λ now. weigh_items (types.Value-list-back now.item-iterator) < weigh now.args.v.now;
+  loop-member = λ now. weigh_members (types.Value-Object-pair-list-back now.member-iterator) < weigh now.args.v.now;
+}
+
 abbrev pub write_string : given.write_string-given
 write_string = record {
   loop-ch = λ now.
       (done : List ℕ) × (now.args.s.now ≡ done ++ now.ch-iterator) × (now.out.old ≡ now.args.out.old ++ (34 ∷ twin.escaped done));
 }
+
+pub under_array : (items : types.Value-list) → weigh_items items < weigh (types.Value.Array items)
+unfolding weigh
+under_array items =
+    let whole : weigh (types.Value.Array items) ≡ 1 + weigh_items items = refl in
+    omega only (whole)
+
+pub under_object : (members : types.Value-Object-pair-list) → weigh_members members < weigh (types.Value.Object members)
+unfolding weigh
+under_object members =
+    let whole : weigh (types.Value.Object members) ≡ 1 + weigh_members members = refl in
+    omega only (whole)
+
+pub inside_array : (xs : List types.Value) (i : ℕ) (x : types.Value) → get_elem? xs i ≡ some x
+    → weigh x < weigh (types.Value.Array (types.Value-list-back xs))
+inside_array xs i x at =
+    let below = below_items xs i x at in
+    let under = under_array (types.Value-list-back xs) in
+    omega only (below, under)
+
+pub inside_object : (xs : List (List ℕ × types.Value)) (i : ℕ) (x : List ℕ × types.Value) → get_elem? xs i ≡ some x
+    → weigh x.1 < weigh (types.Value.Object (types.Value-Object-pair-list-back xs))
+inside_object xs i x at =
+    let below = below_members xs i x at in
+    let under = under_object (types.Value-Object-pair-list-back xs) in
+    omega only (below, under)
+
+pub items_step : (before after : List types.Value) (x : types.Value) → before ≡ x ∷ after
+    → (weigh x < weigh_items (types.Value-list-back before)) × (weigh_items (types.Value-list-back after) < weigh_items (types.Value-list-back before))
+unfolding weigh_items weigh
+items_step before after x is =
+    let whole : weigh_items (types.Value-list-back before) ≡ weigh_items (types.Value-list-back (x ∷ after)) =
+      ap (λ (l : List types.Value). weigh_items (types.Value-list-back l)) is in
+    let step : weigh_items (types.Value-list-back (x ∷ after)) ≡ 1 + weigh x + weigh_items (types.Value-list-back after) = refl in
+    (omega only (whole, step), omega only (whole, step))
+
+pub members_step : (before after : List (List ℕ × types.Value)) (x : List ℕ × types.Value) → before ≡ x ∷ after
+    → (weigh x.1 < weigh_members (types.Value-Object-pair-list-back before))
+      × (weigh_members (types.Value-Object-pair-list-back after) < weigh_members (types.Value-Object-pair-list-back before))
+unfolding weigh_members weigh
+members_step before after x is =
+    let whole : weigh_members (types.Value-Object-pair-list-back before) ≡ weigh_members (types.Value-Object-pair-list-back (x ∷ after)) =
+      ap (λ (l : List (List ℕ × types.Value)). weigh_members (types.Value-Object-pair-list-back l)) is in
+    let step : weigh_members (types.Value-Object-pair-list-back (x ∷ after)) ≡ 1 + weigh x.1 + weigh_members (types.Value-Object-pair-list-back after) = refl in
+    (omega only (whole, step), omega only (whole, step))
+
+abbrev pub Value-impl-Drop-drop-size : given.Value-impl-Drop-drop-size-type
+Value-impl-Drop-drop-size v = weigh v
+
+abbrev pub impl-Parser-a-value-size : given.impl-Parser-a-value-size-type
+impl-Parser-a-value-size self depth = 2 * (128 - depth) + 1
+
+abbrev pub impl-Parser-a-array-size : given.impl-Parser-a-array-size-type
+impl-Parser-a-array-size self depth = 2 * (128 - depth)
+
+abbrev pub impl-Parser-a-object-size : given.impl-Parser-a-object-size-type
+impl-Parser-a-object-size self depth = 2 * (128 - depth)
+
+abbrev pub write_value-size : given.write_value-size-type
+write_value-size v out = weigh v.now
