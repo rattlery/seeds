@@ -1,3 +1,489 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+
+mod Ipv4Laws
+
+from Rattle.ipv4.crate.needs use
+    cidr_contains-returns-goal, cidr_contains-returns-then-prefix-gt32-goal, format-returns-goal,
+    parse-returns-in_err-a-clause-undoes-goal,
+    parse-returns-in_err-dot-clause-undoes-goal,
+    parse-returns-in_err-b-clause-undoes-goal,
+    parse-returns-in_err-dot-2-clause-undoes-goal,
+    parse-returns-in_err-c-clause-undoes-goal,
+    parse-returns-in_err-dot-3-clause-undoes-goal,
+    parse-returns-in_err-d-clause-undoes-goal,
+    parse-returns-then-len-eq0-clause-undoes-goal,
+    parse-returns-in_err-dot-4-clause-undoes-goal,
+    parse-returns-in_err-octet-clause-undoes-goal,
+    parse-returns-clause-undoes-goal,
+    parse-returns-then-len-eq0-clause-only-goal
+use Rattle.ipv4.crate.proofs.Ipv4Laws as laws
+use Rattle.ipv4.specs.Ipv4 as twin
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from std.List use [], ◌++◌, ◌∷◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use Ok
+from native.List use drop, get_elem?, length
+from Rattle.core.specs.Numbers.Decimal use of_natural
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub cidr_contains-returns-then-prefix-gt32 {𝓁} : cidr_contains-returns-then-prefix-gt32-goal {𝓁}
+cidr_contains-returns-then-prefix-gt32 known =
+    laws.outside known.args.net known.args.prefix known.args.addr known.if-prefix-gt32.is
+
+pub cidr_contains-returns {𝓁} : cidr_contains-returns-goal {𝓁}
+cidr_contains-returns known =
+    laws.inside known.args.net known.args.prefix known.args.addr
+      known.to_u32.result known.to_u32-2.result known.host.result
+      known.if-prefix-gt32.is known.host.is
+      known.to_u32.ensures.value known.to_u32-2.ensures.value
+
+pub format-returns {𝓁} : format-returns-goal {𝓁}
+format-returns known =
+    let c0 = known.new-s.ensures.value in
+    let c1 =
+      known.push_str.ensures.value
+        ∙ ap (λ s. s ++ known.as_str.result.now) c0
+        ∙ ap (λ u. [] ++ u) (known.as_str.ensures.value ∙ known.to_string.ensures.value) in
+    let c2 = known.push.ensures.value ∙ ap (λ s. s ++ 46 ∷ []) c1 in
+    let c3 =
+      known.push_str-2.ensures.value
+        ∙ ap (λ s. s ++ known.as_str-2.result.now) c2
+        ∙ ap (λ u. (([] ++ of_natural known.element-addr.value) ++ 46 ∷ []) ++ u) (known.as_str-2.ensures.value ∙ known.to_string-2.ensures.value) in
+    let c4 = known.push-2.ensures.value ∙ ap (λ s. s ++ 46 ∷ []) c3 in
+    let c5 =
+      known.push_str-3.ensures.value
+        ∙ ap (λ s. s ++ known.as_str-3.result.now) c4
+        ∙ ap (λ u. (((([] ++ of_natural known.element-addr.value) ++ 46 ∷ []) ++ of_natural known.element-addr-2.value) ++ 46 ∷ []) ++ u) (known.as_str-3.ensures.value ∙ known.to_string-3.ensures.value) in
+    let c6 = known.push-3.ensures.value ∙ ap (λ s. s ++ 46 ∷ []) c5 in
+    let c7 =
+      known.push_str-4.ensures.value
+        ∙ ap (λ s. s ++ known.as_str-4.result.now) c6
+        ∙ ap (λ u. (((((([] ++ of_natural known.element-addr.value) ++ 46 ∷ []) ++ of_natural known.element-addr-2.value) ++ 46 ∷ []) ++ of_natural known.element-addr-3.value) ++ 46 ∷ []) ++ u) (known.as_str-4.ensures.value ∙ known.to_string-4.ensures.value) in
+    c7 ∙ laws.written known.args.addr
+      known.element-addr.value known.element-addr-2.value
+      known.element-addr-3.value known.element-addr-4.value
+      known.element-addr.is known.element-addr-2.is
+      known.element-addr-3.is known.element-addr-4.is
+
+pub parse-returns-in_err-a-clause-undoes {𝓁} : parse-returns-in_err-a-clause-undoes-goal {𝓁}
+parse-returns-in_err-a-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let clash = sym known.in_err-a.is ∙ r0 in
+    grind
+
+pub parse-returns-in_err-dot-clause-undoes {𝓁} : parse-returns-in_err-dot-clause-undoes-goal {𝓁}
+parse-returns-in_err-dot-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let clash = sym known.in_err-dot.is ∙ d0 in
+    grind
+
+pub parse-returns-in_err-b-clause-undoes {𝓁} : parse-returns-in_err-b-clause-undoes-goal {𝓁}
+parse-returns-in_err-b-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let clash = sym known.in_err-b.is ∙ r1 in
+    grind
+
+pub parse-returns-in_err-dot-2-clause-undoes {𝓁} : parse-returns-in_err-dot-2-clause-undoes-goal {𝓁}
+parse-returns-in_err-dot-2-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let clash = sym known.in_err-dot-2.is ∙ d1 in
+    grind
+
+pub parse-returns-in_err-c-clause-undoes {𝓁} : parse-returns-in_err-c-clause-undoes-goal {𝓁}
+parse-returns-in_err-c-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let clash = sym known.in_err-c.is ∙ r2 in
+    grind
+
+pub parse-returns-in_err-dot-3-clause-undoes {𝓁} : parse-returns-in_err-dot-3-clause-undoes-goal {𝓁}
+parse-returns-in_err-dot-3-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let clash = sym known.in_err-dot-3.is ∙ d2 in
+    grind
+
+pub parse-returns-in_err-d-clause-undoes {𝓁} : parse-returns-in_err-d-clause-undoes-goal {𝓁}
+parse-returns-in_err-d-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let s6 =
+        known.checked_subslice-rest-6.ensures.picks ∙ ap (drop 1) s5 in
+    let r3 = laws.reads (λ v n. known.octet-d.result ≡ Ok (v, n)) z known.checked_subslice-rest-6.result.now
+                ([]) low_z (s6 ∙ sym (laws.nil_end (of_natural z))) laws.ends_nil
+                known.octet-d.ensures.one known.octet-d.ensures.two known.octet-d.ensures.three in
+    let clash = sym known.in_err-d.is ∙ r3 in
+    grind
+
+pub parse-returns-then-len-eq0-clause-undoes {𝓁} : parse-returns-then-len-eq0-clause-undoes-goal {𝓁}
+parse-returns-then-len-eq0-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let s6 =
+        known.checked_subslice-rest-6.ensures.picks ∙ ap (drop 1) s5 in
+    let r3 = laws.reads (λ v n. known.octet-d.result ≡ Ok (v, n)) z known.checked_subslice-rest-6.result.now
+                ([]) low_z (s6 ∙ sym (laws.nil_end (of_natural z))) laws.ends_nil
+                known.octet-d.ensures.one known.octet-d.ensures.two known.octet-d.ensures.three in
+    let f3 = ap (laws.ok_or known.in_ok-d.field-0) (sym known.in_ok-d.is ∙ r3) in
+    let s7 =
+        known.checked_subslice-rest-7.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-6.result.now) (ap (λ p. p.1) f3)
+          ∙ ap (drop (laws.size z)) (s6 ∙ sym (laws.nil_end (of_natural z)))
+          ∙ laws.past (of_natural z) ([]) in
+    ap Ok
+      (λ i. (ap (λ p. p.0) f0 i) ∷ (ap (λ p. p.0) f1 i) ∷ (ap (λ p. p.0) f2 i) ∷ (ap (λ p. p.0) f3 i) ∷ [])
+
+pub parse-returns-in_err-dot-4-clause-undoes {𝓁} : parse-returns-in_err-dot-4-clause-undoes-goal {𝓁}
+parse-returns-in_err-dot-4-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let s6 =
+        known.checked_subslice-rest-6.ensures.picks ∙ ap (drop 1) s5 in
+    let r3 = laws.reads (λ v n. known.octet-d.result ≡ Ok (v, n)) z known.checked_subslice-rest-6.result.now
+                ([]) low_z (s6 ∙ sym (laws.nil_end (of_natural z))) laws.ends_nil
+                known.octet-d.ensures.one known.octet-d.ensures.two known.octet-d.ensures.three in
+    let f3 = ap (laws.ok_or known.in_ok-d.field-0) (sym known.in_ok-d.is ∙ r3) in
+    let s7 =
+        known.checked_subslice-rest-7.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-6.result.now) (ap (λ p. p.1) f3)
+          ∙ ap (drop (laws.size z)) (s6 ∙ sym (laws.nil_end (of_natural z)))
+          ∙ laws.past (of_natural z) ([]) in
+    let empty = known.len.ensures.value ∙ ap length s7 in
+    let none = known.if-len-eq0.is empty in
+    absurd none
+
+pub parse-returns-in_err-octet-clause-undoes {𝓁} : parse-returns-in_err-octet-clause-undoes-goal {𝓁}
+parse-returns-in_err-octet-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let s6 =
+        known.checked_subslice-rest-6.ensures.picks ∙ ap (drop 1) s5 in
+    let r3 = laws.reads (λ v n. known.octet-d.result ≡ Ok (v, n)) z known.checked_subslice-rest-6.result.now
+                ([]) low_z (s6 ∙ sym (laws.nil_end (of_natural z))) laws.ends_nil
+                known.octet-d.ensures.one known.octet-d.ensures.two known.octet-d.ensures.three in
+    let f3 = ap (laws.ok_or known.in_ok-d.field-0) (sym known.in_ok-d.is ∙ r3) in
+    let s7 =
+        known.checked_subslice-rest-7.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-6.result.now) (ap (λ p. p.1) f3)
+          ∙ ap (drop (laws.size z)) (s6 ∙ sym (laws.nil_end (of_natural z)))
+          ∙ laws.past (of_natural z) ([]) in
+    let empty = known.len.ensures.value ∙ ap length s7 in
+    let none = known.if-len-eq0.is empty in
+    absurd none
+
+pub parse-returns-clause-undoes {𝓁} : parse-returns-clause-undoes-goal {𝓁}
+parse-returns-clause-undoes known w x y z low_w low_x low_y low_z is =
+    let s0 = known.as_bytes-rest.ensures.same ∙ is in
+    let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
+                (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
+                known.octet-a.ensures.one known.octet-a.ensures.two known.octet-a.ensures.three in
+    let f0 = ap (laws.ok_or known.in_ok-a.field-0) (sym known.in_ok-a.is ∙ r0) in
+    let s1 =
+        known.checked_subslice-rest.ensures.picks
+          ∙ ap (λ n. drop n known.as_bytes-rest.result.now) (ap (λ p. p.1) f0)
+          ∙ ap (drop (laws.size w)) s0
+          ∙ laws.past (of_natural w) (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) in
+    let d0 = known.dot.ensures.value (ap (λ t. get_elem? t 0) s1) in
+    let s2 =
+        known.checked_subslice-rest-2.ensures.picks ∙ ap (drop 1) s1 in
+    let r1 = laws.reads (λ v n. known.octet-b.result ≡ Ok (v, n)) x known.checked_subslice-rest-2.result.now
+                (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) low_x s2 (laws.ends_dot (of_natural y ++ (46 ∷ of_natural z)))
+                known.octet-b.ensures.one known.octet-b.ensures.two known.octet-b.ensures.three in
+    let f1 = ap (laws.ok_or known.in_ok-b.field-0) (sym known.in_ok-b.is ∙ r1) in
+    let s3 =
+        known.checked_subslice-rest-3.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-2.result.now) (ap (λ p. p.1) f1)
+          ∙ ap (drop (laws.size x)) s2
+          ∙ laws.past (of_natural x) (46 ∷ (of_natural y ++ (46 ∷ of_natural z))) in
+    let d1 = known.dot-2.ensures.value (ap (λ t. get_elem? t 0) s3) in
+    let s4 =
+        known.checked_subslice-rest-4.ensures.picks ∙ ap (drop 1) s3 in
+    let r2 = laws.reads (λ v n. known.octet-c.result ≡ Ok (v, n)) y known.checked_subslice-rest-4.result.now
+                (46 ∷ (of_natural z)) low_y s4 (laws.ends_dot (of_natural z))
+                known.octet-c.ensures.one known.octet-c.ensures.two known.octet-c.ensures.three in
+    let f2 = ap (laws.ok_or known.in_ok-c.field-0) (sym known.in_ok-c.is ∙ r2) in
+    let s5 =
+        known.checked_subslice-rest-5.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-4.result.now) (ap (λ p. p.1) f2)
+          ∙ ap (drop (laws.size y)) s4
+          ∙ laws.past (of_natural y) (46 ∷ (of_natural z)) in
+    let d2 = known.dot-3.ensures.value (ap (λ t. get_elem? t 0) s5) in
+    let s6 =
+        known.checked_subslice-rest-6.ensures.picks ∙ ap (drop 1) s5 in
+    let r3 = laws.reads (λ v n. known.octet-d.result ≡ Ok (v, n)) z known.checked_subslice-rest-6.result.now
+                ([]) low_z (s6 ∙ sym (laws.nil_end (of_natural z))) laws.ends_nil
+                known.octet-d.ensures.one known.octet-d.ensures.two known.octet-d.ensures.three in
+    let f3 = ap (laws.ok_or known.in_ok-d.field-0) (sym known.in_ok-d.is ∙ r3) in
+    let s7 =
+        known.checked_subslice-rest-7.ensures.picks
+          ∙ ap (λ n. drop n known.checked_subslice-rest-6.result.now) (ap (λ p. p.1) f3)
+          ∙ ap (drop (laws.size z)) (s6 ∙ sym (laws.nil_end (of_natural z)))
+          ∙ laws.past (of_natural z) ([]) in
+    let empty = known.len.ensures.value ∙ ap length s7 in
+    let none = known.if-len-eq0.is empty in
+    absurd none
+
+pub parse-returns-then-len-eq0-clause-only {𝓁} : parse-returns-then-len-eq0-clause-only-goal {𝓁}
+parse-returns-then-len-eq0-clause-only known a is =
+    let e0 = known.octet-a.ensures.spelled known.in_ok-a.field-0.0 known.in_ok-a.field-0.1 known.in_ok-a.is in
+    let s0 = known.checked_subslice-rest.ensures.picks in
+    let d0 = known.dot.ensures.spelled known.in_ok-dot.is in
+    let n0 = known.checked_subslice-rest-2.ensures.picks in
+    let e1 = known.octet-b.ensures.spelled known.in_ok-b.field-0.0 known.in_ok-b.field-0.1 known.in_ok-b.is in
+    let s1 = known.checked_subslice-rest-3.ensures.picks in
+    let d1 = known.dot-2.ensures.spelled known.in_ok-dot-2.is in
+    let n1 = known.checked_subslice-rest-4.ensures.picks in
+    let e2 = known.octet-c.ensures.spelled known.in_ok-c.field-0.0 known.in_ok-c.field-0.1 known.in_ok-c.is in
+    let s2 = known.checked_subslice-rest-5.ensures.picks in
+    let d2 = known.dot-3.ensures.spelled known.in_ok-dot-3.is in
+    let n2 = known.checked_subslice-rest-6.ensures.picks in
+    let e3 = known.octet-d.ensures.spelled known.in_ok-d.field-0.0 known.in_ok-d.field-0.1 known.in_ok-d.is in
+    let s3 = known.checked_subslice-rest-7.ensures.picks in
+    let done = laws.empty known.checked_subslice-rest-7.result.now (sym known.len.ensures.value ∙ known.if-len-eq0.is) in
+    let t3 = e3 ∙ ap (λ t. of_natural known.in_ok-d.field-0.0 ++ t) (sym s3 ∙ done) ∙ laws.nil_end (of_natural known.in_ok-d.field-0.0) in
+    let t2 = e2 ∙ ap (λ t. of_natural known.in_ok-c.field-0.0 ++ t) (sym s2 ∙ d2 ∙ ap (λ t. 46 ∷ t) (sym n2 ∙ t3)) in
+    let t1 = e1 ∙ ap (λ t. of_natural known.in_ok-b.field-0.0 ++ t) (sym s1 ∙ d1 ∙ ap (λ t. 46 ∷ t) (sym n1 ∙ t2)) in
+    let t0 = e0 ∙ ap (λ t. of_natural known.in_ok-a.field-0.0 ++ t) (sym s0 ∙ d0 ∙ ap (λ t. 46 ∷ t) (sym n0 ∙ t1)) in
+    sym known.as_bytes-rest.ensures.same ∙ t0 ∙ ap twin.dotted (ap (laws.ok_or []) is)

@@ -3,68 +3,113 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.ipv4.specs.Ipv4 as twin };
+ghost { from native.List use drop, get_elem? };
+ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
+
 pub enum ParseError {
     BadOctet,
     WrongPartCount,
     BadPrefix,
 }
 
-pub fn parse(input: &str) -> Result<[u8; 4], ParseError> {
-    let b = input.as_bytes();
-    let mut out = [0u8; 4];
-    let mut part: usize = 0;
-    let mut i: usize = 0;
-    loop {
-        let start = i;
-        let mut v: u32 = 0;
-        while i < b.len() && b[i] >= b'0' && b[i] <= b'9' {
-            v = v * 10 + (b[i] - b'0') as u32;
-            if v > 255 {
-                return Err(ParseError::BadOctet);
-            }
-            i += 1;
-        }
-        let digits = i - start;
-        if digits == 0 || (digits > 1 && b[start] == b'0') {
-            return Err(ParseError::BadOctet);
-        }
-        if part >= 4 {
-            return Err(ParseError::WrongPartCount);
-        }
-        out[part] = v as u8;
-        part += 1;
-        if i == b.len() {
-            break;
-        }
-        if b[i] != b'.' {
-            return Err(ParseError::BadOctet);
-        }
-        i += 1;
-    }
-    if part != 4 {
-        return Err(ParseError::WrongPartCount);
-    }
-    Ok(out)
+fn is_digit(c: u8) -> bool
+    ensures { result ≡ true ↔ 48 ≤ c × c ≤ 57 }
+{
+    c >= b'0' && c <= b'9'
 }
 
-pub fn format(addr: [u8; 4]) -> String {
-    let mut s = String::new();
-    let mut i: usize = 0;
-    while i < 4 {
-        if i > 0 {
-            s.push('.');
-        }
-        s.push_str(addr[i].to_string().as_str());
-        i += 1;
+fn octet(b: &[u8]) -> Result<(u8, usize), ParseError>
+    ensures spelled { (v n : ℕ) → result ≡ Ok((v, n)) → b.now ≡ of_natural v ++ drop n b.now }
+    ensures one { (x : ℕ) → x < 10 → get_elem? b.now 0 ≡ Some(48 + x) → twin.Ends b.now 1 → result ≡ Ok((x, 1)) }
+    ensures two { (x y : ℕ) → 0 < x → x < 10 → y < 10 → get_elem? b.now 0 ≡ Some(48 + x) → get_elem? b.now 1 ≡ Some(48 + y) → twin.Ends b.now 2 → result ≡ Ok((x * 10 + y, 2)) }
+    ensures three { (x y z : ℕ) → 0 < x → x < 10 → y < 10 → z < 10 → x * 100 + y * 10 + z < 256 → get_elem? b.now 0 ≡ Some(48 + x) → get_elem? b.now 1 ≡ Some(48 + y) → get_elem? b.now 2 ≡ Some(48 + z) → twin.Ends b.now 3 → result ≡ Ok((x * 100 + y * 10 + z, 3)) }
+{
+    if b.len() == 0 || !is_digit(b[0]) {
+        return Err(ParseError::BadOctet);
     }
+    let first = (b[0] - b'0') as u32;
+    if b.len() == 1 || !is_digit(b[1]) {
+        return Ok((first as u8, 1));
+    }
+    if first == 0 {
+        return Err(ParseError::BadOctet);
+    }
+    let two = first * 10 + (b[1] - b'0') as u32;
+    if b.len() == 2 || !is_digit(b[2]) {
+        return Ok((two as u8, 2));
+    }
+    let three = two * 10 + (b[2] - b'0') as u32;
+    if three > 255 || (b.len() > 3 && is_digit(b[3])) {
+        return Err(ParseError::BadOctet);
+    }
+    Ok((three as u8, 3))
+}
+
+fn dot(b: &[u8]) -> Result<(), ParseError>
+    ensures { get_elem? b.now 0 ≡ Some(46) → result ≡ Ok(tt) }
+    ensures spelled { result ≡ Ok(tt) → b.now ≡ 46 ∷ drop 1 b.now }
+{
+    if b.len() == 0 {
+        return Err(ParseError::WrongPartCount);
+    }
+    if b[0] != b'.' {
+        return Err(ParseError::BadOctet);
+    }
+    Ok(())
+}
+
+pub fn parse(input: &str) -> Result<[u8; 4], ParseError>
+    ensures only { (a : List ℕ) → result ≡ Ok(a) → input.now ≡ twin.dotted a }
+    ensures undoes { (w x y z : ℕ) → w < 256 → x < 256 → y < 256 → z < 256 → input.now ≡ twin.dotted (w ∷ x ∷ y ∷ z ∷ []) → result ≡ Ok(w ∷ x ∷ y ∷ z ∷ []) }
+{
+    let rest = input.as_bytes();
+    let (a, n) = octet(rest)?;
+    let rest = &rest[n..];
+    dot(rest)?;
+    let rest = &rest[1..];
+    let (b, n) = octet(rest)?;
+    let rest = &rest[n..];
+    dot(rest)?;
+    let rest = &rest[1..];
+    let (c, n) = octet(rest)?;
+    let rest = &rest[n..];
+    dot(rest)?;
+    let rest = &rest[1..];
+    let (d, n) = octet(rest)?;
+    let rest = &rest[n..];
+    if rest.len() == 0 {
+        return Ok([a, b, c, d]);
+    }
+    dot(rest)?;
+    octet(&rest[1..])?;
+    Err(ParseError::WrongPartCount)
+}
+
+pub fn format(addr: [u8; 4]) -> String
+    ensures { result ≡ twin.dotted addr }
+{
+    let mut s = String::new();
+    s.push_str(addr[0].to_string().as_str());
+    s.push('.');
+    s.push_str(addr[1].to_string().as_str());
+    s.push('.');
+    s.push_str(addr[2].to_string().as_str());
+    s.push('.');
+    s.push_str(addr[3].to_string().as_str());
     s
 }
 
-pub fn to_u32(addr: [u8; 4]) -> u32 {
-    ((addr[0] as u32) << 24) | ((addr[1] as u32) << 16) | ((addr[2] as u32) << 8) | (addr[3] as u32)
+pub fn to_u32(addr: [u8; 4]) -> u32
+    ensures { result ≡ twin.number addr }
+{
+    join_octets(addr[0], addr[1], addr[2], addr[3])
 }
 
-pub fn from_u32(v: u32) -> [u8; 4] {
+pub fn from_u32(v: u32) -> [u8; 4]
+    ensures value { result ≡ twin.octets v }
+    ensures number { twin.number result ≡ v }
+{
     [(v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8, v as u8]
 }
 
@@ -100,12 +145,14 @@ pub fn parse_cidr(input: &str) -> Result<([u8; 4], u8), ParseError> {
     Ok((addr, prefix as u8))
 }
 
-pub fn cidr_contains(net: [u8; 4], prefix: u8, addr: [u8; 4]) -> Option<bool> {
+pub fn cidr_contains(net: [u8; 4], prefix: u8, addr: [u8; 4]) -> Option<bool>
+    ensures { result ≡ twin.contains net prefix addr }
+{
     if prefix > 32 {
         return None;
     }
-    let mask = if prefix == 0 { 0u32 } else { u32::MAX << (32 - prefix as u32) };
-    Some(to_u32(net) & mask == to_u32(addr) & mask)
+    let host = 32 - prefix as u64;
+    Some((to_u32(net) as u64) >> host == (to_u32(addr) as u64) >> host)
 }
 
 #[cfg(test)]
@@ -202,7 +249,7 @@ mod tests {
 }
 
 pub fn octet_ok(v: u32) -> bool
-    ensures { result ≡ true → v ≤ 255 }
+    ensures { result ≡ true ↔ v ≤ 255 }
 {
     v <= 255
 }
