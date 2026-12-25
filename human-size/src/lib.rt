@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.human_size.specs.HumanSize as twin };
 ghost { from native.List use drop, get_elem?, length, take };
@@ -17,6 +18,8 @@ const BIN: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
 const DEC: [&str; 7] = ["B", "kB", "MB", "GB", "TB", "PB", "EB"];
 
 fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String
+    requires positive { 0 < base }
+    requires small { base ≤ 1024 }
     ensures { (name : _) → get_elem? units.now (twin.power 6 base n) ≡ Some name → result ≡ twin.written n (base ^ twin.power 6 base n) (twin.power 6 base n) name.now }
 {
     let mut unit: usize = 0;
@@ -65,6 +68,7 @@ fn lower_at(unit: &[u8], i: usize) -> u8
 
 fn binary_of(a: u8) -> Option<u128>
     ensures { result ≡ twin.binary_of a }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
 {
     if a == b'k' {
         Some(1024)
@@ -85,6 +89,7 @@ fn binary_of(a: u8) -> Option<u128>
 
 fn decimal_of(a: u8) -> Option<u128>
     ensures { result ≡ twin.decimal_of a }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
 {
     if a == b'k' {
         Some(1000)
@@ -105,6 +110,7 @@ fn decimal_of(a: u8) -> Option<u128>
 
 fn unit_code(len: usize, a: u8, b: u8, c: u8) -> Option<u128>
     ensures { result ≡ twin.coded len a b c }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
 {
     if len == 0 {
         Some(1)
@@ -129,6 +135,7 @@ fn unit_code(len: usize, a: u8, b: u8, c: u8) -> Option<u128>
 
 fn multiplier(unit: &[u8]) -> Option<u128>
     ensures { result ≡ twin.multiplier unit.now }
+    ensures bounded { (m : ℕ) → result ≡ Some m → m ≤ 1152921504606846976 }
 {
     unit_code(unit.len(), lower_at(unit, 0), lower_at(unit, 1), lower_at(unit, 2))
 }
@@ -177,6 +184,7 @@ fn read_whole(b: &[u8], start: usize) -> Option<(u128, usize)>
 fn read_fraction(b: &[u8], start: usize) -> (u128, u128, usize)
     requires { start ≤ length b.now }
     ensures { result ≡ twin.fraction_read start (twin.digits (drop start b.now)) }
+    ensures bounded { result.0 < 1000000000000000000 }
 {
     let mut frac: u128 = 0;
     let mut scale: u128 = 1;
@@ -245,6 +253,7 @@ pub fn parse(input: &str) -> Result<u64, ParseError>
 mod tests {
     use super::*;
 
+    #[partial]
     fn p(s: &str) -> Option<u64> {
         match parse(s) {
             Ok(v) => Some(v),
@@ -252,6 +261,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn is_err(s: &str, want: u8) -> bool {
         match parse(s) {
             Ok(_) => false,
@@ -263,6 +273,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn formats() {
         assert!(format_binary(0) == "0 B");
         assert!(format_binary(1023) == "1023 B");
@@ -278,6 +289,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn largest_unit_for_every_power() {
         let names = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
         let mut scale: u64 = 1;
@@ -295,6 +307,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parse_of_format_whole_multiples_is_exact() {
         let mut scale_b: u64 = 1;
         let mut scale_d: u64 = 1;
@@ -321,6 +334,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rounding_error_is_small() {
         let mut n: u64 = 1;
         while n < 4000000000000 {
@@ -338,6 +352,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parses_forms() {
         assert!(p("1536") == Some(1536));
         assert!(p("1536 B") == Some(1536));
@@ -351,6 +366,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(is_err("", 0));
         assert!(is_err("   ", 0));

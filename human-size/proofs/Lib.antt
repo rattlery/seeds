@@ -5,13 +5,17 @@ from Rattle.human_size.crate.needs use
     format_with-loop-unit-preserved-goal, format_with-returns-goal, format_binary-returns-goal,
     format_decimal-returns-goal,
     lower_at-returns-then-i-len-goal, lower_at-returns-goal, multiplier-returns-goal, skip_spaces-loop-i-preserved-goal, skip_spaces-returns-clause-rest-goal, trim_end-loop-end-preserved-goal, trim_end-returns-clause-kept-goal, read_whole-returns-then-whole-truncating_cast-goal, read_whole-loop-i-preserved-goal, read_whole-returns-goal, read_fraction-loop-i-preserved-goal, read_fraction-returns-goal, parse_size-returns-then-end-fstart-goal, parse_size-skip_spaces-unit_start-requires-goal, parse_size-returns-in-None-2-goal, parse_size-returns-then-total-truncating_cast-goal, parse_size-returns-goal,
+    format_with-div-allowed-goal, format_with-div-whole-allowed-goal, format_with-mul-allowed-goal,
+    read_fraction-mul-allowed-goal, read_fraction-add-frac-allowed-goal, read_fraction-mul-scale-allowed-goal,
+    read_fraction-returns-clause-bounded-goal,
     parse-returns-clause-binary-goal, parse-returns-clause-decimal-goal
 use Rattle.human_size.crate.proofs.HumanSizeLaws as laws
 use Rattle.human_size.specs.HumanSize as twin
 from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌-◌, ◌+◌, ◌/◌, ◌≤◌, ◌<◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, sym, ◌∙◌, ◌≡◌
-from Prim.Native.Nat use ◌^◌
+from Prim.Native.Nat use ◌^◌, ◌%◌
+from native.Nat use one-le-pow, pow-le-pow_left, pow-le-pow_right, pow-suc
 from native.List use drop, get_elem?, length, take
 from std.List use [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from Rattle.core.specs.Numbers.Decimal use of_natural, value_after
@@ -235,29 +239,41 @@ read_fraction-loop-i-preserved known =
       ap (laws.fold frac scale (18 - places)) (sym step) ∙ known.loop-i.invariant.2 in
     let kept : (new.places ≤ 18)
           × (laws.fold new.frac new.scale (18 - new.places) rest
-              ≡ laws.fold frac scale (18 - places) (c ∷ rest)) =
+              ≡ laws.fold frac scale (18 - places) (c ∷ rest))
+          × (new.scale ≡ 10 ^ new.places)
+          × (new.frac < new.scale) =
       elim new.branch [
         | inl way ↦
             let f : new.frac ≡ frac * 10 + (c - 48) =
               way.frac-is ∙ grind only (way.mul.ensures.value, way.add-frac.ensures.value) in
             let s : new.scale ≡ scale * 10 = way.scale-is ∙ grind only (way.mul-scale.ensures.value) in
             let p : new.places ≡ places + 1 = omega only (way.places-is, way.places.is) in
+            let grown : new.scale ≡ 10 ^ new.places =
+              s ∙ ap (λ x. x * 10) known.loop-i.invariant.4 ∙ sym (pow-suc 10 places)
+              ∙ ap (λ n. 10 ^ n) (let q : suc places ≡ new.places = omega only (p) in q) in
+            let under : new.frac < new.scale =
+              omega only (f, s, known.loop-i.invariant.5, known.if-b-le57.is) in
             (omega only (p, way.if-places-lt18.is),
               ap (λ x. laws.fold x new.scale (18 - new.places) rest) f
               ∙ ap (λ x. laws.fold (frac * 10 + (c - 48)) x (18 - new.places) rest) s
               ∙ ap (λ x. laws.fold (frac * 10 + (c - 48)) (scale * 10) (18 - x) rest) p
-              ∙ sym (laws.fold_step frac scale places c rest way.if-places-lt18.is))
+              ∙ sym (laws.fold_step frac scale places c rest way.if-places-lt18.is),
+              grown, under)
         | inr way ↦
             (omega only (way.places-is, known.loop-i.invariant.1),
               ap (λ x. laws.fold x new.scale (18 - new.places) rest) way.frac-is
               ∙ ap (λ x. laws.fold frac x (18 - new.places) rest) way.scale-is
               ∙ ap (λ x. laws.fold frac scale (18 - x) rest) way.places-is
-              ∙ sym (laws.fold_done frac scale places c rest way.if-places-lt18.is))
+              ∙ sym (laws.fold_done frac scale places c rest way.if-places-lt18.is),
+              way.scale-is ∙ known.loop-i.invariant.4 ∙ ap (λ n. 10 ^ n) (sym way.places-is),
+              omega only (way.frac-is, way.scale-is, known.loop-i.invariant.5))
       ] in
     (omega only (known.if-i-len.is, known.len.ensures.value, known.i.is),
       kept.0,
       ap (laws.fold new.frac new.scale (18 - new.places)) moved ∙ kept.1 ∙ so-far,
-      omega only (known.loop-i.invariant.3, count, ap length moved, known.i.is))
+      omega only (known.loop-i.invariant.3, count, ap length moved, known.i.is),
+      kept.2,
+      kept.3)
 
 pub read_fraction-returns {𝓁} : read_fraction-returns-goal {𝓁}
 read_fraction-returns known =
@@ -481,3 +497,53 @@ pub parse-returns-clause-decimal {𝓁} : parse-returns-clause-decimal-goal {�
 parse-returns-clause-decimal known n text small exact =
     laws.agree known.parse_size.result known.args.input.now n known.parse_size.ensures.value
       (ap twin.parsed text ∙ laws.decimal_reads n small exact)
+
+pub format_with-div-allowed {𝓁} : format_with-div-allowed-goal {𝓁}
+format_with-div-allowed known = λ zero.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    absurd (omega only (zero, known.loop-unit.invariant.1, some-scale))
+
+pub format_with-div-whole-allowed {𝓁} : format_with-div-whole-allowed-goal {𝓁}
+format_with-div-whole-allowed known = λ zero.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    absurd (omega only (zero, known.loop-unit.invariant.1, some-scale))
+
+pub format_with-mul-allowed {𝓁} : format_with-mul-allowed-goal {𝓁}
+format_with-mul-allowed known = λ over.
+    let some-scale : 1 ≤ known.args.base ^ known.loop-unit.unit =
+      one-le-pow known.loop-unit.unit known.args.base known.requires.positive in
+    let by-base : known.args.base ^ known.loop-unit.unit ≤ 1024 ^ known.loop-unit.unit =
+      pow-le-pow_left known.requires.small known.loop-unit.unit in
+    let by-unit : 1024 ^ known.loop-unit.unit ≤ 1024 ^ 6 =
+      pow-le-pow_right (omega) known.loop-unit.invariant.0 in
+    let top : known.loop-unit.scale ≤ 1152921504606846976 =
+      omega only (known.loop-unit.invariant.1, by-base, by-unit) in
+    let under : known.args.n % known.loop-unit.scale < known.loop-unit.scale =
+      omega only (known.loop-unit.invariant.1, some-scale) in
+    absurd (omega only (over, under, top))
+
+pub read_fraction-mul-allowed {𝓁} : read_fraction-mul-allowed-goal {𝓁}
+read_fraction-mul-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5))
+
+pub read_fraction-add-frac-allowed {𝓁} : read_fraction-add-frac-allowed-goal {𝓁}
+read_fraction-add-frac-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5, known.mul.ensures.value, known.ranges-b))
+
+pub read_fraction-mul-scale-allowed {𝓁} : read_fraction-mul-scale-allowed-goal {𝓁}
+read_fraction-mul-scale-allowed known = λ over.
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    absurd (omega only (over, top, known.loop-i.invariant.4, known.loop-i.invariant.5))
+
+pub read_fraction-returns-clause-bounded {𝓁} : read_fraction-returns-clause-bounded-goal {𝓁}
+read_fraction-returns-clause-bounded known =
+    let top : 10 ^ known.loop-i.places ≤ 10 ^ 18 =
+      pow-le-pow_right (omega) known.loop-i.invariant.1 in
+    omega only (top, known.loop-i.invariant.4, known.loop-i.invariant.5)
