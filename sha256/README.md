@@ -20,11 +20,10 @@ let same = hasher.finalize();
 
 The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
+The Rattle build proves that `sha256` returns the FIPS 180-4 digest (for every input under 2^61 bytes, the lengths the standard covers), that `new`, any number of `update` calls and `finalize` give that digest of all the bytes fed, however they are cut, and that `to_hex` is the lower-case hex text. The specification in `specs/` is written from the standard.
+
 Tested, not proved:
 
 - Output matches the FIPS 180-4 vectors for the empty message, "abc", the 448-bit and the 896-bit messages.
-- Incremental hashing equals one-shot hashing for every length up to 130 bytes and every split point.
-- Padding is correct around the 55, 56, 63, 64 and 65 byte boundaries.
-- Hex output is lowercase and 64 characters long.
 
 Licence: Apache-2.0
