@@ -22,12 +22,16 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
-Tested, not proved:
+It also proves, for every key type and whatever its comparison answers:
+
+- `len`, `is_empty` and `iter` agree with the entries of the map, and `iter` yields each one once, in the order they are stored.
+- `insert` adds exactly the given key and value and returns `None`, or replaces the value of one entry and returns the old value. Every other entry stays.
+- `remove` takes out exactly one entry and returns its value, or returns `None` and changes nothing.
+- `get` returns a value that the map holds, and a change through `get_mut` reaches that one entry only.
+
+Nothing above says which key was found. In the Rust dialect `Ord` carries no laws a proof can use, so what depends on the order is tested, not proved:
 
 - Iteration is in strictly ascending key order.
-- Get finds exactly the inserted keys.
-- Insert replaces and returns the old value.
-- Remove returns the stored value and keeps order.
-- Length matches the number of distinct keys.
+- `get`, `get_mut`, `contains_key` and `remove` find exactly the inserted keys, and `insert` replaces only an equal key.
 
 Licence: Apache-2.0.

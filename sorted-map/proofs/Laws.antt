@@ -1,0 +1,77 @@
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_at, drop_next
+from Rattle.core.specs.Sequences.Slice use Gets, GetsOr, IsKept, LendsAt, set
+from Rattle.sorted_map.specs.SortedMap use Adds, Entries, IsPlace, Replaces
+from RattleGenerated.Prelude use Ok, Result
+from RattleOwnership.References use MutValue, RefValue
+from native.List use drop, get_elem?, length, set-eq-take-append-cons-drop, take, take-append-drop
+from std.List use List, ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} where
+  pub split-at : (list : List A) (i : ℕ) {x : A} → get_elem? list i ≡ some x
+      → list ≡ take i list ++ x ∷ drop (i + 1) list
+  split-at list i found =
+      sym (take-append-drop i list) ∙ ap (λ rest. take i list ++ rest) (drop_next list i found)
+
+  pub fits : {old shown : List A} {found : Result ℕ ℕ} {i : ℕ}
+      → old ≡ shown → IsPlace (length old) found → found ≡ Ok i → i < length shown
+  fits {old} {i = i} same place is =
+      subst (λ list. i < length list) same (subst (IsPlace (length old)) is place)
+
+  pub picked : (shown : List A) (i : ℕ) {got : Option (RefValue A)} {part : RefValue A}
+      → Gets (i < length shown) (λ it. get_elem? shown i ≡ some it.now) got
+      → got ≡ some part
+      → get_elem? shown i ≡ some part.now
+  picked shown i known is =
+      let (_, found) = subst (Gets (i < length shown) (λ it. get_elem? shown i ≡ some it.now)) is known in
+      found
+
+  pub refused : (whole : MutValue (List A)) (i : ℕ) {got : Option (MutValue A)}
+      → GetsOr (i < length whole.old) (LendsAt whole i) (IsKept whole) got
+      → got ≡ none
+      → i < length whole.old
+      → ⊥
+  refused whole i known is =
+      let (never, _) = subst (GetsOr (i < length whole.old) (LendsAt whole i) (IsKept whole)) is known in
+      never
+
+  lent : (whole : MutValue (List A)) (i : ℕ) {got : Option (MutValue A)} {part : MutValue A}
+      → GetsOr (i < length whole.old) (LendsAt whole i) (IsKept whole) got
+      → got ≡ some part
+      → (whole.old ≡ take i whole.old ++ part.old ∷ drop (suc i) whole.old)
+        × (whole.new ≡ take i whole.old ++ part.new ∷ drop (suc i) whole.old)
+  lent whole i {part = part} known is =
+      let (inside, (found, written)) =
+        subst (GetsOr (i < length whole.old) (LendsAt whole i) (IsKept whole)) is known in
+      (sym (take-append-drop i whole.old) ∙ ap (λ rest. take i whole.old ++ rest) (drop_at whole.old i found),
+        written ∙ set-eq-take-append-cons-drop whole.old i part.new inside)
+
+mod _ {K V : Type 0} where
+  pub replaced : {old new entries after : Entries K V} {was now : V}
+      (whole : MutValue (Entries K V)) (i : ℕ) {got : Option (MutValue (K × V))} {part : MutValue (K × V)}
+      → old ≡ entries
+      → whole.old ≡ entries
+      → whole.new ≡ after
+      → new ≡ after
+      → GetsOr (i < length whole.old) (LendsAt whole i) (IsKept whole) got
+      → got ≡ some part
+      → part.new ≡ (part.old.0, now)
+      → was ≡ part.old.1
+      → Replaces old was now new
+  replaced whole i {part = part} starts before after ends known is changed held =
+      let (as_old, as_new) = lent whole i known is in
+      let front = take i whole.old in
+      let back = drop (suc i) whole.old in
+      (front, part.old.0, back,
+        starts ∙ sym before ∙ as_old ∙ ap (λ v. front ++ (part.old.0, v) ∷ back) (sym held),
+        ends ∙ sym after ∙ as_new ∙ ap (λ entry. front ++ entry ∷ back) changed)
+
+  pub added : {old new after : Entries K V} (entries : Entries K V) (i : ℕ) {entry : K × V}
+      → old ≡ entries
+      → after ≡ take i entries ++ entry ∷ drop i entries
+      → new ≡ after
+      → Adds old entry new
+  added entries i starts filled ends =
+      (take i entries, drop i entries, starts ∙ sym (take-append-drop i entries), ends ∙ filled)
