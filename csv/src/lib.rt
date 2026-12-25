@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.csv.specs.Csv as twin };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
@@ -201,6 +202,7 @@ pub fn write(rows: &[Vec<String>]) -> String
 mod tests {
     use super::*;
 
+    #[partial]
     fn rows(s: &str) -> Vec<Vec<String>> {
         match parse(s) {
             Ok(r) => r,
@@ -211,6 +213,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn row(items: &[&str]) -> Vec<String> {
         let mut v: Vec<String> = Vec::new();
         let mut i = 0;
@@ -222,6 +225,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn plain_and_line_ends() {
         assert!(rows("a,b\n1,2\n") == vec![row(&["a", "b"]), row(&["1", "2"])]);
         assert!(rows("a,b\r\n1,2") == vec![row(&["a", "b"]), row(&["1", "2"])]);
@@ -229,6 +233,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn quoted_fields() {
         assert!(rows("\"a,b\",\"c\"\"d\"\n") == vec![row(&["a,b", "c\"d"])]);
         assert!(rows("\"x\ny\",z\n") == vec![row(&["x\ny", "z"])]);
@@ -236,6 +241,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_fields() {
         assert!(rows("a,,c\n") == vec![row(&["a", "", "c"])]);
         assert!(rows("a,\n") == vec![row(&["a", ""])]);
@@ -245,6 +251,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn write_then_parse_returns_rows() {
         let tricky = vec![
             row(&["a", "b,c", "d\"e", "f\ng", "h\r\ni", ""]),
@@ -258,6 +265,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn write_shape() {
         let r = vec![row(&["a", "b c", "d,e"])];
         assert!(write(&r) == "a,b c,\"d,e\"\r\n");
@@ -265,6 +273,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(matches!(parse("\"abc"), Err(CsvError::UnterminatedQuote)));
         assert!(matches!(parse("a\"b"), Err(CsvError::StrayQuote)));

@@ -4,7 +4,7 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 use Rattle.csv.crate.given {𝓁} as given
 use Rattle.csv.specs.Csv as twin
 use Rattle.csv.crate.proofs.CsvLaws as laws
-from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌, ◌-◌, ◌≤◌
 from native.Bool use eqb
 from native.List use drop, length
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -14,23 +14,28 @@ from Rattle.core.specs.Text.Str use is_utf8
 
 abbrev pub quoted : given.quoted-given
 quoted = record {
+  loop-i-measure = λ now. length now.b - now.i;
     loop-i = λ now. twin.unquoted (drop now.args.start now.b.now) now.args.start
       ≡ laws.prefix now.field (twin.unquoted (drop now.i now.b.now) now.i);
 }
 
 abbrev pub plain : given.plain-given
 plain = record {
+  loop-i-measure = λ now. length now.b - now.i;
     loop-i = λ now. twin.plain (drop now.args.start now.b.now) now.args.start
       ≡ laws.prefix now.field (twin.plain (drop now.i now.b.now) now.i);
 }
 
 abbrev pub needs_quotes : given.needs_quotes-given
 needs_quotes = record {
+  loop-i-measure = λ now. length now.f.now - now.i;
     loop-i = λ now. twin.has_special (drop now.i now.f.now) ≡ twin.has_special now.f.now;
 }
 
 abbrev pub write : given.write-given
 write = record {
+  loop-r-measure = λ now. length now.rows - now.r;
+  loop-c-measure = λ now. length now.row - now.c;
     loop-r = λ now. now.out ++ twin.written (drop now.r now.rows.now) ≡ twin.written now.rows.now;
     loop-c = λ now. now.out ++ (laws.remaining (eqb (length now.row.now) 1) now.c (drop now.c now.row.now)
       ++ (13 ∷ 10 ∷ twin.written (drop (now.r + 1) now.rows.now))) ≡ twin.written now.rows.now;
@@ -42,11 +47,14 @@ write = record {
 
 abbrev pub parse : given.parse-given
 parse = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i-2-measure = λ now. length now.b - now.i;
     loop-i = λ now. (now.b.now ≡ now.args.input.now) × (is_utf8 (drop now.i now.b.now) ≡ std.Bool.true)
       × (twin.read twin.top [] now.args.input.now
           ≡ laws.prepend now.rows (twin.read twin.top [] (drop now.i now.b.now)));
     loop-i-2 = λ now. (now.b.now ≡ now.args.input.now) × (is_utf8 (drop now.i now.b.now) ≡ std.Bool.true)
       × (now.i < length now.b.now)
       × (twin.read twin.top [] now.args.input.now
-          ≡ laws.prepend now.rows (twin.read twin.fresh now.row (drop now.i now.b.now)));
+          ≡ laws.prepend now.rows (twin.read twin.fresh now.row (drop now.i now.b.now)))
+      × (now.i-initial ≤ now.i);
 }

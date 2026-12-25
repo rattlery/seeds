@@ -12,7 +12,7 @@ from Rattle.csv.crate.needs use
     needs_quotes-returns-goal, write-loop-c-init-goal, write-loop-ch-init-goal, write-loop-ch-preserved-goal,
     write-loop-c-preserved-goal, write-loop-r-preserved-goal, write-returns-goal,
     parse-loop-i-init-goal, parse-loop-i-2-init-goal, parse-returns-in-None-goal, parse-returns-in-None-clause-round-goal,
-    parse-returns-then-b-ne13-goal, parse-returns-then-b-ne13-clause-round-goal, parse-returns-in-None-2-goal,
+    parse-loop-i-2-smaller-goal, parse-loop-i-smaller-goal, parse-returns-then-b-ne13-goal, parse-returns-then-b-ne13-clause-round-goal, parse-returns-in-None-2-goal,
     parse-returns-in-None-2-clause-round-goal, parse-returns-in_err-field_text-goal,
     parse-returns-in_err-field_text-clause-round-goal, parse-loop-i-2-preserved-goal, parse-returns-else-i-n-goal,
     parse-returns-else-i-n-clause-round-goal, parse-loop-i-preserved-goal, parse-returns-goal,
@@ -451,7 +451,8 @@ parse-loop-i-2-init known =
     let below : i < length b = omega only (known.loop-i-test.is, known.len-n.ensures.value) in
     (inv.0, inv.1, below,
       inv.2 ∙ ap (laws.prepend known.loop-i.rows)
-        (laws.top-is-fresh b i below ∙ ap (λ r. twin.read twin.fresh r (drop i b)) (sym known.new-row.ensures.value)))
+        (laws.top-is-fresh b i below ∙ ap (λ r. twin.read twin.fresh r (drop i b)) (sym known.new-row.ensures.value)),
+      omega)
 
 pub parse-returns-in-None {𝓁} : parse-returns-in-None-goal {𝓁}
 parse-returns-in-None known =
@@ -664,6 +665,18 @@ parse-loop-i-2-preserved known =
     let row = known.loop-i-2.row in
     let outer = known.loop-i.rows in
     let inv = known.loop-i-2.invariant in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
     let got : laws.Field b i e row text =
       either-of known.after-if-i-n.branch
         (λ way.
@@ -710,7 +723,8 @@ parse-loop-i-2-preserved known =
       inv.3 ∙ ap (laws.prepend outer)
         (got.1 ∙ laws.at-comma b e row text found
           ∙ ap (λ n. twin.read twin.fresh (row ++ [ text ]) (drop n b)) (sym next)
-          ∙ ap (λ r. twin.read twin.fresh r (drop known.i.result b)) (sym grown)))
+          ∙ ap (λ r. twin.read twin.fresh r (drop known.i.result b)) (sym grown)),
+      omega only (inv.4, onward, next))
 
 pub parse-returns-else-i-n {𝓁} : parse-returns-else-i-n-goal {𝓁}
 parse-returns-else-i-n known =
@@ -980,3 +994,103 @@ parse-loop-i-preserved known =
       ∙ sym (laws.prepend-snoc outer final (twin.read twin.top [] (drop stop b)))
       ∙ ap (λ r. laws.prepend r (twin.read twin.top [] (drop stop b))) (sym known.push-2.ensures.value))
 
+pub parse-loop-i-2-smaller {𝓁} : parse-loop-i-2-smaller-goal {𝓁}
+parse-loop-i-2-smaller known =
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
+    omega only (onward, known.i.is, known.if-i-n-2.is, known.len-n.ensures.value, known.loop-i-test.is)
+
+pub parse-loop-i-smaller {𝓁} : parse-loop-i-smaller-goal {𝓁}
+parse-loop-i-smaller known =
+    let b = known.as_bytes-b.result.now in
+    let i = known.loop-i-2.i in
+    let e = known.after-if-i-n.i in
+    let text = known.after-if-i-n.field in
+    let row = known.loop-i-2.row in
+    let inv = known.loop-i-2.invariant in
+    let got : laws.Field b i e row text =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let end = way.in-Some.field-0.1 in
+            let found : get_elem? b i ≡ some 34 = way.element-b.is ∙ ap some way.if-b-eq34.is in
+            let shut = laws.quoted-shut b i end row way.in-Some.field-0.0 found inv.1
+              (sym way.quoted.ensures.value ∙ way.in-Some.is) in
+            let ends : twin.ends_field (drop end b) ≡ std.Bool.true =
+              either-of way.not-then-i-n-then-b-eq34.branch
+                (λ over. ap twin.ends_field (drop_of_length-le b
+                    (omega only (over.if-i-n-then-b-eq34.is, known.len-n.ensures.value))))
+                (λ more. either-of more
+                    (λ comma. ends-at b end comma.element-b-2.value comma.element-b-2.is
+                        (ap twin.is_end comma.if-b-ne44.is))
+                    (λ others. either-of others
+                        (λ feed. ends-at b end feed.element-b-2.value feed.element-b-2.is
+                            (ap twin.is_end feed.if-b-ne10.is))
+                        (λ back. ends-at b end back.element-b-2.value back.element-b-2.is
+                            (ap twin.is_end back.if-b-ne13.is)))) in
+            moved b i end e row way.in-Some.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.shut-field b i end row way.in-Some.field-0.0 shut ends))
+        (λ way.
+            let end = way.in-Some-plain.field-0.1 in
+            let apart : twin.head_is 34 (drop i b) ≡ std.Bool.false =
+              either-of way.not-then-i-n.branch
+                (λ over. ap (twin.head_is 34) (drop_of_length-le b
+                    (omega only (over.if-i-n.is, known.len-n.ensures.value))))
+                (λ other. laws.head-apart b i other.element-b.value other.element-b.is other.if-b-eq34.is) in
+            moved b i end e row way.in-Some-plain.field-0.0 text (sym way.i-is) (sym way.field-is)
+              (laws.plain-field b i end row way.in-Some-plain.field-0.0 apart inv.1
+                (sym way.plain.ensures.value ∙ way.in-Some-plain.is))) in
+    let onward : i ≤ e =
+      either-of known.after-if-i-n.branch
+        (λ way.
+            let got : laws.reach (i + 1 + 1) (some way.in-Some.field-0) =
+              subst (laws.reach (i + 1 + 1)) (sym way.quoted.ensures.value ∙ way.in-Some.is)
+                (laws.reach-unquoted (drop (i + 1) b) (i + 1)) in
+            omega only (got, way.i-is))
+        (λ way.
+            let got : laws.reach i (some way.in-Some-plain.field-0) =
+              subst (laws.reach i) (sym way.plain.ensures.value ∙ way.in-Some-plain.is)
+                (laws.reach-plain (drop i b) i) in
+            omega only (got, way.i-is)) in
+    let below : i < length b = inv.2 in
+    let moved-on : i < known.after-loop-i-2.i =
+      either-of known.after-loop-i-2.branch
+        (λ way. omega only (onward, way.i-is, way.i.is))
+        (λ way.
+            either-of way.after-if-i-n-3.branch
+              (λ crlf. omega only (onward, way.i-is, crlf.i-is, crlf.i-2.is, crlf.i.is))
+              (λ rest.
+                  either-of rest.after-if-i-n-else-i-n.branch
+                    (λ lf. omega only (onward, way.i-is, rest.i-is, lf.i-is, lf.i.is))
+                    (λ none-left.
+                        let over : length b ≤ e =
+                          either-of none-left.not-then-i-n-else-i-n.branch
+                            (λ done. omega only (done.if-i-n-else-i-n.is, known.len-n.ensures.value))
+                            (λ more.
+                                let c = more.element-b.value in
+                                let not-comma : ¬ (c ≡ 44) =
+                                  either-of way.not-then-i-n-2.branch
+                                    (λ gone. absurd (omega only (gone.if-i-n-2.is, more.if-i-n-else-i-n.is)))
+                                    (λ seen. λ is. seen.if-b-eq44.is
+                                        (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                let not-back : ¬ (c ≡ 13) =
+                                  either-of rest.not-then-i-n-3.branch
+                                    (λ gone. absurd (omega only (gone.if-i-n-3.is, more.if-i-n-else-i-n.is)))
+                                    (λ seen. λ is. seen.if-b-eq13.is
+                                        (just (sym seen.element-b.is ∙ more.element-b.is) ∙ is)) in
+                                absurd (laws.other-end b e c more.element-b.is got.0 not-comma
+                                  more.if-b-eq10-then-i-n.is not-back)) in
+                          omega only (over, below, onward, way.i-is, rest.i-is, none-left.i-is)))) in
+    omega only (moved-on, inv.4, known.loop-i-test.is, known.len-n.ensures.value)

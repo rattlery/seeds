@@ -892,3 +892,42 @@ other-end b e c found ended comma feed back =
 pub ascii-end : (b : List ℕ) (e c d : ℕ) → get_elem? b e ≡ some c → c ≡ d → d < 128
     → is_utf8 (drop e b) ≡ std.Bool.true → is_utf8 (drop (e + 1) b) ≡ std.Bool.true
 ascii-end b e c d found is small valid = next-utf8 b e c found (omega only (is, small)) valid
+
+abbrev pub reach : ℕ → Option (List ℕ × ℕ) → Type 0
+reach at none = ℕ
+reach at (some (text, end)) = at ≤ end
+
+reach-further : (low high : ℕ) → low ≤ high → (x : Option (List ℕ × ℕ)) → reach high x → reach low x
+reach-further low high le none _ = 0
+reach-further low high le (some (text, end)) over = omega
+
+reach-keep : (at c : ℕ) (x : Option (List ℕ × ℕ)) → reach (at + 1) x → reach at (twin.keep c x)
+reach-keep at c none _ = 0
+reach-keep at c (some (text, end)) over = omega
+
+reach-either : (at : ℕ) (b : Bool) (x y : Option (List ℕ × ℕ)) → reach at x → reach at y → reach at (cond b x y)
+reach-either at true x y first second = first
+reach-either at false x y first second = second
+
+pub reach-plain : (l : List ℕ) (at : ℕ) → reach at (twin.plain l at)
+reach-plain [] at = omega
+reach-plain (c ∷ rest) at =
+    reach-either at (twin.is_end c) (twin.taken [] at) (cond (twin.equals c 34) none (twin.keep c (twin.plain rest (at + 1))))
+      omega
+      (reach-either at (twin.equals c 34) none (twin.keep c (twin.plain rest (at + 1))) 0
+        (reach-keep at c (twin.plain rest (at + 1)) (reach-plain rest (at + 1))))
+
+pub reach-unquoted : (l : List ℕ) (at : ℕ) → reach (at + 1) (twin.unquoted l at)
+reach-unquoted [] at = 0
+reach-unquoted (c ∷ []) at = reach-either (at + 1) (twin.equals c 34) (twin.closed [] at) none omega 0
+reach-unquoted (c ∷ d ∷ rest) at =
+    let further : reach (at + 1) (twin.keep 34 (twin.unquoted rest (at + 2))) =
+      reach-keep (at + 1) 34 (twin.unquoted rest (at + 2)) (reach-further (at + 1 + 1) (at + 2 + 1) omega
+        (twin.unquoted rest (at + 2)) (reach-unquoted rest (at + 2))) in
+    let later : reach (at + 1) (twin.keep c (twin.unquoted (d ∷ rest) (at + 1))) =
+      reach-keep (at + 1) c (twin.unquoted (d ∷ rest) (at + 1)) (reach-unquoted (d ∷ rest) (at + 1)) in
+    reach-either (at + 1) (twin.equals c 34)
+      (cond (twin.equals d 34) (twin.keep 34 (twin.unquoted rest (at + 2))) (twin.closed [] at))
+      (twin.keep c (twin.unquoted (d ∷ rest) (at + 1)))
+      (reach-either (at + 1) (twin.equals d 34) (twin.keep 34 (twin.unquoted rest (at + 2))) (twin.closed [] at) further omega)
+      later
