@@ -24,14 +24,6 @@ fn main() {
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
-
-Tested, not proved:
-
-- `checked_add`, `checked_sub`, `checked_mul` and `checked_div` return `None` exactly when the wider-integer result does not fit.
-- Results match a 128-bit integer reference on a grid of values and edges.
-- Multiplying by one and adding zero change nothing, and addition and subtraction undo each other when they fit.
-- `floor`, `ceil` and `round` agree with the exact rational value, also for negatives.
-- Division by zero returns `None`.
+The Rattle build proves what every public function returns, for all inputs: add, subtract, multiply, divide and the constructors give the exact value, with multiply rounding to the nearest step (ties up) and divide toward zero, or `None` exactly on overflow or division by zero. `floor`, `ceil` and `round` (ties up) are the right integers for the number `raw / 2^16`.
 
 Licence: Apache-2.0.
