@@ -3,7 +3,12 @@
 
 #![dialect(Rust)]
 
-fn collect(s: &str) -> Vec<char> {
+ghost { use Rattle.glob.specs.Glob as twin };
+ghost { from Rattle.core.specs.Text.Characters use characters_of };
+
+fn collect(s: &str) -> Vec<char>
+    ensures value { result ≡ characters_of s.now }
+{
     let mut v: Vec<char> = Vec::new();
     for c in s.chars() {
         v.push(c);
@@ -11,7 +16,9 @@ fn collect(s: &str) -> Vec<char> {
     v
 }
 
-fn class_match(p: &[char], at: usize, c: char) -> Option<(bool, usize)> {
+fn class_match(p: &[char], at: usize, c: char) -> Option<(bool, usize)>
+    ensures value { result ≡ twin.class_at p.now at c }
+{
     let mut i = at + 1;
     let mut negate = false;
     if i < p.len() && (p[i] == '!' || p[i] == '^') {
@@ -45,7 +52,9 @@ fn class_match(p: &[char], at: usize, c: char) -> Option<(bool, usize)> {
     None
 }
 
-pub fn matches(pattern: &str, text: &str) -> bool {
+pub fn matches(pattern: &str, text: &str) -> bool
+    ensures value { result ≡ twin.glob (characters_of pattern.now) (characters_of text.now) }
+{
     let p = collect(pattern);
     let t = collect(text);
     let mut pi: usize = 0;

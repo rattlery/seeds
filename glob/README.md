@@ -20,6 +20,8 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
+It also proves that `matches` returns what a recursive definition of the pattern language gives, for every pattern and text on which it returns. That it always returns is not proved.
+
 Tested, not proved:
 
 - Matching agrees with a plain recursive reference for every pattern up to length 4 over `a`, `b`, `*` and `?` against every text up to length 5.

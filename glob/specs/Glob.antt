@@ -1,0 +1,149 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from Rattle.core.specs.Text.Characters use characters_of
+from native.Bool use eqb, leb
+from native.List use drop, length
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub contains : ℕ → List (ℕ × ℕ) → Bool
+contains c [] = false
+contains c (range ∷ rest) = (leb range.0 c && leb c range.1) || contains c rest
+
+abbrev pub Items : Type 0
+Items = Option (List (ℕ × ℕ) × List ℕ)
+
+abbrev pub add : ℕ × ℕ → Items → Items
+add range none = none
+add range (some found) = some (range ∷ found.0, found.1)
+
+abbrev pub escaped : ℕ → List ℕ → ℕ × List ℕ
+escaped x [] = (x, [])
+escaped x (y ∷ rest) = cond (eqb x 92) (y, rest) (x, y ∷ rest)
+
+abbrev pub is_range : List ℕ → Bool
+is_range (dash ∷ hi ∷ _) = eqb dash 45 && cond (eqb hi 93) false true
+is_range _ = false
+
+abbrev pub second : List ℕ → ℕ
+second (_ ∷ hi ∷ _) = hi
+second _ = 0
+
+abbrev pub items : ℕ → Bool → List ℕ → Items
+items zero first l = none
+items (suc fuel) first [] = none
+items (suc fuel) first (x ∷ r) =
+    cond (eqb x 93 && cond first false true)
+      (some ([], r))
+      (cond (is_range (escaped x r).1)
+        (add ((escaped x r).0, second (escaped x r).1) (items fuel false (drop 2 (escaped x r).1)))
+        (add ((escaped x r).0, (escaped x r).0) (items fuel false (escaped x r).1)))
+
+pub data Token : Type 0 where
+  star any : Token
+  lit : ℕ → Token
+  class : Bool → List (ℕ × ℕ) → Token
+
+abbrev pub negation : ℕ → Bool
+negation x = eqb x 33 || eqb x 94
+
+abbrev pub negated : List ℕ → Bool
+negated [] = false
+negated (x ∷ _) = negation x
+
+abbrev pub body : List ℕ → List ℕ
+body [] = []
+body (x ∷ r) = cond (negation x) r (x ∷ r)
+
+abbrev pub Class : Type 0
+Class = Option ((Bool × List (ℕ × ℕ)) × List ℕ)
+
+abbrev pub with_sign : Bool → Items → Class
+with_sign sign none = none
+with_sign sign (some found) = some ((sign, found.0), found.1)
+
+abbrev pub class_of : List ℕ → Class
+class_of l = with_sign (negated l) (items (length (body l)) true (body l))
+
+abbrev pub literal : ℕ → List ℕ → Token × List ℕ
+literal x [] = (lit x, [])
+literal x (y ∷ rest) = cond (eqb x 92) (lit y, rest) (lit x, y ∷ rest)
+
+abbrev pub opened : List ℕ → Class → Token × List ℕ
+opened r none = (lit 91, r)
+opened r (some found) = (class found.0.0 found.0.1, found.1)
+
+abbrev pub next_token : ℕ → List ℕ → Token × List ℕ
+next_token x r =
+    cond (eqb x 42) (star, r)
+      (cond (eqb x 63) (any, r)
+        (cond (eqb x 91) (opened r (class_of r)) (literal x r)))
+
+abbrev pub tokens : ℕ → List ℕ → List Token
+tokens zero l = []
+tokens (suc fuel) [] = []
+tokens (suc fuel) (x ∷ r) = (next_token x r).0 ∷ tokens fuel (next_token x r).1
+
+abbrev pub parsed : List ℕ → List Token
+parsed l = tokens (length l) l
+
+abbrev pub is_star : Token → Bool
+is_star star = true
+is_star _ = false
+
+abbrev pub differs : Bool → Bool → Bool
+differs true b = cond b false true
+differs false b = b
+
+abbrev pub one : Token → ℕ → Bool
+one star c = false
+one any c = true
+one (lit x) c = eqb x c
+one (class sign ranges) c = differs (contains c ranges) sign
+
+abbrev pub empty : List ℕ → Bool
+empty [] = true
+empty _ = false
+
+abbrev pub suffixes : (List ℕ → Bool) → List ℕ → Bool
+suffixes m [] = m []
+suffixes m (c ∷ rest) = m (c ∷ rest) || suffixes m rest
+
+abbrev pub headed : Bool → (List ℕ → Bool) → Token → List ℕ → Bool
+headed true m tk text = suffixes m text
+headed false m tk [] = false
+headed false m tk (c ∷ rest) = one tk c && m rest
+
+abbrev pub accepts : List Token → List ℕ → Bool
+accepts [] text = empty text
+accepts (tk ∷ rest) text = headed (is_star tk) (accepts rest) tk text
+
+abbrev pub glob : List ℕ → List ℕ → Bool
+glob pattern text = accepts (parsed pattern) text
+
+abbrev pub verdict : Bool → ℕ → ℕ → Items → Option (Bool × ℕ)
+verdict sign c total none = none
+verdict sign c total (some found) =
+    some (differs (contains c found.0) sign, total - length found.1)
+
+abbrev pub class_at : List ℕ → ℕ → ℕ → Option (Bool × ℕ)
+class_at p at c =
+    verdict (negated (drop (at + 1) p)) c (length p)
+      (items (length (body (drop (at + 1) p))) true (body (drop (at + 1) p)))
+
+abbrev pub seen : ℕ → Items → Option (Bool × List ℕ)
+seen c none = none
+seen c (some found) = some (contains c found.0, found.1)
+
+abbrev pub carried : Bool → Option (Bool × List ℕ) → Option (Bool × List ℕ)
+carried hit none = none
+carried hit (some found) = some (hit || found.0, found.1)
+
+abbrev pub items_of : Bool → List ℕ → Items
+items_of first l = items (length l) first l
+
+abbrev pub Segment : List Token → List ℕ → List ℕ → Type 0
+Segment [] u v = (u ≡ v)
+Segment (tk ∷ s) [] v = (true ≡ false)
+Segment (tk ∷ s) (c ∷ u) v = (is_star tk ≡ false) × (one tk c ≡ true) × Segment s u v
