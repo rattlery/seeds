@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
+from native.List use drop, length, take
+from std.List use ◌++◌, ◌∷◌
+from std.Path use ◌≡◌
+use Rattle.levenshtein.crate.given {𝓁} as given
+use Rattle.levenshtein.specs.Levenshtein as twin
+from Rattle.core.specs.Text.Characters use characters_of
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+
+abbrev pub widen : given.widen-given
+widen = record {
+  loop-i = λ now.
+      (now.i ≤ length now.b.now)
+      × (now.out ++ drop now.i now.b.now ≡ now.b.now);
+}
+
+abbrev pub codes_of : given.codes_of-given
+codes_of = record {
+  loop-c = λ now.
+      IsUtf8 now.c-iterator × (now.out ++ characters_of now.c-iterator ≡ characters_of now.s.now);
+}
+
+abbrev pub distance_codes : given.distance_codes-given
+distance_codes = record {
+  loop-j = λ now.
+      (now.j ≤ length now.b.now + 1) × (now.prev ≡ twin.row twin.same now.a.now now.b.now 0 now.j);
+  loop-i = λ now.
+      (1 ≤ now.i) × (now.i ≤ length now.a.now + 1)
+      × (now.prev ≡ twin.row twin.same now.a.now now.b.now (now.i - 1) (length now.b.now + 1));
+  loop-j-2 = λ now.
+      (1 ≤ now.j) × (now.j ≤ length now.b.now + 1)
+      × (now.cur ≡ twin.row twin.same now.a.now now.b.now now.i now.j)
+      × (now.prev ≡ twin.row twin.same now.a.now now.b.now (now.i - 1) (length now.b.now + 1));
+}

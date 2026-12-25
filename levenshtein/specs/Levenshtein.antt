@@ -1,0 +1,43 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from Rattle.core.specs.Text.Characters use characters_of
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length
+from std.Bool use Bool, cond
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub same : ℕ → ℕ → Bool
+same x y = eqb x y
+
+abbrev pub cost : {A : Type 0} → (A → A → Bool) → Option A → Option A → ℕ
+cost eq (some x) (some y) = cond (eq x y) 0 1
+cost eq (some _) none = 1
+cost eq none _ = 1
+
+abbrev pub smaller : ℕ → ℕ → ℕ
+smaller x y = cond (ltb y x) y x
+
+abbrev pub larger : ℕ → ℕ → ℕ
+larger x y = cond (ltb x y) y x
+
+abbrev pub min_of_three : ℕ → ℕ → ℕ → ℕ
+min_of_three a b c = smaller (smaller a b) c
+
+abbrev pub lev : {A : Type 0} → (A → A → Bool) → List A → List A → ℕ → ℕ → ℕ
+lev eq a b zero j = j
+lev eq a b (suc i) zero = suc i
+lev eq a b (suc i) (suc j) =
+    min_of_three
+      (lev eq a b i (suc j) + 1)
+      (lev eq a b (suc i) j + 1)
+      (lev eq a b i j + cost eq (get_elem? a i) (get_elem? b j))
+
+abbrev pub distance : {A : Type 0} → (A → A → Bool) → List A → List A → ℕ
+distance eq a b = lev eq a b (length a) (length b)
+
+abbrev pub row : {A : Type 0} → (A → A → Bool) → List A → List A → ℕ → ℕ → List ℕ
+row eq a b i zero = []
+row eq a b i (suc n) = row eq a b i n ++ [ lev eq a b i n ]
+
+abbrev pub text_distance : List ℕ → List ℕ → ℕ
+text_distance a b = distance same (characters_of a) (characters_of b)

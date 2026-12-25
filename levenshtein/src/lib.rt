@@ -3,6 +3,13 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.levenshtein.specs.Levenshtein as twin };
+ghost { from native.Bool use leb };
+ghost { from std.Bool use cond };
+ghost { from native.List use length };
+ghost { from Rattle.core.specs.Text.Characters use characters_of };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+
 pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
     if a.len() == 0 {
         return b.len();
@@ -42,23 +49,97 @@ pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
     prev[b.len()]
 }
 
-pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize {
-    distance_slices(a, b)
+fn distance_codes(a: &[u32], b: &[u32]) -> usize
+    ensures value { result ≡ twin.distance twin.same a.now b.now }
+{
+    if a.len() == 0 {
+        return b.len();
+    }
+    if b.len() == 0 {
+        return a.len();
+    }
+    let mut prev: Vec<usize> = Vec::new();
+    let mut j: usize = 0;
+    while j <= b.len() {
+        prev.push(j);
+        j += 1;
+    }
+    let mut i: usize = 1;
+    while i <= a.len() {
+        let mut cur: Vec<usize> = Vec::new();
+        cur.push(i);
+        j = 1;
+        while j <= b.len() {
+            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let del = prev[j] + 1;
+            let ins = cur[j - 1] + 1;
+            let sub = prev[j - 1] + cost;
+            let mut best = del;
+            if ins < best {
+                best = ins;
+            }
+            if sub < best {
+                best = sub;
+            }
+            cur.push(best);
+            j += 1;
+        }
+        prev = cur;
+        i += 1;
+    }
+    prev[b.len()]
 }
 
-pub fn distance(a: &str, b: &str) -> usize {
-    let mut ac: Vec<char> = Vec::new();
-    for c in a.chars() {
-        ac.push(c);
+fn widen(b: &[u8]) -> Vec<u32>
+    ensures value { result ≡ b.now }
+{
+    let mut out: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < b.len() {
+        out.push(b[i] as u32);
+        i += 1;
     }
-    let mut bc: Vec<char> = Vec::new();
-    for c in b.chars() {
-        bc.push(c);
-    }
-    distance_slices(ac.as_slice(), bc.as_slice())
+    out
 }
 
-pub fn within(a: &str, b: &str, max: usize) -> bool {
+fn codes_of(s: &str) -> Vec<u32>
+    ensures value { result ≡ characters_of s.now }
+    ensures utf8 { IsUtf8 s.now }
+{
+    let mut out: Vec<u32> = Vec::new();
+    for c in s.chars() {
+        out.push(c as u32);
+    }
+    out
+}
+
+pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize
+    ensures value { result ≡ twin.distance twin.same a.now b.now }
+    ensures symmetric { result ≡ twin.distance twin.same b.now a.now }
+    ensures zero_means_equal { result ≡ 0 → a.now ≡ b.now }
+    ensures equal_means_zero { a.now ≡ b.now → result ≡ 0 }
+    ensures at_most_longer { result ≤ twin.larger (length a.now) (length b.now) }
+    ensures at_least_a_over_b { length a.now ≤ result + length b.now }
+    ensures at_least_b_over_a { length b.now ≤ result + length a.now }
+{
+    distance_codes(widen(a).as_slice(), widen(b).as_slice())
+}
+
+pub fn distance(a: &str, b: &str) -> usize
+    ensures value { result ≡ twin.text_distance a.now b.now }
+    ensures symmetric { result ≡ twin.text_distance b.now a.now }
+    ensures zero_means_equal { result ≡ 0 → a.now ≡ b.now }
+    ensures equal_means_zero { a.now ≡ b.now → result ≡ 0 }
+    ensures at_most_longer { result ≤ twin.larger (length (characters_of a.now)) (length (characters_of b.now)) }
+    ensures at_least_a_over_b { length (characters_of a.now) ≤ result + length (characters_of b.now) }
+    ensures at_least_b_over_a { length (characters_of b.now) ≤ result + length (characters_of a.now) }
+{
+    distance_codes(codes_of(a).as_slice(), codes_of(b).as_slice())
+}
+
+pub fn within(a: &str, b: &str, max: usize) -> bool
+    ensures value { result ≡ leb (twin.text_distance a.now b.now) max }
+{
     distance(a, b) <= max
 }
 
@@ -142,6 +223,7 @@ mod tests {
 }
 
 pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
+    ensures min_of_three_value { result ≡ twin.min_of_three a b c }
     ensures min_of_three_1 { result ≤ a }
     ensures min_of_three_2 { result ≤ b }
     ensures min_of_three_3 { result ≤ c }
@@ -151,7 +233,8 @@ pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
 }
 
 pub fn cost_of(same: bool) -> usize
-    ensures { result ≤ 1 }
+    ensures value { result ≡ cond same 0 1 }
+    ensures small { result ≤ 1 }
 {
     if same { 0 } else { 1 }
 }

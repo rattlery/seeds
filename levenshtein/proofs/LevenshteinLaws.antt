@@ -1,0 +1,98 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.levenshtein.specs.Levenshtein use cost, distance, lev, min_of_three, row, same, smaller
+from Rattle.core.specs.Lemmas.Text.Characters use characters_back
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Text.Characters use characters_of
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
+from native.List use drop, drop_of_length-le, get_elem?, length, length-append
+from std.Bool use Bool
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub chars-first : (c : ℕ) (rest : List ℕ) → IsScalar c → IsUtf8 rest
+    → characters_of (encode c ++ rest) ≡ c ∷ characters_of rest
+chars-first c rest scalar (characters, scalars, same-bytes) =
+    ap (λ it. characters_of (encode c ++ it)) same-bytes
+    ∙ characters_back (c ∷ characters) (scalar, scalars)
+    ∙ sym (ap (λ it. c ∷ it) (ap characters_of same-bytes ∙ characters_back characters scalars))
+
+pub chars-step : (out whole before after : List ℕ) (c : ℕ)
+    → IsScalar c → IsUtf8 after → before ≡ encode c ++ after
+    → out ++ characters_of before ≡ whole
+    → (out ++ [ c ]) ++ characters_of after ≡ whole
+chars-step out whole before after c scalar utf8 split so-far =
+    append_assoc out [ c ] (characters_of after)
+    ∙ sym (ap (λ it. out ++ it) (ap characters_of split ∙ chars-first c after scalar utf8))
+    ∙ so-far
+
+pub chars-end : (out whole left : List ℕ) → left ≡ [] → out ++ characters_of left ≡ whole → out ≡ whole
+chars-end out whole left empty so-far =
+    sym (append-nil out) ∙ sym (ap (λ it. out ++ characters_of it) empty) ∙ so-far
+
+pub copy-step : (whole out : List ℕ) (i item : ℕ)
+    → get_elem? whole i ≡ some item
+    → out ++ drop i whole ≡ whole
+    → (out ++ [ item ]) ++ drop (i + 1) whole ≡ whole
+copy-step whole out i item found so-far =
+    append_assoc out [ item ] (drop (i + 1) whole)
+    ∙ sym (ap (λ it. out ++ it) (drop_next whole i found))
+    ∙ so-far
+
+pub copy-end : (whole out : List ℕ) (i : ℕ)
+    → length whole ≤ i → out ++ drop i whole ≡ whole → out ≡ whole
+copy-end whole out i ended so-far =
+    sym (append-nil out) ∙ sym (ap (λ it. out ++ it) (drop_of_length-le whole ended)) ∙ so-far
+
+snoc-read : (list : List ℕ) (last k v : ℕ)
+    → get_elem? (list ++ [ last ]) k ≡ some v
+    → (get_elem? list k ≡ some v) ⊎ ((k ≡ length list) × (v ≡ last))
+snoc-read [] last zero v is = inr (refl, grind only is)
+snoc-read [] last (suc k) v is = absurd (cc only is)
+snoc-read (first ∷ rest) last zero v is = inl is
+snoc-read (first ∷ rest) last (suc k) v is = go (snoc-read rest last k v is)
+  where
+    go : (get_elem? rest k ≡ some v) ⊎ ((k ≡ length rest) × (v ≡ last))
+        → (get_elem? (first ∷ rest) (suc k) ≡ some v)
+          ⊎ ((suc k ≡ length (first ∷ rest)) × (v ≡ last))
+    go (inl found) = inl found
+    go (inr (at-end, value)) = inr (ap suc at-end, value)
+
+row-length : (a b : List ℕ) (i n : ℕ) → length (row same a b i n) ≡ n
+row-length a b i zero = refl
+row-length a b i (suc n) =
+    omega only (row-length a b i n, length-append (row same a b i n) [ lev same a b i n ])
+
+pub row-read : (a b : List ℕ) (i n k v : ℕ)
+    → get_elem? (row same a b i n) k ≡ some v
+    → v ≡ lev same a b i k
+row-read a b i zero k v is = absurd (cc only is)
+row-read a b i (suc n) k v is =
+    go (snoc-read (row same a b i n) (lev same a b i n) k v is) (row-read a b i n k v)
+  where
+    go : (get_elem? (row same a b i n) k ≡ some v)
+          ⊎ ((k ≡ length (row same a b i n)) × (v ≡ lev same a b i n))
+        → (get_elem? (row same a b i n) k ≡ some v → v ≡ lev same a b i k)
+        → v ≡ lev same a b i k
+    go (inl found) earlier = earlier found
+    go (inr (at-end, value)) _ = value ∙ ap (lev same a b i) (sym (at-end ∙ row-length a b i n))
+
+lev-suc : (a b : List ℕ) (i j : ℕ)
+    → lev same a b (suc i) (suc j)
+      ≡ min_of_three
+          (lev same a b i (suc j) + 1)
+          (lev same a b (suc i) j + 1)
+          (lev same a b i j + cost same (get_elem? a i) (get_elem? b j))
+lev-suc a b i j = refl
+
+pub lev-step : (a b : List ℕ) (i j : ℕ) → 1 ≤ i → 1 ≤ j
+    → lev same a b i j
+      ≡ min_of_three
+          (lev same a b (i - 1) j + 1)
+          (lev same a b i (j - 1) + 1)
+          (lev same a b (i - 1) (j - 1) + cost same (get_elem? a (i - 1)) (get_elem? b (j - 1)))
+lev-step a b i j some-i some-j =
+    let up : suc (i - 1) ≡ i = omega in
+    let across : suc (j - 1) ≡ j = omega in
+    grind only (lev-suc a b (i - 1) (j - 1), up, across)
