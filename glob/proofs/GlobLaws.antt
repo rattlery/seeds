@@ -1,4 +1,4 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
 use Rattle.glob.specs.Glob as twin
 from Rattle.glob.specs.Glob use Items, Token, accepts, contains, differs, items, next_token, one, parsed, tokens, verdict
 from Rattle.glob.crate.proofs.Scan use Segment, carried, items_of, seen
@@ -368,6 +368,29 @@ step-class p i c adv n matched m found class-is hit wide after =
           (rest-is ∙ ap (drop k) r-is ∙ drop-drop k (i + 1) p ∙ ap (λ j. drop j p) there)
           refl (sym (hit ∙ m-is))
           (omega only (wide, n-is, r-long, f-long, after))
+
+pub class-ahead : (p : List ℕ) (i c n : ℕ) (m : Bool)
+    → get_elem? p i ≡ some 91
+    → twin.class_at p i c ≡ some (m, n)
+    → i < n
+class-ahead p i c n m found class-is =
+    let r = drop (i + 1) p in
+    let inner = verdict-some (twin.negated r) c (length p)
+          (items (length (twin.body r)) true (twin.body r)) m n class-is in
+    let f = inner.0 in
+    let tail = in-body f.1 r (items-tail (length (twin.body r)) true (twin.body r) f inner.1.0) in
+    let long = drop-length (i + 1) p (inside-of p i 91 found) in
+    let n-is : n ≡ length p - length f.1 = inner.1.1.1 in
+    omega only (long, tail-shorter f.1 r tail, n-is)
+
+pub miss-measure : (T st w x y : ℕ) → st < T → x < w + y
+    → (T - (st + 1)) * w + x < (T - st) * w + y
+miss-measure T st w x y more small =
+    let d = T - (st + 1) in
+    let one-more : T - st ≡ suc d = omega in
+    let split : suc d * w ≡ d * w + w = grind in
+    let whole : (T - st) * w ≡ d * w + w = ap (λ n. n * w) one-more ∙ split in
+    omega only (whole, small)
 
 pub step-bare : (p : List ℕ) (i c d adv : ℕ) (matched : Bool)
     → get_elem? p i ≡ some 91

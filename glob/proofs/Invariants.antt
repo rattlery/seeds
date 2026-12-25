@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
 from native.Bool use eqb
 from native.List use drop, length
 from std.Bool use Bool, cond, false, true, ◌||◌
@@ -20,6 +20,7 @@ collect = record {
 
 abbrev pub class_match : given.class_match-given
 class_match = record {
+  loop-i-measure = λ now. length now.p - now.i;
   loop-i = λ now.
       (now.first ≤ now.i)
       × (now.negate ≡ twin.negated (drop (now.at + 1) now.p.now))
@@ -31,6 +32,8 @@ class_match = record {
 
 abbrev pub matches : given.matches-given
 matches = record {
+  loop-ti-measure = λ now. (length now.t - now.star_t) * (length now.p + 1) + (length now.p - now.pi);
+  loop-pi-measure = λ now. length now.p - now.pi;
   loop-ti = λ now.
       (now.pi ≤ length now.p)
       × (now.ti ≤ length now.t)
@@ -40,12 +43,13 @@ matches = record {
                 (twin.accepts (twin.star ∷ twin.parsed (drop (now.star_p + 1) now.p))
                   (drop (now.star_t + 1) now.t))
                 false)
-      × (now.has_star ≡ true
+      × ((now.has_star ≡ true
           → (now.star_t ≤ now.ti)
             × (now.star_p + 1 ≤ length now.p)
             × (s : List twin.Token)
             × (twin.parsed (drop (now.star_p + 1) now.p) ≡ s ++ twin.parsed (drop now.pi now.p))
-            × scan.Segment s (drop now.star_t now.t) (drop now.ti now.t));
+            × scan.Segment s (drop now.star_t now.t) (drop now.ti now.t)))
+      × (now.star_t ≤ now.ti);
   loop-pi = λ now.
       (now.pi ≤ length now.p)
       × (twin.glob (characters_of now.pattern.now) (characters_of now.text.now)

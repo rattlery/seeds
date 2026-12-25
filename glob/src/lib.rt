@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.glob.specs.Glob as twin };
 ghost { from Rattle.core.specs.Text.Characters use characters_of };
 ghost { from native.Bool use eqb };
+ghost { from native.List use length };
 
 fn collect(s: &str) -> Vec<char>
     ensures value { result ≡ characters_of s.now }
@@ -18,6 +20,7 @@ fn collect(s: &str) -> Vec<char>
 }
 
 fn class_match(p: &[char], at: usize, c: char) -> Option<(bool, usize)>
+    requires { at < length p.now }
     ensures value { result ≡ twin.class_at p.now at c }
 {
     let mut i = at + 1;
@@ -117,6 +120,7 @@ pub fn matches(pattern: &str, text: &str) -> bool
 mod tests {
     use super::*;
 
+    #[partial]
     fn reference(p: &[char], t: &[char]) -> bool {
         if p.len() == 0 {
             return t.len() == 0;
@@ -140,6 +144,7 @@ mod tests {
         false
     }
 
+    #[partial]
     fn strings(alphabet: &[char], max_len: usize) -> Vec<Vec<char>> {
         let mut all: Vec<Vec<char>> = Vec::new();
         all.push(Vec::new());
@@ -164,6 +169,7 @@ mod tests {
         all
     }
 
+    #[partial]
     fn to_string(v: &Vec<char>) -> String {
         let mut s = String::new();
         let mut i = 0;
@@ -175,6 +181,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn agrees_with_recursive_reference() {
         let pats = strings(&['a', 'b', '*', '?'], 4);
         let texts = strings(&['a', 'b'], 5);
@@ -192,6 +199,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn basics() {
         assert!(matches("*", ""));
         assert!(matches("*", "anything at all"));
@@ -207,6 +215,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn classes() {
         assert!(matches("[abc]x", "bx"));
         assert!(!matches("[abc]x", "dx"));
@@ -222,6 +231,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn escapes_and_unclosed() {
         assert!(matches("a\\*b", "a*b"));
         assert!(!matches("a\\*b", "aXb"));
@@ -232,6 +242,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn unicode_and_long_input() {
         assert!(matches("?", "\u{e9}"));
         assert!(matches("caf?", "caf\u{e9}"));

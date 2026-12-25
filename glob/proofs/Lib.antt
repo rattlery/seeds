@@ -8,7 +8,8 @@ from Rattle.glob.crate.needs use
     class_match-returns-then-i-first-goal, class_match-returns-goal,
     matches-loop-ti-preserved-goal, matches-loop-ti-preserved-2-goal,
     matches-returns-else-has_star-goal, matches-loop-pi-init-goal,
-    matches-loop-pi-preserved-goal, matches-returns-goal
+    matches-loop-pi-preserved-goal, matches-returns-goal, matches-sub-adv-allowed-goal,
+    matches-loop-ti-smaller-2-goal
 use Rattle.glob.crate.proofs.GlobLaws as laws
 use Rattle.glob.specs.Glob as twin
 from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
@@ -16,7 +17,7 @@ from Rattle.core.specs.Lemmas.Text.Characters use characters_back
 from Rattle.core.specs.Text.Characters use characters_of
 from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
 from Rattle.glob.crate.proofs.Scan use carried, items_of, seen
-from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
 from native.Bool use eqb, leb
 from native.List use drop, get_elem?, length
 from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
@@ -205,9 +206,10 @@ matches-loop-ti-preserved known =
     let moved-on = laws.on-star p t i j known.loop-ti.star_p known.loop-ti.star_t read.0
           known.loop-ti.has_star (twin.glob p t) found read.1
           known.loop-ti.invariant.2 known.loop-ti.invariant.3 in
-    laws.moved p t (i + 1) j i j known.pi.result j j true (twin.glob p t)
-      known.pi.is refl refl
-      (inside, omega only more, moved-on, λ _. laws.star-back p t i j inside)
+    let state = laws.moved p t (i + 1) j i j known.pi.result j j true (twin.glob p t)
+          known.pi.is refl refl
+          (inside, omega only more, moved-on, λ _. laws.star-back p t i j inside) in
+    (state.0, state.1, state.2, state.3, omega)
 
 pub matches-loop-ti-preserved-2 {𝓁} : matches-loop-ti-preserved-2-goal {𝓁}
 matches-loop-ti-preserved-2 known =
@@ -299,11 +301,13 @@ matches-loop-ti-preserved-2 known =
           let step = judged.0 way.if-matched.is in
           let next = laws.on-match p t i j sp st c adv known.loop-ti.has_star (twin.glob p t)
                 step read.1 known.loop-ti.invariant.2 in
-          laws.moved p t (i + adv) (j + 1) sp st known.if-matched.pi known.if-matched.ti
-            known.if-matched.star_t known.loop-ti.has_star (twin.glob p t)
-            (way.pi-is ∙ way.pi.is) (way.ti-is ∙ way.ti.is) way.star_t-is
-            (step.1.1.1.1, omega only more, next,
-              λ is. laws.match-back p t i j sp st c adv step read.1 (known.loop-ti.invariant.3 is)))
+          let state = laws.moved p t (i + adv) (j + 1) sp st known.if-matched.pi known.if-matched.ti
+                known.if-matched.star_t known.loop-ti.has_star (twin.glob p t)
+                (way.pi-is ∙ way.pi.is) (way.ti-is ∙ way.ti.is) way.star_t-is
+                (step.1.1.1.1, omega only more, next,
+                  λ is. laws.match-back p t i j sp st c adv step read.1 (known.loop-ti.invariant.3 is)) in
+          (state.0, state.1, state.2, state.3,
+            omega only (known.loop-ti.invariant.4, way.star_t-is, way.ti-is, way.ti.is)))
       (λ way.
           let flag = way.if-has_star.is in
           let behind = known.loop-ti.invariant.3 flag in
@@ -312,11 +316,13 @@ matches-loop-ti-preserved-2 known =
           let next = laws.on-miss p t i j sp st c (twin.glob p t)
                 (λ v. judged.1 v way.if-matched.is) read.1 so-far
                 ∙ ap (λ b. laws.now-or-back p t (sp + 1) (st + 1) b sp (st + 1)) (sym flag) in
-          laws.moved p t (sp + 1) (st + 1) sp (st + 1) known.if-matched.pi known.if-matched.ti
-            known.if-matched.star_t known.loop-ti.has_star (twin.glob p t)
-            way.pi-is (way.ti-is ∙ way.star_t.is) (way.star_t-is ∙ way.star_t.is)
-            (behind.1, omega only (behind.0, more), next,
-              λ _. laws.miss-back p t sp st behind.1))
+          let state = laws.moved p t (sp + 1) (st + 1) sp (st + 1) known.if-matched.pi known.if-matched.ti
+                known.if-matched.star_t known.loop-ti.has_star (twin.glob p t)
+                way.pi-is (way.ti-is ∙ way.star_t.is) (way.star_t-is ∙ way.star_t.is)
+                (behind.1, omega only (behind.0, more), next,
+                  λ _. laws.miss-back p t sp st behind.1) in
+          (state.0, state.1, state.2, state.3,
+            omega only (way.ti-is, way.star_t-is, way.star_t.is)))
 
 pub matches-returns-else-has_star {𝓁} : matches-returns-else-has_star-goal {𝓁}
 matches-returns-else-has_star known =
@@ -463,3 +469,66 @@ matches-returns known =
             known.loop-pi.invariant.1
             ∙ laws.nonstar-head p i x [] found way.if-deref-eq42.is refl in
           laws.eqb-no i known.len-4.result short ∙ sym answer)
+
+pub matches-sub-adv-allowed {𝓁} : matches-sub-adv-allowed-goal {𝓁}
+matches-sub-adv-allowed known =
+    λ low.
+    let answer : twin.class_at known.collect-p.result known.loop-ti.pi known.element-value-2.value
+        ≡ some (known.in-Some.field-0.0, known.in-Some.field-0.1) =
+      sym (known.class_match.ensures.value
+        ∙ (λ k. twin.class_at (known.as_slice.ensures.value k) known.loop-ti.pi known.element-value-2.value))
+      ∙ known.in-Some.is in
+    let bracket : get_elem? known.collect-p.result known.loop-ti.pi ≡ some 91 =
+      grind (known.element-value.is, known.deref.ensures.value, known.if-pc-eq91.is) in
+    absurd (omega only (low, laws.class-ahead known.collect-p.result known.loop-ti.pi
+      known.element-value-2.value known.in-Some.field-0.1 known.in-Some.field-0.0 bracket answer))
+
+pub matches-loop-ti-smaller-2 {𝓁} : matches-loop-ti-smaller-2-goal {𝓁}
+matches-loop-ti-smaller-2 known =
+    let p = known.collect-p.result in
+    let t = known.collect-t.result in
+    let i = known.loop-ti.pi in
+    let w = length p + 1 in
+    let more : known.loop-ti.ti < length t = omega only (known.loop-ti-test.is, known.len.ensures.value) in
+    laws.either-of known.if-matched.branch
+      (λ hit.
+          let ahead : (i < length p) × (1 ≤ known.if-pi-len.adv) =
+            laws.either-of known.if-pi-len.branch
+              (λ way.
+                  let inside : i < length p =
+                    omega only (way.if-pi-len.is, known.len-2.ensures.value) in
+                  let found : get_elem? p i ≡ some way.element-value.value =
+                    grind (way.element-value.is, way.deref.ensures.value) in
+                  (inside, laws.either-of way.if-pc-eq63.branch
+                    (λ q. omega only (way.adv-is, q.adv-is))
+                    (λ q. laws.either-of q.if-pc-eq91.branch
+                        (λ b. laws.either-of b.match-class_match.branch
+                            (λ s.
+                                let answer : twin.class_at p i b.element-value-2.value
+                                    ≡ some (s.in-Some.field-0.0, s.in-Some.field-0.1) =
+                                  sym (b.class_match.ensures.value
+                                    ∙ (λ k. twin.class_at (b.as_slice.ensures.value k) i b.element-value-2.value))
+                                  ∙ s.in-Some.is in
+                                let bracket : get_elem? p i ≡ some 91 = found ∙ ap some b.if-pc-eq91.is in
+                                omega only (way.adv-is, q.adv-is, b.adv-is, s.adv-is,
+                                  laws.class-ahead p i b.element-value-2.value s.in-Some.field-0.1
+                                    s.in-Some.field-0.0 bracket answer))
+                            (λ s. omega only (way.adv-is, q.adv-is, b.adv-is, s.adv-is)))
+                        (λ b. laws.either-of b.after-if-pc-eq92.branch
+                            (λ e. omega only (way.adv-is, q.adv-is, b.adv-is, e.adv-is))
+                            (λ e. omega only (way.adv-is, q.adv-is, b.adv-is, e.adv-is))))))
+              (λ way. absurd (grind (way.matched-is, hit.if-matched.is))) in
+          let same : (length t - known.if-matched.star_t) * w ≡ (length t - known.loop-ti.star_t) * w =
+            ap (λ n. (length t - n) * w) hit.star_t-is in
+          omega only (same, hit.pi-is, hit.pi.is, ahead.0, ahead.1))
+      (λ miss.
+          let down = laws.miss-measure (length t) known.loop-ti.star_t w
+                (length p - (known.loop-ti.star_p + 1)) (length p - i)
+                (omega only (known.loop-ti.invariant.4, more)) (omega only (known.loop-ti.invariant.0)) in
+          let st-is : known.if-matched.star_t ≡ known.loop-ti.star_t + 1 =
+            miss.star_t-is ∙ miss.star_t.is in
+          let pi-is : known.if-matched.pi ≡ known.loop-ti.star_p + 1 = miss.pi-is in
+          subst (λ n. (length t - n) * w + (length p - known.if-matched.pi)
+              < (length t - known.loop-ti.star_t) * w + (length p - i)) (sym st-is)
+            (subst (λ n. (length t - (known.loop-ti.star_t + 1)) * w + (length p - n)
+              < (length t - known.loop-ti.star_t) * w + (length p - i)) (sym pi-is) down))
