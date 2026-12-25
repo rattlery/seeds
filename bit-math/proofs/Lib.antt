@@ -13,7 +13,13 @@ from Rattle.bit_math.crate.needs use
     ceil_log2-returns-clause-least-goal,
     ceil_log2-returns-then-is_power_of_two-goal,
     ceil_log2-returns-then-is_power_of_two-clause-least-goal,
-    is_pow2-returns-goal
+    is_pow2-returns-goal,
+    mask-sub-allowed-goal,
+    extract-rem-allowed-goal,
+    insert-rem-old-allowed-goal,
+    insert-mul-2-allowed-goal,
+    insert-add-allowed-goal,
+    ceil_log2-add-allowed-goal
 use Rattle.bit_math.crate.proofs.BitLaws as laws
 use Rattle.bit_math.specs.BitMath as twin
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌, max
@@ -154,3 +160,76 @@ pub is_pow2-returns {𝓁} : is_pow2-returns-goal {𝓁}
 is_pow2-returns known =
     laws.pow2-is known.args.n known.is_power_of_two.result known.is_power_of_two.ensures.value
 
+pub mask-sub-allowed {𝓁} : mask-sub-allowed-goal {𝓁}
+mask-sub-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 = omega only known.if-width-ge64.is in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub extract-rem-allowed {𝓁} : extract-rem-allowed-goal {𝓁}
+extract-rem-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub insert-rem-old-allowed {𝓁} : insert-rem-old-allowed-goal {𝓁}
+insert-rem-old-allowed known = λ h.
+    let width = known.args.width in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    absurd (omega only (h, laws.one-shl width short, laws.pow-positive width))
+
+pub insert-mul-2-allowed {𝓁} : insert-mul-2-allowed-goal {𝓁}
+insert-mul-2-allowed known = λ h.
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let step : known.step.result ≡ 2 ^ lo = known.step.is ∙ laws.one-shl lo low in
+    let bounds = laws.replaced-under value lo width field known.ranges.value small
+      (omega only (known.if-width-sub.is, known.if-lo-ge64.is)) in
+    let same : field * known.step.result ≡ field * 2 ^ lo = ap (λ it. field * it) step in
+    absurd (omega only (h, same, bounds.0, bounds.1))
+
+pub insert-add-allowed {𝓁} : insert-add-allowed-goal {𝓁}
+insert-add-allowed known = λ h.
+    let value = known.args.value in
+    let lo = known.args.lo in
+    let width = known.args.width in
+    let field = known.args.field in
+    let low : lo < 64 = omega only known.if-lo-ge64.is in
+    let short : width < 64 =
+      omega only (known.if-width-sub.is, known.if-width-eq64.is, known.if-lo-ge64.is) in
+    let ones : known.mask.result ≡ 2 ^ width - 1 =
+      known.mask.ensures.value
+      ∙ ap (λ it. cond it (2 ^ width - 1) (2 ^ 64 - 1)) ((ltb-eq-true_iff width 64).1 short) in
+    let small : field < 2 ^ width =
+      omega only (ones, known.if-field-mask.is, laws.pow-positive width) in
+    let step : known.step.result ≡ 2 ^ lo = known.step.is ∙ laws.one-shl lo low in
+    let old : known.old.result ≡ value / 2 ^ lo % 2 ^ width =
+      known.old.is ∙ ap (λ it. value / 2 ^ lo % it) (laws.one-shl width short) in
+    let raw : value - known.old.result * known.step.result + field * known.step.result
+        ≡ twin.replaced value lo width field =
+      ap (λ it. value - known.old.result * it + field * it) step
+      ∙ ap (λ it. value - it * 2 ^ lo + field * 2 ^ lo) old
+      ∙ laws.replaced-is value lo width field in
+    let bounds = laws.replaced-under value lo width field known.ranges.value small
+      (omega only (known.if-width-sub.is, known.if-lo-ge64.is)) in
+    absurd (omega only (h, raw, bounds.0))
+
+pub ceil_log2-add-allowed {𝓁} : ceil_log2-add-allowed-goal {𝓁}
+ceil_log2-add-allowed known = λ h.
+    let n = known.args.n in
+    let f = known.in_ok-f.field-0 in
+    let bounds = known.ilog2-f.ensures.floor f known.in_ok-f.is in
+    let small : f < 64 = laws.log-lt f 64 (omega only (bounds.0, known.ranges.n)) in
+    absurd (omega only (h, small))

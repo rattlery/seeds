@@ -2,8 +2,8 @@ from Prim.Native.Nat use log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-�
 from native.Bits use log2_self-le, lt-log2_self
 from native.Bool use eqb, eqb-eq-false_iff, eqb-eq-true_iff, leb, leb-eq-false_iff, leb-eq-true_iff, ltb, ltb-eq-false_iff, ltb-eq-true_iff
 from native.Nat use
-    add-mul-div_right, add-mul-mod_self_right, div-div-eq-div-mul, div-eq_of_lt, mod-add-div',
-    mod-eq_of_lt, mod-lt, one-le-pow, pow-add, pow-le-pow_right, pow-succ', pow-suc
+    add-mul-div_right, add-mul-mod_self_right, div-div-eq-div-mul, div-eq_of_lt, lt_of_mul-lt-mul_right,
+    mod-add-div', mod-eq_of_lt, mod-lt, mul-le-mul_right, one-le-pow, pow-add, pow-le-pow_right, pow-succ', pow-suc
 from std.Bool use Bool, cond, false, true
 from std.Logic use ◌≢◌
 from std.Option use Option, none, some
@@ -110,6 +110,35 @@ stored value lo width field small inside =
     ( ap (λ it. cond it (some (twin.field_at r lo width)) none) inside ∙ ap some found
     , rest
     , above )
+
+pub replaced-under : (value lo width field : ℕ) → value < 2 ^ 64 → field < 2 ^ width → lo + width ≤ 64
+    → (twin.replaced value lo width field < 2 ^ 64) × (field * 2 ^ lo ≤ twin.replaced value lo width field)
+replaced-under value lo width field word small room =
+    let s = 2 ^ lo in
+    let t = 2 ^ width in
+    let block = 2 ^ (lo + width) in
+    let rest = 2 ^ (64 - (lo + width)) in
+    let low = value % s in
+    let high = value / block in
+    let is : twin.replaced value lo width field ≡ high * block + field * s + low = grind in
+    let joined : block ≡ s * t = pow-add 2 lo width in
+    let exponent : lo + width + (64 - (lo + width)) ≡ 64 = omega only room in
+    let whole : 2 ^ 64 ≡ block * rest =
+      ap (λ it. 2 ^ it) (sym exponent) ∙ pow-add 2 (lo + width) (64 - (lo + width)) in
+    let turned : block * rest ≡ rest * block = grind in
+    let under : low < s = mod-lt value (pow-positive lo) in
+    let next : field + 1 ≤ t = omega only small in
+    let widened = mul-le-mul_right s next in
+    let one-more : (field + 1) * s ≡ field * s + s = grind in
+    let swapped : t * s ≡ block = (let turn : t * s ≡ s * t = grind in turn ∙ sym joined) in
+    let split : value % block + value / block * block ≡ value = mod-add-div' value block in
+    let fewer : high < rest =
+      lt_of_mul-lt-mul_right block (omega only (split, word, whole, turned)) in
+    let step : high + 1 ≤ rest = omega only fewer in
+    let filled = mul-le-mul_right block step in
+    let bump : (high + 1) * block ≡ high * block + block = grind in
+    ( omega only (is, under, widened, one-more, swapped, filled, bump, whole, turned)
+    , omega only is )
 
 ceiling-small : (n : ℕ) → n < 2 → twin.ceiling n ≡ 0
 ceiling-small n small =
