@@ -275,13 +275,13 @@ mod tests {
 }
 
 pub fn is_line_break(b: u8) -> bool
-    ensures { result ≡ true → b ≤ 13 }
+    ensures { result ≡ twin.line_break b }
 {
     b == 10 || b == 13
 }
 
 pub fn is_quote(b: u8) -> bool
-    ensures { result ≡ true → b ≡ 34 }
+    ensures { result ≡ twin.quote b }
 {
     b == 34
 }

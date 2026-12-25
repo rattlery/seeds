@@ -128,3 +128,9 @@ read cr row (c ∷ rest) = cond (equals c 10) (add_row row (read top [] rest)) (
 abbrev pub filled : List (List (List ℕ)) → Bool
 filled [] = true
 filled (row ∷ rest) = cond (eqb (length row) 0) false (filled rest)
+
+abbrev pub line_break : ℕ → Bool
+line_break c = either (eqb c 10) (eqb c 13)
+
+abbrev pub quote : ℕ → Bool
+quote c = eqb c 34

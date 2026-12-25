@@ -27,7 +27,7 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves, for every input on which they return:
 
-- `write` gives exactly the RFC 4180 text of the rows, quoting a field only where needed.
+- `write` gives exactly the RFC 4180 text of the rows, quoting a field only where it holds a comma, quote or line break, or is the only field of its row and empty.
 - `parse` gives the rows and fields of RFC 4180. Records end with LF or CRLF, the last one may have no line end and a trailing comma gives a final empty field.
 - `parse` fails exactly on an unterminated quote, a quote inside an unquoted field or text after a closing quote, and a bare carriage return. The first such error wins. It never returns `BadUtf8`.
 - `parse` of `write(rows)` returns `rows`, when every row has at least one field. A row without fields is written as a blank line, which reads as one empty field.
