@@ -24,11 +24,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-Tested, not proved:
-
-- `set`, `clear`, `toggle` and `get` match a plain `Vec<bool>` model, including across 64-bit word edges.
-- `count_ones` and `ones` match the model, and `ones` is strictly ascending.
-- `union`, `intersection` and `difference` match the model.
-- Out-of-range indexes are reported and change nothing, and a length of zero is allowed.
+It also proves every operation against a plain set of numbers below the length: `set`, `clear` and `toggle` change only that number, `union`, `intersection` and `difference` are those of the two sets, and `ones` and `count_ones` list and count the members in ascending order.
 
 Licence: Apache-2.0.
