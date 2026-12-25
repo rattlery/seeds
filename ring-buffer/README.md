@@ -22,13 +22,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
 
-Tested, not proved:
-
-- `push` evicts the oldest item when the buffer is full.
-- `get` and `iter` are oldest-first.
-- `pop_front` returns items in insertion order.
-- Capacity zero evicts every pushed item.
-- `clear` empties the buffer and keeps the capacity.
-- Behaviour matches a plain `Vec` model for small capacities.
+It also proves every operation except iteration against a plain sequence with a capacity: `push` adds at the end and, when full, evicts and returns the oldest item, and `pop_front`, `get`, `front`, `back`, `len` and `clear` agree with that sequence. Iteration is tested, not proved.
 
 Licence: Apache-2.0.

@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from Rattle.core.contracts {𝓁} use option-Option-read
+from Rattle.std.specs.Collections.Ring use AreFull, position, slot
+from RattleGenerated.Logic.Types.Forms {𝓁} use at_any_ends, read_code
+from RattleOwnership.Ends use Ends
+from RattleOwnership.Model use Model, left_of, number, pair, right_of, unlisted
+from native.List use get_elem?, length, lengths
+from std.List use List, [], map, ◌∷◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+use Rattle.ring_buffer.crate.given {𝓁} as given
+
+abbrev pub impl-RingBuffer-T-new : (g : _) → given.impl-RingBuffer-T-new-given g
+impl-RingBuffer-T-new g = record {
+  loop-i = λ now. (length now.buf ≡ now.i) × (now.i ≤ now.args.capacity);
+}
+
+abbrev pub impl-RingBuffer-T-clear : (g : _) → given.impl-RingBuffer-T-clear-given g
+impl-RingBuffer-T-clear g = record {
+  loop-i = λ now. now.self.old.cap ≡ now.args.self.old.cap;
+}
+
+mod _ {A B : Type 0} (declarations : _) (f : _) (g : _) (π : Ends) where
+  stays_empty : (ms : List Model) (i : ℕ)
+      → get_elem? (map (at_any_ends (option-Option-read declarations B π g) π) ms) i ≡ some none
+      → get_elem? (map (at_any_ends (option-Option-read declarations A π f) π) ms) i ≡ some none
+  stays_empty [] _ e = absurd (grind only e)
+  stays_empty (number _ ∷ _) zero e = refl
+  stays_empty (pair (number zero) _ ∷ _) zero e = refl
+  stays_empty (pair (number (suc _)) _ ∷ _) zero e = absurd (grind only e)
+  stays_empty (pair (pair _ _) _ ∷ _) zero e = refl
+  stays_empty (_ ∷ rest) (suc i) e = stays_empty rest i e
+
+  stay_full : (ms : List Model) (head start end : ℕ)
+      → AreFull (map (at_any_ends (option-Option-read declarations A π f) π) ms) head start end
+      → AreFull (map (at_any_ends (option-Option-read declarations B π g) π) ms) head start end
+  unfolding slot
+  stay_full ms head _ _ full i = grind only (lengths, full i, stays_empty ms (position (length ms) head i))
+
+pub RingBuffer-is_parametric : given.RingBuffer-is_parametric-goal
+RingBuffer-is_parametric ds _ π read model =
+    let ms = unlisted (left_of (right_of model)) in (
+    λ it. record { lower = record { fits = grind lengths; full = stay_full ds read_code read π ms _ _ _ it.lower.full } },
+    λ it. record { lower = record { fits = grind lengths; full = stay_full ds read read_code π ms _ _ _ it.lower.full } })

@@ -1,0 +1,52 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.ring_buffer.specs.RingBuffer use State, empty, evicted, first, pop_front, push, with_items
+from native.Bool use ltb
+from RattleGenerated.Prelude use eqb
+from std.Bool use Bool, cond, false, true
+from native.List use drop, get_elem?, length
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub full_split : (n cap : ℕ) → n ≤ cap → eqb n cap ≡ cond (ltb n cap) false true
+full_split n cap below = grind
+
+mod _ {A : Type 0} where
+  abbrev pub state : ℕ → List A → State A
+  state cap items = record { cap = cap; items = items }
+
+  abbrev pub count_of : State A → ℕ
+  count_of s = length s.items
+
+  abbrev pub cap_of : State A → ℕ
+  cap_of s = s.cap
+
+  abbrev pub cleared : State A → State A
+  cleared s = empty s.cap
+
+  abbrev pub empty_of : State A → Bool
+  empty_of s = eqb (length s.items) 0
+
+  pub pop_none : (cap : ℕ) (items : List A) → items ≡ []
+      → state cap items ≡ pop_front (state cap items)
+  pop_none cap items none_left = ap (state cap) (none_left ∙ sym (ap (drop 1) none_left))
+
+  pub states : (cap other : ℕ) (items others : List A)
+      → cap ≡ other → items ≡ others → state cap items ≡ state other others
+  states cap _ _ others same_cap same_items =
+      ap (state cap) same_items ∙ ap (λ it. state it others) same_cap
+
+  pub push_room : (s : State A) (x : A) → length s.items < s.cap
+      → push s x ≡ with_items s (s.items ++ [ x ])
+  push_room s x room = grind
+
+  pub push_full : (s : State A) (x : A) → 0 < s.cap → s.cap ≤ length s.items
+      → push s x ≡ with_items s (drop 1 s.items ++ [ x ])
+  push_full s x some_room full = grind
+
+  pub evicted_room : (s : State A) (x : A) → length s.items < s.cap → evicted s x ≡ none
+  evicted_room s x room = grind
+
+  pub evicted_full : (s : State A) (x : A) → 0 < s.cap → s.cap ≤ length s.items → evicted s x ≡ first s
+  evicted_full s x some_room full = grind
