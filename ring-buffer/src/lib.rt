@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use core::marker::Model;
 
@@ -111,6 +112,7 @@ impl<T> RingBuffer<T> {
 
     pub fn get(&self, i: usize) -> Option<&T>
         ensures value { result ≡ twin.lent (get_elem? self.now.items i) }
+        ensures below { (v : _) → result ≡ Some v → i + 1 < 2 ^ usize_bits }
     {
         if i >= self.len {
             return None;
@@ -184,6 +186,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[partial]
     fn new_is_empty() {
         let rb: RingBuffer<u32> = RingBuffer::new(4);
         assert!(rb.len() == 0);
@@ -196,6 +199,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn capacity_zero_always_evicts_pushed_item() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(0);
         assert!(rb.push(7) == Some(7));
@@ -210,6 +214,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn filling_does_not_evict() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         assert!(rb.push(1).is_none());
@@ -221,6 +226,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn full_buffer_evicts_oldest() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         rb.push(1);
@@ -235,6 +241,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn get_is_oldest_first_and_bounded() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(7);
         let mut x: u32 = 0;
@@ -253,6 +260,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn front_and_back() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         rb.push(10);
@@ -266,6 +274,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn pop_front_returns_in_order() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         rb.push(1);
@@ -279,6 +288,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn push_after_pop_wraps_correctly() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         rb.push(1);
@@ -293,6 +303,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn clear_resets_everything() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(3);
         rb.push(1);
@@ -309,6 +320,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn iter_is_oldest_first() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(4);
         let mut x: u32 = 1;
@@ -328,6 +340,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn capacity_one_keeps_latest() {
         let mut rb: RingBuffer<u32> = RingBuffer::new(1);
         assert!(rb.push(1).is_none());
@@ -339,6 +352,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn works_with_owned_items() {
         let mut rb: RingBuffer<String> = RingBuffer::new(2);
         assert!(rb.push(String::from("a")).is_none());
@@ -350,6 +364,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn matches_vec_model_for_small_capacities() {
         let mut cap: usize = 0;
         while cap < 8 {

@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌, ◌-◌
 from Rattle.core.contracts {𝓁} use option-Option-read
 from Rattle.std.specs.Collections.Ring use AreFull, position, slot
 from RattleGenerated.Logic.Types.Forms {𝓁} use at_any_ends, read_code
@@ -14,11 +14,13 @@ use Rattle.ring_buffer.crate.given {𝓁} as given
 
 abbrev pub impl-RingBuffer-T-new : (g : _) → given.impl-RingBuffer-T-new-given g
 impl-RingBuffer-T-new g = record {
+  loop-i-measure = λ now. now.capacity - now.i;
   loop-i = λ now. (length now.buf ≡ now.i) × (now.i ≤ now.args.capacity);
 }
 
 abbrev pub impl-RingBuffer-T-clear : (g : _) → given.impl-RingBuffer-T-clear-given g
 impl-RingBuffer-T-clear g = record {
+  loop-i-measure = λ now. now.cap - now.i;
   loop-i = λ now. now.self.old.cap ≡ now.args.self.old.cap;
 }
 
