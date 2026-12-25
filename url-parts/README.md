@@ -30,7 +30,7 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 It also proves what the functions return:
 
 - When `parse` returns `Ok`, the input is exactly the parts written in order: scheme, `://`, userinfo and `@`, host, `:` and port, path, `?` and query, `#` and fragment.
-- The input of such a parse has no space or control byte. The scheme starts with a letter, followed by letters, digits, `+`, `-` and `.`. Userinfo has no `/`, `?` or `#`. The host is in brackets that close once at its end, or has no `@` or `:`, and either way no `/`, `?` or `#`. The path is empty or starts with `/` and has no `?` or `#`. The query has no `#`.
+- The input of such a parse has no ASCII space or control byte. The scheme starts with a letter, followed by letters, digits, `+`, `-` and `.`. Userinfo has no `/`, `?` or `#`. The host may be empty. If it starts with `[`, it has one `]`, at its very end, and no `@`. Otherwise it has no `@` or `:`. Either way it has no `/`, `?` or `#`. The path is empty or starts with `/` and has no `?` or `#`. The query has no `#`.
 - A port is at most 65535 and its digits in the input are the number's own, with no leading zeros.
 - `format` writes the parts in that order, so `format` of what `parse` returns is the input.
 - `query_pairs` splits on every `&`, skips empty pieces and splits each piece at its first `=`.

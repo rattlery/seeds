@@ -26,6 +26,6 @@ Tested, not proved:
 
 - Matching agrees with a plain recursive reference for every pattern up to length 4 over `a`, `b`, `*` and `?` against every text up to length 5.
 - A pattern with no wildcards matches only itself, and `*` matches everything.
-- Long inputs run in linear-ish time without blowing up.
+- Two patterns with several stars give the right answer on a text of 3,000 characters.
 
 Licence: Apache-2.0.

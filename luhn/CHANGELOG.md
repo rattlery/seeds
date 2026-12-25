@@ -2,7 +2,7 @@
 
 ## 0.1.3
 
-- Proves that `is_valid` follows the Luhn sum and that `append` always gives a valid number.
+- Proves that `is_valid` follows the Luhn sum and that every number `append` returns is valid.
 - The README shows the full package name, `github.com/rattlery/luhn`.
 
 ## 0.1.2

@@ -3,7 +3,7 @@
 ## 0.1.3
 
 - Proves that parsing a formatted size gives back the value when no digit was cut off.
-- Proves that `parse` accepts only well-formed sizes and reports overflow.
+- Proves that `parse` accepts only well-formed sizes and returns an error when the value does not fit in a `u64`.
 - The README shows the full package name, `github.com/rattlery/human-size`.
 
 ## 0.1.2

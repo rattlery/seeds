@@ -29,7 +29,7 @@ It also proves, for every key type and whatever its comparison answers:
 - `len`, `is_empty` and `iter` agree with the entries of the map, and `iter` yields each one once, in the order they are stored.
 - `insert` adds exactly the given key and value and returns `None`, or replaces the value of one entry and returns the old value. Every other entry stays.
 - `remove` takes out exactly one entry and returns its value, or returns `None` and changes nothing.
-- `get` returns a value that the map holds, and a change through `get_mut` reaches that one entry only.
+- `get` returns `None` or a value that the map holds. A change through `get_mut` reaches one entry only, and `None` from it changes nothing.
 
 Nothing above says which key was found. In the Rust dialect `Ord` carries no laws a proof can use, so what depends on the order is tested, not proved:
 

@@ -3,7 +3,7 @@
 ## 0.1.3
 
 - Proves that parsing a formatted duration gives back the same milliseconds.
-- Proves that `parse` accepts only units in falling order and reports overflow.
+- Proves that `parse` accepts only units in falling order, with exactly their sum, and refuses a total that does not fit in `u64`.
 - The README shows the full package name, `github.com/rattlery/duration`.
 
 ## 0.1.2

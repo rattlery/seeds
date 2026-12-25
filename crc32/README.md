@@ -22,12 +22,11 @@ let same = crc.value();
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves that every checksum, whole, continued or fed through `Crc32`, is the value of bit by bit polynomial division with the reflected IEEE or Castagnoli polynomial, for every input, including the table lookups. Feeding the bytes in pieces gives the same result as one go.
+It also proves that every checksum, whole, continued or fed through `Crc32`, is the value of bit by bit polynomial division with the reflected IEEE or Castagnoli polynomial, for every input, including the table lookups. Feeding the bytes in pieces gives the same result as one go. The empty input gives zero.
 
 Tested, not proved:
 
 - CRC-32 of "123456789" is 0xCBF43926 and CRC-32C is 0xE3069283.
 - CRC-32C matches the iSCSI vectors for 32 zero bytes, 32 0xFF bytes and 32 ascending bytes.
-- The empty input gives zero.
 
 Licence: Apache-2.0.

@@ -22,12 +22,12 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves that `format_binary` and `format_decimal` write the largest unit that keeps the number at least 1, with one decimal cut off and left out when zero, and that `parse` of that text returns the value whenever no digit was cut off.
-`parse` returns `Ok` only for spaces, digits, an optional point with more digits (of which 18 count), an optional unit in any case and spaces, with exactly the value they give, and an error for every other input, overflow included.
+It also proves that `format_binary` and `format_decimal` write the largest unit up to EiB or EB that keeps the number at least 1 (0 is `0 B`), with the first decimal, not rounded, and no decimal when it is zero. `parse` of that text returns the value whenever no digit was dropped.
+`parse` returns `Ok` exactly for spaces, digits, an optional point with more digits (only the first 18 count), spaces, an optional unit in any case and spaces. The result is the value they give, rounded down to a whole byte. `K` and `KiB` mean 1024, `KB` means 1000, and so on up to `E`. Every other input is an error, and so is a value above `u64::MAX`.
 
 Tested, not proved:
 
 - Which error `parse` returns.
-- `parse` of formatted text whose digits were cut off is never above the input, and less than one tenth of the unit plus one byte below it.
+- `parse` of formatted text is never above the input, and at most a tenth of the input plus one byte below it, on sample sizes below 4 TB.
 
 Licence: Apache-2.0.

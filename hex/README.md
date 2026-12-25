@@ -21,7 +21,7 @@ match decode(&text) {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves that `decode` returns exactly the bytes given to `encode_lower` or `encode_upper`, that the text is twice as long as the input, and that `decode` refuses odd lengths and non-hex characters. The definitions behind these claims are in `specs/Hex.antt`.
+It also proves that `encode_lower` and `encode_upper` write every byte as two hex digits, high digit first, and that `decode` returns exactly the bytes they were given. `decode` accepts exactly the texts of even length that hold only hex digits, in lower, upper or mixed case. The definitions behind these claims are in `specs/Hex.antt`.
 
 Tested, not proved:
 

@@ -2,7 +2,7 @@
 
 ## 0.1.3
 
-- Proves that every result is exact with its stated rounding, or `None` on overflow or division by zero.
+- Proves that every `Fixed` operation is exact with its stated rounding, or `None` on overflow or division by zero.
 - The README shows the full package name, `github.com/rattlery/fixed-point`.
 
 ## 0.1.2

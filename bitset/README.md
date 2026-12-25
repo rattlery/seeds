@@ -24,6 +24,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves every operation against a plain set of numbers below the length: `set`, `clear` and `toggle` change only that number, `union`, `intersection` and `difference` are those of the two sets, and `ones` and `count_ones` list and count the members in ascending order.
+It also proves every operation against a plain set of numbers below the length. `set`, `clear` and `toggle` change only that number, and return `false` and change nothing when it is out of range. `union`, `intersection` and `difference` are those of the two sets, cut to the length of the set they are called on. `ones` lists the members in ascending order and `count_ones` counts them.
 
 Licence: Apache-2.0.

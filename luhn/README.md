@@ -19,12 +19,12 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves, for every input, that `is_valid` is true exactly when there are at least two characters, all digits, whose Luhn sum is divisible by ten. The digit `check_digit` returns makes the number valid, no other digit does, and `append` adds that digit, so what it returns is valid. The definitions are in `specs/Luhn.antt`.
+It also proves that `is_valid` is true exactly when there are at least two characters, all digits, whose Luhn sum is divisible by ten. `check_digit` and `append` return `None` exactly when the payload is empty or holds a non-digit. Otherwise the digit `check_digit` returns makes the number valid, no other digit does, and `append` adds that digit. A digit sum above `u32::MAX`, which needs more than 470 million digits, panics. The definitions are in `specs/Luhn.antt`.
 
 Tested, not proved:
 
 - Every single-digit change to a valid number is rejected.
 - Swapping two adjacent different digits is rejected, except `09` and `90`.
-- Known test numbers validate, and empty input, a lone digit and non-digits are rejected.
+- Known test numbers validate.
 
 Licence: Apache-2.0.

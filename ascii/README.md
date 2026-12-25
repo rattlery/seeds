@@ -20,6 +20,6 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves what every public function returns: each class is true exactly for its ASCII bytes, case conversion changes only the letters and doing it twice is the same as once, trimming cuts only ASCII whitespace from the ends, and comparison ignores only ASCII case.
+It also proves what every public function returns: each class is true exactly for its ASCII bytes, case conversion changes only the letters and doing it twice is the same as once, trimming cuts every space, tab, newline, form feed and carriage return from the ends and nothing else, and comparison ignores only ASCII case.
 
 Licence: Apache-2.0.

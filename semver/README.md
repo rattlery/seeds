@@ -23,7 +23,7 @@ It also proves that `compare` gives the precedence of SemVer 2.0.0 section 11 fo
 
 Tested, not proved:
 
-- Strict `parse` accepts exactly the SemVer 2.0.0 grammar.
+- Strict `parse` accepts exactly the SemVer 2.0.0 grammar, with major, minor and patch up to 2^64 - 1.
 - `parse` reads back what `to_string` writes.
 - Bumps reset lower parts and never overflow.
 - Caret, tilde and exact requirement matching.
