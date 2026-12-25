@@ -7,7 +7,7 @@ use std::string::String;
 use std::vec::Vec;
 
 ghost { use Rattle.json.specs.Json as twin };
-ghost { from native.List use get_elem?, length };
+ghost { from native.List use drop, get_elem?, length };
 
 pub enum Value {
     Null,
@@ -45,6 +45,7 @@ fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
 
 pub fn parse(input: &str) -> Result<Value, ParseError>
     ensures value { elim result [ Ok _ ↦ twin.Document input.now | Err _ ↦ ⊤ ] }
+    ensures reads { (text : _) → twin.Utf8 text → input.now ≡ twin.quoted text → result ≡ Ok (types.Value.String text) }
 {
     let mut p = Parser { bytes: input.as_bytes(), pos: 0 };
     p.skip_ws();
@@ -124,6 +125,7 @@ impl<'a> Parser<'a> {
     requires { depth ≤ 128 }
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok (types.Value.String text)) × (self.new.pos ≡ length self.old.bytes.now) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Value (128 - depth) (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
     {
         match self.peek() {
@@ -232,6 +234,7 @@ impl<'a> Parser<'a> {
     requires { get_elem? self.old.bytes.now self.old.pos ≡ Some 34 }
     requires { self.old.pos < length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures reads { (text : _) → twin.Utf8 text → drop self.old.pos self.old.bytes.now ≡ twin.quoted text → (result ≡ Ok text) × (self.new.pos ≡ length self.old.bytes.now) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Text (twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
     {
         let start = self.pos;
@@ -265,6 +268,7 @@ impl<'a> Parser<'a> {
     fn escape(&mut self, out: &mut Vec<u8>) -> Result<(), ParseError>
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures undone { (b : ℕ) (rest : List ℕ) → 92 ∷ drop self.old.pos self.old.bytes.now ≡ twin.esc b ++ rest → (result ≡ Ok tt) × (out.new ≡ out.old ++ (b ∷ [])) × (drop self.new.pos self.old.bytes.now ≡ rest) }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × twin.Body (92 ∷ twin.between self.old.bytes.now self.old.pos self.new.pos) | Err _ ↦ ⊤ ] }
     {
         let at = self.pos;
@@ -318,26 +322,34 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    fn hex_one(&mut self) -> Result<u32, ParseError>
+    requires { self.old.pos ≤ length self.old.bytes.now }
+    ensures same { self.new.bytes ≡ self.old.bytes }
+    ensures read { elim result [ Ok d ↦ (self.new.pos ≡ self.old.pos + 1) × (self.new.pos ≤ length self.old.bytes.now) × (d < 16) × (twin.every twin.is_hex (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) | Err _ ↦ ⊤ ] }
+    ensures exact { (c : ℕ) (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ c ∷ rest → twin.is_hex c ≡ true → (result ≡ Ok (twin.hexval c)) × (self.new.pos ≡ self.old.pos + 1) }
+    {
+        let d: u32 = match self.peek() {
+            Some(c @ b'0'..=b'9') => (c - b'0') as u32,
+            Some(c @ b'a'..=b'f') => (c - b'a') as u32 + 10,
+            Some(c @ b'A'..=b'F') => (c - b'A') as u32 + 10,
+            Some(_) => return err(ErrorKind::BadEscape, self.pos),
+            None => return err(ErrorKind::UnexpectedEnd, self.pos),
+        };
+        self.advance();
+        Ok(d)
+    }
+
     fn hex4(&mut self) -> Result<u32, ParseError>
     requires { self.old.pos ≤ length self.old.bytes.now }
     ensures same { self.new.bytes ≡ self.old.bytes }
     ensures read { elim result [ Ok _ ↦ (self.old.pos ≤ self.new.pos) × (self.new.pos ≤ length self.old.bytes.now) × (self.new.pos ≡ self.old.pos + 4) × (twin.every twin.is_hex (twin.between self.old.bytes.now self.old.pos self.new.pos) ≡ true) | Err _ ↦ ⊤ ] }
+    ensures exact { (a b c d : ℕ) (rest : List ℕ) → drop self.old.pos self.old.bytes.now ≡ a ∷ b ∷ c ∷ d ∷ rest → twin.is_hex a ≡ true → twin.is_hex b ≡ true → twin.is_hex c ≡ true → twin.is_hex d ≡ true → (result ≡ Ok (twin.hexval a * 4096 + twin.hexval b * 256 + twin.hexval c * 16 + twin.hexval d)) × (self.new.pos ≡ self.old.pos + 4) }
     {
-        let mut v: u32 = 0;
-        let mut n: u32 = 0;
-        while n < 4 {
-            let d: u32 = match self.peek() {
-                Some(c @ b'0'..=b'9') => (c - b'0') as u32,
-                Some(c @ b'a'..=b'f') => (c - b'a') as u32 + 10,
-                Some(c @ b'A'..=b'F') => (c - b'A') as u32 + 10,
-                Some(_) => return err(ErrorKind::BadEscape, self.pos),
-                None => return err(ErrorKind::UnexpectedEnd, self.pos),
-            };
-            v = (v << 4) | d;
-            self.advance();
-            n += 1;
-        }
-        Ok(v)
+        let a = self.hex_one()?;
+        let b = self.hex_one()?;
+        let c = self.hex_one()?;
+        let d = self.hex_one()?;
+        Ok(a * 4096 + b * 256 + c * 16 + d)
     }
 
     fn digits(&mut self) -> usize
@@ -405,14 +417,18 @@ impl<'a> Parser<'a> {
 }
 
 impl Value {
-    pub fn to_string(&self) -> String {
+    pub fn to_string(&self) -> String
+    ensures quoted { (text : _) → self.now ≡ types.Value.String text → result ≡ twin.quoted text }
+    {
         let mut out = String::new();
         write_value(self, &mut out);
         out
     }
 }
 
-fn write_value(v: &Value, out: &mut String) {
+fn write_value(v: &Value, out: &mut String)
+ensures quoted { (text : _) → v.now ≡ types.Value.String text → out.new ≡ out.old ++ twin.quoted text }
+{
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
@@ -454,15 +470,20 @@ fn write_value(v: &Value, out: &mut String) {
     }
 }
 
-fn hex_digit(n: u32) -> char {
-    let digits = b"0123456789abcdef";
-    match digits.get((n & 15) as usize) {
-        Some(&b) => b as char,
-        None => '0',
+fn hex_digit(n: u32) -> char
+ensures exact { result ≡ twin.hexc (n % 16) }
+{
+    let d = (n % 16) as u8;
+    if d < 10 {
+        (b'0' + d) as char
+    } else {
+        (b'a' + d - 10) as char
     }
 }
 
-fn write_string(s: &str, out: &mut String) {
+fn write_string(s: &str, out: &mut String)
+ensures quoted { out.new ≡ out.old ++ twin.quoted s.now }
+{
     out.push('"');
     for ch in s.chars() {
         match ch {

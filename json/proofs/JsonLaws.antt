@@ -1,4 +1,6 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌, ◌*◌, ◌/◌, ◌%◌
+from native.Bool use eqb, ltb
+from Rattle.core.specs.Text.Utf8 use encode
 from native.List use drop, get_elem?, get_elem?-eq-none, length, take
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -497,3 +499,339 @@ numeral b p r s t q sign whole fraction exponent =
     (omega only (sign.0, whole.0, fraction.0, exponent.0), exponent.1,
      (twin.between b p r, twin.between b r s, twin.between b s t, twin.between b t q,
       sign.2, whole.2, fraction.2, exponent.2, shape))
+
+pub headed : (b : List ℕ) (i c : ℕ) (r : List ℕ) → drop i b ≡ c ∷ r → (get_elem? b i ≡ some c) × (drop (suc i) b ≡ r)
+headed [] zero c r e = absurd (cc only e)
+headed [] (suc _) c r e = absurd (cc only e)
+headed (x ∷ b) zero c r e = (cc only e, cc only e)
+headed (x ∷ b) (suc i) c r e = headed b i c r e
+
+pub moved : (b : List ℕ) (p q : ℕ) (r : List ℕ) → q ≡ p + 1 → drop (suc p) b ≡ r → drop q b ≡ r
+moved b p q r next at =
+    let as_suc : q ≡ suc p = omega only next in
+    ap (λ n. drop n b) as_suc ∙ at
+
+pub past_four : (b : List ℕ) (p q w x y z : ℕ) (r : List ℕ) → q ≡ p + 4 → drop p b ≡ w ∷ x ∷ y ∷ z ∷ r → drop q b ≡ r
+past_four b p q w x y z r next at =
+    let one = (headed b p w (x ∷ y ∷ z ∷ r) at).1 in
+    let two = (headed b (suc p) x (y ∷ z ∷ r) one).1 in
+    let three = (headed b (suc (suc p)) y (z ∷ r) two).1 in
+    let four = (headed b (suc (suc (suc p))) z r three).1 in
+    let as_suc : q ≡ suc (suc (suc (suc p))) = omega only next in
+    ap (λ n. drop n b) as_suc ∙ four
+
+abbrev pub Outside : (c low high : ℕ) → Type 0
+Outside c low high = (c < low) ⊎ ((low ≤ c) × (high < c))
+
+pub outside : (c low high : ℕ) → Outside c low high → twin.within low high c ≡ false
+outside c low high way = elim way [
+  | inl w ↦ grind
+  | inr w ↦ grind
+]
+
+pub ascii : (b : ℕ) → ltb b 128 ≡ true → encode b ≡ b ∷ []
+ascii b h = grind
+
+pub nil_right : (a : List ℕ) → a ++ [] ≡ a
+nil_right [] = refl
+nil_right (x ∷ rest) = ap (λ t. x ∷ t) (nil_right rest)
+
+pub final_one : (b : List ℕ) (i x : ℕ) → drop i b ≡ x ∷ [] → suc i ≡ length b
+final_one [] zero x e = absurd (cc only e)
+final_one [] (suc _) x e = absurd (cc only e)
+final_one (y ∷ r) zero x e =
+    let empty : r ≡ [] = cc only e in
+    ap (λ t. suc (length t)) (sym empty)
+final_one (y ∷ r) (suc i) x e = ap suc (final_one r i x e)
+
+pub unhex : (c : ℕ) → Outside c 48 57 → Outside c 97 102 → Outside c 65 70 → twin.is_hex c ≡ true → ⊥
+unhex c x y z good =
+    let bad : twin.is_hex c ≡ false =
+      ap (λ t. cond t true (cond (twin.within 97 102 c) true (twin.within 65 70 c))) (outside c 48 57 x)
+      ∙ ap (λ t. cond t true (twin.within 65 70 c)) (outside c 97 102 y)
+      ∙ outside c 65 70 z in
+    absurd (cc only (good, bad))
+
+pub val_digit : (c : ℕ) → c ≤ 57 → twin.hexval c ≡ c - 48
+val_digit c h = grind
+
+pub val_small : (c : ℕ) → 97 ≤ c → twin.hexval c ≡ (c - 97) + 10
+val_small c h = grind
+
+pub val_big : (c : ℕ) → 65 ≤ c → c ≤ 70 → twin.hexval c ≡ (c - 65) + 10
+val_big c low high = grind
+
+pub hexc_back : (d : ℕ) → d < 16 → (twin.is_hex (twin.hexc d) ≡ true) × (twin.hexval (twin.hexc d) ≡ d)
+hexc_back zero _ = (refl, refl)
+hexc_back (suc (zero)) _ = (refl, refl)
+hexc_back (suc (suc (zero))) _ = (refl, refl)
+hexc_back (suc (suc (suc (zero)))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (zero))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (zero)))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (zero))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (zero)))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (zero))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero)))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero)))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero))))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero)))))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero))))))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (zero)))))))))))))))) _ = (refl, refl)
+hexc_back (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (n))))))))))))))))) h = absurd (omega only h)
+
+abbrev pub Letter : (b l : ℕ) → Type 0
+Letter b l =
+    ((b ≡ 34) × (l ≡ 34)) ⊎ ((b ≡ 92) × (l ≡ 92)) ⊎ ((b ≡ 10) × (l ≡ 110)) ⊎ ((b ≡ 13) × (l ≡ 114))
+    ⊎ ((b ≡ 9) × (l ≡ 116)) ⊎ ((b ≡ 8) × (l ≡ 98)) ⊎ ((b ≡ 12) × (l ≡ 102))
+
+pub test : (P : Type 0) (t : Bool) → ((t ≡ true) → P) → ((t ≡ false) → P) → P
+test P true hit _ = hit refl
+test P false _ other = other refl
+
+abbrev pub Kind : (b : ℕ) → Type 0
+Kind b =
+    ((twin.is_plain b ≡ true) × (twin.esc b ≡ b ∷ []))
+    ⊎ ((l : ℕ) × (twin.esc b ≡ 92 ∷ l ∷ []) × Letter b l)
+    ⊎ ((b < 32) × (twin.esc b ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ []))
+
+pub kind : (b : ℕ) → Kind b
+kind b =
+    test (Kind b) (eqb b 34) (λ e1.
+      let is : b ≡ 34 = grind in inr (inl (34, ap twin.esc is, inl (is, refl))))
+    (λ n1. test (Kind b) (eqb b 92) (λ e2.
+      let is : b ≡ 92 = grind in inr (inl (92, ap twin.esc is, inr (inl (is, refl)))))
+    (λ n2. test (Kind b) (eqb b 10) (λ e3.
+      let is : b ≡ 10 = grind in inr (inl (110, ap twin.esc is, inr (inr (inl (is, refl))))))
+    (λ n3. test (Kind b) (eqb b 13) (λ e4.
+      let is : b ≡ 13 = grind in inr (inl (114, ap twin.esc is, inr (inr (inr (inl (is, refl)))))))
+    (λ n4. test (Kind b) (eqb b 9) (λ e5.
+      let is : b ≡ 9 = grind in inr (inl (116, ap twin.esc is, inr (inr (inr (inr (inl (is, refl))))))))
+    (λ n5. test (Kind b) (eqb b 8) (λ e6.
+      let is : b ≡ 8 = grind in inr (inl (98, ap twin.esc is, inr (inr (inr (inr (inr (inl (is, refl)))))))))
+    (λ n6. test (Kind b) (eqb b 12) (λ e7.
+      let is : b ≡ 12 = grind in inr (inl (102, ap twin.esc is, inr (inr (inr (inr (inr (inr (is, refl)))))))))
+    (λ n7. test (Kind b) (ltb b 32) (λ low.
+      let small : b < 32 = grind in
+      let shape : twin.esc b ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ [] = grind in
+      inr (inr (small, shape)))
+    (λ high.
+      let good : twin.is_plain b ≡ true = grind in
+      let shape : twin.esc b ≡ b ∷ [] = grind in
+      inl (good, shape)))))))))
+
+pub next_char : (todo tail : List ℕ) (c : ℕ) → c ∷ tail ≡ twin.escaped todo ++ (34 ∷ []) → ¬ (c ≡ 34)
+    → (t : ℕ) × (more : List ℕ) × (todo ≡ t ∷ more) × (c ∷ tail ≡ twin.esc t ++ (twin.escaped more ++ (34 ∷ [])))
+next_char [] tail c e other = absurd (other (cc only e))
+next_char (t ∷ more) tail c e _ = (t, more, refl, e ∙ assoc (twin.esc t) (twin.escaped more) (34 ∷ []))
+
+pub plain_step : (t c : ℕ) (tail rest : List ℕ) → c ∷ tail ≡ twin.esc t ++ rest → ¬ (c ≡ 92) → (c ≡ t) × (tail ≡ rest)
+plain_step t c tail rest e other = elim (kind t) [
+  | inl p ↦
+      let same : c ∷ tail ≡ t ∷ rest = e ∙ ap (λ u. u ++ rest) p.1 in
+      (cc only same, cc only same)
+  | inr (inl l) ↦
+      let same : c ∷ tail ≡ 92 ∷ l.0 ∷ rest = e ∙ ap (λ u. u ++ rest) l.1 in
+      absurd (other (cc only same))
+  | inr (inr u) ↦
+      let same : c ∷ tail ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (t / 16) ∷ twin.hexc (t % 16) ∷ rest = e ∙ ap (λ v. v ++ rest) u.1 in
+      absurd (other (cc only same))
+]
+
+pub nonempty : (todo : List ℕ) → (c : ℕ) × (tail : List ℕ) × (twin.escaped todo ++ (34 ∷ []) ≡ c ∷ tail) × (c < 32 → ⊥)
+nonempty [] = (34, [], refl, λ low. absurd (omega only low))
+nonempty (t ∷ more) =
+    let joined : twin.escaped (t ∷ more) ++ (34 ∷ []) ≡ twin.esc t ++ (twin.escaped more ++ (34 ∷ [])) =
+      assoc (twin.esc t) (twin.escaped more) (34 ∷ []) in
+    elim (kind t) [
+      | inl p ↦
+          (t, twin.escaped more ++ (34 ∷ []), joined ∙ ap (λ u. u ++ (twin.escaped more ++ (34 ∷ []))) p.1,
+           λ low. absurd (cc only (p.0, (let bad : twin.is_plain t ≡ false = grind in bad))))
+      | inr (inl l) ↦
+          (92, l.0 ∷ (twin.escaped more ++ (34 ∷ [])), joined ∙ ap (λ u. u ++ (twin.escaped more ++ (34 ∷ []))) l.1,
+           λ low. absurd (omega only low))
+      | inr (inr u) ↦
+          (92, 117 ∷ 48 ∷ 48 ∷ twin.hexc (t / 16) ∷ twin.hexc (t % 16) ∷ (twin.escaped more ++ (34 ∷ [])), joined ∙ ap (λ v. v ++ (twin.escaped more ++ (34 ∷ []))) u.1, λ low. absurd (omega only low))
+    ]
+
+pub closing : (todo tail : List ℕ) → 34 ∷ tail ≡ twin.escaped todo ++ (34 ∷ []) → (todo ≡ []) × (tail ≡ [])
+closing [] tail e = (refl, cc only e)
+closing (t ∷ more) tail e =
+    let same = e ∙ assoc (twin.esc t) (twin.escaped more) (34 ∷ []) in
+    elim (kind t) [
+      | inl p ↦
+          let start : 34 ∷ tail ≡ t ∷ (twin.escaped more ++ (34 ∷ [])) = same ∙ ap (λ u. u ++ (twin.escaped more ++ (34 ∷ []))) p.1 in
+          let is : t ≡ 34 = cc only start in
+          absurd (cc only (ap twin.is_plain is, p.0))
+      | inr (inl l) ↦
+          let start : 34 ∷ tail ≡ 92 ∷ l.0 ∷ (twin.escaped more ++ (34 ∷ [])) = same ∙ ap (λ u. u ++ (twin.escaped more ++ (34 ∷ []))) l.1 in
+          absurd (cc only start)
+      | inr (inr u) ↦
+          let start : 34 ∷ tail ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (t / 16) ∷ twin.hexc (t % 16) ∷ (twin.escaped more ++ (34 ∷ [])) =
+            same ∙ ap (λ v. v ++ (twin.escaped more ++ (34 ∷ []))) u.1 in
+          absurd (cc only start)
+    ]
+
+pub same_code : (a b : ℕ) → a ≡ b → encode a ≡ encode b
+same_code a b e = ap encode e
+
+pub high : (x : ℕ) → 128 ≤ x → twin.esc x ≡ x ∷ []
+high x h = grind
+
+abbrev pub High : List ℕ → Type 0
+High [] = ⊤
+High (x ∷ rest) = (128 ≤ x) × High rest
+
+pub high_run : (xs : List ℕ) → High xs → twin.escaped xs ≡ xs
+high_run [] _ = refl
+high_run (x ∷ rest) h =
+    ap (λ t. t ++ twin.escaped rest) (high x h.0) ∙ ap (λ t. x ∷ t) (high_run rest h.1)
+
+pub escaped_append : (a b : List ℕ) → twin.escaped (a ++ b) ≡ twin.escaped a ++ twin.escaped b
+escaped_append [] b = refl
+escaped_append (x ∷ rest) b =
+    ap (λ t. twin.esc x ++ t) (escaped_append rest b) ∙ sym (assoc (twin.esc x) (twin.escaped rest) (twin.escaped b))
+
+pub escaped_one : (c : ℕ) → ltb c 128 ≡ true → twin.escaped (encode c) ≡ twin.esc c
+escaped_one c low = ap twin.escaped (ascii c low) ∙ nil_right (twin.esc c)
+
+pub escaped_high : (c : ℕ) → 128 ≤ c → twin.escaped (encode c) ≡ encode c
+escaped_high c big =
+    let shape : High (encode c) =
+      test (High (encode c)) (ltb c 2048) (λ two.
+        let is : encode c ≡ (192 + c / 64) ∷ (128 + c % 64) ∷ [] = grind in
+        subst High (sym is) (omega, (omega, tt)))
+      (λ more. test (High (encode c)) (ltb c 65536) (λ three.
+        let is : encode c ≡ (224 + c / 4096) ∷ (128 + (c / 64) % 64) ∷ (128 + c % 64) ∷ [] = grind in
+        subst High (sym is) (omega, (omega, (omega, tt))))
+      (λ four.
+        let is : encode c ≡ (240 + c / 262144) ∷ (128 + (c / 4096) % 64) ∷ (128 + (c / 64) % 64) ∷ (128 + c % 64) ∷ [] = grind in
+        subst High (sym is) (omega, (omega, (omega, (omega, tt)))))) in
+    high_run (encode c) shape
+
+pub written : (s done after before old now next : List ℕ) (c : ℕ) → s ≡ done ++ before → before ≡ encode c ++ after
+    → now ≡ old ++ (34 ∷ twin.escaped done) → next ≡ now ++ twin.escaped (encode c)
+    → (s ≡ (done ++ encode c) ++ after) × (next ≡ old ++ (34 ∷ twin.escaped (done ++ encode c)))
+written s done after before old now next c whole step held grown =
+    (whole ∙ ap (λ t. done ++ t) step ∙ sym (assoc done (encode c) after),
+     grown ∙ ap (λ t. t ++ twin.escaped (encode c)) held
+     ∙ assoc old (34 ∷ twin.escaped done) (twin.escaped (encode c))
+     ∙ ap (λ t. old ++ (34 ∷ t)) (sym (escaped_append done (encode c))))
+
+pub closed : (s done old now next : List ℕ) → s ≡ done ++ [] → now ≡ old ++ (34 ∷ twin.escaped done) → next ≡ now ++ (34 ∷ [])
+    → next ≡ old ++ twin.quoted s
+closed s done old now next whole held grown =
+    grown ∙ ap (λ t. t ++ (34 ∷ [])) held ∙ assoc old (34 ∷ twin.escaped done) (34 ∷ [])
+    ∙ ap (λ t. old ++ (34 ∷ (twin.escaped t ++ (34 ∷ [])))) (sym (whole ∙ nil_right done))
+
+pub control_esc : (c : ℕ) → c < 32 → ¬ (c ≡ 10) → ¬ (c ≡ 13) → ¬ (c ≡ 9) → ¬ (c ≡ 8) → ¬ (c ≡ 12)
+    → twin.esc c ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (c / 16) ∷ twin.hexc (c % 16) ∷ []
+control_esc c a b d e f g = grind
+
+pub plain_esc : (c : ℕ) → 32 ≤ c → ¬ (c ≡ 34) → ¬ (c ≡ 92) → twin.esc c ≡ c ∷ []
+plain_esc c a b d = grind
+
+pub spelled_raw : (c : ℕ) → 32 ≤ c → ¬ (c ≡ 34) → ¬ (c ≡ 92) → twin.escaped (encode c) ≡ encode c
+spelled_raw c big n34 n92 =
+    test (twin.escaped (encode c) ≡ encode c) (ltb c 128) (λ low.
+      escaped_one c low ∙ plain_esc c big n34 n92 ∙ sym (ascii c low))
+    (λ high_c. let wide : 128 ≤ c = grind in escaped_high c wide)
+
+pub small_hex : (d : ℕ) → d < 16 → ltb (twin.hexc d) 128 ≡ true
+small_hex d h = grind
+
+abbrev pub Digit : (b : List ℕ) (p q d : ℕ) → Type 0
+Digit b p q d = (q ≡ p + 1) × (q ≤ length b) × (d < 16) × (twin.every twin.is_hex (twin.between b p q) ≡ true)
+
+pub hex_run : (b : List ℕ) (lo i hi : ℕ) → lo ≤ i → i ≤ hi
+    → twin.every twin.is_hex (twin.between b lo i) ≡ true → twin.every twin.is_hex (twin.between b i hi) ≡ true
+    → twin.every twin.is_hex (twin.between b lo hi) ≡ true
+hex_run b lo i hi low high first second =
+    ap (twin.every twin.is_hex) (sliced b lo i hi low high)
+    ∙ every_append twin.is_hex (twin.between b lo i) (twin.between b i hi) first second
+
+abbrev pub Undo : (b : ℕ) (w rest : List ℕ) → Type 0
+Undo b w rest =
+    ((l : ℕ) × (w ≡ l ∷ rest) × Letter b l)
+    ⊎ ((b < 32) × (w ≡ 117 ∷ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest))
+
+pub undo : (b : ℕ) (w rest : List ℕ) → 92 ∷ w ≡ twin.esc b ++ rest → Undo b w rest
+undo b w rest e = elim (kind b) [
+  | inl p ↦
+      let same : 92 ∷ w ≡ b ∷ rest = e ∙ ap (λ t. t ++ rest) p.1 in
+      let is : b ≡ 92 = cc only same in
+      absurd (cc only (ap twin.is_plain is, p.0))
+  | inr (inl l) ↦
+      let same : 92 ∷ w ≡ 92 ∷ l.0 ∷ rest = e ∙ ap (λ t. t ++ rest) l.1 in
+      inl (l.0, cc only same, l.2)
+  | inr (inr u) ↦
+      let same : 92 ∷ w ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest = e ∙ ap (λ t. t ++ rest) u.1 in
+      inr (u.0, cc only same)
+]
+
+abbrev pub meant : ℕ → ℕ
+meant l = cond (eqb l 110) 10 (cond (eqb l 114) 13 (cond (eqb l 116) 9 (cond (eqb l 98) 8 (cond (eqb l 102) 12 l))))
+
+pub meaning : (b l : ℕ) → Letter b l → b ≡ meant l
+meaning b l way = elim way [
+  | inl x ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inl x) ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inr (inl x)) ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inr (inr (inl x))) ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inr (inr (inr (inl x)))) ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inr (inr (inr (inr (inl x))))) ↦ x.0 ∙ ap meant (sym x.1)
+  | inr (inr (inr (inr (inr (inr x))))) ↦ x.0 ∙ ap meant (sym x.1)
+]
+
+pub not_u : (b l : ℕ) → Letter b l → l ≡ 117 → ⊥
+not_u b l way is = elim way [
+  | inl x ↦ absurd (cc only (x.1, is))
+  | inr (inl x) ↦ absurd (cc only (x.1, is))
+  | inr (inr (inl x)) ↦ absurd (cc only (x.1, is))
+  | inr (inr (inr (inl x))) ↦ absurd (cc only (x.1, is))
+  | inr (inr (inr (inr (inl x)))) ↦ absurd (cc only (x.1, is))
+  | inr (inr (inr (inr (inr (inl x))))) ↦ absurd (cc only (x.1, is))
+  | inr (inr (inr (inr (inr (inr x))))) ↦ absurd (cc only (x.1, is))
+]
+
+pub simple_out : (s rest : List ℕ) (p b c : ℕ) → get_elem? s p ≡ some c → Undo b (drop p s) rest → ¬ (c ≡ 117)
+    → (b ≡ meant c) × (drop (suc p) s ≡ rest)
+simple_out s rest p b c found way other = elim way [
+  | inl l ↦
+      let h = headed s p l.0 rest l.1 in
+      let is : c ≡ l.0 = cc only (h.0, found) in
+      (meaning b l.0 l.2 ∙ ap meant (sym is), h.1)
+  | inr u ↦
+      let h = headed s p 117 _ u.1 in
+      let is : c ≡ 117 = cc only (h.0, found) in
+      absurd (other is)
+]
+
+pub unicode : (s rest : List ℕ) (p b c : ℕ) → get_elem? s p ≡ some c → c ≡ 117 → Undo b (drop p s) rest
+    → (b < 32) × (drop (suc p) s ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest)
+unicode s rest p b c found is way = elim way [
+  | inl l ↦
+      let h = headed s p l.0 rest l.1 in
+      let same : l.0 ≡ 117 = cc only (h.0, found, is) in
+      absurd (not_u b l.0 l.2 same)
+  | inr u ↦ (u.0, (headed s p 117 _ u.1).1)
+]
+
+pub spelt : (b : ℕ) → b < 32
+    → twin.hexval 48 * 4096 + twin.hexval 48 * 256 + twin.hexval (twin.hexc (b / 16)) * 16 + twin.hexval (twin.hexc (b % 16)) ≡ b
+spelt b small =
+    let top : b / 16 < 16 = omega only small in
+    let bottom : b % 16 < 16 = omega only small in
+    let high = (hexc_back (b / 16) top).1 in
+    let low = (hexc_back (b % 16) bottom).1 in
+    ap (λ t. twin.hexval 48 * 4096 + twin.hexval 48 * 256 + t * 16 + twin.hexval (twin.hexc (b % 16))) high
+    ∙ ap (λ t. twin.hexval 48 * 4096 + twin.hexval 48 * 256 + (b / 16) * 16 + t) low
+    ∙ (let zero_is : twin.hexval 48 ≡ 0 = grind in
+       let sum : 0 * 4096 + 0 * 256 + (b / 16) * 16 + b % 16 ≡ b = omega only small in
+       ap (λ z. z * 4096 + z * 256 + (b / 16) * 16 + b % 16) zero_is ∙ sum)
+
+pub nothing_there : (s rest : List ℕ) (p b : ℕ) → get_elem? s p ≡ none → Undo b (drop p s) rest → ⊥
+nothing_there s rest p b gone way = elim way [
+  | inl l ↦ absurd (cc only ((headed s p l.0 rest l.1).0, gone))
+  | inr u ↦ absurd (cc only ((headed s p 117 _ u.1).0, gone))
+]

@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
-from native.List use length, take
+from native.List use drop, length, take
 from std.Bool use true
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ◌≡◌
@@ -29,13 +29,6 @@ impl-Parser-a-digits = record {
       × (now.n ≡ now.self.old.pos - now.self-initial.old.pos) × (twin.every twin.is_digit (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos) ≡ true);
 }
 
-abbrev pub impl-Parser-a-hex4 : given.impl-Parser-a-hex4-given
-impl-Parser-a-hex4 = record {
-  loop-n = λ now.
-      (now.self.old.bytes.now ≡ now.self-initial.old.bytes.now) × (now.self-initial.old.pos ≤ now.self.old.pos) × (now.self.old.pos ≤ length now.self-initial.old.bytes.now)
-      × (now.n ≤ 4) × (now.self.old.pos ≡ now.self-initial.old.pos + now.n) × (twin.every twin.is_hex (twin.between now.self-initial.old.bytes.now now.self-initial.old.pos now.self.old.pos) ≡ true);
-}
-
 abbrev pub impl-Parser-a-array : given.impl-Parser-a-array-given
 impl-Parser-a-array = record {
   loop-self = λ now.
@@ -60,5 +53,14 @@ abbrev pub impl-Parser-a-string : given.impl-Parser-a-string-given
 impl-Parser-a-string = record {
   loop-self = λ now.
       (now.self.old.bytes.now ≡ now.args.self.old.bytes.now) × (now.args.self.old.pos < now.self.old.pos) × (now.self.old.pos ≤ length now.args.self.old.bytes.now)
-      × twin.Body (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos);
+      × twin.Body (twin.between now.args.self.old.bytes.now (now.args.self.old.pos + 1) now.self.old.pos)
+      × ((text : List ℕ) → twin.Utf8 text → drop now.args.self.old.pos now.args.self.old.bytes.now ≡ twin.quoted text
+          → (done : List ℕ) × (todo : List ℕ) × (text ≡ done ++ todo) × (now.out ≡ done)
+            × (drop now.self.old.pos now.args.self.old.bytes.now ≡ twin.escaped todo ++ (34 ∷ [])));
+}
+
+abbrev pub write_string : given.write_string-given
+write_string = record {
+  loop-ch = λ now.
+      (done : List ℕ) × (now.args.s.now ≡ done ++ now.ch-iterator) × (now.out.old ≡ now.args.out.old ++ (34 ∷ twin.escaped done));
 }

@@ -34,13 +34,16 @@ It also proves what `parse` accepts. When it returns `Ok`, the whole input is on
 - Arrays and objects have their commas, colons and closing brackets where the RFC puts them, with no trailing comma.
 - Arrays and objects are nested at most 128 deep.
 
+It also proves that a string survives printing and parsing. For any Rust string `s`, `Value::String(s).to_string()` puts `s` between quotes, escapes `"`, `\` and every byte below 0x20, and leaves all other bytes as they are. `parse` returns `Value::String(s)` for that text.
+
 Tested, not proved:
 
 - That every such text is accepted. Numbers too large for `f64` and unpaired surrogate escapes are rejected.
 - That the returned value is the one the text spells.
 - Errors carry the byte offset of the fault.
-- Print then parse gives the same value.
-- Printer output is compact and escapes control characters.
+- Print then parse gives the same value for numbers, arrays and objects.
+- Printer output is compact.
+- `parse` joins an escaped surrogate pair into one character. The printer never writes one.
 - Object member order is preserved.
 
 Licence: Apache-2.0.

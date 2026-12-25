@@ -1,5 +1,6 @@
-from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌+◌
-from native.Bool use eqb, leb
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌+◌, ◌*◌, ◌/◌, ◌%◌
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from native.Bool use eqb, leb, ltb
 from native.List use drop, length, take
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -119,3 +120,26 @@ Value (suc room) w =
 
 abbrev pub Document : (w : List ℕ) → Type 0
 Document w = Padded (Value 128) w
+
+abbrev pub Utf8 : (bytes : List ℕ) → Type 0
+Utf8 bytes = IsUtf8 bytes
+
+abbrev pub hexc : ℕ → ℕ
+hexc d = cond (ltb d 10) (48 + d) (87 + d)
+
+abbrev pub hexval : ℕ → ℕ
+hexval c = cond (leb c 57) (c - 48) (cond (leb c 70) (c - 55) (c - 87))
+
+abbrev pub esc : ℕ → List ℕ
+esc b =
+    cond (eqb b 34) (92 ∷ 34 ∷ []) (cond (eqb b 92) (92 ∷ 92 ∷ []) (cond (eqb b 10) (92 ∷ 110 ∷ [])
+      (cond (eqb b 13) (92 ∷ 114 ∷ []) (cond (eqb b 9) (92 ∷ 116 ∷ []) (cond (eqb b 8) (92 ∷ 98 ∷ [])
+        (cond (eqb b 12) (92 ∷ 102 ∷ [])
+          (cond (ltb b 32) (92 ∷ 117 ∷ 48 ∷ 48 ∷ hexc (b / 16) ∷ hexc (b % 16) ∷ []) (b ∷ []))))))))
+
+abbrev pub escaped : List ℕ → List ℕ
+escaped [] = []
+escaped (b ∷ rest) = esc b ++ escaped rest
+
+abbrev pub quoted : List ℕ → List ℕ
+quoted text = 34 ∷ escaped text ++ (34 ∷ [])

@@ -5,7 +5,6 @@ from Rattle.json.crate.needs use
     impl-Parser-a-peek-returns-clause-exact-goal,
     impl-Parser-a-skip_ws-loop-self-preserved-goal,
     impl-Parser-a-digits-loop-self-preserved-goal,
-    impl-Parser-a-hex4-loop-n-preserved-goal,
     impl-Parser-a-literal-loop-i-preserved-goal,
     impl-Parser-a-literal-returns-clause-spelled-goal,
     impl-Parser-a-escape-returns-clause-read-goal,
@@ -23,14 +22,48 @@ from Rattle.json.crate.needs use
     impl-Parser-a-value-returns-clause-read-goal,
     parse-returns-goal,
     impl-Parser-a-number-returns-2-clause-read-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in-None-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-else-peek-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in-None-2-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_default-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-escape-returns-clause-undone-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-in-None-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-clause-read-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-clause-exact-goal
+from Rattle.json.crate.needs use impl-Parser-a-string-returns-in-None-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-string-returns-in_err-escape-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-string-returns-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal
+from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-reads-goal
+from Rattle.json.crate.needs use write_string-loop-ch-preserved-goal
+from Rattle.json.crate.needs use write_string-returns-clause-quoted-goal
+from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-clause-read-goal
 use Rattle.json.crate.proofs.JsonLaws as laws
 use Rattle.json.specs.Json as twin
+use Rattle.json.types as types
+use Rattle.core.specs.Text.Utf8 as utf8
+from Rattle.core.specs.Text.Utf8 use encode
+from Rattle.core.specs.Traits.Clone use all_equal, same
 from RattleGenerated.Prelude use Err, None, Ok, Some, inl, inr, ⊤
 from std.Option use none, some
-from native.List use get_elem?, get_elem?-eq-none, length, take
+from native.List use drop, get_elem?, get_elem?-eq-none, length, take
+from native.Bool use ltb
 from std.Bool use cond, true, false
 from std.Logic use ◌⊎◌
-from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌, ◌<◌, ℕ
+from Prim.Native.Nat use suc, ◌^◌, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌≤◌, ◌<◌, ℕ
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -87,30 +120,6 @@ impl-Parser-a-digits-loop-self-preserved known =
      omega only (known.loop-self.invariant.3, known.loop-self.invariant.1, known.advance.ensures.step, known.n.is),
      laws.grow twin.is_digit b lo i known.borrow-advance.new.pos c known.advance.ensures.step
          known.loop-self.invariant.1 found known.loop-self.invariant.4 (laws.digity c known.if-c-ge48.is known.if-c-le57.is))
-
-pub impl-Parser-a-hex4-loop-n-preserved {𝓁} : impl-Parser-a-hex4-loop-n-preserved-goal {𝓁}
-impl-Parser-a-hex4-loop-n-preserved known =
-    let b = known.args.self.old.bytes.now in
-    let lo = known.args.self.old.pos in
-    let i = known.loop-n.self.pos in
-    let c = known.in-Some.field-0 in
-    let same : known.loop-n.self.bytes.now ≡ b = known.loop-n.invariant.0 in
-    let kept : known.borrow-advance.new.bytes.now ≡ b = ap (λ r. r.now) known.advance.ensures.same ∙ same in
-    let found : get_elem? b i ≡ some c =
-      ap (λ t. get_elem? t i) (sym same) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is in
-    let under : i < length b = laws.below b i c found in
-    let hex : twin.is_hex c ≡ true = laws.hexy c (elim known.after-match-peek.branch [
-      | inl w ↦ inl (w.if-peek-ge48.is, w.if-peek-le57.is)
-      | inr (inl w) ↦ inr (inl (w.if-peek-ge97.is, w.if-peek-le102.is))
-      | inr (inr w) ↦ inr (inr (w.if-peek-ge65.is, w.if-peek-le70.is))
-    ]) in
-    (kept,
-     omega only (known.loop-n.invariant.1, known.advance.ensures.step),
-     omega only (under, known.advance.ensures.step),
-     omega only (known.loop-n-test.is, known.n.is),
-     omega only (known.loop-n.invariant.4, known.advance.ensures.step, known.n.is),
-     laws.grow twin.is_hex b lo i known.borrow-advance.new.pos c known.advance.ensures.step
-         known.loop-n.invariant.1 found known.loop-n.invariant.5 hex)
 
 pub impl-Parser-a-literal-loop-i-preserved {𝓁} : impl-Parser-a-literal-loop-i-preserved-goal {𝓁}
 impl-Parser-a-literal-loop-i-preserved known =
@@ -245,53 +254,10 @@ impl-Parser-a-string-loop-self-init known =
     (kept,
      omega only (known.advance.ensures.step),
      omega only (known.requires.unnamed-2, known.advance.ensures.step),
-     laws.nothing_yet b (p + 1) known.borrow-advance.new.pos known.advance.ensures.step)
+     laws.nothing_yet b (p + 1) known.borrow-advance.new.pos known.advance.ensures.step,
+     λ text utf whole. ([], text, refl, known.new-out.ensures.value,
+         laws.moved b p known.borrow-advance.new.pos _ known.advance.ensures.step (laws.headed b p 34 _ whole).1))
 
-pub impl-Parser-a-string-loop-self-preserved {𝓁} : impl-Parser-a-string-loop-self-preserved-goal {𝓁}
-impl-Parser-a-string-loop-self-preserved known =
-    let b = known.args.self.old.bytes.now in
-    let p = known.args.self.old.pos in
-    let i = known.loop-self.self.pos in
-    let c = known.in-Some.field-0 in
-    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
-    let kept : known.borrow-advance-2.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-2.ensures.same ∙ same in
-    let found : get_elem? b i ≡ some c =
-      ap (λ t. get_elem? t i) (sym same) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is in
-    let under : i < length b = laws.below b i c found in
-    let s = known.borrow-advance-2.new.pos in
-    elim known.if-c-eq92.branch [
-      | inl w ↦
-          let after : w.borrow-escape-then-c-eq92.new.bytes.now ≡ b =
-            ap (λ r. r.now) w.escape.ensures.same ∙ kept in
-          let read : laws.Read known.borrow-advance-2.new.bytes.now s w.borrow-escape-then-c-eq92.new.pos =
-            subst (λ r. elim r [
-                Ok _ ↦ laws.Read known.borrow-advance-2.new.bytes.now s w.borrow-escape-then-c-eq92.new.pos
-                | Err _ ↦ ⊤
-              ]) w.in_ok-escape.is w.escape.ensures.read in
-          let got : laws.Read b s w.borrow-escape-then-c-eq92.new.pos =
-            subst (λ t. laws.Read t s w.borrow-escape-then-c-eq92.new.pos) kept read in
-          let j = w.borrow-escape-then-c-eq92.new.pos in
-          let is : get_elem? b i ≡ some 92 = found ∙ ap some w.if-c-eq92.is in
-          let high : i ≤ j = omega only (known.advance-2.ensures.step, got.0) in
-          subst (λ q. (q.bytes.now ≡ b) × (p < q.pos) × (q.pos ≤ length b) × twin.Body (twin.between b (p + 1) q.pos))
-              (sym w.self-is)
-              (after,
-               omega only (known.loop-self.invariant.1, high),
-               got.1,
-               laws.joined b (p + 1) i j (omega only (known.loop-self.invariant.1)) high known.loop-self.invariant.3
-                   (laws.escape_unit b i s j known.advance-2.ensures.step got.0 is got.2))
-      | inr w ↦
-          let good : twin.is_plain c ≡ true =
-            laws.plain c known.if-c-lt32.is known.if-c-eq34.is w.if-c-eq92.is in
-          subst (λ q. (q.bytes.now ≡ b) × (p < q.pos) × (q.pos ≤ length b) × twin.Body (twin.between b (p + 1) q.pos))
-              (sym w.self-is)
-              (kept,
-               omega only (known.loop-self.invariant.1, known.advance-2.ensures.step),
-               omega only (under, known.advance-2.ensures.step),
-               laws.joined b (p + 1) i s (omega only (known.loop-self.invariant.1))
-                   (omega only (known.advance-2.ensures.step)) known.loop-self.invariant.3
-                   (laws.bare_unit b i s c known.advance-2.ensures.step found good))
-    ]
 
 pub impl-Parser-a-string-returns-clause-read {𝓁} : impl-Parser-a-string-returns-clause-read-goal {𝓁}
 impl-Parser-a-string-returns-clause-read known =
@@ -848,3 +814,765 @@ impl-Parser-a-number-returns-2-clause-read known =
       subst (λ n. (p ≤ n) × (n ≤ length b) × twin.Number (twin.between b p n)) (sym at_end)
           (laws.numeral b p r s t q one.1 two.1 three.1 four) in
     laws.either _ _ _ known.after-match-parse.value done
+
+pub impl-Parser-a-escape-returns-in-None-clause-undone {𝓁} : impl-Parser-a-escape-returns-in-None-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-in-None-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let gone : get_elem? s p ≡ none = sym known.peek.ensures.exact ∙ known.in-None.is in
+    absurd (laws.nothing_there s rest p b gone (laws.undo b (drop p s) rest whole))
+
+pub impl-Parser-a-escape-returns-in_err-hi-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-in_err-hi-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    absurd (cc only (known.in_err-hi.is, read.0))
+
+pub impl-Parser-a-escape-returns-else-peek-clause-undone {𝓁} : impl-Parser-a-escape-returns-else-peek-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-else-peek-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    absurd (omega only (value, u.0, known.if-hi-ge55296.is))
+
+pub impl-Parser-a-escape-returns-else-peek-2-clause-undone {𝓁} : impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-else-peek-2-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    absurd (omega only (value, u.0, known.if-hi-ge55296.is))
+
+pub impl-Parser-a-escape-returns-in_err-lo-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-in_err-lo-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    absurd (omega only (value, u.0, known.if-hi-ge55296.is))
+
+pub impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone {𝓁} : impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    absurd (omega only (value, u.0, known.if-hi-ge55296.is))
+
+pub impl-Parser-a-escape-returns-then-hi-le57343-clause-undone {𝓁} : impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-then-hi-le57343-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    absurd (omega only (value, u.0, known.if-hi-ge56320.is))
+
+pub impl-Parser-a-escape-returns-in-None-2-clause-undone {𝓁} : impl-Parser-a-escape-returns-in-None-2-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-in-None-2-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let u = laws.unicode s rest p b known.in-Some.field-0 found known.in_117.is (laws.undo b (drop p s) rest whole) in
+    let q = known.borrow-advance.new.pos in
+    let same : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+    let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+      ap (drop q) same ∙ laws.moved s p q _ known.advance.ensures.step u.1 in
+    let top : b / 16 < 16 = omega only u.0 in
+    let bottom : b % 16 < 16 = omega only u.0 in
+    let read = known.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+        (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+    let value : known.in_ok-hi.field-0 ≡ b =
+      cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+    let code : known.after-if-hi-ge55296.code ≡ b = elim known.after-if-hi-ge55296.branch [
+      | inl x ↦ absurd (omega only (value, u.0, x.if-hi-ge55296.is))
+      | inr x ↦ x.code-is ∙ value
+    ] in
+    let scalar : known.after-if-hi-ge55296.code < 55296 = omega only (code, u.0) in
+    let made = (known.from_u32.ensures.value b).1 (sym code, inl scalar) in
+    absurd (cc only (made, known.in-None-from_u32.is))
+
+pub impl-Parser-a-escape-returns-in_default-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_default-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-in_default-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    elim (laws.undo b (drop p s) rest whole) [
+      | inl l ↦
+          let h = laws.headed s p l.0 rest l.1 in
+          let is : known.in-Some.field-0 ≡ l.0 = cc only (h.0, found) in
+          elim l.2 [
+            | inl x ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inl x) ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inr (inl x)) ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inr (inr (inl x))) ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inr (inr (inr (inl x)))) ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inr (inr (inr (inr (inl x))))) ↦ absurd (grind only (known.in_default.is, is, x.1))
+            | inr (inr (inr (inr (inr (inr x))))) ↦ absurd (grind only (known.in_default.is, is, x.1))
+          ]
+      | inr u ↦
+          let h = laws.headed s p 117 _ u.1 in
+          let is : known.in-Some.field-0 ≡ 117 = cc only (h.0, found) in
+          absurd (grind only (known.in_default.is, is))
+    ]
+
+pub impl-Parser-a-escape-returns-clause-undone {𝓁} : impl-Parser-a-escape-returns-clause-undone-goal {𝓁}
+impl-Parser-a-escape-returns-clause-undone known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ b rest whole.
+    let c = known.in-Some.field-0 in
+    let found : get_elem? s p ≡ some known.in-Some.field-0 = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let way = laws.undo b (drop p s) rest whole in
+    elim known.match-c.branch [
+      | inl w ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_34.is, is))) in
+          (refl,
+           w.push.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_34.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inl w) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_92.is, is))) in
+          (refl,
+           w.push-in_92.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_92.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inl w)) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_47.is, is))) in
+          (refl,
+           w.push-in_47.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_47.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inl w))) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_98.is, is))) in
+          (refl,
+           w.push-in_98.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_98.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inr (inl w)))) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_102.is, is))) in
+          (refl,
+           w.push-in_102.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_102.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inr (inr (inl w))))) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_110.is, is))) in
+          (refl,
+           w.push-in_110.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_110.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inr (inr (inr (inl w)))))) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_114.is, is))) in
+          (refl,
+           w.push-in_114.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_114.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inr (inr (inr (inr (inl w))))))) ↦
+          let got = laws.simple_out s rest p b c found way (λ is. absurd (cc only (w.in_116.is, is))) in
+          (refl,
+           w.push-in_116.ensures.value ∙ ap (λ t. known.args.out.old ++ (t ∷ [])) (sym (got.0 ∙ ap laws.meant w.in_116.is)),
+           ap (λ r. drop r.pos s) w.end-self ∙ laws.moved s p known.borrow-advance.new.pos rest known.advance.ensures.step got.1)
+      | inr (inr (inr (inr (inr (inr (inr (inr w))))))) ↦
+          let u = laws.unicode s rest p b c found w.in_117.is way in
+          let q = known.borrow-advance.new.pos in
+          let kept : known.borrow-advance.new.bytes.now ≡ s = ap (λ r. r.now) known.advance.ensures.same in
+          let spelling : drop (suc p) s ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest = u.1 in
+          let input : drop q known.borrow-advance.new.bytes.now ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+            ap (drop q) kept ∙ laws.moved s p q _ known.advance.ensures.step spelling in
+          let top : b / 16 < 16 = omega only u.0 in
+          let bottom : b % 16 < 16 = omega only u.0 in
+          let read = w.hex4-hi.ensures.exact 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest input refl refl
+              (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
+          let value : w.in_ok-hi.field-0 ≡ b = cc only (w.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
+          elim w.after-if-hi-ge55296.branch [
+            | inl x ↦ absurd (omega only (value, u.0, x.if-hi-ge55296.is))
+            | inr x ↦
+                let code : w.after-if-hi-ge55296.code ≡ b = x.code-is ∙ value in
+                let scalar : w.after-if-hi-ge55296.code < 55296 = omega only (code, u.0) in
+                let made = (w.from_u32.ensures.value b).1 (sym code, inl scalar) in
+                let chosen : w.in-Some-from_u32.field-0 ≡ b = cc only (made, w.in-Some-from_u32.is) in
+                let narrow : ltb b 128 ≡ true = grind in
+                let bytes : w.as_bytes.result.now ≡ b ∷ [] =
+                  w.as_bytes.ensures.same ∙ w.encode_utf8.ensures.value ∙ laws.same_code _ _ chosen
+                  ∙ laws.ascii b narrow in
+                let appended = w.extend_from_slice.ensures.value in
+                let copies : appended.0 ≡ w.as_bytes.result.now = all_equal same w.as_bytes.result.now appended.0 appended.1 in
+                let ended : drop q s ≡ 48 ∷ 48 ∷ twin.hexc (b / 16) ∷ twin.hexc (b % 16) ∷ rest =
+                  laws.moved s p q _ known.advance.ensures.step spelling in
+                let last : w.borrow-hex4.new.pos ≡ q + 4 = read.1 in
+                (refl,
+                 appended.2 ∙ ap (λ t. known.args.out.old ++ t) (copies ∙ bytes),
+                 ap (λ r. drop r.pos s) x.end-self ∙ laws.past_four s q w.borrow-hex4.new.pos 48 48 (twin.hexc (b / 16)) (twin.hexc (b % 16)) rest last ended)
+          ]
+    ]
+
+pub impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal {𝓁}
+impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ d rest whole good.
+    let h = laws.headed s p d rest whole in
+    let is : known.in-Some.field-0 ≡ d = cc only (h.0, sym known.peek.ensures.exact ∙ known.in-Some.is) in
+    let c = known.in-Some.field-0 in
+    let one : laws.Outside c 48 57 = elim known.not-then-peek-ge48.branch [
+      | inl w ↦ inl w.if-peek-ge48.is
+      | inr w ↦ inr (w.if-peek-ge48.is, w.if-peek-le57.is)
+    ] in
+    let two : laws.Outside c 97 102 = elim known.not-then-peek-ge97.branch [
+      | inl w ↦ inl w.if-peek-ge97.is
+      | inr w ↦ inr (w.if-peek-ge97.is, w.if-peek-le102.is)
+    ] in
+    let three : laws.Outside c 65 70 = elim known.not-then-peek-ge65.branch [
+      | inl w ↦ inl w.if-peek-ge65.is
+      | inr w ↦ inr (w.if-peek-ge65.is, w.if-peek-le70.is)
+    ] in
+    absurd (laws.unhex c one two three (ap twin.is_hex is ∙ good))
+
+pub impl-Parser-a-hex_one-returns-in-None-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-in-None-clause-exact-goal {𝓁}
+impl-Parser-a-hex_one-returns-in-None-clause-exact known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ d rest whole good.
+    let h = laws.headed s p d rest whole in
+    absurd (cc only (h.0, sym known.peek.ensures.exact ∙ known.in-None.is))
+
+pub impl-Parser-a-hex_one-returns-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-clause-exact-goal {𝓁}
+impl-Parser-a-hex_one-returns-clause-exact known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    λ d rest whole good.
+    let h = laws.headed s p d rest whole in
+    let is : known.in-Some.field-0 ≡ d = cc only (h.0, sym known.peek.ensures.exact ∙ known.in-Some.is) in
+    let c = known.in-Some.field-0 in
+    let value : known.after-match-peek.d ≡ twin.hexval c = elim known.after-match-peek.branch [
+      | inl w ↦ w.d-is ∙ w.d.is ∙ sym (laws.val_digit c w.if-peek-le57.is)
+      | inr (inl w) ↦ w.d-is ∙ w.d.is ∙ sym (laws.val_small c w.if-peek-ge97.is)
+      | inr (inr w) ↦ w.d-is ∙ w.d.is ∙ sym (laws.val_big c w.if-peek-ge65.is w.if-peek-le70.is)
+    ] in
+    (ap (λ v. Ok v) (value ∙ ap twin.hexval is), known.advance.ensures.step)
+
+pub impl-Parser-a-hex_one-returns-clause-read {𝓁} : impl-Parser-a-hex_one-returns-clause-read-goal {𝓁}
+impl-Parser-a-hex_one-returns-clause-read known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let c = known.in-Some.field-0 in
+    let found : get_elem? s p ≡ some c = sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let under : p < length s = laws.below s p c found in
+    let q = known.args.self.new.pos in
+    let step : q ≡ p + 1 = known.advance.ensures.step in
+    let fine : (known.after-match-peek.d < 16) × (twin.is_hex c ≡ true) = elim known.after-match-peek.branch [
+      | inl w ↦
+          let v = w.d-is ∙ w.d.is in
+          (omega only (v, w.if-peek-le57.is), laws.hexy c (inl (w.if-peek-ge48.is, w.if-peek-le57.is)))
+      | inr (inl w) ↦
+          let v = w.d-is ∙ w.d.is in
+          (omega only (v, w.if-peek-le102.is, w.if-peek-ge97.is), laws.hexy c (inr (inl (w.if-peek-ge97.is, w.if-peek-le102.is))))
+      | inr (inr w) ↦
+          let v = w.d-is ∙ w.d.is in
+          (omega only (v, w.if-peek-le70.is, w.if-peek-ge65.is), laws.hexy c (inr (inr (w.if-peek-ge65.is, w.if-peek-le70.is))))
+    ] in
+    let spelling : twin.every twin.is_hex (twin.between s p q) ≡ true =
+      ap (twin.every twin.is_hex) (laws.one s p q c step found) ∙ ap (λ t. cond t true false) fine.1 in
+    (step, omega only (under, step), fine.0, spelling)
+
+pub impl-Parser-a-hex4-returns-in_err-b-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal {𝓁}
+impl-Parser-a-hex4-returns-in_err-b-clause-exact known =
+    λ a b c d rest whole ha hb hc hd.
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let one = known.hex_one-a.ensures.exact a (b ∷ c ∷ d ∷ rest) whole ha in
+    let p1 = known.borrow-hex_one.new.pos in
+    let s1 : known.borrow-hex_one.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-a.ensures.same in
+    let at1 : drop p1 s ≡ b ∷ c ∷ d ∷ rest = laws.moved s p p1 _ one.1 (laws.headed s p a _ whole).1 in
+    let two = known.hex_one-b.ensures.exact b (c ∷ d ∷ rest) (ap (drop p1) s1 ∙ at1) hb in
+    let p2 = known.borrow-hex_one-2.new.pos in
+    let s2 : known.borrow-hex_one-2.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-b.ensures.same ∙ s1 in
+    let at2 : drop p2 s ≡ c ∷ d ∷ rest = laws.moved s p1 p2 _ two.1 (laws.headed s p1 b _ at1).1 in
+    absurd (cc only (two.0, known.in_err-b.is))
+
+pub impl-Parser-a-hex4-returns-in_err-c-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal {𝓁}
+impl-Parser-a-hex4-returns-in_err-c-clause-exact known =
+    λ a b c d rest whole ha hb hc hd.
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let one = known.hex_one-a.ensures.exact a (b ∷ c ∷ d ∷ rest) whole ha in
+    let p1 = known.borrow-hex_one.new.pos in
+    let s1 : known.borrow-hex_one.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-a.ensures.same in
+    let at1 : drop p1 s ≡ b ∷ c ∷ d ∷ rest = laws.moved s p p1 _ one.1 (laws.headed s p a _ whole).1 in
+    let two = known.hex_one-b.ensures.exact b (c ∷ d ∷ rest) (ap (drop p1) s1 ∙ at1) hb in
+    let p2 = known.borrow-hex_one-2.new.pos in
+    let s2 : known.borrow-hex_one-2.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-b.ensures.same ∙ s1 in
+    let at2 : drop p2 s ≡ c ∷ d ∷ rest = laws.moved s p1 p2 _ two.1 (laws.headed s p1 b _ at1).1 in
+    let three = known.hex_one-c.ensures.exact c (d ∷ rest) (ap (drop p2) s2 ∙ at2) hc in
+    let p3 = known.borrow-hex_one-3.new.pos in
+    let s3 : known.borrow-hex_one-3.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-c.ensures.same ∙ s2 in
+    let at3 : drop p3 s ≡ d ∷ rest = laws.moved s p2 p3 _ three.1 (laws.headed s p2 c _ at2).1 in
+    absurd (cc only (three.0, known.in_err-c.is))
+
+pub impl-Parser-a-hex4-returns-in_err-d-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal {𝓁}
+impl-Parser-a-hex4-returns-in_err-d-clause-exact known =
+    λ a b c d rest whole ha hb hc hd.
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let one = known.hex_one-a.ensures.exact a (b ∷ c ∷ d ∷ rest) whole ha in
+    let p1 = known.borrow-hex_one.new.pos in
+    let s1 : known.borrow-hex_one.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-a.ensures.same in
+    let at1 : drop p1 s ≡ b ∷ c ∷ d ∷ rest = laws.moved s p p1 _ one.1 (laws.headed s p a _ whole).1 in
+    let two = known.hex_one-b.ensures.exact b (c ∷ d ∷ rest) (ap (drop p1) s1 ∙ at1) hb in
+    let p2 = known.borrow-hex_one-2.new.pos in
+    let s2 : known.borrow-hex_one-2.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-b.ensures.same ∙ s1 in
+    let at2 : drop p2 s ≡ c ∷ d ∷ rest = laws.moved s p1 p2 _ two.1 (laws.headed s p1 b _ at1).1 in
+    let three = known.hex_one-c.ensures.exact c (d ∷ rest) (ap (drop p2) s2 ∙ at2) hc in
+    let p3 = known.borrow-hex_one-3.new.pos in
+    let s3 : known.borrow-hex_one-3.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-c.ensures.same ∙ s2 in
+    let at3 : drop p3 s ≡ d ∷ rest = laws.moved s p2 p3 _ three.1 (laws.headed s p2 c _ at2).1 in
+    let four = known.hex_one-d.ensures.exact d rest (ap (drop p3) s3 ∙ at3) hd in
+    absurd (cc only (four.0, known.in_err-d.is))
+
+pub impl-Parser-a-hex4-returns-clause-exact {𝓁} : impl-Parser-a-hex4-returns-clause-exact-goal {𝓁}
+impl-Parser-a-hex4-returns-clause-exact known =
+    λ a b c d rest whole ha hb hc hd.
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let one = known.hex_one-a.ensures.exact a (b ∷ c ∷ d ∷ rest) whole ha in
+    let p1 = known.borrow-hex_one.new.pos in
+    let s1 : known.borrow-hex_one.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-a.ensures.same in
+    let at1 : drop p1 s ≡ b ∷ c ∷ d ∷ rest = laws.moved s p p1 _ one.1 (laws.headed s p a _ whole).1 in
+    let two = known.hex_one-b.ensures.exact b (c ∷ d ∷ rest) (ap (drop p1) s1 ∙ at1) hb in
+    let p2 = known.borrow-hex_one-2.new.pos in
+    let s2 : known.borrow-hex_one-2.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-b.ensures.same ∙ s1 in
+    let at2 : drop p2 s ≡ c ∷ d ∷ rest = laws.moved s p1 p2 _ two.1 (laws.headed s p1 b _ at1).1 in
+    let three = known.hex_one-c.ensures.exact c (d ∷ rest) (ap (drop p2) s2 ∙ at2) hc in
+    let p3 = known.borrow-hex_one-3.new.pos in
+    let s3 : known.borrow-hex_one-3.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-c.ensures.same ∙ s2 in
+    let at3 : drop p3 s ≡ d ∷ rest = laws.moved s p2 p3 _ three.1 (laws.headed s p2 c _ at2).1 in
+    let four = known.hex_one-d.ensures.exact d rest (ap (drop p3) s3 ∙ at3) hd in
+    let va : known.in_ok-a.field-0 ≡ twin.hexval a = cc only (known.in_ok-a.is, one.0) in
+    let vb : known.in_ok-b.field-0 ≡ twin.hexval b = cc only (known.in_ok-b.is, two.0) in
+    let vc : known.in_ok-c.field-0 ≡ twin.hexval c = cc only (known.in_ok-c.is, three.0) in
+    let vd : known.in_ok-d.field-0 ≡ twin.hexval d = cc only (known.in_ok-d.is, four.0) in
+    let total : known.in_ok-a.field-0 * 4096 + known.in_ok-b.field-0 * 256 + known.in_ok-c.field-0 * 16 + known.in_ok-d.field-0
+        ≡ twin.hexval a * 4096 + twin.hexval b * 256 + twin.hexval c * 16 + twin.hexval d =
+      ap (λ t. t * 4096 + known.in_ok-b.field-0 * 256 + known.in_ok-c.field-0 * 16 + known.in_ok-d.field-0) va
+      ∙ ap (λ t. twin.hexval a * 4096 + t * 256 + known.in_ok-c.field-0 * 16 + known.in_ok-d.field-0) vb
+      ∙ ap (λ t. twin.hexval a * 4096 + twin.hexval b * 256 + t * 16 + known.in_ok-d.field-0) vc
+      ∙ ap (λ t. twin.hexval a * 4096 + twin.hexval b * 256 + twin.hexval c * 16 + t) vd in
+    let q = known.args.self.new.pos in
+    let last : q ≡ p + 4 = omega only (one.1, two.1, three.1, four.1) in
+    (ap (λ v. Ok v) total, last)
+pub impl-Parser-a-string-loop-self-preserved {𝓁} : impl-Parser-a-string-loop-self-preserved-goal {𝓁}
+impl-Parser-a-string-loop-self-preserved known =
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let c = known.in-Some.field-0 in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let kept : known.borrow-advance-2.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-2.ensures.same ∙ same in
+    let found : get_elem? b i ≡ some c =
+      ap (λ t. get_elem? t i) (sym same) ∙ sym known.peek.ensures.exact ∙ known.in-Some.is in
+    let under : i < length b = laws.below b i c found in
+    let s = known.borrow-advance-2.new.pos in
+    elim known.if-c-eq92.branch [
+      | inl w ↦
+          let after : w.borrow-escape-then-c-eq92.new.bytes.now ≡ b =
+            ap (λ r. r.now) w.escape.ensures.same ∙ kept in
+          let read : laws.Read known.borrow-advance-2.new.bytes.now s w.borrow-escape-then-c-eq92.new.pos =
+            subst (λ r. elim r [
+                Ok _ ↦ laws.Read known.borrow-advance-2.new.bytes.now s w.borrow-escape-then-c-eq92.new.pos
+                | Err _ ↦ ⊤
+              ]) w.in_ok-escape.is w.escape.ensures.read in
+          let got : laws.Read b s w.borrow-escape-then-c-eq92.new.pos =
+            subst (λ t. laws.Read t s w.borrow-escape-then-c-eq92.new.pos) kept read in
+          let j = w.borrow-escape-then-c-eq92.new.pos in
+          let is : get_elem? b i ≡ some 92 = found ∙ ap some w.if-c-eq92.is in
+          let high : i ≤ j = omega only (known.advance-2.ensures.step, got.0) in
+          let five : (text : List ℕ) → twin.Utf8 text → drop p b ≡ twin.quoted text
+              → (done : List ℕ) × (todo : List ℕ) × (text ≡ done ++ todo) × (known.if-c-eq92.out ≡ done)
+                × (drop known.if-c-eq92.self.pos b ≡ twin.escaped todo ++ (34 ∷ [])) =
+            λ text utf whole.
+              let had = known.loop-self.invariant.4 text utf whole in
+              let here : drop i b ≡ c ∷ drop (suc i) b = laws.from_here b i c found in
+              let next = laws.next_char had.1 (drop (suc i) b) c (sym here ∙ had.4) known.if-c-eq34.is in
+              let t = next.0 in
+              let more = next.1 in
+              let onward : drop s b ≡ drop (suc i) b =
+                laws.moved b i s _ known.advance-2.ensures.step refl in
+              let grown : text ≡ (had.0 ++ (t ∷ [])) ++ more =
+                had.2 ∙ ap (λ u. had.0 ++ u) next.2 ∙ sym (laws.assoc had.0 (t ∷ []) more) in
+              let input : 92 ∷ drop s known.borrow-advance-2.new.bytes.now ≡ twin.esc t ++ (twin.escaped more ++ (34 ∷ [])) =
+                ap (λ r. 92 ∷ r) (ap (drop s) kept ∙ onward) ∙ ap (λ h. h ∷ drop (suc i) b) (sym w.if-c-eq92.is) ∙ next.3 in
+              let done = w.escape.ensures.undone t (twin.escaped more ++ (34 ∷ [])) input in
+              let written : known.if-c-eq92.out ≡ had.0 ++ (t ∷ []) =
+                w.out-is ∙ done.1 ∙ ap (λ u. u ++ (t ∷ [])) had.3 in
+              let left : drop known.if-c-eq92.self.pos b ≡ twin.escaped more ++ (34 ∷ []) =
+                ap (λ r. drop r.pos b) w.self-is
+                ∙ ap (drop w.borrow-escape-then-c-eq92.new.pos) (sym kept) ∙ done.2 in
+              (had.0 ++ (t ∷ []), more, grown, written, left) in
+          let four =
+            subst (λ q. (q.bytes.now ≡ b) × (p < q.pos) × (q.pos ≤ length b) × twin.Body (twin.between b (p + 1) q.pos))
+              (sym w.self-is)
+              (after,
+               omega only (known.loop-self.invariant.1, high),
+               got.1,
+               laws.joined b (p + 1) i j (omega only (known.loop-self.invariant.1)) high known.loop-self.invariant.3
+                   (laws.escape_unit b i s j known.advance-2.ensures.step got.0 is got.2)) in
+          (four.0, four.1, four.2, four.3, five)
+      | inr w ↦
+          let good : twin.is_plain c ≡ true =
+            laws.plain c known.if-c-lt32.is known.if-c-eq34.is w.if-c-eq92.is in
+          let five : (text : List ℕ) → twin.Utf8 text → drop p b ≡ twin.quoted text
+              → (done : List ℕ) × (todo : List ℕ) × (text ≡ done ++ todo) × (known.if-c-eq92.out ≡ done)
+                × (drop known.if-c-eq92.self.pos b ≡ twin.escaped todo ++ (34 ∷ [])) =
+            λ text utf whole.
+              let had = known.loop-self.invariant.4 text utf whole in
+              let here : drop i b ≡ c ∷ drop (suc i) b = laws.from_here b i c found in
+              let next = laws.next_char had.1 (drop (suc i) b) c (sym here ∙ had.4) known.if-c-eq34.is in
+              let t = next.0 in
+              let more = next.1 in
+              let onward : drop s b ≡ drop (suc i) b =
+                laws.moved b i s _ known.advance-2.ensures.step refl in
+              let grown : text ≡ (had.0 ++ (t ∷ [])) ++ more =
+                had.2 ∙ ap (λ u. had.0 ++ u) next.2 ∙ sym (laws.assoc had.0 (t ∷ []) more) in
+              let not92 : ¬ (c ≡ 92) = w.if-c-eq92.is in
+              let step = laws.plain_step t c (drop (suc i) b) (twin.escaped more ++ (34 ∷ [])) next.3 not92 in
+              let written : known.if-c-eq92.out ≡ had.0 ++ (t ∷ []) =
+                w.out-is ∙ w.push.ensures.value ∙ ap (λ u. u ++ (c ∷ [])) had.3 ∙ ap (λ v. had.0 ++ (v ∷ [])) step.0 in
+              let left : drop known.if-c-eq92.self.pos b ≡ twin.escaped more ++ (34 ∷ []) =
+                ap (λ r. drop r.pos b) w.self-is ∙ onward ∙ step.1 in
+              (had.0 ++ (t ∷ []), more, grown, written, left) in
+          let four =
+            subst (λ q. (q.bytes.now ≡ b) × (p < q.pos) × (q.pos ≤ length b) × twin.Body (twin.between b (p + 1) q.pos))
+                (sym w.self-is)
+                (kept,
+                 omega only (known.loop-self.invariant.1, known.advance-2.ensures.step),
+                 omega only (under, known.advance-2.ensures.step),
+                 laws.joined b (p + 1) i s (omega only (known.loop-self.invariant.1))
+                     (omega only (known.advance-2.ensures.step)) known.loop-self.invariant.3
+                     (laws.bare_unit b i s c known.advance-2.ensures.step found good)) in
+          (four.0, four.1, four.2, four.3, five)
+    ]
+
+pub impl-Parser-a-string-returns-in-None-clause-reads {𝓁} : impl-Parser-a-string-returns-in-None-clause-reads-goal {𝓁}
+impl-Parser-a-string-returns-in-None-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let had = known.loop-self.invariant.4 text utf whole in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let seen : known.peek.result ≡ get_elem? b i = known.peek.ensures.exact ∙ ap (λ t. get_elem? t i) same in
+    let next = laws.nonempty had.1 in
+    let found = (laws.headed b i next.0 next.1 (had.4 ∙ next.2)).0 in
+    absurd (cc only (found, sym seen ∙ known.in-None.is))
+
+pub impl-Parser-a-string-returns-then-c-lt32-clause-reads {𝓁} : impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal {𝓁}
+impl-Parser-a-string-returns-then-c-lt32-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let had = known.loop-self.invariant.4 text utf whole in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let seen : known.peek.result ≡ get_elem? b i = known.peek.ensures.exact ∙ ap (λ t. get_elem? t i) same in
+    let c = known.in-Some.field-0 in
+    let found : get_elem? b i ≡ some c = sym seen ∙ known.in-Some.is in
+    let next = laws.nonempty had.1 in
+    let there = (laws.headed b i next.0 next.1 (had.4 ∙ next.2)).0 in
+    let is : c ≡ next.0 = cc only (found, there) in
+    absurd (next.3 (omega only (is, known.if-c-lt32.is)))
+
+pub impl-Parser-a-string-returns-in_err-escape-clause-reads {𝓁} : impl-Parser-a-string-returns-in_err-escape-clause-reads-goal {𝓁}
+impl-Parser-a-string-returns-in_err-escape-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let had = known.loop-self.invariant.4 text utf whole in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let seen : known.peek.result ≡ get_elem? b i = known.peek.ensures.exact ∙ ap (λ t. get_elem? t i) same in
+    let c = known.in-Some.field-0 in
+    let found : get_elem? b i ≡ some c = sym seen ∙ known.in-Some.is in
+    let here : drop i b ≡ c ∷ drop (suc i) b = laws.from_here b i c found in
+    let next = laws.next_char had.1 (drop (suc i) b) c (sym here ∙ had.4) known.if-c-eq34.is in
+    let s = known.borrow-advance-2.new.pos in
+    let kept : known.borrow-advance-2.new.bytes.now ≡ b = ap (λ r. r.now) known.advance-2.ensures.same ∙ same in
+    let onward : drop s b ≡ drop (suc i) b = laws.moved b i s _ known.advance-2.ensures.step refl in
+    let input : 92 ∷ drop s known.borrow-advance-2.new.bytes.now ≡ twin.esc next.0 ++ (twin.escaped next.1 ++ (34 ∷ [])) =
+      ap (λ r. 92 ∷ r) (ap (drop s) kept ∙ onward) ∙ ap (λ h. h ∷ drop (suc i) b) (sym known.if-c-eq92.is) ∙ next.3 in
+    let done = known.escape.ensures.undone next.0 (twin.escaped next.1 ++ (34 ∷ [])) input in
+    absurd (cc only (done.0, known.in_err-escape.is))
+
+pub impl-Parser-a-string-returns-clause-reads {𝓁} : impl-Parser-a-string-returns-clause-reads-goal {𝓁}
+impl-Parser-a-string-returns-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let i = known.loop-self.self.pos in
+    let had = known.loop-self.invariant.4 text utf whole in
+    let same : known.loop-self.self.bytes.now ≡ b = known.loop-self.invariant.0 in
+    let seen : known.peek.result ≡ get_elem? b i = known.peek.ensures.exact ∙ ap (λ t. get_elem? t i) same in
+    let c = known.in-Some.field-0 in
+    let found : get_elem? b i ≡ some c = sym seen ∙ known.in-Some.is in
+    let here : drop i b ≡ 34 ∷ drop (suc i) b = laws.from_here b i c found ∙ ap (λ h. h ∷ drop (suc i) b) known.if-c-eq34.is in
+    let end = laws.closing had.1 (drop (suc i) b) (sym here ∙ had.4) in
+    let all : known.loop-self.out ≡ text =
+      had.3 ∙ sym (had.2 ∙ ap (λ u. had.0 ++ u) end.0 ∙ laws.nil_right had.0) in
+    let good : twin.Utf8 known.loop-self.out = subst twin.Utf8 (sym all) utf in
+    let last : suc i ≡ length b = laws.final_one b i 34 (here ∙ ap (λ u. 34 ∷ u) end.1) in
+    let q = known.args.self.new.pos in
+    let step : q ≡ i + 1 = known.advance-then-c-eq34.ensures.step in
+    let position : q ≡ length b = omega only (step, last) in
+    elim known.match-from_utf8.branch [
+      | inl w ↦
+          let made = subst (λ r. elim r [
+              Ok v ↦ twin.Utf8 known.loop-self.out × (v ≡ known.loop-self.out)
+              | Err _ ↦ ¬ (twin.Utf8 known.loop-self.out)
+            ]) w.in-Ok.is known.from_utf8.ensures.value in
+          (w.value-2-is ∙ ap (λ v. Ok v) (made.1 ∙ all), position)
+      | inr w ↦
+          let refused = subst (λ r. elim r [
+              Ok v ↦ twin.Utf8 known.loop-self.out × (v ≡ known.loop-self.out)
+              | Err _ ↦ ¬ (twin.Utf8 known.loop-self.out)
+            ]) w.in-Err.is known.from_utf8.ensures.value in
+          absurd (refused good)
+    ]
+
+pub impl-Parser-a-value-returns-in_err-literal-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-clause-reads-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let first : get_elem? b p ≡ some 34 = (laws.headed b p 34 _ whole).0 in
+    let seen : known.peek.result ≡ Some 34 = known.peek.ensures.exact ∙ first in
+    let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
+    absurd (cc only (is, known.in_110.is))
+
+pub impl-Parser-a-value-returns-in_err-literal-2-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-2-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let first : get_elem? b p ≡ some 34 = (laws.headed b p 34 _ whole).0 in
+    let seen : known.peek.result ≡ Some 34 = known.peek.ensures.exact ∙ first in
+    let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
+    absurd (cc only (is, known.in_116.is))
+
+pub impl-Parser-a-value-returns-in_err-literal-3-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal {𝓁}
+impl-Parser-a-value-returns-in_err-literal-3-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let first : get_elem? b p ≡ some 34 = (laws.headed b p 34 _ whole).0 in
+    let seen : known.peek.result ≡ Some 34 = known.peek.ensures.exact ∙ first in
+    let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
+    absurd (cc only (is, known.in_102.is))
+
+pub impl-Parser-a-value-returns-clause-reads {𝓁} : impl-Parser-a-value-returns-clause-reads-goal {𝓁}
+impl-Parser-a-value-returns-clause-reads known =
+    λ text utf whole.
+    let b = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let first : get_elem? b p ≡ some 34 = (laws.headed b p 34 _ whole).0 in
+    let seen : known.peek.result ≡ Some 34 = known.peek.ensures.exact ∙ first in
+    elim known.after-match-peek.branch [
+      | inl w ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (cc only (is, w.in_110.is))
+      | inr (inl w) ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (cc only (is, w.in_116.is))
+      | inr (inr (inl w)) ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (cc only (is, w.in_102.is))
+      | inr (inr (inr (inl w))) ↦
+          let got = w.string-s.ensures.reads text utf whole in
+          let same : w.in_ok-s.field-0 ≡ text = cc only (got.0, w.in_ok-s.is) in
+          (w.value-is ∙ ap (λ s. Ok (types.Value.String s)) same, got.1)
+      | inr (inr (inr (inr (inl w)))) ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (cc only (is, w.in_91.is))
+      | inr (inr (inr (inr (inr (inl w))))) ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (cc only (is, w.in_123.is))
+      | inr (inr (inr (inr (inr (inr (inl w)))))) ↦
+          let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
+          absurd (grind only (w.in_default.is, is))
+      | inr (inr (inr (inr (inr (inr (inr w)))))) ↦
+          elim w.match-peek.branch [
+            | inl x ↦
+                let is : x.in-Some.field-0 ≡ 34 = cc only (seen, x.in-Some.is) in
+                absurd (grind only (x.in_default.is, is))
+            | inr x ↦ absurd (cc only (seen, x.in-None-peek-2.is))
+          ]
+    ]
+
+pub write_string-loop-ch-preserved {𝓁} : write_string-loop-ch-preserved-goal {𝓁}
+write_string-loop-ch-preserved known =
+    let c = known.in-Some.field-0 in
+    let had = known.loop-ch.invariant in
+    let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-ch.ch-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
+    let grown : known.after-match-ch.out ≡ known.loop-ch.out ++ twin.escaped (encode c) = elim known.after-match-ch.branch [
+      | inl w ↦
+          let is : c ≡ 34 = w.in_34.is in
+          w.out-is ∙ w.push_str.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inl w) ↦
+          let is : c ≡ 92 = w.in_92.is in
+          w.out-is ∙ w.push_str-in_92.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inl w)) ↦
+          let is : c ≡ 10 = w.in_10.is in
+          w.out-is ∙ w.push_str-in_10.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inr (inl w))) ↦
+          let is : c ≡ 13 = w.in_13.is in
+          w.out-is ∙ w.push_str-in_13.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inr (inr (inl w)))) ↦
+          let is : c ≡ 9 = w.in_9.is in
+          w.out-is ∙ w.push_str-in_9.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inr (inr (inr (inl w))))) ↦
+          let is : c ≡ 8 = w.in_8.is in
+          w.out-is ∙ w.push_str-in_8.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inr (inr (inr (inr (inl w)))))) ↦
+          let is : c ≡ 12 = w.in_12.is in
+          w.out-is ∙ w.push_str-in_12.ensures.value ∙ ap (λ k. known.loop-ch.out ++ twin.escaped (encode k)) (sym is)
+      | inr (inr (inr (inr (inr (inr (inr (inl w))))))) ↦
+          let low : c < 32 = w.if-truncating_cast-lt32.is in
+          let out = known.loop-ch.out in
+          let d1 = (c / (2 ^ 4)) % 16 in
+          let d2 = c % 16 in
+          let b1 : d1 < 16 = omega in
+          let b2 : d2 < 16 = omega in
+          let start = w.push_str-then-truncating_cast-lt32.ensures.value in
+          let first : w.borrow-push-then-truncating_cast-lt32.new ≡ (out ++ (92 ∷ 117 ∷ 48 ∷ 48 ∷ [])) ++ (twin.hexc d1 ∷ []) =
+            w.push-then-truncating_cast-lt32.ensures.value
+            ∙ ap (λ t. w.borrow-push_str-then-truncating_cast-lt32.new ++ encode t) w.hex_digit.ensures.exact
+            ∙ ap (λ t. w.borrow-push_str-then-truncating_cast-lt32.new ++ t) (laws.ascii (twin.hexc d1) (laws.small_hex d1 b1))
+            ∙ ap (λ t. t ++ (twin.hexc d1 ∷ [])) start in
+          let second : w.borrow-push-then-truncating_cast-lt32-2.new ≡ ((out ++ (92 ∷ 117 ∷ 48 ∷ 48 ∷ [])) ++ (twin.hexc d1 ∷ [])) ++ (twin.hexc d2 ∷ []) =
+            w.push-then-truncating_cast-lt32-2.ensures.value
+            ∙ ap (λ t. w.borrow-push-then-truncating_cast-lt32.new ++ encode t) w.hex_digit-then-truncating_cast-lt32.ensures.exact
+            ∙ ap (λ t. w.borrow-push-then-truncating_cast-lt32.new ++ t) (laws.ascii (twin.hexc d2) (laws.small_hex d2 b2))
+            ∙ ap (λ t. t ++ (twin.hexc d2 ∷ [])) first in
+          let joined : ((out ++ (92 ∷ 117 ∷ 48 ∷ 48 ∷ [])) ++ (twin.hexc d1 ∷ [])) ++ (twin.hexc d2 ∷ [])
+              ≡ out ++ (92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc d1 ∷ twin.hexc d2 ∷ []) =
+            ap (λ t. t ++ (twin.hexc d2 ∷ [])) (laws.assoc out (92 ∷ 117 ∷ 48 ∷ 48 ∷ []) (twin.hexc d1 ∷ []))
+            ∙ laws.assoc out (92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc d1 ∷ []) (twin.hexc d2 ∷ []) in
+          let narrow : ltb c 128 ≡ true = grind in
+          let n10 : ¬ (c ≡ 10) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let n13 : ¬ (c ≡ 13) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let n9 : ¬ (c ≡ 9) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let n8 : ¬ (c ≡ 8) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let n12 : ¬ (c ≡ 12) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let top : d1 ≡ c / 16 = omega only low in
+          let spelling : twin.escaped (encode c) ≡ 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc d1 ∷ twin.hexc d2 ∷ [] =
+            laws.escaped_one c narrow ∙ laws.control_esc c low n10 n13 n9 n8 n12
+            ∙ ap (λ t. 92 ∷ 117 ∷ 48 ∷ 48 ∷ twin.hexc t ∷ twin.hexc d2 ∷ []) (sym top) in
+          w.out-is ∙ second ∙ joined ∙ ap (λ t. out ++ t) (sym spelling)
+      | inr (inr (inr (inr (inr (inr (inr (inr w))))))) ↦
+          let big : 32 ≤ c = w.if-truncating_cast-lt32.is in
+          let n34 : ¬ (c ≡ 34) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let n92 : ¬ (c ≡ 92) = λ e. absurd (grind only (w.in_default.is, e)) in
+          let spelling : twin.escaped (encode c) ≡ encode c =
+            laws.spelled_raw c big n34 n92 in
+          w.out-is ∙ w.push-else-truncating_cast-lt32.ensures.value ∙ ap (λ t. known.loop-ch.out ++ t) (sym spelling)
+    ] in
+    let next = laws.written known.args.s.now had.0 known.borrow-next.new known.loop-ch.ch-iterator known.args.out.old
+        known.loop-ch.out known.after-match-ch.out c had.1 took.1 had.2 grown in
+    (had.0 ++ encode c, next.0, next.1)
+
+pub write_string-returns-clause-quoted {𝓁} : write_string-returns-clause-quoted-goal {𝓁}
+write_string-returns-clause-quoted known =
+    let had = known.loop-ch.invariant in
+    let ended = subst (λ r. utf8.Takes utf8.IsFirst known.loop-ch.ch-iterator r known.borrow-next.new) known.in-None.is known.next.ensures.value.lower in
+    let empty : known.loop-ch.ch-iterator ≡ [] = ended.2 in
+    laws.closed known.args.s.now had.0 known.args.out.old known.loop-ch.out known.args.out.new
+        (had.1 ∙ ap (λ t. had.0 ++ t) empty) had.2 known.push-2.ensures.value
+
+pub impl-Parser-a-hex4-returns-clause-read {𝓁} : impl-Parser-a-hex4-returns-clause-read-goal {𝓁}
+impl-Parser-a-hex4-returns-clause-read known =
+    let s = known.args.self.old.bytes.now in
+    let p = known.args.self.old.pos in
+    let q1 = known.borrow-hex_one.new.pos in
+    let q2 = known.borrow-hex_one-2.new.pos in
+    let q3 = known.borrow-hex_one-3.new.pos in
+    let q4 = known.args.self.new.pos in
+    let s1 : known.borrow-hex_one.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-a.ensures.same in
+    let s2 : known.borrow-hex_one-2.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-b.ensures.same ∙ s1 in
+    let s3 : known.borrow-hex_one-3.new.bytes.now ≡ s = ap (λ r. r.now) known.hex_one-c.ensures.same ∙ s2 in
+    let one = subst (λ r. elim r [ Ok d ↦ laws.Digit s p q1 d | Err _ ↦ ⊤ ]) known.in_ok-a.is known.hex_one-a.ensures.read in
+    let two = subst (λ r. elim r [ Ok d ↦ laws.Digit known.borrow-hex_one.new.bytes.now q1 q2 d | Err _ ↦ ⊤ ]) known.in_ok-b.is known.hex_one-b.ensures.read in
+    let three = subst (λ r. elim r [ Ok d ↦ laws.Digit known.borrow-hex_one-2.new.bytes.now q2 q3 d | Err _ ↦ ⊤ ]) known.in_ok-c.is known.hex_one-c.ensures.read in
+    let four = subst (λ r. elim r [ Ok d ↦ laws.Digit known.borrow-hex_one-3.new.bytes.now q3 q4 d | Err _ ↦ ⊤ ]) known.in_ok-d.is known.hex_one-d.ensures.read in
+    let t2 : twin.every twin.is_hex (twin.between s q1 q2) ≡ true = ap (λ x. twin.every twin.is_hex (twin.between x q1 q2)) (sym s1) ∙ two.3 in
+    let t3 : twin.every twin.is_hex (twin.between s q2 q3) ≡ true = ap (λ x. twin.every twin.is_hex (twin.between x q2 q3)) (sym s2) ∙ three.3 in
+    let t4 : twin.every twin.is_hex (twin.between s q3 q4) ≡ true = ap (λ x. twin.every twin.is_hex (twin.between x q3 q4)) (sym s3) ∙ four.3 in
+    let e1 : q1 ≡ p + 1 = one.0 in
+    let e2 : q2 ≡ q1 + 1 = two.0 in
+    let e3 : q3 ≡ q2 + 1 = three.0 in
+    let e4 : q4 ≡ q3 + 1 = four.0 in
+    let last : q4 ≡ p + 4 = omega only (e1, e2, e3, e4) in
+    let bound : q4 ≤ length s = omega only (e4, ap (λ x. length x) s3, four.1) in
+    let all = laws.hex_run s p q3 q4 (omega only (e1, e2, e3)) (omega only (e4))
+        (laws.hex_run s p q2 q3 (omega only (e1, e2)) (omega only (e3))
+            (laws.hex_run s p q1 q2 (omega only (e1)) (omega only (e2)) one.3 t2) t3) t4 in
+    (omega only (last), bound, last, all)
