@@ -3,6 +3,8 @@
 
 #![dialect(Rust)]
 
+ghost { use Rattle.adler32.specs.Adler32 as twin };
+
 const MOD: u32 = 65521;
 
 pub struct Adler32 {
@@ -11,11 +13,17 @@ pub struct Adler32 {
 }
 
 impl Adler32 {
-    pub fn new() -> Adler32 {
+    pub fn new() -> Adler32
+        ensures value { result ≡ record { a = 1; b = 0 } }
+        ensures empty { result ≡ record { a = twin.s1 []; b = twin.s2 [] } }
+    {
         Adler32 { a: 1, b: 0 }
     }
 
-    pub fn update(&mut self, data: &[u8]) {
+    pub fn update(&mut self, data: &[u8])
+        ensures value { self.new ≡ record { a = twin.after_a self.old.a data.now; b = twin.after_b self.old.b self.old.a data.now } }
+        ensures stream { (seen : _) → self.old ≡ record { a = twin.s1 seen; b = twin.s2 seen } → self.new ≡ record { a = twin.s1 (seen ++ data.now); b = twin.s2 (seen ++ data.now) } }
+    {
         let mut i: usize = 0;
         while i < data.len() {
             self.a = (self.a + data[i] as u32) % MOD;
@@ -24,12 +32,17 @@ impl Adler32 {
         }
     }
 
-    pub fn finish(&self) -> u32 {
+    pub fn finish(&self) -> u32
+        ensures value { result ≡ twin.join self.now.b self.now.a }
+        ensures stream { (seen : _) → self.now ≡ record { a = twin.s1 seen; b = twin.s2 seen } → result ≡ twin.adler32 seen }
+    {
         (self.b << 16) | self.a
     }
 }
 
-pub fn checksum(data: &[u8]) -> u32 {
+pub fn checksum(data: &[u8]) -> u32
+    ensures value { result ≡ twin.adler32 data.now }
+{
     let mut h = Adler32::new();
     h.update(data);
     h.finish()
@@ -109,12 +122,14 @@ mod tests {
 }
 
 pub fn reduce_sum(x: u32) -> u32
+    ensures value { result ≡ x % 65521 }
     ensures { result ≤ 65520 }
 {
     x % 65521
 }
 
 pub fn low_half(x: u32) -> u32
+    ensures value { result ≡ x % 65536 }
     ensures { result ≤ 65535 }
 {
     x % 65536

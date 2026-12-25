@@ -1,0 +1,15 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from native.List use drop
+from std.Path use ◌≡◌
+use Rattle.adler32.crate.given {𝓁} as given
+use Rattle.adler32.specs.Adler32 as twin
+
+abbrev pub impl-Adler32-update : given.impl-Adler32-update-given
+impl-Adler32-update = record {
+  loop-i = λ now.
+      (twin.after_a now.self.old.a (drop now.i now.data.now)
+        ≡ twin.after_a now.self-initial.old.a now.data.now)
+      × (twin.after_b now.self.old.b now.self.old.a (drop now.i now.data.now)
+        ≡ twin.after_b now.self-initial.old.b now.self-initial.old.a now.data.now);
+}

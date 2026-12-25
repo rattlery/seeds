@@ -1,0 +1,30 @@
+from Prim.Native.Nat use bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub total : ℕ → List ℕ → ℕ
+total start [] = start
+total start (octet ∷ rest) = total (start + octet) rest
+
+abbrev pub running : ℕ → ℕ → List ℕ → ℕ
+running sums start [] = sums
+running sums start (octet ∷ rest) = running (sums + (start + octet)) (start + octet) rest
+
+abbrev pub s1 : List ℕ → ℕ
+s1 message = total 1 message % 65521
+
+abbrev pub s2 : List ℕ → ℕ
+s2 message = running 0 1 message % 65521
+
+abbrev pub adler32 : List ℕ → ℕ
+adler32 message = s2 message * 65536 + s1 message
+
+abbrev pub after_a : ℕ → List ℕ → ℕ
+after_a a [] = a
+after_a a (octet ∷ rest) = total a (octet ∷ rest) % 65521
+
+abbrev pub after_b : ℕ → ℕ → List ℕ → ℕ
+after_b b a [] = b
+after_b b a (octet ∷ rest) = running b a (octet ∷ rest) % 65521
+
+abbrev pub join : ℕ → ℕ → ℕ
+join b a = bit_or (b * 65536 % 4294967296) a

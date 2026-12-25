@@ -1,3 +1,68 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod AdlerLaws
+from Rattle.adler32.crate.needs use
+    impl-Adler32-update-loop-i-preserved-goal, impl-Adler32-update-returns-clause-stream-goal, impl-Adler32-finish-returns-clause-stream-goal
+use Rattle.adler32.crate.proofs.AdlerLaws as laws
+use Rattle.adler32.specs.Adler32 as twin
+from Prim.Native.Nat use ◌%◌, ◌+◌, ◌<◌
+from native.List use drop, drop_of_length-le
+from std.List use [], ◌++◌
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Adler32-update-loop-i-preserved {𝓁} : impl-Adler32-update-loop-i-preserved-goal {𝓁}
+impl-Adler32-update-loop-i-preserved known = let octet = known.element-data.value in
+    let a = known.loop-i.self-a in
+    let b = known.loop-i.self-b in
+    let bytes = known.args.data.now in
+    let next : known.loop-i.i + 1 ≡ known.i.result = omega only (known.i.is) in
+    let split = drop_next bytes known.loop-i.i known.element-data.is in
+    let rest = drop (known.loop-i.i + 1) bytes in
+    let first : twin.after_a ((a + octet) % 65521) rest ≡ twin.after_a known.args.self.old.a bytes =
+      laws.step-a a octet rest
+      ∙ sym (ap (twin.after_a a) split)
+      ∙ known.loop-i.invariant.0 in
+    let second : twin.after_b ((b + (a + octet) % 65521) % 65521) ((a + octet) % 65521) rest
+        ≡ twin.after_b known.args.self.old.b known.args.self.old.a bytes =
+      laws.step-b b a octet rest
+      ∙ sym (ap (twin.after_b b a) split)
+      ∙ known.loop-i.invariant.1 in
+    subst (λ i.
+      (twin.after_a ((a + octet) % 65521) (drop i bytes) ≡ twin.after_a known.args.self.old.a bytes)
+      × (twin.after_b ((b + (a + octet) % 65521) % 65521) ((a + octet) % 65521) (drop i bytes)
+          ≡ twin.after_b known.args.self.old.b known.args.self.old.a bytes))
+      next (first, second)
+
+pub impl-Adler32-update-returns-clause-stream {𝓁} : impl-Adler32-update-returns-clause-stream-goal {𝓁}
+impl-Adler32-update-returns-clause-stream known = λ seen is.
+    let bytes = known.args.data.now in
+    let ended : drop known.loop-i.i bytes ≡ [] =
+      drop_of_length-le bytes (omega only (known.loop-i-test.is, known.len.ensures.value)) in
+    let old-a : known.args.self.old.a ≡ twin.s1 seen = ap (λ state. state.a) is in
+    let old-b : known.args.self.old.b ≡ twin.s2 seen = ap (λ state. state.b) is in
+    let new-a : known.loop-i.self-a ≡ twin.s1 (seen ++ bytes) =
+      sym (ap (twin.after_a known.loop-i.self-a) ended)
+      ∙ known.loop-i.invariant.0
+      ∙ ap (λ start. twin.after_a start bytes) old-a
+      ∙ laws.stream-a seen bytes in
+    let new-b : known.loop-i.self-b ≡ twin.s2 (seen ++ bytes) =
+      sym (ap (twin.after_b known.loop-i.self-b known.loop-i.self-a) ended)
+      ∙ known.loop-i.invariant.1
+      ∙ ap (λ start. twin.after_b start known.args.self.old.a bytes) old-b
+      ∙ ap (λ start. twin.after_b (twin.s2 seen) start bytes) old-a
+      ∙ laws.stream-b seen bytes in
+    known.end-self
+    ∙ ap (λ sum. record { a = sum; b = known.loop-i.self-b }) new-a
+    ∙ ap (λ sum. record { a = twin.s1 (seen ++ bytes); b = sum }) new-b
+
+pub impl-Adler32-finish-returns-clause-stream {𝓁} : impl-Adler32-finish-returns-clause-stream-goal {𝓁}
+impl-Adler32-finish-returns-clause-stream known = λ seen is.
+    let low : known.args.self.now.a ≡ twin.s1 seen = ap (λ state. state.a) is in
+    let high : known.args.self.now.b ≡ twin.s2 seen = ap (λ state. state.b) is in
+    let low-small : twin.s1 seen < 65536 = omega in
+    let high-small : twin.s2 seen < 65536 = omega in
+    ap (λ sum. twin.join known.args.self.now.b sum) low
+    ∙ ap (λ sum. twin.join sum (twin.s1 seen)) high
+    ∙ laws.joined (twin.s2 seen) (twin.s1 seen) high-small low-small
