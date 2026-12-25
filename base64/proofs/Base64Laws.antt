@@ -98,14 +98,14 @@ pair2 url a b p q =
 
 two-chars : (url : Bool) (n : ℕ) → n < 4096 → two url (chars2 url n) ≡ some n
 two-chars url n small =
-    let whole : n / 64 % 64 * 64 + n / 1 % 64 ≡ n = omega only small in
-    pair2 url (n / 64 % 64) (n / 1 % 64) omega omega ∙ ap some whole
+    let whole : n / 64 % 64 * 64 + n % 64 ≡ n = omega only small in
+    pair2 url (n / 64 % 64) (n % 64) omega omega ∙ ap some whole
 
 three-chars : (url : Bool) (n : ℕ) → n < 262144 → three url (chars3 url n) ≡ some n
 three-chars url n small =
     let a = n / 4096 % 64 in
     let b = n / 64 % 64 in
-    let c = n / 1 % 64 in
+    let c = n % 64 in
     let whole : (a * 64 + b) * 64 + c ≡ n = omega only small in
     join-some (two url (digit url a ∷ digit url b ∷ [])) (value_of url (digit url c)) (a * 64 + b) 64 c
         (pair2 url a b omega omega) (value_of-digit url c omega)
@@ -116,7 +116,7 @@ four-chars url n small =
     let a = n / 262144 % 64 in
     let b = n / 4096 % 64 in
     let c = n / 64 % 64 in
-    let d = n / 1 % 64 in
+    let d = n % 64 in
     let whole : (a * 64 + b) * 4096 + (c * 64 + d) ≡ n = omega only small in
     join-some (two url (digit url a ∷ digit url b ∷ [])) (two url (digit url c ∷ digit url d ∷ []))
         (a * 64 + b) 4096 (c * 64 + d) (pair2 url a b omega omega) (pair2 url c d omega omega)
@@ -138,13 +138,13 @@ pub body-encode : (url : Bool) (bytes : List ℕ) → AreBytes bytes
 body-encode url [] _ = refl
 body-encode url (a ∷ []) are =
     let n = a * 16 in
-    let p : n / 16 / 1 % 256 ≡ a = omega only are.0 in
+    let p : n / 16 % 256 ≡ a = omega only are.0 in
     last-ok 16 bytes1 (two url (chars2 url n)) n [ a ]
         (two-chars url n (omega only are.0)) omega (λ i. p i ∷ [])
 body-encode url (a ∷ b ∷ []) are =
     let n = (a * 256 + b) * 4 in
     let p : n / 4 / 256 % 256 ≡ a = omega only (are.0, are.1.0) in
-    let q : n / 4 / 1 % 256 ≡ b = omega only (are.0, are.1.0) in
+    let q : n / 4 % 256 ≡ b = omega only (are.0, are.1.0) in
     last-ok 4 bytes2 (three url (chars3 url n)) n (a ∷ b ∷ [])
         (three-chars url n (omega only (are.0, are.1.0))) omega (λ i. p i ∷ q i ∷ [])
 body-encode url (a ∷ b ∷ c ∷ rest) are =
@@ -154,7 +154,7 @@ body-encode url (a ∷ b ∷ c ∷ rest) are =
     let z = are.1.1.0 in
     let p : n / 65536 % 256 ≡ a = omega only (x, y, z) in
     let q : n / 256 % 256 ≡ b = omega only (x, y, z) in
-    let r : n / 1 % 256 ≡ c = omega only (x, y, z) in
+    let r : n % 256 ≡ c = omega only (x, y, z) in
     full-ok (four url (chars4 url n)) (decode_body url (encode url false rest)) n rest
         (four-chars url n (omega only (x, y, z))) (body-encode url rest are.1.1.1)
     ∙ ap some (λ i. p i ∷ q i ∷ r i ∷ rest)
@@ -216,15 +216,15 @@ unpadded-encode : (url : Bool) (bytes : List ℕ) → unpadded (encode url true 
 unpadded-encode url [] = refl
 unpadded-encode url (a ∷ []) =
     let n = a * 16 in
-    unpadded-front (chars2 url n) (repeat 2) (symbol-of url (n / 64), (symbol-of url (n / 1), record {}))
+    unpadded-front (chars2 url n) (repeat 2) (symbol-of url (n / 64), (symbol-of url n, record {}))
 unpadded-encode url (a ∷ b ∷ []) =
     let n = (a * 256 + b) * 4 in
     unpadded-front (chars3 url n) (repeat 1)
-        (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url (n / 1), record {})))
+        (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url n, record {})))
 unpadded-encode url (a ∷ b ∷ c ∷ rest) =
     let n = a * 65536 + b * 256 + c in
     unpadded-front (chars4 url n) (encode url true rest)
-        (symbol-of url (n / 262144), (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url (n / 1), record {}))))
+        (symbol-of url (n / 262144), (symbol-of url (n / 4096), (symbol-of url (n / 64), (symbol-of url n, record {}))))
     ∙ ap (λ x. chars4 url n ++ x) (unpadded-encode url rest)
 
 pub body-encoded : (url pad : Bool) (bytes : List ℕ)
@@ -269,9 +269,9 @@ two-back url a b n is =
       let p = value-back url a x first in
       let q = value-back url b y second in
       let e1 : x ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
-      let e2 : y ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
+      let e2 : y ≡ n % 64 = omega only (whole, p.1, q.1) in
       let one : a ≡ digit url (n / 64 % 64) = p.0 ∙ ap (digit url) e1 in
-      let other : b ≡ digit url (n / 1 % 64) = q.0 ∙ ap (digit url) e2 in
+      let other : b ≡ digit url (n % 64) = q.0 ∙ ap (digit url) e2 in
       ((λ i. one i ∷ other i ∷ []), omega only (whole, p.1, q.1))
 
 three-back : (url : Bool) (a b c n : ℕ) → three url (a ∷ b ∷ c ∷ []) ≡ some n
@@ -281,9 +281,9 @@ three-back url a b c n is =
       let p = two-back url a b x first in
       let q = value-back url c y second in
       let e1 : x / 64 % 64 ≡ n / 4096 % 64 = omega only (whole, p.1, q.1) in
-      let e2 : x / 1 % 64 ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
-      let e3 : y ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
-      let last-one : c ≡ digit url (n / 1 % 64) = q.0 ∙ ap (digit url) e3 in
+      let e2 : x % 64 ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
+      let e3 : y ≡ n % 64 = omega only (whole, p.1, q.1) in
+      let last-one : c ≡ digit url (n % 64) = q.0 ∙ ap (digit url) e3 in
       let joined : chars2 url x ++ (c ∷ []) ≡ chars3 url n =
         λ i. digit url (e1 i) ∷ digit url (e2 i) ∷ last-one i ∷ [] in
       (ap (λ l. l ++ (c ∷ [])) p.0 ∙ joined, omega only (whole, p.1, q.1))
@@ -295,9 +295,9 @@ four-back url a b c d n is =
       let p = two-back url a b x first in
       let q = two-back url c d y second in
       let e1 : x / 64 % 64 ≡ n / 262144 % 64 = omega only (whole, p.1, q.1) in
-      let e2 : x / 1 % 64 ≡ n / 4096 % 64 = omega only (whole, p.1, q.1) in
+      let e2 : x % 64 ≡ n / 4096 % 64 = omega only (whole, p.1, q.1) in
       let e3 : y / 64 % 64 ≡ n / 64 % 64 = omega only (whole, p.1, q.1) in
-      let e4 : y / 1 % 64 ≡ n / 1 % 64 = omega only (whole, p.1, q.1) in
+      let e4 : y % 64 ≡ n % 64 = omega only (whole, p.1, q.1) in
       let joined : chars2 url x ++ chars2 url y ≡ chars4 url n =
         λ i. digit url (e1 i) ∷ digit url (e2 i) ∷ digit url (e3 i) ∷ digit url (e4 i) ∷ [] in
       (ap (λ l. l ++ (c ∷ d ∷ [])) p.0 ∙ ap (λ r. chars2 url x ++ r) q.0 ∙ joined, omega only (whole, p.1, q.1))
@@ -330,19 +330,19 @@ body-decode url (a ∷ b ∷ []) bytes is =
     last-elim 16 bytes1 (two url (a ∷ b ∷ [])) bytes is λ n found clean same.
       let p = two-back url a b n found in
       let k = n / 16 in
-      let m : k / 1 % 256 * 16 ≡ n = omega only (clean, p.1) in
+      let m : k % 256 * 16 ≡ n = omega only (clean, p.1) in
       p.0 ∙ ap (chars2 url) (sym m) ∙ ap (encode url false) same
 body-decode url (a ∷ b ∷ c ∷ []) bytes is =
     last-elim 4 bytes2 (three url (a ∷ b ∷ c ∷ [])) bytes is λ n found clean same.
       let p = three-back url a b c n found in
       let k = n / 4 in
-      let m : (k / 256 % 256 * 256 + k / 1 % 256) * 4 ≡ n = omega only (clean, p.1) in
+      let m : (k / 256 % 256 * 256 + k % 256) * 4 ≡ n = omega only (clean, p.1) in
       p.0 ∙ ap (chars3 url) (sym m) ∙ ap (encode url false) same
 body-decode url (a ∷ b ∷ c ∷ d ∷ rest) bytes is =
     full-elim (four url (a ∷ b ∷ c ∷ d ∷ [])) (decode_body url rest) bytes is
       λ n back found tail same.
         let p = four-back url a b c d n found in
-        let m : n / 65536 % 256 * 65536 + n / 256 % 256 * 256 + n / 1 % 256 ≡ n = omega only p.1 in
+        let m : n / 65536 % 256 * 65536 + n / 256 % 256 * 256 + n % 256 ≡ n = omega only p.1 in
         ap (λ l. l ++ rest) p.0
         ∙ ap (λ r. chars4 url n ++ r) (body-decode url rest back tail)
         ∙ ap (λ k. chars4 url k ++ encode url false back) (sym m)

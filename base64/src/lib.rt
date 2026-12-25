@@ -33,11 +33,10 @@ fn symbol(v: u8, url: bool) -> char
     b as char
 }
 
-fn push_symbol(out: &mut String, n: u32, unit: u32, url: bool)
-    requires { 0 < unit }
-    ensures { out.new ≡ out.old ++ [ twin.digit url (n / unit % 64) ] }
+fn push_symbol(out: &mut String, n: u32, url: bool)
+    ensures { out.new ≡ out.old ++ [ twin.digit url (n % 64) ] }
 {
-    out.push(symbol(((n / unit) % 64) as u8, url));
+    out.push(symbol((n % 64) as u8, url));
 }
 
 fn pad_with(out: &mut String, pad: bool, text: &str)
@@ -57,24 +56,24 @@ fn encode_with(data: &[u8], url: bool, pad: bool) -> String
     let mut i = 0;
     while len - i >= 3 {
         let n = (data[i] as u32) * 65536 + (data[i + 1] as u32) * 256 + (data[i + 2] as u32);
-        push_symbol(&mut out, n, 262144, url);
-        push_symbol(&mut out, n, 4096, url);
-        push_symbol(&mut out, n, 64, url);
-        push_symbol(&mut out, n, 1, url);
+        push_symbol(&mut out, n / 262144, url);
+        push_symbol(&mut out, n / 4096, url);
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
         i += 3;
     }
     let rest = len - i;
     if rest == 1 {
         let n = (data[i] as u32) * 16;
-        push_symbol(&mut out, n, 64, url);
-        push_symbol(&mut out, n, 1, url);
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
         pad_with(&mut out, pad, "==");
         return out;
     } else if rest == 2 {
         let n = ((data[i] as u32) * 256 + (data[i + 1] as u32)) * 4;
-        push_symbol(&mut out, n, 4096, url);
-        push_symbol(&mut out, n, 64, url);
-        push_symbol(&mut out, n, 1, url);
+        push_symbol(&mut out, n / 4096, url);
+        push_symbol(&mut out, n / 64, url);
+        push_symbol(&mut out, n, url);
         pad_with(&mut out, pad, "=");
         return out;
     }
@@ -137,11 +136,10 @@ fn four(b: &[u8], i: usize, url: bool) -> Option<u32>
     join(two(b, i, url), 4096, two(b, i + 2, url))
 }
 
-fn push_byte(out: &mut Vec<u8>, n: u32, unit: u32)
-    requires { 0 < unit }
-    ensures { out.new ≡ out.old ++ [ n / unit % 256 ] }
+fn push_byte(out: &mut Vec<u8>, n: u32)
+    ensures { out.new ≡ out.old ++ [ n % 256 ] }
 {
-    out.push(((n / unit) % 256) as u8);
+    out.push((n % 256) as u8);
 }
 
 fn decode_chars(b: &[u8], url: bool) -> Result<Vec<u8>, DecodeError>
@@ -155,9 +153,9 @@ fn decode_chars(b: &[u8], url: bool) -> Result<Vec<u8>, DecodeError>
             Some(n) => n,
             None => return Err(DecodeError::InvalidByte),
         };
-        push_byte(&mut out, n, 65536);
-        push_byte(&mut out, n, 256);
-        push_byte(&mut out, n, 1);
+        push_byte(&mut out, n / 65536);
+        push_byte(&mut out, n / 256);
+        push_byte(&mut out, n);
         i += 4;
     }
     let rest = len - i;
@@ -171,7 +169,7 @@ fn decode_chars(b: &[u8], url: bool) -> Result<Vec<u8>, DecodeError>
         if n % 16 != 0 {
             return Err(DecodeError::NonCanonical);
         }
-        push_byte(&mut out, n / 16, 1);
+        push_byte(&mut out, n / 16);
         return Ok(out);
     } else if rest == 3 {
         let n = match three(b, i, url) {
@@ -181,8 +179,8 @@ fn decode_chars(b: &[u8], url: bool) -> Result<Vec<u8>, DecodeError>
         if n % 4 != 0 {
             return Err(DecodeError::NonCanonical);
         }
-        push_byte(&mut out, n / 4, 256);
-        push_byte(&mut out, n / 4, 1);
+        push_byte(&mut out, n / 4 / 256);
+        push_byte(&mut out, n / 4);
         return Ok(out);
     }
     Ok(out)

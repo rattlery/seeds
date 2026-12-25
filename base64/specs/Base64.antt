@@ -15,22 +15,22 @@ digit url v = cond (ltb v 26) (v + 65) (
       cond (ltb v 62) (v - 4) (cond (eqb v 62) (cond url 45 43) (cond url 95 47))))
 
 abbrev pub chars2 : Bool → ℕ → List ℕ
-chars2 url n = digit url (n / 64 % 64) ∷ digit url (n / 1 % 64) ∷ []
+chars2 url n = digit url (n / 64 % 64) ∷ digit url (n % 64) ∷ []
 
 abbrev pub chars3 : Bool → ℕ → List ℕ
-chars3 url n = digit url (n / 4096 % 64) ∷ digit url (n / 64 % 64) ∷ digit url (n / 1 % 64) ∷ []
+chars3 url n = digit url (n / 4096 % 64) ∷ digit url (n / 64 % 64) ∷ digit url (n % 64) ∷ []
 
 abbrev pub chars4 : Bool → ℕ → List ℕ
 chars4 url n = digit url (n / 262144 % 64) ∷ digit url (n / 4096 % 64) ∷ digit url (n / 64 % 64)
-    ∷ digit url (n / 1 % 64) ∷ []
+    ∷ digit url (n % 64) ∷ []
 
 abbrev pub padding : Bool → List ℕ → List ℕ
 padding pad text = cond pad text []
 
 abbrev pub encode : Bool → Bool → List ℕ → List ℕ
 encode url pad [] = []
-encode url pad (a ∷ []) = chars2 url (a * 16) ++ cond pad (61 ∷ 61 ∷ []) []
-encode url pad (a ∷ b ∷ []) = chars3 url ((a * 256 + b) * 4) ++ cond pad (61 ∷ []) []
+encode url pad (a ∷ []) = chars2 url (a * 16) ++ padding pad (61 ∷ 61 ∷ [])
+encode url pad (a ∷ b ∷ []) = chars3 url ((a * 256 + b) * 4) ++ padding pad (61 ∷ [])
 encode url pad (a ∷ b ∷ c ∷ rest) = chars4 url (a * 65536 + b * 256 + c) ++ encode url pad rest
 
 abbrev pub inside : ℕ → ℕ → ℕ → Bool
@@ -60,13 +60,13 @@ four url (a ∷ b ∷ c ∷ d ∷ _) = join (two url (a ∷ b ∷ [])) 4096 (two
 four _ _ = none
 
 abbrev pub bytes1 : ℕ → List ℕ
-bytes1 n = n / 1 % 256 ∷ []
+bytes1 n = n % 256 ∷ []
 
 abbrev pub bytes2 : ℕ → List ℕ
-bytes2 n = n / 256 % 256 ∷ n / 1 % 256 ∷ []
+bytes2 n = n / 256 % 256 ∷ n % 256 ∷ []
 
 abbrev pub bytes3 : ℕ → List ℕ
-bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n / 1 % 256 ∷ []
+bytes3 n = n / 65536 % 256 ∷ n / 256 % 256 ∷ n % 256 ∷ []
 
 abbrev pub last : ℕ → (ℕ → List ℕ) → Option ℕ → Option (List ℕ)
 last _ _ none = none

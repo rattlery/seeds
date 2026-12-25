@@ -64,9 +64,9 @@ encode_with-loop-len-preserved known =
     let c1 = known.push_symbol.ensures.value in
     let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 262144 % 64) ]) (known.borrow-push_symbol.new) (known.borrow-push_symbol-2.new) ([ twin.digit known.args.url (known.n.result / 4096 % 64) ]) c1 known.push_symbol-2.ensures.value in
     let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ])) (known.borrow-push_symbol-2.new) (known.borrow-push_symbol-3.new) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) c2 known.push_symbol-3.ensures.value in
-    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-3.new) (known.borrow-push_symbol-4.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c3 known.push_symbol-4.ensures.value in
+    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-3.new) (known.borrow-push_symbol-4.new) ([ twin.digit known.args.url (known.n.result % 64) ]) c3 known.push_symbol-4.ensures.value in
     (omega only (known.loop-len-test.is, known.i.is, known.len-len.ensures.value),
-      laws.encode-consumed url pad bytes known.loop-len.out known.borrow-push_symbol-4.new ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])
+      laws.encode-consumed url pad bytes known.loop-len.out known.borrow-push_symbol-4.new ((([ twin.digit known.args.url (known.n.result / 262144 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 4096 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result % 64) ])
         (drop known.loop-len.i bytes) (drop known.i.result bytes) known.loop-len.invariant.1 c4 consumed)
 pub encode_with-returns-then-rest-eq1 {𝓁} : encode_with-returns-then-rest-eq1-goal {𝓁}
 encode_with-returns-then-rest-eq1 known =
@@ -80,9 +80,9 @@ encode_with-returns-then-rest-eq1 known =
     let shaped = ap (λ k. twin.chars2 url k ++ twin.padding pad (61 ∷ 61 ∷ [])) known.n.is
         ∙ ap (twin.encode url pad) (sym split) in
     let c1 = known.push_symbol-then-rest-eq1.ensures.value in
-    let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) (known.borrow-push_symbol-then-rest-eq1.new) (known.borrow-push_symbol-then-rest-eq1-2.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c1 known.push_symbol-then-rest-eq1-2.ensures.value in
-    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])) (known.borrow-push_symbol-then-rest-eq1-2.new) (known.borrow-pad_with.new) ((twin.padding known.args.pad (61 ∷ 61 ∷ []))) c2 known.pad_with.ensures.value in
-    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with.new (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ]) ++ (twin.padding known.args.pad (61 ∷ 61 ∷ [])))
+    let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) (known.borrow-push_symbol-then-rest-eq1.new) (known.borrow-push_symbol-then-rest-eq1-2.new) ([ twin.digit known.args.url (known.n.result % 64) ]) c1 known.push_symbol-then-rest-eq1-2.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result % 64) ])) (known.borrow-push_symbol-then-rest-eq1-2.new) (known.borrow-pad_with.new) ((twin.padding known.args.pad (61 ∷ 61 ∷ []))) c2 known.pad_with.ensures.value in
+    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with.new (([ twin.digit known.args.url (known.n.result / 64 % 64) ] ++ [ twin.digit known.args.url (known.n.result % 64) ]) ++ (twin.padding known.args.pad (61 ∷ 61 ∷ [])))
       (drop known.loop-len.i bytes) known.loop-len.invariant.1 c3 shaped
 pub encode_with-returns-then-rest-eq2 {𝓁} : encode_with-returns-then-rest-eq2-goal {𝓁}
 encode_with-returns-then-rest-eq2 known =
@@ -98,9 +98,9 @@ encode_with-returns-then-rest-eq2 known =
         ∙ ap (twin.encode url pad) (sym split) in
     let c1 = known.push_symbol-then-rest-eq2.ensures.value in
     let c2 = laws.appended (known.loop-len.out) ([ twin.digit known.args.url (known.n.result / 4096 % 64) ]) (known.borrow-push_symbol-then-rest-eq2.new) (known.borrow-push_symbol-then-rest-eq2-2.new) ([ twin.digit known.args.url (known.n.result / 64 % 64) ]) c1 known.push_symbol-then-rest-eq2-2.ensures.value in
-    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-then-rest-eq2-2.new) (known.borrow-push_symbol-then-rest-eq2-3.new) ([ twin.digit known.args.url (known.n.result / 1 % 64) ]) c2 known.push_symbol-then-rest-eq2-3.ensures.value in
-    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ])) (known.borrow-push_symbol-then-rest-eq2-3.new) (known.borrow-pad_with-then-rest-eq2.new) ((twin.padding known.args.pad (61 ∷ []))) c3 known.pad_with-then-rest-eq2.ensures.value in
-    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with-then-rest-eq2.new ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result / 1 % 64) ]) ++ (twin.padding known.args.pad (61 ∷ [])))
+    let c3 = laws.appended (known.loop-len.out) (([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ])) (known.borrow-push_symbol-then-rest-eq2-2.new) (known.borrow-push_symbol-then-rest-eq2-3.new) ([ twin.digit known.args.url (known.n.result % 64) ]) c2 known.push_symbol-then-rest-eq2-3.ensures.value in
+    let c4 = laws.appended (known.loop-len.out) ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result % 64) ])) (known.borrow-push_symbol-then-rest-eq2-3.new) (known.borrow-pad_with-then-rest-eq2.new) ((twin.padding known.args.pad (61 ∷ []))) c3 known.pad_with-then-rest-eq2.ensures.value in
+    laws.encode-finished url pad bytes known.loop-len.out known.borrow-pad_with-then-rest-eq2.new ((([ twin.digit known.args.url (known.n.result / 4096 % 64) ] ++ [ twin.digit known.args.url (known.n.result / 64 % 64) ]) ++ [ twin.digit known.args.url (known.n.result % 64) ]) ++ (twin.padding known.args.pad (61 ∷ [])))
       (drop known.loop-len.i bytes) known.loop-len.invariant.1 c4 shaped
 pub encode_with-returns {𝓁} : encode_with-returns-goal {𝓁}
 encode_with-returns known =
@@ -157,7 +157,7 @@ decode_chars-loop-len-preserved known =
     let after = laws.drop-drop known.args.b.now known.loop-len.i 4 ∙ ap (λ m. drop m known.args.b.now) (sym known.i.is) in
     let c1 = known.push_byte.ensures.value in
     let c2 = laws.appended (known.loop-len.out) ([ known.in-Some.field-0 / 65536 % 256 ]) (known.borrow-push_byte.new) (known.borrow-push_byte-2.new) ([ known.in-Some.field-0 / 256 % 256 ]) c1 known.push_byte-2.ensures.value in
-    let c3 = laws.appended (known.loop-len.out) (([ known.in-Some.field-0 / 65536 % 256 ] ++ [ known.in-Some.field-0 / 256 % 256 ])) (known.borrow-push_byte-2.new) (known.borrow-push_byte-3.new) ([ known.in-Some.field-0 / 1 % 256 ]) c2 known.push_byte-3.ensures.value in
+    let c3 = laws.appended (known.loop-len.out) (([ known.in-Some.field-0 / 65536 % 256 ] ++ [ known.in-Some.field-0 / 256 % 256 ])) (known.borrow-push_byte-2.new) (known.borrow-push_byte-3.new) ([ known.in-Some.field-0 % 256 ]) c2 known.push_byte-3.ensures.value in
     let kept = ap (twin.onto known.loop-len.out)
           (laws.decode-step url rest long
             ∙ (λ j. twin.full (found j) (twin.decode_body url (after j)))) in
@@ -223,7 +223,7 @@ decode_chars-returns-then-rest-eq3 known =
       ∙ omega only (known.rest.is, known.if-rest-eq3.is, known.len-len.ensures.value) in
     let found = sym known.three.ensures.value ∙ known.in-Some-three.is in
     let c1 = known.push_byte-then-rest-eq3.ensures.value in
-    let c2 = laws.appended (known.loop-len.out) ([ (known.in-Some-three.field-0 / 4) / 256 % 256 ]) (known.borrow-push_byte-then-rest-eq3.new) (known.borrow-push_byte-then-rest-eq3-2.new) ([ (known.in-Some-three.field-0 / 4) / 1 % 256 ]) c1 known.push_byte-then-rest-eq3-2.ensures.value in
+    let c2 = laws.appended (known.loop-len.out) ([ (known.in-Some-three.field-0 / 4) / 256 % 256 ]) (known.borrow-push_byte-then-rest-eq3.new) (known.borrow-push_byte-then-rest-eq3-2.new) ([ (known.in-Some-three.field-0 / 4) % 256 ]) c1 known.push_byte-then-rest-eq3-2.ensures.value in
     let whole = laws.tail3 url rest size
         ∙ laws.last-ok 4 twin.bytes2 (twin.three url rest) known.in-Some-three.field-0 (twin.bytes2 (known.in-Some-three.field-0 / 4)) found
             known.if-rem-ne0-then-rest-eq3.is refl in

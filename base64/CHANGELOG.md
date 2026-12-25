@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The build proves that the encoders write the RFC 4648 text at its stated length, that decoding it returns the input, and that each decoder accepts a text only if the matching encoder writes it.
+
 ## 0.3.2
 
 - The README shows the full package name, `github.com/rattlery/base64`.
