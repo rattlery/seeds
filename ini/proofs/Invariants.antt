@@ -1,29 +1,109 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 use Rattle.ini.crate.given {𝓁} as given
 use Rattle.ini.specs.Ini as twin
-from Prim.Native.Nat use ℕ, ◌≤◌
-from std.List use List, ◌++◌
+use Rattle.ini.crate.proofs.IniLaws as laws
+from Rattle.ini.specs.Ini use window
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from native.List use drop, length
+from std.List use ◌++◌
 from std.Path use ◌≡◌
+from std.List use List
+from Rattle.core.specs.Text.Str use is_utf8
 
-abbrev pub first_text : given.first_text-given
-first_text = record {
-    loop-a = λ now. twin.skip (twin.span now.b.now now.args.lo now.args.hi)
-      ≡ twin.skip (twin.span now.b.now now.a now.args.hi);
+abbrev pub bounds : given.bounds-given
+bounds = record {
+  loop-a = λ now.
+      now.args.lo ≤ now.args.hi
+      → (now.a ≤ now.args.hi)
+        × (now.args.lo ≤ now.a)
+        × (now.args.lo + twin.leading (window now.args.b.now now.args.lo now.args.hi)
+            ≡ now.a + twin.leading (window now.args.b.now now.a now.args.hi))
+        × (drop (twin.leading (window now.args.b.now now.args.lo now.args.hi))
+              (window now.args.b.now now.args.lo now.args.hi)
+            ≡ drop (twin.leading (window now.args.b.now now.a now.args.hi))
+                (window now.args.b.now now.a now.args.hi));
+  loop-z = λ now.
+      now.args.lo ≤ now.args.hi
+      → (now.a ≤ now.z)
+        × (now.z ≤ now.args.hi)
+        × (twin.kept (window now.args.b.now now.a now.args.hi)
+            ≡ twin.kept (window now.args.b.now now.a now.z));
 }
 
-abbrev pub last_text : given.last_text-given
-last_text = record {
-    loop-z = λ now. twin.chop (twin.span now.b.now now.args.lo now.args.hi)
-      ≡ twin.chop (twin.span now.b.now now.args.lo now.z);
+abbrev pub separator : given.separator-given
+separator = record {
+  loop-eq = λ now.
+      now.args.lo + twin.before_equals (window now.args.b.now now.args.lo now.args.hi)
+        ≡ now.eq + twin.before_equals (window now.args.b.now now.eq now.args.hi);
 }
 
-abbrev pub equals_at : given.equals_at-given
-equals_at = record {
-    loop-eq = λ now. (now.args.lo ≤ now.eq)
-      × (twin.key_part (twin.span now.b.now now.args.lo now.args.hi)
-          ≡ twin.span now.b.now now.args.lo now.eq ++ twin.key_part (twin.span now.b.now now.eq now.args.hi))
-      × (twin.value_part (twin.span now.b.now now.args.lo now.args.hi)
-          ≡ twin.value_part (twin.span now.b.now now.eq now.args.hi));
+abbrev pub impl-Ini-get : given.impl-Ini-get-given
+impl-Ini-get = record {
+  loop-i = λ now.
+      twin.get now.args.self.now.names now.args.self.now.entries now.args.section.now now.args.key.now
+        ≡ twin.get (drop now.i now.args.self.now.names) (drop now.i now.args.self.now.entries)
+            now.args.section.now now.args.key.now;
+  loop-j = λ now.
+      (now.j ≤ length now.list.now)
+      × (twin.get now.args.self.now.names now.args.self.now.entries now.args.section.now now.args.key.now
+          ≡ twin.latest (twin.first now.j now.list.now) now.args.key.now);
+}
+
+abbrev pub impl-Ini-sections : given.impl-Ini-sections-given
+impl-Ini-sections = record {
+  loop-i = λ now.
+      now.out ++ twin.sections (drop now.i now.args.self.now.names)
+        ≡ twin.sections now.args.self.now.names;
+}
+
+abbrev pub impl-Ini-keys : given.impl-Ini-keys-given
+impl-Ini-keys = record {
+  loop-i = λ now.
+      now.out ++ twin.keys (drop now.i now.args.self.now.names) (drop now.i now.args.self.now.entries)
+          now.args.section.now
+        ≡ twin.keys now.args.self.now.names now.args.self.now.entries now.args.section.now;
+  loop-j = λ now.
+      now.out
+          ++ (twin.keys_of (drop now.j (twin.head_entries (drop now.i now.args.self.now.entries)))
+              ++ twin.keys (drop (now.i + 1) now.args.self.now.names)
+                  (drop (now.i + 1) now.args.self.now.entries) now.args.section.now)
+        ≡ twin.keys now.args.self.now.names now.args.self.now.entries now.args.section.now;
+}
+
+abbrev pub same : given.same-given
+same = record {
+  loop-i = λ now.
+      (length now.x.now ≡ length now.y.now)
+      × (twin.same now.args.a.now now.args.b.now
+          ≡ twin.same (drop now.i now.x.now) (drop now.i now.y.now));
+}
+
+abbrev pub impl-Ini-section_index : given.impl-Ini-section_index-given
+impl-Ini-section_index = record {
+  loop-i = λ now.
+      (now.i ≤ length now.args.self.old.names)
+      × (twin.position now.name.now now.args.self.old.names
+          ≡ now.i + twin.position now.name.now (drop now.i now.args.self.old.names))
+      × (now.self.old.names ≡ now.args.self.old.names)
+      × (now.self.old.entries ≡ now.args.self.old.entries)
+      × (now.self.new ≡ now.args.self.new);
+}
+
+abbrev pub parse : given.parse-given
+parse = record {
+  loop-start = λ now.
+      (sec : List ℕ)
+      × (now.current ≡ twin.position sec now.doc.names)
+      × (now.current < length now.doc.names)
+      × (length now.doc.names ≡ length now.doc.entries)
+      × ((s k : List ℕ) → twin.lookup s k now.args.input.now
+          ≡ twin.walk s k sec (twin.get now.doc.names now.doc.entries s k) (laws.left now.b.now now.start))
+      × (twin.fault now.args.input.now ≡ twin.fault_from now.line_no (laws.left now.b.now now.start))
+      × (now.b.now ≡ now.args.input.now)
+      × (is_utf8 (drop now.start now.b.now) ≡ std.Bool.true);
+  loop-end = λ now.
+      (now.start ≤ now.end)
+      × (now.end ≤ length now.b.now)
+      × (twin.upto (drop now.start now.b.now) ≡ (now.end - now.start) + twin.upto (drop now.end now.b.now));
 }

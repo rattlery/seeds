@@ -1,193 +1,844 @@
-from RattleGenerated.Prelude use ThisTarget
-from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use Err, Ok, ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod IniLaws
 from Rattle.ini.crate.needs use
-    is_space-returns-goal, first_text-loop-a-preserved-goal, first_text-returns-goal,
-    last_text-loop-z-preserved-goal, last_text-returns-goal, equals_at-loop-eq-preserved-goal,
-    equals_at-returns-clause-key-goal, equals_at-returns-goal, is_comment_byte-returns-goal,
-    is_blank_byte-returns-goal
+    same-loop-i-preserved-goal,
+    same-returns-then-len-len-goal,
+    same-returns-then-x-y-goal,
+    same-returns-goal,
+    bounds-loop-a-preserved-goal,
+    bounds-loop-z-preserved-goal,
+    bounds-returns-goal,
+    separator-loop-eq-preserved-goal,
+    separator-returns-goal,
+    impl-Ini-get-loop-j-init-goal,
+    impl-Ini-get-returns-then-same-goal,
+    impl-Ini-get-loop-j-preserved-goal,
+    impl-Ini-get-loop-i-preserved-goal,
+    impl-Ini-sections-loop-i-preserved-goal,
+    impl-Ini-sections-returns-goal,
+    impl-Ini-keys-loop-j-init-goal,
+    impl-Ini-keys-loop-j-preserved-goal,
+    impl-Ini-keys-loop-i-preserved-goal,
+    impl-Ini-keys-returns-goal,
+    text-returns-goal,
+    trimmed-returns-goal,
+    impl-Ini-section_index-returns-then-same-clause-names-goal,
+    impl-Ini-section_index-returns-then-same-clause-tables-goal,
+    impl-Ini-section_index-returns-then-same-goal,
+    impl-Ini-section_index-loop-i-preserved-goal,
+    impl-Ini-section_index-returns-goal,
+    parse-loop-start-init-goal,
+    parse-loop-end-preserved-goal,
+    parse-returns-then-b-ne93-clause-errors-goal,
+    parse-returns-then-eq-hi-clause-errors-goal,
+    parse-returns-then-is_empty-clause-errors-goal,
+    parse-loop-start-preserved-goal
 use Rattle.ini.crate.proofs.IniLaws as laws
 use Rattle.ini.specs.Ini as twin
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from std.Bool use Bool, cond, false, true
-from native.List use get_elem?
+from Rattle.ini.specs.Ini use window
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from native.List use drop, get_elem?, length, set, take
+from std.Bool use Bool, false, true
 from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from std.Option use none, some
+from Rattle.core.specs.Text.Str use is_utf8
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub is_space-returns {𝓁} : is_space-returns-goal {𝓁}
-is_space-returns known =
-    let c = known.args.c in
-    elim known.after-if-c-eq32.branch [
-      | inl way ↦
-        elim way.after-if-c-eq32-2.branch [
-          | inl two ↦
-            elim two.after-if-c-eq32-3.branch [
-              | inl three ↦ way.value-is ∙ sym (ap twin.space three.if-c-eq32.is)
-              | inr three ↦ way.value-is ∙ sym (ap twin.space three.if-c-eq9.is)
-            ]
-          | inr two ↦ way.value-is ∙ sym (ap twin.space two.if-c-eq13.is)
-        ]
-      | inr way ↦
-        way.value-is ∙ sym (laws.not-space c way.if-c-eq32.is way.if-c-eq9.is way.if-c-eq13.is)
-    ]
+either-of {ℓ κ} : {A : Type ℓ} {B : Type κ} {C : Type 0} → A ⊎ B → (A → C) → (B → C) → C
+either-of (inl a) f g = f a
+either-of (inr b) f g = g b
 
-pub first_text-loop-a-preserved {𝓁} : first_text-loop-a-preserved-goal {𝓁}
-first_text-loop-a-preserved known =
+pub same-loop-i-preserved {𝓁} : same-loop-i-preserved-goal {𝓁}
+same-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let x = known.loop-i-test.is in
+    let fx : get_elem? known.as_bytes-x.result.now i ≡ some known.element-x.value = grind (known.element-x.is) in
+    let fy : get_elem? known.as_bytes-y.result.now i ≡ some known.element-y.value = grind (known.element-y.is) in
+    let eq : known.element-x.value ≡ known.element-y.value = known.if-x-y.is in
+    (known.loop-i.invariant.0,
+      known.loop-i.invariant.1
+      ∙ (λ k. twin.same (laws.head-of known.as_bytes-x.result.now i known.element-x.value fx k)
+            (laws.head-of known.as_bytes-y.result.now i known.element-y.value fy k))
+      ∙ laws.same-step known.element-x.value known.element-y.value
+          (drop (i + 1) known.as_bytes-x.result.now) (drop (i + 1) known.as_bytes-y.result.now) eq
+      ∙ (λ k. twin.same (drop ((sym known.i.is) k) known.as_bytes-x.result.now) (drop ((sym known.i.is) k) known.as_bytes-y.result.now)))
+
+pub same-returns-then-len-len {𝓁} : same-returns-then-len-len-goal {𝓁}
+same-returns-then-len-len known =
+    let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
+    let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
+    let other : ¬ (length known.args.a.now ≡ length known.args.b.now) =
+      λ is. known.if-len-len.is
+        (known.len.ensures.value ∙ ap length xa ∙ is ∙ sym (ap length yb) ∙ sym known.len-2.ensures.value) in
+    sym (laws.same-length known.args.a.now known.args.b.now other)
+
+pub same-returns-then-x-y {𝓁} : same-returns-then-x-y-goal {𝓁}
+same-returns-then-x-y known =
+    let i = known.loop-i.i in
+    let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
+    let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
+    let fx : get_elem? known.as_bytes-x.result.now i ≡ some known.element-x.value = grind (known.element-x.is) in
+    let fy : get_elem? known.as_bytes-y.result.now i ≡ some known.element-y.value = grind (known.element-y.is) in
+    let no : twin.same (drop i known.as_bytes-x.result.now) (drop i known.as_bytes-y.result.now) ≡ false =
+      (λ k. twin.same (laws.head-of known.as_bytes-x.result.now i known.element-x.value fx k)
+            (laws.head-of known.as_bytes-y.result.now i known.element-y.value fy k))
+      ∙ laws.same-differ known.element-x.value known.element-y.value
+          (drop (i + 1) known.as_bytes-x.result.now) (drop (i + 1) known.as_bytes-y.result.now) known.if-x-y.is in
+    sym (known.loop-i.invariant.1 ∙ no)
+
+pub same-returns {𝓁} : same-returns-goal {𝓁}
+same-returns known =
+    let i = known.loop-i.i in
+    let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
+    let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
+    let xover : length known.as_bytes-x.result.now ≤ i =
+      omega only (known.loop-i-test.is, known.len-3.ensures.value) in
+    let yover : length known.as_bytes-y.result.now ≤ i = omega only (xover, known.loop-i.invariant.0) in
+    sym (known.loop-i.invariant.1
+      ∙ (λ k. twin.same (laws.past-end known.as_bytes-x.result.now i xover k) (laws.past-end known.as_bytes-y.result.now i yover k)))
+
+pub bounds-loop-a-preserved {𝓁} : bounds-loop-a-preserved-goal {𝓁}
+bounds-loop-a-preserved known = λ le.
     let b = known.args.b.now in
     let hi = known.args.hi in
     let a = known.loop-a.a in
     let c = known.element-b.value in
-    let blank : twin.space c ≡ true = sym known.is_space.ensures.value ∙ known.if-is_space.is in
-    let here = laws.step b a hi c known.element-b.is known.if-a-hi.is in
-    let passed : twin.skip (twin.span b a hi) ≡ twin.skip (twin.span b (a + 1) hi) =
-      ap twin.skip here ∙ ap (λ x. cond x (twin.skip (twin.span b (a + 1) hi)) (c ∷ twin.span b (a + 1) hi)) blank in
-    known.loop-a.invariant ∙ passed ∙ ap (λ n. twin.skip (twin.span b n hi)) (sym known.a.is)
+    let inv = known.loop-a.invariant le in
+    let below : a < hi = known.if-a-z.is in
+    let space : twin.is_space c ≡ true = sym known.is_space.ensures.value ∙ known.if-is_space.is in
+    let split : window b a hi ≡ c ∷ window b (a + 1) hi = laws.window-step b a hi c below known.element-b.is in
+    let lead : twin.leading (window b a hi) ≡ suc (twin.leading (window b (a + 1) hi)) =
+      ap twin.leading split ∙ laws.trim-leading c (window b (a + 1) hi) space in
+    let cut : drop (twin.leading (window b a hi)) (window b a hi)
+        ≡ drop (twin.leading (window b (a + 1) hi)) (window b (a + 1) hi) =
+      (λ k. drop (lead k) (split k)) in
+    let next : known.a.result ≡ a + 1 = known.a.is in
+    (omega only (below, next),
+      omega only (inv.1, next),
+      inv.2 ∙ ap (λ t. a + t) lead
+        ∙ plus a (twin.leading (window b (a + 1) hi))
+        ∙ (λ k. (sym next) k + twin.leading (window b ((sym next) k) hi)),
+      inv.3 ∙ cut
+        ∙ (λ k. drop (twin.leading (window b ((sym next) k) hi)) (window b ((sym next) k) hi)))
+  where
+    plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
+    plus x y = omega
 
-pub first_text-returns {𝓁} : first_text-returns-goal {𝓁}
-first_text-returns known =
+pub bounds-loop-z-preserved {𝓁} : bounds-loop-z-preserved-goal {𝓁}
+bounds-loop-z-preserved known = λ le.
     let b = known.args.b.now in
     let hi = known.args.hi in
     let a = known.loop-a.a in
-    let stopped : twin.skip (twin.span b a hi) ≡ twin.span b a hi =
-      elim known.not-then-a-hi.branch [
-        | inl way ↦
-          let nothing = laws.empty b a hi way.if-a-hi.is in
-          ap twin.skip nothing ∙ sym nothing
-        | inr way ↦
-          let c = way.element-b.value in
-          let solid : twin.space c ≡ false = sym way.is_space.ensures.value ∙ way.if-is_space.is in
-          let here = laws.step b a hi c way.element-b.is way.if-a-hi.is in
-          ap twin.skip here
-          ∙ ap (λ x. cond x (twin.skip (twin.span b (a + 1) hi)) (c ∷ twin.span b (a + 1) hi)) solid
-          ∙ sym here
-      ] in
-    sym (known.loop-a.invariant ∙ stopped)
-
-pub last_text-loop-z-preserved {𝓁} : last_text-loop-z-preserved-goal {𝓁}
-last_text-loop-z-preserved known =
-    let b = known.args.b.now in
-    let lo = known.args.lo in
     let z = known.loop-z.z in
     let c = known.element-b.value in
-    let blank : twin.space c ≡ true = sym known.is_space.ensures.value ∙ known.if-is_space.is in
-    let here = laws.snoc b lo z c known.if-z-lo.is known.element-b.is in
-    let passed : twin.chop (twin.span b lo z) ≡ twin.chop (twin.span b lo (z - 1)) =
-      ap twin.chop here ∙ laws.chop-more (twin.span b lo (z - 1)) c blank in
-    known.loop-z.invariant ∙ passed ∙ ap (λ n. twin.chop (twin.span b lo n)) (sym known.z.is)
+    let inv = known.loop-z.invariant le in
+    let below : a < z = known.if-z-a.is in
+    let space : twin.is_space c ≡ true =
+      sym known.is_space-then-z-a.ensures.value ∙ known.if-is_space-then-z-a.is in
+    let cut = laws.window-snoc b a z c below known.element-b.is in
+    let next : known.z.result ≡ z - 1 = known.z.is in
+    (omega only (below, next),
+      omega only (inv.1, next),
+      inv.2 ∙ ap twin.kept cut.0 ∙ laws.kept-space (window b a (z - 1)) c space
+        ∙ (λ k. twin.kept (window b a ((sym next) k))))
 
-pub last_text-returns {𝓁} : last_text-returns-goal {𝓁}
-last_text-returns known =
+pub bounds-returns {𝓁} : bounds-returns-goal {𝓁}
+bounds-returns known = λ le.
     let b = known.args.b.now in
     let lo = known.args.lo in
+    let hi = known.args.hi in
+    let a = known.loop-a.a in
     let z = known.loop-z.z in
-    let stopped : twin.chop (twin.span b lo z) ≡ twin.span b lo z =
-      elim known.not-then-z-lo.branch [
-        | inl way ↦
-          let nothing = laws.empty b lo z way.if-z-lo.is in
-          ap twin.chop nothing ∙ sym nothing
-        | inr way ↦
-          let c = way.element-b.value in
-          let solid : twin.space c ≡ false = sym way.is_space.ensures.value ∙ way.if-is_space.is in
-          let here = laws.snoc b lo z c way.if-z-lo.is way.element-b.is in
-          ap twin.chop here ∙ laws.chop-ends (twin.span b lo (z - 1)) c solid ∙ sym here
-      ] in
-    sym (known.loop-z.invariant ∙ stopped)
+    let front = known.loop-a.invariant le in
+    let back = known.loop-z.invariant le in
+    let w = window b lo hi in
+    let none-lead : twin.leading (window b a hi) ≡ 0 =
+      either-of known.not-then-a-z.branch
+        (λ way. ap twin.leading (laws.window-empty b a hi way.if-a-z.is))
+        (λ way.
+            let solid : twin.is_space way.element-b.value ≡ false =
+              sym way.is_space.ensures.value ∙ way.if-is_space.is in
+            ap twin.leading (laws.window-step b a hi way.element-b.value way.if-a-z.is way.element-b.is)
+            ∙ laws.trim-solid way.element-b.value (window b (a + 1) hi) solid) in
+    let start : a ≡ lo + twin.leading w = omega only (front.2, none-lead) in
+    let rest : drop (twin.leading w) w ≡ window b a hi =
+      front.3 ∙ ap (λ n. drop n (window b a hi)) none-lead in
+    let size : a + twin.kept (window b a z) ≡ z =
+      either-of known.not-then-z-a.branch
+        (λ way.
+            let empty : twin.kept (window b a z) ≡ 0 =
+              ap twin.kept (laws.window-empty b a z way.if-z-a.is) in
+            omega only (empty, back.0, way.if-z-a.is))
+        (λ way.
+            let c = way.element-b.value in
+            let solid : twin.is_space c ≡ false =
+              sym way.is_space-then-z-a.ensures.value ∙ way.if-is_space-then-z-a.is in
+            let cut = laws.window-snoc b a z c way.if-z-a.is way.element-b.is in
+            let count : twin.kept (window b a z) ≡ suc ((z - 1) - a) =
+              ap twin.kept cut.0 ∙ laws.kept-solid (window b a (z - 1)) c solid ∙ ap suc cut.1 in
+            omega only (count, way.if-z-a.is)) in
+    let whole : twin.kept (drop (twin.leading w) w) ≡ twin.kept (window b a z) =
+      ap twin.kept rest ∙ back.2 in
+    let stop : z ≡ lo + twin.leading w + twin.kept (drop (twin.leading w) w) =
+      omega only (size, start, whole) in
+    (λ k. (start k, stop k))
 
-pub equals_at-loop-eq-preserved {𝓁} : equals_at-loop-eq-preserved-goal {𝓁}
-equals_at-loop-eq-preserved known =
+pub separator-loop-eq-preserved {𝓁} : separator-loop-eq-preserved-goal {𝓁}
+separator-loop-eq-preserved known =
     let b = known.args.b.now in
-    let lo = known.args.lo in
     let hi = known.args.hi in
     let at = known.loop-eq.eq in
     let c = known.element-b.value in
-    let (low, keys, values) = known.loop-eq.invariant in
-    let other : twin.equals c 61 ≡ false = laws.unlike c 61 known.if-b-ne61.is in
-    let here = laws.step b at hi c known.element-b.is known.if-eq-hi.is in
-    let one : at + 1 - 1 ≡ at = omega in
-    let found = ap (get_elem? b) one ∙ known.element-b.is in
-    let grown : twin.span b lo (at + 1) ≡ twin.span b lo at ++ [ c ] =
-      laws.snoc b lo (at + 1) c (omega only low) found ∙ ap (λ n. twin.span b lo n ++ [ c ]) one in
-    let kept : twin.key_part (twin.span b at hi) ≡ c ∷ twin.key_part (twin.span b (at + 1) hi) =
-      ap twin.key_part here ∙ ap (λ x. cond x [] (c ∷ twin.key_part (twin.span b (at + 1) hi))) other in
-    let past : twin.value_part (twin.span b at hi) ≡ twin.value_part (twin.span b (at + 1) hi) =
-      ap twin.value_part here
-      ∙ ap (λ x. cond x (c ∷ twin.span b (at + 1) hi) (twin.value_part (twin.span b (at + 1) hi))) other in
-    let still : lo ≤ at + 1 = omega only low in
-    let keys2 : twin.key_part (twin.span b lo hi) ≡ twin.span b lo (at + 1) ++ twin.key_part (twin.span b (at + 1) hi) =
-      keys ∙ ap (λ t. twin.span b lo at ++ t) kept
-      ∙ sym (append_assoc (twin.span b lo at) [ c ] (twin.key_part (twin.span b (at + 1) hi)))
-      ∙ ap (λ t. t ++ twin.key_part (twin.span b (at + 1) hi)) (sym grown) in
-    let moved : known.eq.result ≡ at + 1 = known.eq.is in
-    subst (λ n. (lo ≤ n)
-        × (twin.key_part (twin.span b lo hi) ≡ twin.span b lo n ++ twin.key_part (twin.span b n hi))
-        × (twin.value_part (twin.span b lo hi) ≡ twin.value_part (twin.span b n hi)))
-      (sym moved) (still, keys2, values ∙ past)
+    let split = laws.window-step b at hi c known.if-eq-hi.is known.element-b.is in
+    let count : twin.before_equals (window b at hi) ≡ suc (twin.before_equals (window b (at + 1) hi)) =
+      ap twin.before_equals split ∙ laws.until-other c (window b (at + 1) hi) known.if-b-ne61.is in
+    let next : known.eq.result ≡ at + 1 = known.eq.is in
+    known.loop-eq.invariant ∙ ap (λ t. at + t) count
+    ∙ plus at (twin.before_equals (window b (at + 1) hi))
+    ∙ (λ k. (sym next) k + twin.before_equals (window b ((sym next) k) hi))
+  where
+    plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
+    plus x y = omega
 
-pub equals_at-returns-clause-key {𝓁} : equals_at-returns-clause-key-goal {𝓁}
-equals_at-returns-clause-key known =
+pub separator-returns {𝓁} : separator-returns-goal {𝓁}
+separator-returns known =
+    let b = known.args.b.now in
+    let hi = known.args.hi in
+    let at = known.loop-eq.eq in
+    let none-left : twin.before_equals (window b at hi) ≡ 0 =
+      either-of known.not-then-eq-hi.branch
+        (λ way. ap twin.before_equals (laws.window-empty b at hi way.if-eq-hi.is))
+        (λ way.
+            ap twin.before_equals
+              (laws.window-step b at hi way.element-b.value way.if-eq-hi.is way.element-b.is)
+            ∙ laws.until-equals way.element-b.value (window b (at + 1) hi) way.if-b-ne61.is) in
+    sym (known.loop-eq.invariant ∙ ap (λ t. at + t) none-left ∙ zero-right at)
+  where
+    zero-right : (x : ℕ) → x + 0 ≡ x
+    zero-right x = omega
+
+pub impl-Ini-get-loop-j-init {𝓁} : impl-Ini-get-loop-j-init-goal {𝓁}
+impl-Ini-get-loop-j-init known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let key = known.args.key.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let list = known.element-value-2.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let fe : get_elem? entries i ≡ some list =
+      grind (known.element-value-2.is, known.deref-then-same.ensures.value) in
+    let match : twin.same n section ≡ true =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    (omega only (known.len-j.ensures.value),
+      known.loop-i.invariant
+      ∙ ap (λ l. twin.get l (drop i entries) section key) (laws.head-of names i n fn)
+      ∙ (λ k. std.Bool.cond (match k) (twin.latest (twin.head_entries (drop i entries)) key)
+            (twin.get (drop (i + 1) names) (twin.tail_entries (drop i entries)) section key))
+      ∙ ap (λ l. twin.latest l key) (laws.head-drop entries i list fe)
+      ∙ ap (λ l. twin.latest l key) (sym (laws.first-all list))
+      ∙ ap (λ m. twin.latest (twin.first m list) key) (sym known.len-j.ensures.value))
+
+pub impl-Ini-sections-loop-i-preserved {𝓁} : impl-Ini-sections-loop-i-preserved-goal {𝓁}
+impl-Ini-sections-loop-i-preserved known =
+    let names = known.args.self.now.names in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let before = known.loop-i.invariant in
+    let split = ap (λ l. known.loop-i.out ++ twin.sections l) (sym (laws.head-of names i n fn)) ∙ before in
+    let rest = twin.sections (drop (i + 1) names) in
+    let step : known.if-not-is_empty.out ++ rest ≡ twin.sections names =
+      either-of known.if-not-is_empty.branch
+        (λ way.
+            let full : ¬ (length n ≡ 0) =
+              λ is. absurd (cc only (sym way.if-not-is_empty.is ∙ known.is_empty.ensures.value
+                  ∙ ap (λ m. native.Bool.eqb m 0) is)) in
+            let at : get_elem? names i ≡ some way.element-value-2.value =
+              grind (way.element-value-2.is, way.deref-then-not-is_empty.ensures.value) in
+            let copy : way.clone.result ≡ n = grind (way.clone.ensures.value, at, fn) in
+            ap (λ o. o ++ rest) (way.out-is ∙ way.push.ensures.value)
+            ∙ ap (λ v. (known.loop-i.out ++ (v ∷ [])) ++ rest) copy
+            ∙ append_assoc known.loop-i.out (n ∷ []) rest
+            ∙ ap (λ l. known.loop-i.out ++ l) (sym (laws.full-name n (drop (i + 1) names) full))
+            ∙ split)
+        (λ way.
+            let blank : length n ≡ 0 =
+              grind (way.if-not-is_empty.is, known.is_empty.ensures.value) in
+            ap (λ o. o ++ rest) way.out-is
+            ∙ ap (λ l. known.loop-i.out ++ l) (sym (laws.blank-name n (drop (i + 1) names) blank))
+            ∙ split) in
+    ap (λ m. known.if-not-is_empty.out ++ twin.sections (drop m names)) known.i.is ∙ step
+
+pub impl-Ini-sections-returns {𝓁} : impl-Ini-sections-returns-goal {𝓁}
+impl-Ini-sections-returns known =
+    let names = known.args.self.now.names in
+    let over : length names ≤ known.loop-i.i =
+      omega only (known.loop-i-test.is, known.len.ensures.value) in
+    sym (append-nil known.loop-i.out)
+    ∙ ap (λ l. known.loop-i.out ++ twin.sections l) (sym (laws.past-end names known.loop-i.i over))
+    ∙ known.loop-i.invariant
+
+pub impl-Ini-get-returns-then-same {𝓁} : impl-Ini-get-returns-then-same-goal {𝓁}
+impl-Ini-get-returns-then-same known =
+    let key = known.args.key.now in
+    let list = known.element-value-2.value in
+    let j = known.j.result in
+    let x = known.element-value-3.value in
+    let fx : get_elem? list j ≡ some x =
+      grind (known.element-value-3.is, known.deref-then-same-2.ensures.value) in
+    let same-x : known.element-value-4.value ≡ x =
+      grind (known.element-value-4.is, known.deref-then-same-3.ensures.value, fx) in
+    let match : twin.same x.0 key ≡ true =
+      grind (known.same-then-same.ensures.value, known.if-same-then-same.is, known.as_str-then-same.ensures.value) in
+    let value : known.as_str-then-same-2.result.now ≡ x.1 =
+      grind (known.as_str-then-same-2.ensures.value, same-x) in
+    let size : known.loop-j.j ≡ suc j = omega only (known.j.is, known.loop-j-test.is) in
+    ap some value
+    ∙ sym (known.loop-j.invariant.1
+        ∙ ap (λ m. twin.latest (twin.first m list) key) size
+        ∙ ap (λ l. twin.latest l key) (laws.first-snoc list j x fx)
+        ∙ laws.latest-yes (twin.first j list) x key match)
+
+pub impl-Ini-get-loop-j-preserved {𝓁} : impl-Ini-get-loop-j-preserved-goal {𝓁}
+impl-Ini-get-loop-j-preserved known =
+    let key = known.args.key.now in
+    let list = known.element-value-2.value in
+    let j = known.j.result in
+    let x = known.element-value-3.value in
+    let fx : get_elem? list j ≡ some x =
+      grind (known.element-value-3.is, known.deref-then-same-2.ensures.value) in
+    let other : twin.same x.0 key ≡ false =
+      grind (known.same-then-same.ensures.value, known.if-same-then-same.is, known.as_str-then-same.ensures.value) in
+    let size : known.loop-j.j ≡ suc j = omega only (known.j.is, known.loop-j-test.is) in
+    (omega only (known.loop-j.invariant.0, size),
+      known.loop-j.invariant.1
+      ∙ ap (λ m. twin.latest (twin.first m list) key) size
+      ∙ ap (λ l. twin.latest l key) (laws.first-snoc list j x fx)
+      ∙ laws.latest-no (twin.first j list) x key other)
+
+pub impl-Ini-get-loop-i-preserved {𝓁} : impl-Ini-get-loop-i-preserved-goal {𝓁}
+impl-Ini-get-loop-i-preserved known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let key = known.args.key.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let other : twin.same n section ≡ false =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let step : twin.get names entries section key
+        ≡ twin.get (drop (i + 1) names) (drop (i + 1) entries) section key =
+      known.loop-i.invariant
+      ∙ ap (λ l. twin.get l (drop i entries) section key) (laws.head-of names i n fn)
+      ∙ (λ k. std.Bool.cond (other k) (twin.latest (twin.head_entries (drop i entries)) key)
+            (twin.get (drop (i + 1) names) (twin.tail_entries (drop i entries)) section key))
+      ∙ ap (λ e. twin.get (drop (i + 1) names) e section key) (laws.tail-drop entries i) in
+    step ∙ (λ k. twin.get (drop ((sym known.i.is) k) names) (drop ((sym known.i.is) k) entries) section key)
+
+pub impl-Ini-keys-loop-j-init {𝓁} : impl-Ini-keys-loop-j-init-goal {𝓁}
+impl-Ini-keys-loop-j-init known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let match : twin.same n section ≡ true =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let rest = twin.keys (drop (i + 1) names) (drop (i + 1) entries) section in
+    let open-up : twin.keys (drop i names) (drop i entries) section
+        ≡ twin.keys_of (twin.head_entries (drop i entries)) ++ rest =
+      ap (λ l. twin.keys l (drop i entries) section) (laws.head-of names i n fn)
+      ∙ (λ k. std.Bool.cond (match k) (twin.keys_of (twin.head_entries (drop i entries))) []
+            ++ twin.keys (drop (i + 1) names) (laws.tail-drop entries i k) section) in
+    ap (λ l. known.loop-i.out ++ l) (sym open-up)
+    ∙ known.loop-i.invariant
+
+pub impl-Ini-keys-loop-j-preserved {𝓁} : impl-Ini-keys-loop-j-preserved-goal {𝓁}
+impl-Ini-keys-loop-j-preserved known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let i = known.loop-i.i in
+    let j = known.loop-j.j in
+    let list = known.element-value-3.value in
+    let x = known.element-value-4.value in
+    let fe : get_elem? entries i ≡ some list =
+      grind (known.element-value-3.is, known.deref-then-same-2.ensures.value) in
+    let fx : get_elem? list j ≡ some x =
+      grind (known.element-value-4.is, known.deref-then-same-3.ensures.value) in
+    let copy : known.clone.result ≡ x.0 = grind (known.clone.ensures.value) in
+    let head : twin.head_entries (drop i entries) ≡ list = laws.head-drop entries i list fe in
+    let rest = twin.keys (drop (i + 1) names) (drop (i + 1) entries) section in
+    let step : known.borrow-push.new ++ (twin.keys_of (drop (j + 1) list) ++ rest)
+        ≡ twin.keys names entries section =
+      ap (λ o. o ++ (twin.keys_of (drop (j + 1) list) ++ rest)) known.push.ensures.value
+      ∙ ap (λ v. (known.loop-j.out ++ (v ∷ [])) ++ (twin.keys_of (drop (j + 1) list) ++ rest)) copy
+      ∙ append_assoc known.loop-j.out (x.0 ∷ []) (twin.keys_of (drop (j + 1) list) ++ rest)
+      ∙ ap (λ l. known.loop-j.out ++ (twin.keys_of l ++ rest)) (sym (laws.head-of list j x fx))
+      ∙ ap (λ l. known.loop-j.out ++ (twin.keys_of (drop j l) ++ rest)) (sym head)
+      ∙ known.loop-j.invariant in
+    ap (λ m. known.borrow-push.new
+        ++ (twin.keys_of (drop m (twin.head_entries (drop i entries))) ++ rest)) known.j.is
+    ∙ ap (λ l. known.borrow-push.new ++ (twin.keys_of (drop (j + 1) l) ++ rest)) head
+    ∙ step
+
+pub impl-Ini-keys-loop-i-preserved {𝓁} : impl-Ini-keys-loop-i-preserved-goal {𝓁}
+impl-Ini-keys-loop-i-preserved known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let rest = twin.keys (drop (i + 1) names) (drop (i + 1) entries) section in
+    let step : known.if-same.out ++ rest ≡ twin.keys names entries section =
+      either-of known.if-same.branch
+        (λ way.
+            let list = way.element-value-2.value in
+            let fe : get_elem? entries i ≡ some list =
+              grind (way.element-value-2.is, way.deref-then-same.ensures.value) in
+            let head : twin.head_entries (drop i entries) ≡ list = laws.head-drop entries i list fe in
+            let over : length list ≤ way.loop-j.j =
+              omega only (way.loop-j-test.is, way.len-then-same.ensures.value) in
+            let done : drop way.loop-j.j (twin.head_entries (drop i entries)) ≡ [] =
+              ap (λ l. drop way.loop-j.j l) head ∙ laws.past-end list way.loop-j.j over in
+            ap (λ o. o ++ rest) way.out-is
+            ∙ ap (λ l. way.loop-j.out ++ (twin.keys_of l ++ rest)) (sym done)
+            ∙ way.loop-j.invariant)
+        (λ way.
+            let other : twin.same n section ≡ false =
+              grind (known.same.ensures.value, way.if-same.is, known.as_str.ensures.value) in
+            let skip : twin.keys (drop i names) (drop i entries) section ≡ rest =
+              ap (λ l. twin.keys l (drop i entries) section) (laws.head-of names i n fn)
+              ∙ (λ k. std.Bool.cond (other k) (twin.keys_of (twin.head_entries (drop i entries))) []
+                    ++ twin.keys (drop (i + 1) names) (laws.tail-drop entries i k) section) in
+            ap (λ o. o ++ rest) way.out-is
+            ∙ ap (λ l. known.loop-i.out ++ l) (sym skip)
+            ∙ known.loop-i.invariant) in
+    (λ k. known.if-same.out
+        ++ twin.keys (drop (known.i.is k) names) (drop (known.i.is k) entries) section)
+    ∙ step
+
+pub impl-Ini-keys-returns {𝓁} : impl-Ini-keys-returns-goal {𝓁}
+impl-Ini-keys-returns known =
+    let names = known.args.self.now.names in
+    let entries = known.args.self.now.entries in
+    let section = known.args.section.now in
+    let i = known.loop-i.i in
+    let over : length names ≤ i = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    sym (append-nil known.loop-i.out)
+    ∙ ap (λ l. known.loop-i.out ++ twin.keys l (drop i entries) section)
+        (sym (laws.past-end names i over))
+    ∙ known.loop-i.invariant
+
+pub text-returns {𝓁} : text-returns-goal {𝓁}
+text-returns known = λ whole.
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
-    let at = known.loop-eq.eq in
-    let (low, keys, values) = known.loop-eq.invariant in
-    let nothing : twin.key_part (twin.span b at hi) ≡ [] =
-      elim known.not-then-eq-hi.branch [
-        | inl way ↦ ap twin.key_part (laws.empty b at hi way.if-eq-hi.is)
-        | inr way ↦
-          let c = way.element-b.value in
-          let split : twin.equals c 61 ≡ true = ap (λ d. twin.equals d 61) way.if-b-ne61.is in
-          ap twin.key_part (laws.step b at hi c way.element-b.is way.if-eq-hi.is)
-          ∙ ap (λ x. cond x [] (c ∷ twin.key_part (twin.span b (at + 1) hi))) split
-      ] in
-    sym (keys ∙ ap (λ t. twin.span b lo at ++ t) nothing ∙ append-nil (twin.span b lo at))
+    let part : known.checked_subslice.result.now ≡ drop lo (take hi b) = known.checked_subslice.ensures.picks in
+    let copied : known.to_vec.result ≡ known.checked_subslice.result.now =
+      equal_clones known.checked_subslice.result.now known.to_vec.result known.to_vec.ensures.value in
+    let cut : drop lo (take hi b) ≡ window b lo hi =
+      ap (drop lo) (sym (laws.first-is-take hi b)) ∙ laws.drop-first lo hi b in
+    let bytes : known.to_vec.result ≡ window b lo hi = copied ∙ part ∙ cut in
+    let valid : IsUtf8 known.to_vec.result = subst IsUtf8 (sym bytes) whole in
+    either-of known.match-from_utf8.branch
+      (λ way.
+          way.value-2-is ∙ (subst (λ r. elim r [
+              | Ok text ↦ IsUtf8 known.to_vec.result × (text ≡ known.to_vec.result)
+              | Err _ ↦ ¬ (IsUtf8 known.to_vec.result)
+            ]) way.in-Ok.is known.from_utf8.ensures.value).1 ∙ bytes)
+      (λ way.
+          absurd ((subst (λ r. elim r [
+              | Ok text ↦ IsUtf8 known.to_vec.result × (text ≡ known.to_vec.result)
+              | Err _ ↦ ¬ (IsUtf8 known.to_vec.result)
+            ]) way.in-Err.is known.from_utf8.ensures.value) valid))
 
-pub equals_at-returns {𝓁} : equals_at-returns-goal {𝓁}
-equals_at-returns known =
+pub trimmed-returns {𝓁} : trimmed-returns-goal {𝓁}
+trimmed-returns known = λ le fits whole.
     let b = known.args.b.now in
+    let lo = known.args.lo in
     let hi = known.args.hi in
-    let at = known.loop-eq.eq in
-    let (low, keys, values) = known.loop-eq.invariant in
-    let stopped : twin.value_part (twin.span b at hi) ≡ twin.span b at hi =
-      elim known.not-then-eq-hi.branch [
-        | inl way ↦
-          let nothing = laws.empty b at hi way.if-eq-hi.is in
-          ap twin.value_part nothing ∙ sym nothing
-        | inr way ↦
-          let c = way.element-b.value in
-          let split : twin.equals c 61 ≡ true = ap (λ d. twin.equals d 61) way.if-b-ne61.is in
-          let here = laws.step b at hi c way.element-b.is way.if-eq-hi.is in
-          ap twin.value_part here
-          ∙ ap (λ x. cond x (c ∷ twin.span b (at + 1) hi) (twin.value_part (twin.span b (at + 1) hi))) split
-          ∙ sym here
-      ] in
-    sym (values ∙ stopped)
+    let pair : known.bounds-a.result ≡ twin.bounds b lo hi = known.bounds-a.ensures.value le in
+    let facts = laws.trim-window b lo hi le fits in
+    let same : window b known.bounds-a.result.0 known.bounds-a.result.1 ≡ twin.trim (window b lo hi) =
+      (λ k. window b ((pair k).0) ((pair k).1)) ∙ facts.3 in
+    let valid : IsUtf8 (window b known.bounds-a.result.0 known.bounds-a.result.1) =
+      subst IsUtf8 (sym same) (test_out (twin.trim (window b lo hi)) (laws.utf8-trim (window b lo hi) (test_in whole))) in
+    known.text.ensures.value valid ∙ same
 
-pub is_comment_byte-returns {𝓁} : is_comment_byte-returns-goal {𝓁}
-is_comment_byte-returns known =
-    let c = known.args.b in
-    elim known.after-if-b-eq35.branch [
-      | inl way ↦
-        elim way.after-if-b-eq35-2.branch [
-          | inl two ↦ way.value-is ∙ sym (ap twin.comment two.if-b-eq35.is)
-          | inr two ↦ way.value-is ∙ sym (ap twin.comment two.if-b-eq59.is)
-        ]
-      | inr way ↦
-        way.value-is ∙ sym (ap (λ x. twin.either x (twin.equals c 59)) (laws.unlike c 35 way.if-b-eq35.is)
-          ∙ laws.unlike c 59 way.if-b-eq59.is)
-    ]
+pub impl-Ini-section_index-returns-then-same-clause-names {𝓁} : impl-Ini-section_index-returns-then-same-clause-names-goal {𝓁}
+impl-Ini-section_index-returns-then-same-clause-names known =
+    let names = known.args.self.old.names in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let match : twin.same n name ≡ true =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let here : twin.position name (drop i names) ≡ 0 =
+      ap (twin.position name) (laws.head-of names i n fn)
+      ∙ laws.position-hit name n (drop (i + 1) names) match in
+    let at : twin.position name names ≡ i = omega only (known.loop-i.invariant.1, here) in
+    let below : twin.position name names < length names =
+      omega only (at, known.loop-i-test.is, known.len.ensures.value) in
+    ap (λ d. d.names) known.end-self ∙ sym (laws.add-found name names below)
 
-pub is_blank_byte-returns {𝓁} : is_blank_byte-returns-goal {𝓁}
-is_blank_byte-returns known =
-    let c = known.args.b in
-    elim known.after-if-b-eq32.branch [
-      | inl way ↦
-        elim way.after-if-b-eq32-2.branch [
-          | inl two ↦ way.value-is ∙ sym (ap twin.blank two.if-b-eq32.is)
-          | inr two ↦ way.value-is ∙ sym (ap twin.blank two.if-b-eq9.is)
-        ]
-      | inr way ↦
-        way.value-is ∙ sym (ap (λ x. twin.either x (twin.equals c 9)) (laws.unlike c 32 way.if-b-eq32.is)
-          ∙ laws.unlike c 9 way.if-b-eq9.is)
-    ]
+pub impl-Ini-section_index-returns-then-same-clause-tables {𝓁} : impl-Ini-section_index-returns-then-same-clause-tables-goal {𝓁}
+impl-Ini-section_index-returns-then-same-clause-tables known =
+    let names = known.args.self.old.names in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let match : twin.same n name ≡ true =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let here : twin.position name (drop i names) ≡ 0 =
+      ap (twin.position name) (laws.head-of names i n fn)
+      ∙ laws.position-hit name n (drop (i + 1) names) match in
+    let at : twin.position name names ≡ i = omega only (known.loop-i.invariant.1, here) in
+    let below : twin.position name names < length names =
+      omega only (at, known.loop-i-test.is, known.len.ensures.value) in
+    ap (λ d. d.entries) known.end-self ∙ sym (laws.tables-found name names known.args.self.old.entries below)
+
+pub impl-Ini-section_index-returns-then-same {𝓁} : impl-Ini-section_index-returns-then-same-goal {𝓁}
+impl-Ini-section_index-returns-then-same known =
+    let names = known.args.self.old.names in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let match : twin.same n name ≡ true =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let here : twin.position name (drop i names) ≡ 0 =
+      ap (twin.position name) (laws.head-of names i n fn)
+      ∙ laws.position-hit name n (drop (i + 1) names) match in
+    let at : twin.position name names ≡ i = omega only (known.loop-i.invariant.1, here) in
+    sym (ap (λ d. twin.position name d.names) known.end-self ∙ at)
+
+pub impl-Ini-section_index-loop-i-preserved {𝓁} : impl-Ini-section_index-loop-i-preserved-goal {𝓁}
+impl-Ini-section_index-loop-i-preserved known =
+    let names = known.args.self.old.names in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let n = known.element-value.value in
+    let fn : get_elem? names i ≡ some n = grind (known.element-value.is, known.deref.ensures.value) in
+    let other : twin.same n name ≡ false =
+      grind (known.same.ensures.value, known.if-same.is, known.as_str.ensures.value) in
+    let size : known.i.result ≡ i + 1 = known.i.is in
+    let step : twin.position name (drop i names) ≡ suc (twin.position name (drop (i + 1) names)) =
+      ap (twin.position name) (laws.head-of names i n fn)
+      ∙ laws.position-miss name n (drop (i + 1) names) other in
+    (omega only (size, known.loop-i-test.is, known.len.ensures.value),
+      known.loop-i.invariant.1
+      ∙ ap (λ m. i + m) step
+      ∙ plus i (twin.position name (drop (i + 1) names))
+      ∙ (λ k. (sym size) k + twin.position name (drop ((sym size) k) names)),
+      known.loop-i.invariant.2,
+      known.loop-i.invariant.3,
+      known.loop-i.invariant.4)
+  where
+    plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
+    plus x y = omega
+
+pub impl-Ini-section_index-returns {𝓁} : impl-Ini-section_index-returns-goal {𝓁}
+impl-Ini-section_index-returns known =
+    let names = known.args.self.old.names in
+    let name = known.args.name.now in
+    let i = known.loop-i.i in
+    let over : length names ≤ i = omega only (known.loop-i-test.is, known.len.ensures.value) in
+    let none : twin.position name (drop i names) ≡ 0 = ap (twin.position name) (laws.past-end names i over) in
+    let all : twin.position name names ≡ length names =
+      omega only (known.loop-i.invariant.0, known.loop-i.invariant.1, none, over) in
+    let copy : known.from.result ≡ name = grind (known.from.ensures.value) in
+    let pushed : known.borrow-push.new ≡ names ++ (name ∷ []) =
+      known.push.ensures.value ∙ ap (λ v. names ++ (v ∷ [])) copy in
+    let grown : length known.borrow-push.new ≡ suc (length names) =
+      ap length pushed ∙ longer names name in
+    let at : known.len-2.result - 1 ≡ length names =
+      omega only (known.len-2.ensures.value, grown) in
+    at ∙ sym (ap (λ d. twin.position name d.names) known.end-self
+        ∙ ap (twin.position name) pushed
+        ∙ laws.position-last name names all)
+  where
+    longer : (l : List (List ℕ)) (x : List ℕ) → length (l ++ (x ∷ [])) ≡ suc (length l)
+    longer [] x = refl
+    longer (y ∷ l) x = ap suc (longer l x)
+
+pub parse-loop-start-init {𝓁} : parse-loop-start-init-goal {𝓁}
+parse-loop-start-init known =
+    let b = known.as_bytes-b.result.now in
+    let input = known.args.input.now in
+    let names = known.borrow-section_index.new.names in
+    let tables = known.borrow-section_index.new.entries in
+    let add = laws.get-add [] [] [] refl in
+    let names-is : names ≡ twin.add_names [] [] =
+      known.section_index-current.ensures.names ∙ ap (twin.add_names []) known.new.ensures.value in
+    let tables-is : tables ≡ twin.add_tables [] [] [] =
+      known.section_index-current.ensures.tables
+      ∙ (λ k. twin.add_tables [] (known.new.ensures.value k) (known.new-2.ensures.value k)) in
+    let nothing : (s k : List ℕ) → twin.get names tables s k ≡ none =
+      λ s k. (λ i. twin.get (names-is i) (tables-is i) s k) ∙ add.0 s k in
+    let bytes : b ≡ input = known.as_bytes-b.ensures.same in
+    let whole : twin.lines input ≡ laws.left b 0 =
+      ap twin.lines (sym bytes)
+      ∙ sym (ap (λ t. std.Bool.cond t (twin.lines b) []) (laws.lt-yes 0 (suc (length b)) omega)) in
+    ([],
+      known.section_index-current.ensures.value,
+      (let here : known.section_index-current.result ≡ twin.position [] names =
+         known.section_index-current.ensures.value in
+       let size : twin.position [] names < length names =
+         subst (λ l. twin.position [] l < length l) (sym names-is) add.2 in
+       omega only (here, size)),
+      ap length names-is ∙ add.1 ∙ sym (ap length tables-is),
+      (λ s k. (λ i. twin.walk s k [] ((sym (nothing s k)) i) (whole i))),
+      ap (twin.fault_from 1) whole,
+      bytes,
+      ap is_utf8 bytes ∙ test_in known.as_bytes-b.ensures.is_utf8)
+
+pub parse-loop-end-preserved {𝓁} : parse-loop-end-preserved-goal {𝓁}
+parse-loop-end-preserved known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let end = known.loop-end.end in
+    let c = known.element-b.value in
+    let span = known.loop-end.invariant in
+    let next : known.end.result ≡ end + 1 = known.end.is in
+    let below : end < length b = omega only (known.if-end-len.is, known.len-2.ensures.value) in
+    let step : twin.upto (drop end b) ≡ suc (twin.upto (drop (end + 1) b)) =
+      ap twin.upto (laws.head-of b end c known.element-b.is)
+      ∙ laws.upto-other (drop (end + 1) b) c known.if-b-ne10.is in
+    (omega only (span.0, next),
+      omega only (below, next),
+      span.2
+      ∙ ap (λ u. end - start + u) step
+      ∙ (let move : end - start + suc (twin.upto (drop (end + 1) b))
+              ≡ end + 1 - start + twin.upto (drop (end + 1) b) = omega only span.0 in move)
+      ∙ (λ k. (sym next) k - start + twin.upto (drop ((sym next) k) b)))
+
+pub parse-returns-then-b-ne93-clause-errors {𝓁} : parse-returns-then-b-ne93-clause-errors-goal {𝓁}
+parse-returns-then-b-ne93-clause-errors known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let end = known.loop-end.end in
+    let lo = known.bounds-lo.result.0 in
+    let hi = known.bounds-lo.result.1 in
+    let n = known.loop-start.line_no in
+    let inv = known.loop-start.invariant in
+    let span = known.loop-end.invariant in
+    let stop : (length b ≤ end) ⊎ (get_elem? b end ≡ some 10) =
+      either-of known.not-then-end-len.branch
+        (λ way. inl (omega only (way.if-end-len.is, known.len-2.ensures.value)))
+        (λ way. inr (way.element-b.is ∙ ap some way.if-b-ne10.is)) in
+    let line = laws.line-facts b start end span.0 span.1 span.2 stop inv.7 in
+    let ends : known.bounds-lo.result ≡ twin.bounds b start end = known.bounds-lo.ensures.value span.0 in
+    let cut = laws.trimmed-line b start end lo hi span.0 span.1 (ap (λ p. p.0) ends) (ap (λ p. p.1) ends) line.1 in
+    let is : twin.read (window b start end) ≡ twin.unclosed =
+      cut.2 ∙ laws.read-unclosed b lo hi known.element-b.value known.element-b-2.value known.if-lo-hi.is
+        known.element-b.is known.if-b-eq91.is known.element-b-2.is known.if-b-ne93.is in
+    laws.refused known.args.input.now b (window b start end) start (end + 1) n 0 twin.unclosed inv.5 line.0 is refl
+
+pub parse-returns-then-eq-hi-clause-errors {𝓁} : parse-returns-then-eq-hi-clause-errors-goal {𝓁}
+parse-returns-then-eq-hi-clause-errors known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let end = known.loop-end.end in
+    let lo = known.bounds-lo.result.0 in
+    let hi = known.bounds-lo.result.1 in
+    let n = known.loop-start.line_no in
+    let inv = known.loop-start.invariant in
+    let span = known.loop-end.invariant in
+    let stop : (length b ≤ end) ⊎ (get_elem? b end ≡ some 10) =
+      either-of known.not-then-end-len.branch
+        (λ way. inl (omega only (way.if-end-len.is, known.len-2.ensures.value)))
+        (λ way. inr (way.element-b.is ∙ ap some way.if-b-ne10.is)) in
+    let line = laws.line-facts b start end span.0 span.1 span.2 stop inv.7 in
+    let ends : known.bounds-lo.result ≡ twin.bounds b start end = known.bounds-lo.ensures.value span.0 in
+    let cut = laws.trimmed-line b start end lo hi span.0 span.1 (ap (λ p. p.0) ends) (ap (λ p. p.1) ends) line.1 in
+    let c = known.element-b.value in
+    let at : twin.separator b lo hi ≡ hi = sym known.separator-eq.ensures.value ∙ known.if-eq-hi.is in
+    let comment : twin.comment c ≡ false = grind only (known.if-b-ne59.is, known.if-b-ne35.is) in
+    let is : twin.read (window b start end) ≡ twin.no_equals =
+      cut.2
+      ∙ laws.read-plain b lo hi c known.if-lo-hi.is known.element-b.is comment known.if-b-eq91.is
+      ∙ laws.read-unsplit b lo hi cut.0 cut.1 at in
+    laws.refused known.args.input.now b (window b start end) start (end + 1) n 1 twin.no_equals inv.5 line.0 is refl
+
+pub parse-returns-then-is_empty-clause-errors {𝓁} : parse-returns-then-is_empty-clause-errors-goal {𝓁}
+parse-returns-then-is_empty-clause-errors known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let end = known.loop-end.end in
+    let lo = known.bounds-lo.result.0 in
+    let hi = known.bounds-lo.result.1 in
+    let n = known.loop-start.line_no in
+    let inv = known.loop-start.invariant in
+    let span = known.loop-end.invariant in
+    let stop : (length b ≤ end) ⊎ (get_elem? b end ≡ some 10) =
+      either-of known.not-then-end-len.branch
+        (λ way. inl (omega only (way.if-end-len.is, known.len-2.ensures.value)))
+        (λ way. inr (way.element-b.is ∙ ap some way.if-b-ne10.is)) in
+    let line = laws.line-facts b start end span.0 span.1 span.2 stop inv.7 in
+    let ends : known.bounds-lo.result ≡ twin.bounds b start end = known.bounds-lo.ensures.value span.0 in
+    let cut = laws.trimmed-line b start end lo hi span.0 span.1 (ap (λ p. p.0) ends) (ap (λ p. p.1) ends) line.1 in
+    let c = known.element-b.value in
+    let sep = known.separator-eq.result in
+    let comment : twin.comment c ≡ false = grind only (known.if-b-ne59.is, known.if-b-ne35.is) in
+    let split = laws.read-split b lo hi sep cut.0 cut.1 (sym known.separator-eq.ensures.value) known.if-eq-hi.is cut.3 in
+    let fits : sep ≤ length b = omega only (split.1, cut.1) in
+    let key : known.trimmed-key.result ≡ twin.trim (window b lo sep) =
+      known.trimmed-key.ensures.value split.0 fits (test_out (window b lo sep) split.3) in
+    let empty : twin.trim (window b lo sep) ≡ [] =
+      laws.nil-of (twin.trim (window b lo sep))
+        (ap (λ l. native.Bool.eqb (length l) 0) (sym key)
+          ∙ sym known.is_empty.ensures.value ∙ known.if-is_empty.is) in
+    let is : twin.read (window b start end) ≡ twin.no_key =
+      cut.2
+      ∙ laws.read-plain b lo hi c known.if-lo-hi.is known.element-b.is comment known.if-b-eq91.is
+      ∙ split.2
+      ∙ ap (λ l. twin.keyed l (twin.trim (window b (sep + 1) hi))) empty in
+    laws.refused known.args.input.now b (window b start end) start (end + 1) n 2 twin.no_key inv.5 line.0 is refl
+
+pub parse-loop-start-preserved {𝓁} : parse-loop-start-preserved-goal {𝓁}
+parse-loop-start-preserved known =
+    let b = known.as_bytes-b.result.now in
+    let start = known.loop-start.start in
+    let end = known.loop-end.end in
+    let lo = known.bounds-lo.result.0 in
+    let hi = known.bounds-lo.result.1 in
+    let n = known.loop-start.line_no in
+    let inv = known.loop-start.invariant in
+    let span = known.loop-end.invariant in
+    let stop : (length b ≤ end) ⊎ (get_elem? b end ≡ some 10) =
+      either-of known.not-then-end-len.branch
+        (λ way. inl (omega only (way.if-end-len.is, known.len-2.ensures.value)))
+        (λ way. inr (way.element-b.is ∙ ap some way.if-b-ne10.is)) in
+    let line = laws.line-facts b start end span.0 span.1 span.2 stop inv.7 in
+    let ends : known.bounds-lo.result ≡ twin.bounds b start end = known.bounds-lo.ensures.value span.0 in
+    let cut = laws.trimmed-line b start end lo hi span.0 span.1 (ap (λ p. p.0) ends) (ap (λ p. p.1) ends) line.1 in
+    let input = known.args.input.now in
+    let names = known.loop-start.doc.names in
+    let tables = known.loop-start.doc.entries in
+    let current = known.loop-start.current in
+    let sec = inv.0 in
+    let more : known.line_no.result ≡ n + 1 = known.line_no.is in
+    let kept : laws.Kept input b known.after-if-lo-hi.doc-names known.after-if-lo-hi.doc-entries
+        known.after-if-lo-hi.current known.line_no.result (end + 1) =
+      either-of known.after-if-lo-hi.branch
+        (λ way.
+            let c = way.element-b.value in
+            either-of way.if-b-eq91.branch
+              (λ head.
+                  let d = head.element-b-2.value in
+                  let shut = laws.read-closed b lo hi c d way.if-lo-hi.is way.element-b.is head.if-b-eq91.is
+                    head.element-b-2.is head.if-b-ne93.is cut.3 in
+                  let title = twin.trim (window b (lo + 1) (hi - 1)) in
+                  let fits : hi - 1 ≤ length b = omega only cut.1 in
+                  let got : head.trimmed-name.result ≡ title =
+                    head.trimmed-name.ensures.value shut.0 fits (test_out (window b (lo + 1) (hi - 1)) shut.2) in
+                  let named : head.as_str.result.now ≡ title = head.as_str.ensures.value ∙ got in
+                  let add = laws.get-add title names tables inv.3 in
+                  let made = head.borrow-section_index-then-b-eq91.new in
+                  let names-is : way.if-b-eq91.doc-names ≡ twin.add_names title names =
+                    head.doc-names-is ∙ head.section_index-current-then-b-eq91.ensures.names
+                    ∙ ap (λ t. twin.add_names t names) named in
+                  let tables-is : way.if-b-eq91.doc-entries ≡ twin.add_tables title names tables =
+                    head.doc-entries-is ∙ head.section_index-current-then-b-eq91.ensures.tables
+                    ∙ ap (λ t. twin.add_tables t names tables) named in
+                  let all-names : known.after-if-lo-hi.doc-names ≡ twin.add_names title names =
+                    way.doc-names-is ∙ names-is in
+                  let all-tables : known.after-if-lo-hi.doc-entries ≡ twin.add_tables title names tables =
+                    way.doc-entries-is ∙ tables-is in
+                  let here : known.after-if-lo-hi.current ≡ twin.position title (twin.add_names title names) =
+                    way.current-is ∙ head.current-is ∙ head.section_index-current-then-b-eq91.ensures.value
+                    ∙ (λ k. twin.position (named k)
+                          ((sym head.doc-names-is ∙ names-is) k)) in
+                  laws.advance input b (window b start end) sec title start (end + 1) n known.line_no.result
+                    names tables known.after-if-lo-hi.doc-names known.after-if-lo-hi.doc-entries
+                    known.after-if-lo-hi.current (twin.header title) inv.4 inv.5 line.0 (cut.2 ∙ shut.1) refl refl
+                    (λ s k. sym (add.0 s k) ∙ (λ i. twin.get ((sym all-names) i) ((sym all-tables) i) s k))
+                    (here ∙ ap (twin.position title) (sym all-names))
+                    (let size : twin.position title (twin.add_names title names) < length (twin.add_names title names) =
+                       add.2 in
+                     let grown : length known.after-if-lo-hi.doc-names ≡ length (twin.add_names title names) =
+                       ap length all-names in
+                     omega only (size, here, grown))
+                    (ap length all-names ∙ add.1 ∙ sym (ap length all-tables))
+                    more)
+              (λ plain.
+                  let sep = plain.separator-eq.result in
+                  let comment : twin.comment c ≡ false = grind only (way.if-b-ne59.is, way.if-b-ne35.is) in
+                  let split = laws.read-split b lo hi sep cut.0 cut.1 (sym plain.separator-eq.ensures.value)
+                    plain.if-eq-hi.is cut.3 in
+                  let fits : sep ≤ length b = omega only (split.1, cut.1) in
+                  let name = twin.trim (window b lo sep) in
+                  let value = twin.trim (window b (sep + 1) hi) in
+                  let got-key : plain.trimmed-key.result ≡ name =
+                    plain.trimmed-key.ensures.value split.0 fits (test_out (window b lo sep) split.3) in
+                  let got-value : plain.trimmed-value.result ≡ value =
+                    plain.trimmed-value.ensures.value split.1 cut.1 (test_out (window b (sep + 1) hi) split.4) in
+                  let full : native.Bool.eqb (length name) 0 ≡ false =
+                    ap (λ l. native.Bool.eqb (length l) 0) (sym got-key)
+                    ∙ sym plain.is_empty.ensures.value ∙ plain.if-is_empty.is in
+                  let is : twin.read (window b start end) ≡ twin.pair name value =
+                    cut.2
+                    ∙ laws.read-plain b lo hi c way.if-lo-hi.is way.element-b.is comment plain.if-b-eq91.is
+                    ∙ split.2
+                    ∙ laws.keyed-some name value full in
+                  let e = plain.element-value.value in
+                  let olds : plain.deref_mut.result.old ≡ tables = plain.deref_mut.ensures.before in
+                  let found : get_elem? tables current ≡ some e =
+                    ap (λ l. get_elem? l current) (sym olds) ∙ plain.element-value.is in
+                  let pushed : plain.borrow-push.new ≡ e ++ ((name, value) ∷ []) =
+                    plain.push.ensures.value
+                    ∙ (λ k. e ++ ((got-key k, got-value k) ∷ [])) in
+                  let all-names : known.after-if-lo-hi.doc-names ≡ names = way.doc-names-is ∙ plain.doc-names-is in
+                  let all-tables : known.after-if-lo-hi.doc-entries ≡ set tables current (e ++ ((name, value) ∷ [])) =
+                    way.doc-entries-is ∙ plain.doc-entries-is
+                    ∙ sym plain.deref_mut.ensures.after
+                    ∙ plain.end-value
+                    ∙ (λ k. set (olds k) current (pushed k)) in
+                  let stays : known.after-if-lo-hi.current ≡ current = way.current-is ∙ plain.current-is in
+                  laws.advance input b (window b start end) sec sec start (end + 1) n known.line_no.result
+                    names tables known.after-if-lo-hi.doc-names known.after-if-lo-hi.doc-entries
+                    known.after-if-lo-hi.current (twin.pair name value) inv.4 inv.5 line.0 is refl refl
+                    (λ s k. sym (laws.get-push sec names tables current e (name, value) s k inv.3 inv.1 found)
+                        ∙ (λ i. twin.get ((sym all-names) i) ((sym all-tables) i) s k))
+                    (stays ∙ inv.1 ∙ ap (twin.position sec) (sym all-names))
+                    (let size : length known.after-if-lo-hi.doc-names ≡ length names = ap length all-names in
+                     omega only (inv.2, stays, size))
+                    (ap length all-names ∙ inv.3 ∙ sym (laws.set-length tables current (e ++ ((name, value) ∷ [])))
+                      ∙ sym (ap length all-tables))
+                    more))
+        (λ way.
+            let is : twin.read (window b start end) ≡ twin.blank_line =
+              cut.2 ∙ either-of way.not-then-lo-hi.branch
+                (λ none-left. laws.read-empty b lo hi none-left.if-lo-hi.is)
+                (λ marked. either-of marked
+                    (λ semi.
+                        let comment : twin.comment semi.element-b.value ≡ true = grind only (semi.if-b-ne59.is) in
+                        laws.read-comment b lo hi semi.element-b.value semi.if-lo-hi.is semi.element-b.is comment)
+                    (λ hash.
+                        let comment : twin.comment hash.element-b.value ≡ true = grind only (hash.if-b-ne35.is) in
+                        laws.read-comment b lo hi hash.element-b.value hash.if-lo-hi.is hash.element-b.is comment)) in
+            laws.advance input b (window b start end) sec sec start (end + 1) n known.line_no.result
+              names tables known.after-if-lo-hi.doc-names known.after-if-lo-hi.doc-entries
+              known.after-if-lo-hi.current twin.blank_line inv.4 inv.5 line.0 is refl refl
+              (λ s k. (λ i. twin.get ((sym way.doc-names-is) i) ((sym way.doc-entries-is) i) s k))
+              (way.current-is ∙ inv.1 ∙ ap (twin.position sec) (sym way.doc-names-is))
+              (let size : length known.after-if-lo-hi.doc-names ≡ length names = ap length way.doc-names-is in
+               omega only (inv.2, way.current-is, size))
+              (ap length way.doc-names-is ∙ inv.3 ∙ sym (ap length way.doc-entries-is))
+              more) in
+    (kept.0, kept.1, kept.2, kept.3, kept.4, kept.5, inv.6, line.2)

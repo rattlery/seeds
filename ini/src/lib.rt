@@ -4,6 +4,9 @@
 #![dialect(Rust)]
 
 ghost { use Rattle.ini.specs.Ini as twin };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
+ghost { from native.List use length };
+ghost { from Rattle.ini.types use UnclosedSection, MissingEquals, EmptyKey };
 
 pub enum ParseError {
     UnclosedSection(usize),
@@ -16,42 +19,55 @@ pub struct Ini {
     entries: Vec<Vec<(String, String)>>,
 }
 
-fn text(b: &[u8], lo: usize, hi: usize) -> String {
+fn text(b: &[u8], lo: usize, hi: usize) -> String
+    ensures value { IsUtf8 (twin.window b.now lo hi) → result ≡ twin.window b.now lo hi }
+{
     match String::from_utf8(b[lo..hi].to_vec()) {
         Ok(s) => s,
         Err(_) => String::new(),
     }
 }
 
+fn same(a: &str, b: &str) -> bool
+    ensures value { result ≡ twin.same a.now b.now }
+{
+    let x = a.as_bytes();
+    let y = b.as_bytes();
+    if x.len() != y.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < x.len() {
+        if x[i] != y[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 fn is_space(c: u8) -> bool
-    ensures { result ≡ twin.space c }
+    ensures value { result ≡ twin.is_space c }
 {
     c == b' ' || c == b'\t' || c == b'\r'
 }
 
-fn first_text(b: &[u8], lo: usize, hi: usize) -> usize
-    ensures value { twin.span b.now result hi ≡ twin.skip (twin.span b.now lo hi) }
+fn bounds(b: &[u8], lo: usize, hi: usize) -> (usize, usize)
+    ensures value { lo ≤ hi → result ≡ twin.bounds b.now lo hi }
 {
     let mut a = lo;
-    while a < hi && is_space(b[a]) {
+    let mut z = hi;
+    while a < z && is_space(b[a]) {
         a += 1;
     }
-    a
-}
-
-fn last_text(b: &[u8], lo: usize, hi: usize) -> usize
-    ensures value { twin.span b.now lo result ≡ twin.chop (twin.span b.now lo hi) }
-{
-    let mut z = hi;
-    while z > lo && is_space(b[z - 1]) {
+    while z > a && is_space(b[z - 1]) {
         z -= 1;
     }
-    z
+    (a, z)
 }
 
-fn equals_at(b: &[u8], lo: usize, hi: usize) -> usize
-    ensures key { twin.span b.now lo result ≡ twin.key_part (twin.span b.now lo hi) }
-    ensures value { twin.span b.now result hi ≡ twin.value_part (twin.span b.now lo hi) }
+fn separator(b: &[u8], lo: usize, hi: usize) -> usize
+    ensures value { result ≡ twin.separator b.now lo hi }
 {
     let mut eq = lo;
     while eq < hi && b[eq] != b'=' {
@@ -60,16 +76,22 @@ fn equals_at(b: &[u8], lo: usize, hi: usize) -> usize
     eq
 }
 
-fn trimmed(b: &[u8], lo: usize, hi: usize) -> String {
-    let a = first_text(b, lo, hi);
-    text(b, a, last_text(b, a, hi))
+fn trimmed(b: &[u8], lo: usize, hi: usize) -> String
+    ensures value { lo ≤ hi → hi ≤ length b.now → IsUtf8 (twin.window b.now lo hi) → result ≡ twin.trim (twin.window b.now lo hi) }
+{
+    let (a, z) = bounds(b, lo, hi);
+    text(b, a, z)
 }
 
 impl Ini {
-    fn section_index(&mut self, name: &str) -> usize {
+    fn section_index(&mut self, name: &str) -> usize
+        ensures names { self.new.names ≡ twin.add_names name.now self.old.names }
+        ensures tables { self.new.entries ≡ twin.add_tables name.now self.old.names self.old.entries }
+        ensures value { result ≡ twin.position name.now self.new.names }
+    {
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == name {
+            if same(self.names[i].as_str(), name) {
                 return i;
             }
             i += 1;
@@ -79,15 +101,17 @@ impl Ini {
         self.names.len() - 1
     }
 
-    pub fn get(&self, section: &str, key: &str) -> Option<&str> {
+    pub fn get(&self, section: &str, key: &str) -> Option<&str>
+        ensures value { twin.viewed result ≡ twin.get self.now.names self.now.entries section.now key.now }
+    {
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == section {
+            if same(self.names[i].as_str(), section) {
                 let list = &self.entries[i];
                 let mut j = list.len();
                 while j > 0 {
                     j -= 1;
-                    if list[j].0.as_str() == key {
+                    if same(list[j].0.as_str(), key) {
                         return Some(list[j].1.as_str());
                     }
                 }
@@ -98,7 +122,9 @@ impl Ini {
         None
     }
 
-    pub fn sections(&self) -> Vec<String> {
+    pub fn sections(&self) -> Vec<String>
+        ensures value { result ≡ twin.sections self.now.names }
+    {
         let mut out: Vec<String> = Vec::new();
         let mut i: usize = 0;
         while i < self.names.len() {
@@ -110,11 +136,13 @@ impl Ini {
         out
     }
 
-    pub fn keys(&self, section: &str) -> Vec<String> {
+    pub fn keys(&self, section: &str) -> Vec<String>
+        ensures value { result ≡ twin.keys self.now.names self.now.entries section.now }
+    {
         let mut out: Vec<String> = Vec::new();
         let mut i: usize = 0;
         while i < self.names.len() {
-            if self.names[i].as_str() == section {
+            if same(self.names[i].as_str(), section) {
                 let mut j: usize = 0;
                 while j < self.entries[i].len() {
                     out.push(self.entries[i][j].0.clone());
@@ -127,7 +155,24 @@ impl Ini {
     }
 }
 
-pub fn parse(input: &str) -> Result<Ini, ParseError> {
+pub fn parse(input: &str) -> Result<Ini, ParseError>
+    ensures value {
+        elim result [
+            | Ok doc ↦ (s k : List ℕ) → twin.get doc.names doc.entries s k ≡ twin.lookup s k input.now
+            | Err _ ↦ Unit
+        ]
+    }
+    ensures errors {
+        elim result [
+            | Ok _ ↦ twin.fault input.now ≡ None
+            | Err e ↦ elim e [
+                | UnclosedSection line ↦ twin.fault input.now ≡ Some (0, line)
+                | MissingEquals line ↦ twin.fault input.now ≡ Some (1, line)
+                | EmptyKey line ↦ twin.fault input.now ≡ Some (2, line)
+            ]
+        ]
+    }
+{
     let b = input.as_bytes();
     let mut doc = Ini { names: Vec::new(), entries: Vec::new() };
     let mut current = doc.section_index("");
@@ -138,9 +183,8 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
         while end < b.len() && b[end] != b'\n' {
             end += 1;
         }
-        let lo = first_text(b, start, end);
-        let hi = last_text(b, lo, end);
-        if lo < hi && !is_comment_byte(b[lo]) {
+        let (lo, hi) = bounds(b, start, end);
+        if lo < hi && b[lo] != b';' && b[lo] != b'#' {
             if b[lo] == b'[' {
                 if b[hi - 1] != b']' {
                     return Err(ParseError::UnclosedSection(line_no));
@@ -148,7 +192,7 @@ pub fn parse(input: &str) -> Result<Ini, ParseError> {
                 let name = trimmed(b, lo + 1, hi - 1);
                 current = doc.section_index(name.as_str());
             } else {
-                let eq = equals_at(b, lo, hi);
+                let eq = separator(b, lo, hi);
                 if eq == hi {
                     return Err(ParseError::MissingEquals(line_no));
                 }
