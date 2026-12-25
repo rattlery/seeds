@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.checked_math.specs.Math as twin };
 
@@ -209,6 +210,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[partial]
     fn pow_known_values() {
         assert!(checked_pow_u64(2, 63) == Some(9223372036854775808));
         assert!(checked_pow_u64(2, 64).is_none());
@@ -222,6 +224,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn isqrt_edges() {
         assert!(isqrt_u64(u64::MAX) == 4294967295);
         assert!(isqrt_u32(u32::MAX) == 65535);
@@ -232,6 +235,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn isqrt_small_range_is_floor_root() {
         let mut n: u64 = 0;
         while n < 1000 {
@@ -243,6 +247,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn gcd_known_values() {
         assert!(gcd_u64(12, 18) == 6);
         assert!(gcd_u64(48, 180) == 12);
@@ -256,6 +261,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn gcd_small_range_divides_both() {
         let mut a: u64 = 1;
         while a < 30 {
@@ -273,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn lcm_known_values() {
         assert!(lcm_u64(4, 6) == Some(12));
         assert!(lcm_u64(0, 5) == Some(0));
@@ -285,6 +292,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn mul_div_known_values() {
         assert!(mul_div_u64(10, 10, 5) == Some(20));
         assert!(mul_div_u64(7, 3, 2) == Some(10));
@@ -299,6 +307,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn ceil_div_known_values() {
         assert!(ceil_div_u64(7, 2) == Some(4));
         assert!(ceil_div_u64(8, 2) == Some(4));
@@ -311,6 +320,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn ceil_div_small_range_is_least_cover() {
         let mut a: u64 = 0;
         while a < 50 {
@@ -327,6 +337,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn align_known_values() {
         assert!(align_up_u64(13, 8) == Some(16));
         assert!(align_up_u64(16, 8) == Some(16));
@@ -345,6 +356,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn align_narrow_types() {
         assert!(align_up_u32(u32::MAX, 2).is_none());
         assert!(align_up_u32(4096, 4096) == Some(4096));
@@ -354,6 +366,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn align_small_range_brackets_value() {
         let aligns: [u64; 5] = [1, 2, 4, 8, 16];
         let mut k = 0;

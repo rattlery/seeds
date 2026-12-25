@@ -7,4 +7,5 @@ use Rattle.checked_math.specs.Math as twin
 abbrev pub gcd_u64 : given.gcd_u64-given
 gcd_u64 = record {
   loop-y = λ now. (twin.gcd_of now.x now.y ≡ twin.gcd_of now.a now.b);
+  loop-y-measure = λ now. now.y;
 }

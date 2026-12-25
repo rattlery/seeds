@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.fixed_point.specs.FixedPoint as twin };
 
@@ -98,6 +99,7 @@ impl Fixed {
 mod tests {
     use super::*;
 
+    #[partial]
     fn samples() -> Vec<i32> {
         vec![
             0, 1, -1, 2, 65535, 65536, 65537, -65536, -65537, 98304, -98304, 1 << 20, -(1 << 20),
@@ -106,10 +108,12 @@ mod tests {
         ]
     }
 
+    #[partial]
     fn fits(v: i128) -> bool {
         v >= i32::MIN as i128 && v <= i32::MAX as i128
     }
 
+    #[partial]
     fn raw(o: Option<Fixed>) -> Option<i32> {
         match o {
             Some(f) => Some(f.raw),
@@ -118,6 +122,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn add_sub_match_reference() {
         let s = samples();
         let mut i = 0;
@@ -137,6 +142,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn mul_matches_reference() {
         let s = samples();
         let mut i = 0;
@@ -155,6 +161,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn div_matches_reference() {
         let s = samples();
         let mut i = 0;
@@ -176,6 +183,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn identities() {
         let s = samples();
         let mut i = 0;
@@ -197,6 +205,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rounding_modes() {
         let h = Fixed::from_raw(98304);
         assert!(h.floor() == 1 && h.ceil() == 2 && h.round() == 2);
@@ -210,6 +219,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn construction() {
         assert!(raw(Fixed::from_int(3)) == Some(196608));
         assert!(raw(Fixed::from_int(32767)).is_some());

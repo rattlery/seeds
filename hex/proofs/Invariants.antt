@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌%◌, ◌≤◌
+from Prim.Native.Nat use ◌%◌, ◌-◌, ◌≤◌
 from native.List use drop, length
 from std.List use ◌++◌
 from std.Path use ◌≡◌
@@ -12,6 +12,7 @@ encode_with = record {
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (now.out ++ hex.encode now.upper (drop now.i now.data.now) ≡ hex.encode now.upper now.data.now);
+  loop-i-measure = λ now. length now.data - now.i;
 }
 
 abbrev pub decode : given.decode-given
@@ -20,4 +21,5 @@ decode = record {
       (now.i ≤ length now.bytes.now)
       × (now.i % 2 ≡ 0)
       × (hex.onto now.out (hex.decode (drop now.i now.bytes.now)) ≡ hex.decode now.bytes.now);
+  loop-i-measure = λ now. length now.bytes - now.i;
 }

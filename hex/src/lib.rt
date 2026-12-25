@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.hex.specs.Hex as twin };
 
@@ -98,6 +99,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -105,6 +107,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn sample(len: usize) -> Vec<u8> {
         let mut v = Vec::new();
         let mut i = 0;
@@ -116,6 +119,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty() {
         assert!(encode_lower(b"") == "");
         assert!(encode_upper(b"") == "");
@@ -123,6 +127,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(encode_lower(&[0xde, 0xad, 0xbe, 0xef]) == "deadbeef");
         assert!(encode_upper(&[0xde, 0xad, 0xbe, 0xef]) == "DEADBEEF");
@@ -133,6 +138,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_vectors() {
         assert!(encode_upper(b"f") == "66");
         assert!(encode_upper(b"fo") == "666F");
@@ -146,12 +152,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn decode_accepts_mixed_case() {
         assert!(same(decode("DeAdBeEf"), &[0xde, 0xad, 0xbe, 0xef]));
         assert!(same(decode("aBcD"), &[0xab, 0xcd]));
     }
 
     #[test]
+    #[partial]
     fn every_byte_against_table() {
         let lower = b"0123456789abcdef";
         let upper = b"0123456789ABCDEF";
@@ -169,6 +177,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_byte_round_trips() {
         let mut b = 0usize;
         while b < 256 {
@@ -180,6 +189,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip_all_lengths() {
         let mut len = 0;
         while len < 40 {
@@ -191,6 +201,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn encoded_length_is_double() {
         let mut len = 0;
         while len < 40 {
@@ -202,6 +213,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn lower_and_upper_differ_only_in_case() {
         let all = sample(200);
         let l = encode_lower(&all);
@@ -219,6 +231,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_odd_length() {
         assert!(matches!(decode("a"), Err(DecodeError::OddLength)));
         assert!(matches!(decode("abc"), Err(DecodeError::OddLength)));
@@ -226,6 +239,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_bytes() {
         assert!(matches!(decode("zz"), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode("0g"), Err(DecodeError::InvalidByte)));
@@ -238,6 +252,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn boundary_digits() {
         assert!(same(decode("09"), &[0x09]));
         assert!(same(decode("af"), &[0xaf]));
