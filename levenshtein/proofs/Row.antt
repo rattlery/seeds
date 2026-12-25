@@ -1,0 +1,8 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌
+from Rattle.levenshtein.specs.Levenshtein use distance
+from native.List use drop, length
+from std.List use List, [], ◌++◌, ◌∷◌
+
+abbrev pub row : List ℕ → List ℕ → ℕ → List ℕ
+row xs ys zero = []
+row xs ys (suc k) = row xs ys k ++ [ distance xs (drop (length ys - k) ys) ]

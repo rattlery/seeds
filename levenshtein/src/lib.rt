@@ -4,9 +4,6 @@
 #![dialect(Rust)]
 
 ghost { use Rattle.levenshtein.specs.Levenshtein as twin };
-ghost { from native.Bool use leb };
-ghost { from std.Bool use cond };
-ghost { from native.List use length };
 ghost { from Rattle.core.specs.Text.Characters use characters_of };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 
@@ -50,7 +47,7 @@ pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
 }
 
 fn distance_codes(a: &[u32], b: &[u32]) -> usize
-    ensures value { result ≡ twin.distance twin.same a.now b.now }
+    ensures value { result ≡ twin.distance a.now b.now }
 {
     if a.len() == 0 {
         return b.len();
@@ -70,7 +67,7 @@ fn distance_codes(a: &[u32], b: &[u32]) -> usize
         cur.push(i);
         j = 1;
         while j <= b.len() {
-            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let cost = if a[a.len() - i] == b[b.len() - j] { 0 } else { 1 };
             let del = prev[j] + 1;
             let ins = cur[j - 1] + 1;
             let sub = prev[j - 1] + cost;
@@ -114,31 +111,27 @@ fn codes_of(s: &str) -> Vec<u32>
 }
 
 pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize
-    ensures value { result ≡ twin.distance twin.same a.now b.now }
-    ensures symmetric { result ≡ twin.distance twin.same b.now a.now }
-    ensures zero_means_equal { result ≡ 0 → a.now ≡ b.now }
-    ensures equal_means_zero { a.now ≡ b.now → result ≡ 0 }
-    ensures at_most_longer { result ≤ twin.larger (length a.now) (length b.now) }
-    ensures at_least_a_over_b { length a.now ≤ result + length b.now }
-    ensures at_least_b_over_a { length b.now ≤ result + length a.now }
+    ensures value { result ≡ twin.distance a.now b.now }
+    ensures mirrored { result ≡ twin.distance b.now a.now }
+    ensures zero { (result ≡ 0) ↔ (a.now ≡ b.now) }
+    ensures lower { length a.now - length b.now ≤ result × length b.now - length a.now ≤ result }
+    ensures upper { result ≤ twin.longer a.now b.now }
 {
     distance_codes(widen(a).as_slice(), widen(b).as_slice())
 }
 
 pub fn distance(a: &str, b: &str) -> usize
-    ensures value { result ≡ twin.text_distance a.now b.now }
-    ensures symmetric { result ≡ twin.text_distance b.now a.now }
-    ensures zero_means_equal { result ≡ 0 → a.now ≡ b.now }
-    ensures equal_means_zero { a.now ≡ b.now → result ≡ 0 }
-    ensures at_most_longer { result ≤ twin.larger (length (characters_of a.now)) (length (characters_of b.now)) }
-    ensures at_least_a_over_b { length (characters_of a.now) ≤ result + length (characters_of b.now) }
-    ensures at_least_b_over_a { length (characters_of b.now) ≤ result + length (characters_of a.now) }
+    ensures value { result ≡ twin.distance (twin.chars a.now) (twin.chars b.now) }
+    ensures mirrored { result ≡ twin.distance (twin.chars b.now) (twin.chars a.now) }
+    ensures zero { (result ≡ 0) ↔ (a.now ≡ b.now) }
+    ensures lower { length (twin.chars a.now) - length (twin.chars b.now) ≤ result × length (twin.chars b.now) - length (twin.chars a.now) ≤ result }
+    ensures upper { result ≤ twin.longer (twin.chars a.now) (twin.chars b.now) }
 {
     distance_codes(codes_of(a).as_slice(), codes_of(b).as_slice())
 }
 
 pub fn within(a: &str, b: &str, max: usize) -> bool
-    ensures value { result ≡ leb (twin.text_distance a.now b.now) max }
+    ensures value { result ≡ twin.within (twin.chars a.now) (twin.chars b.now) max }
 {
     distance(a, b) <= max
 }
@@ -214,6 +207,50 @@ mod tests {
         assert!(distance_bytes("caf\u{e9}".as_bytes(), b"cafe") == 2);
     }
 
+    fn chars(s: &str) -> Vec<char> {
+        let mut v: Vec<char> = Vec::new();
+        for c in s.chars() {
+            v.push(c);
+        }
+        v
+    }
+
+    fn of_slices(a: &str, b: &str) -> usize {
+        distance_slices(chars(a).as_slice(), chars(b).as_slice())
+    }
+
+    #[test]
+    fn slices_known_distances() {
+        assert!(of_slices("kitten", "sitting") == 3);
+        assert!(of_slices("saturday", "sunday") == 3);
+        assert!(of_slices("intention", "execution") == 5);
+        assert!(of_slices("rosettacode", "raisethysword") == 8);
+        assert!(of_slices("", "") == 0);
+        assert!(of_slices("", "abc") == 3);
+        assert!(of_slices("abc", "") == 3);
+        assert!(of_slices("abab", "baba") == 2);
+    }
+
+    #[test]
+    fn slices_symmetry_and_bounds() {
+        let w = words();
+        let mut i = 0;
+        while i < w.len() {
+            let mut j = 0;
+            while j < w.len() {
+                let d = of_slices(w[i], w[j]);
+                let la = w[i].len();
+                let lb = w[j].len();
+                assert!(d == of_slices(w[j], w[i]));
+                assert!((d == 0) == (w[i] == w[j]));
+                assert!(d >= (if la > lb { la - lb } else { lb - la }));
+                assert!(d <= (if la > lb { la } else { lb }));
+                j += 1;
+            }
+            i += 1;
+        }
+    }
+
     #[test]
     fn slices_and_within() {
         assert!(distance_slices(&[1, 2, 3], &[1, 3]) == 1);
@@ -223,7 +260,7 @@ mod tests {
 }
 
 pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
-    ensures min_of_three_value { result ≡ twin.min_of_three a b c }
+    ensures min_of_three_value { result ≡ twin.min3 a b c }
     ensures min_of_three_1 { result ≤ a }
     ensures min_of_three_2 { result ≤ b }
     ensures min_of_three_3 { result ≤ c }
@@ -233,7 +270,7 @@ pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
 }
 
 pub fn cost_of(same: bool) -> usize
-    ensures value { result ≡ cond same 0 1 }
+    ensures value { result ≡ twin.cost same }
     ensures small { result ≤ 1 }
 {
     if same { 0 } else { 1 }

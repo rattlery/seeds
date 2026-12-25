@@ -1,15 +1,220 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from Rattle.levenshtein.specs.Levenshtein use cost, distance, lev, min_of_three, row, same, smaller
-from Rattle.core.specs.Lemmas.Text.Characters use characters_back
+from Rattle.levenshtein.specs.Levenshtein use cost, distance, longer, min2, min3
+from Rattle.levenshtein.crate.proofs.Row use row
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.core.specs.Lemmas.Text.Characters use characters_back, has_its_characters
 from Rattle.core.specs.Text.Characters use characters_of
-from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
-from native.List use drop, drop_of_length-le, get_elem?, length, length-append
-from std.Bool use Bool
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode, encode_all
+from native.Bool use eqb, ltb
+from native.List use drop, drop_of_length-le, get_elem?, length, length-drop
+from std.Bool use Bool, false, true
 from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
-from std.Logic use inl, inr, ◌⊎◌
+from std.Logic use ◌↔◌
 from std.Option use Option, none, some
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub distance-nil : (xs : List ℕ) → distance xs [] ≡ length xs
+distance-nil [] = refl
+distance-nil (x ∷ xs) = refl
+
+min2-first : (x y : ℕ) → x < y → min2 x y ≡ x
+min2-first x y less = grind
+
+min2-second : (x y : ℕ) → y ≤ x → min2 x y ≡ y
+min2-second x y least = grind
+
+pub min2-taken : (x y best : ℕ) → y < x → best ≡ y → best ≡ min2 x y
+min2-taken x y best less is = is ∙ sym (min2-second x y (omega only less))
+
+pub min2-kept : (x y best : ℕ) → x ≤ y → best ≡ x → best ≡ min2 x y
+min2-kept x y best least is = grind
+
+pub cost-equal : (x y it : ℕ) → x ≡ y → it ≡ 0 → it ≡ cost (eqb x y)
+cost-equal x y it same is = grind
+
+pub cost-different : (x y it : ℕ) → ¬ (x ≡ y) → it ≡ 1 → it ≡ cost (eqb x y)
+cost-different x y it other is = grind
+
+get-front : (front back : List ℕ) (i : ℕ) → i < length front → get_elem? (front ++ back) i ≡ get_elem? front i
+get-front [] back i small = absurd omega
+get-front (x ∷ front) back zero small = refl
+get-front (x ∷ front) back (suc i) small = get-front front back i (omega only small)
+
+get-end : (front : List ℕ) (x : ℕ) → get_elem? (front ++ [ x ]) (length front) ≡ some x
+get-end [] x = refl
+get-end (y ∷ front) x = get-end front x
+
+length-snoc : (front : List ℕ) (x : ℕ) → length (front ++ [ x ]) ≡ suc (length front)
+length-snoc [] x = refl
+length-snoc (y ∷ front) x = ap suc (length-snoc front x)
+
+length-row : (xs ys : List ℕ) (k : ℕ) → length (row xs ys k) ≡ k
+length-row xs ys zero = refl
+length-row xs ys (suc k) =
+    length-snoc (row xs ys k) (distance xs (drop (length ys - k) ys)) ∙ ap suc (length-row xs ys k)
+
+row-last : (xs ys : List ℕ) (k t : ℕ) → t ≡ k
+    → get_elem? (row xs ys (suc k)) t ≡ some (distance xs (drop (length ys - t) ys))
+row-last xs ys k t same =
+    let value = distance xs (drop (length ys - k) ys) in
+    ap (get_elem? (row xs ys (suc k))) (same ∙ sym (length-row xs ys k))
+    ∙ get-end (row xs ys k) value
+    ∙ ap (λ at. some (distance xs (drop (length ys - at) ys))) (sym same)
+
+row-get : (xs ys : List ℕ) (k t : ℕ) → t < k
+    → get_elem? (row xs ys k) t ≡ some (distance xs (drop (length ys - t) ys))
+row-get xs ys zero t small = absurd omega
+row-get xs ys (suc k) t small = go (ltb t k) refl (λ earlier. row-get xs ys k t earlier)
+  where
+    go : (less : Bool) → ltb t k ≡ less
+        → ((t < k) → get_elem? (row xs ys k) t ≡ some (distance xs (drop (length ys - t) ys)))
+        → get_elem? (row xs ys (suc k)) t ≡ some (distance xs (drop (length ys - t) ys))
+    go true is older =
+        let earlier : t < k = grind in
+        get-front (row xs ys k) [ distance xs (drop (length ys - k) ys) ] t
+            (subst (λ n. t < n) (sym (length-row xs ys k)) earlier)
+        ∙ older earlier
+    go false is older =
+        let same : t ≡ k = grind in
+        row-last xs ys k t same
+
+pub row-at : (xs ys out : List ℕ) (k t value : ℕ) → out ≡ row xs ys k → t < k
+    → get_elem? out t ≡ some value → value ≡ distance xs (drop (length ys - t) ys)
+row-at xs ys out k t value is small found =
+    let both : some value ≡ some (distance xs (drop (length ys - t) ys)) =
+      sym found ∙ ap (λ list. get_elem? list t) is ∙ row-get xs ys k t small in
+    cc only both
+
+pub row-next : (xs ys out : List ℕ) (k value : ℕ) → out ≡ row xs ys k
+    → value ≡ distance xs (drop (length ys - k) ys)
+    → out ++ [ value ] ≡ row xs ys (suc k)
+row-next xs ys out k value is cell =
+    ap (λ list. list ++ [ value ]) is ∙ ap (λ last. row xs ys k ++ [ last ]) cell
+
+pub first-row : (ys out : List ℕ) (j : ℕ) → j ≤ length ys → out ≡ row [] ys j
+    → out ++ [ j ] ≡ row [] ys (suc j)
+first-row ys out j within is =
+    row-next [] ys out j j is (omega only (within, length-drop (length ys - j) ys))
+
+pub row-start : (xs ys : List ℕ) (i : ℕ) → length xs ≡ i → [ i ] ≡ row xs ys 1
+row-start xs ys i size =
+    let empty : drop (length ys - 0) ys ≡ [] = drop_of_length-le ys (omega) in
+    let cell : distance xs (drop (length ys - 0) ys) ≡ i =
+      ap (distance xs) empty ∙ distance-nil xs ∙ size in
+    ap (λ it. [ it ]) (sym cell)
+
+pub suffix-step : (list : List ℕ) (i item : ℕ) → 1 ≤ i → i ≤ length list
+    → get_elem? list (length list - i) ≡ some item
+    → drop (length list - i) list ≡ item ∷ drop (length list - (i - 1)) list
+suffix-step list i item some-of within found =
+    let next : length list - i + 1 ≡ length list - (i - 1) = omega in
+    drop_next list (length list - i) found ∙ ap (λ at. item ∷ drop at list) next
+
+pub cell : (xs ys : List ℕ) (x y del ins sub first best c p q r : ℕ) (left right : List ℕ)
+    → left ≡ x ∷ xs → right ≡ y ∷ ys
+    → p ≡ distance xs right → q ≡ distance left ys → r ≡ distance xs ys
+    → c ≡ cost (eqb x y)
+    → del ≡ p + 1 → ins ≡ q + 1 → sub ≡ r + c
+    → first ≡ min2 del ins → best ≡ min2 first sub
+    → best ≡ distance left right
+cell xs ys x y del ins sub first best c p q r left right is-left is-right is-p is-q is-r is-c is-del is-ins is-sub is-first is-best =
+    let one : del ≡ distance xs (y ∷ ys) + 1 = is-del ∙ ap (λ n. n + 1) (is-p ∙ ap (distance xs) is-right) in
+    let two : ins ≡ distance (x ∷ xs) ys + 1 = is-ins ∙ ap (λ n. n + 1) (is-q ∙ ap (λ l. distance l ys) is-left) in
+    let three : sub ≡ distance xs ys + cost (eqb x y) =
+      is-sub ∙ ap (λ n. n + c) is-r ∙ ap (λ n. distance xs ys + n) is-c in
+    let whole : best ≡ distance (x ∷ xs) (y ∷ ys) =
+      is-best ∙ ap (λ n. min2 n sub) (is-first ∙ ap (λ n. min2 n ins) one ∙ ap (min2 (distance xs (y ∷ ys) + 1)) two)
+      ∙ ap (min2 (min2 (distance xs (y ∷ ys) + 1) (distance (x ∷ xs) ys + 1))) three in
+    whole ∙ sym (ap (λ l. distance l right) is-left ∙ ap (distance (x ∷ xs)) is-right)
+
+pub symmetric : (a b : List ℕ) → distance a b ≡ distance b a
+symmetric [] b = sym (distance-nil b)
+symmetric (x ∷ xs) [] = refl
+symmetric (x ∷ xs) (y ∷ ys) =
+    let one = symmetric xs (y ∷ ys) in
+    let two = symmetric (x ∷ xs) ys in
+    let three = symmetric xs ys in
+    let turned : cost (eqb x y) ≡ cost (eqb y x) = grind in
+    swap (distance xs (y ∷ ys)) (distance (y ∷ ys) xs) (distance (x ∷ xs) ys) (distance ys (x ∷ xs))
+      (distance xs ys) (distance ys xs) (cost (eqb x y)) (cost (eqb y x)) one two three turned
+  where
+    swap : (p p' q q' r r' c c' : ℕ) → p ≡ p' → q ≡ q' → r ≡ r' → c ≡ c'
+        → min3 (p + 1) (q + 1) (r + c) ≡ min3 (q' + 1) (p' + 1) (r' + c')
+    swap p p' q q' r r' c c' is-p is-q is-r is-c = grind
+
+min3-zero : (p q r : ℕ) → min3 (p + 1) (q + 1) r ≡ 0 → r ≡ 0
+min3-zero p q r is = grind
+
+min3-none : (p q r : ℕ) → r ≡ 0 → min3 (p + 1) (q + 1) r ≡ 0
+min3-none p q r is = grind
+
+pub same-zero : (a : List ℕ) → distance a a ≡ 0
+same-zero [] = refl
+same-zero (x ∷ xs) =
+    let free : cost (eqb x x) ≡ 0 = grind in
+    let rest = same-zero xs in
+    min3-none (distance xs (x ∷ xs)) (distance (x ∷ xs) xs) (distance xs xs + cost (eqb x x))
+      (omega only (rest, free))
+
+pub zero-same : (a b : List ℕ) → distance a b ≡ 0 → a ≡ b
+zero-same [] [] is = refl
+zero-same [] (y ∷ ys) is = absurd (omega only is)
+zero-same (x ∷ xs) [] is = absurd (omega only is)
+zero-same (x ∷ xs) (y ∷ ys) is =
+    let third : distance xs ys + cost (eqb x y) ≡ 0 =
+      min3-zero (distance xs (y ∷ ys)) (distance (x ∷ xs) ys) (distance xs ys + cost (eqb x y)) is in
+    let free : cost (eqb x y) ≡ 0 = omega only third in
+    let head : x ≡ y = grind in
+    let tail : xs ≡ ys = zero-same xs ys (omega only third) in
+    ap (λ h. h ∷ xs) head ∙ ap (λ t. y ∷ t) tail
+
+pub zero-iff : (a b : List ℕ) (result : ℕ) → result ≡ distance a b → (result ≡ 0) ↔ (a ≡ b)
+zero-iff a b result is =
+    (λ none. zero-same a b (sym is ∙ none), λ same. is ∙ ap (λ l. distance l b) same ∙ same-zero b)
+
+min3-least : (p q r m : ℕ) → m ≤ p → m ≤ q → m ≤ r → m ≤ min3 p q r
+min3-least p q r m one two three = grind
+
+min3-third : (p q r : ℕ) → min3 p q r ≤ r
+min3-third p q r = grind
+
+pub at-least : (a b : List ℕ)
+    → (length a - length b ≤ distance a b) × (length b - length a ≤ distance a b)
+at-least [] b = (omega, omega)
+at-least (x ∷ xs) [] = (omega, omega)
+at-least (x ∷ xs) (y ∷ ys) =
+    let one = at-least xs (y ∷ ys) in
+    let two = at-least (x ∷ xs) ys in
+    let three = at-least xs ys in
+    (min3-least (distance xs (y ∷ ys) + 1) (distance (x ∷ xs) ys + 1) (distance xs ys + cost (eqb x y))
+        (length (x ∷ xs) - length (y ∷ ys)) (omega only one.0) (omega only two.0) (omega only three.0),
+     min3-least (distance xs (y ∷ ys) + 1) (distance (x ∷ xs) ys + 1) (distance xs ys + cost (eqb x y))
+        (length (y ∷ ys) - length (x ∷ xs)) (omega only one.1) (omega only two.1) (omega only three.1))
+
+at-most-both : (a b : List ℕ) (most : ℕ) → length a ≤ most → length b ≤ most → distance a b ≤ most
+at-most-both [] b most one two = two
+at-most-both (x ∷ xs) [] most one two = one
+at-most-both (x ∷ xs) (y ∷ ys) most one two = go most one two (λ m p q. at-most-both xs ys m p q)
+  where
+    go : (m : ℕ) → length (x ∷ xs) ≤ m → length (y ∷ ys) ≤ m
+        → ((n : ℕ) → length xs ≤ n → length ys ≤ n → distance xs ys ≤ n)
+        → distance (x ∷ xs) (y ∷ ys) ≤ m
+    go zero one two older = absurd (omega only one)
+    go (suc m) one two older =
+        let rest = older m (omega only one) (omega only two) in
+        let third : cost (eqb x y) ≤ 1 = grind in
+        let low = min3-third (distance xs (y ∷ ys) + 1) (distance (x ∷ xs) ys + 1) (distance xs ys + cost (eqb x y)) in
+        omega only (low, rest, third)
+
+pub at-most : (a b : List ℕ) → distance a b ≤ longer a b
+at-most a b =
+    let one : length a ≤ longer a b = grind in
+    let two : length b ≤ longer a b = grind in
+    at-most-both a b (longer a b) one two
+
+pub drop-none : (list : List ℕ) (k : ℕ) → k ≡ 0 → drop k list ≡ list
+drop-none [] k is = ap (λ n. drop n []) is
+drop-none (x ∷ rest) k is = ap (λ n. drop n (x ∷ rest)) is
 
 pub chars-first : (c : ℕ) (rest : List ℕ) → IsScalar c → IsUtf8 rest
     → characters_of (encode c ++ rest) ≡ c ∷ characters_of rest
@@ -45,54 +250,8 @@ pub copy-end : (whole out : List ℕ) (i : ℕ)
 copy-end whole out i ended so-far =
     sym (append-nil out) ∙ sym (ap (λ it. out ++ it) (drop_of_length-le whole ended)) ∙ so-far
 
-snoc-read : (list : List ℕ) (last k v : ℕ)
-    → get_elem? (list ++ [ last ]) k ≡ some v
-    → (get_elem? list k ≡ some v) ⊎ ((k ≡ length list) × (v ≡ last))
-snoc-read [] last zero v is = inr (refl, grind only is)
-snoc-read [] last (suc k) v is = absurd (cc only is)
-snoc-read (first ∷ rest) last zero v is = inl is
-snoc-read (first ∷ rest) last (suc k) v is = go (snoc-read rest last k v is)
-  where
-    go : (get_elem? rest k ≡ some v) ⊎ ((k ≡ length rest) × (v ≡ last))
-        → (get_elem? (first ∷ rest) (suc k) ≡ some v)
-          ⊎ ((suc k ≡ length (first ∷ rest)) × (v ≡ last))
-    go (inl found) = inl found
-    go (inr (at-end, value)) = inr (ap suc at-end, value)
-
-row-length : (a b : List ℕ) (i n : ℕ) → length (row same a b i n) ≡ n
-row-length a b i zero = refl
-row-length a b i (suc n) =
-    omega only (row-length a b i n, length-append (row same a b i n) [ lev same a b i n ])
-
-pub row-read : (a b : List ℕ) (i n k v : ℕ)
-    → get_elem? (row same a b i n) k ≡ some v
-    → v ≡ lev same a b i k
-row-read a b i zero k v is = absurd (cc only is)
-row-read a b i (suc n) k v is =
-    go (snoc-read (row same a b i n) (lev same a b i n) k v is) (row-read a b i n k v)
-  where
-    go : (get_elem? (row same a b i n) k ≡ some v)
-          ⊎ ((k ≡ length (row same a b i n)) × (v ≡ lev same a b i n))
-        → (get_elem? (row same a b i n) k ≡ some v → v ≡ lev same a b i k)
-        → v ≡ lev same a b i k
-    go (inl found) earlier = earlier found
-    go (inr (at-end, value)) _ = value ∙ ap (lev same a b i) (sym (at-end ∙ row-length a b i n))
-
-lev-suc : (a b : List ℕ) (i j : ℕ)
-    → lev same a b (suc i) (suc j)
-      ≡ min_of_three
-          (lev same a b i (suc j) + 1)
-          (lev same a b (suc i) j + 1)
-          (lev same a b i j + cost same (get_elem? a i) (get_elem? b j))
-lev-suc a b i j = refl
-
-pub lev-step : (a b : List ℕ) (i j : ℕ) → 1 ≤ i → 1 ≤ j
-    → lev same a b i j
-      ≡ min_of_three
-          (lev same a b (i - 1) j + 1)
-          (lev same a b i (j - 1) + 1)
-          (lev same a b (i - 1) (j - 1) + cost same (get_elem? a (i - 1)) (get_elem? b (j - 1)))
-lev-step a b i j some-i some-j =
-    let up : suc (i - 1) ≡ i = omega in
-    let across : suc (j - 1) ≡ j = omega in
-    grind only (lev-suc a b (i - 1) (j - 1), up, across)
+pub text-back : (a b : List ℕ) → IsUtf8 a → IsUtf8 b → characters_of a ≡ characters_of b → a ≡ b
+text-back a b ua ub is =
+    (has_its_characters a ua).1
+    ∙ ap encode_all is
+    ∙ sym (has_its_characters b ub).1

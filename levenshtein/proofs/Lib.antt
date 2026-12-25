@@ -1,34 +1,30 @@
 from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use inl, inr
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod Row
 mod LevenshteinLaws
-mod LevenshteinMetric
 from Rattle.levenshtein.crate.needs use
     widen-loop-i-preserved-goal, widen-returns-goal,
-    distance_codes-loop-j-2-preserved-goal, distance_codes-returns-goal,
-    codes_of-loop-c-preserved-goal,
-    codes_of-returns-goal,
-    distance-returns-clause-symmetric-goal,
-    distance-returns-clause-zero_means_equal-goal,
-    distance-returns-clause-equal_means_zero-goal,
-    distance-returns-clause-at_most_longer-goal,
-    distance-returns-clause-at_least_a_over_b-goal,
-    distance-returns-clause-at_least_b_over_a-goal,
-    distance_bytes-returns-clause-symmetric-goal,
-    distance_bytes-returns-clause-zero_means_equal-goal,
-    distance_bytes-returns-clause-equal_means_zero-goal,
-    distance_bytes-returns-clause-at_most_longer-goal,
-    distance_bytes-returns-clause-at_least_a_over_b-goal,
-    distance_bytes-returns-clause-at_least_b_over_a-goal
+    distance_codes-loop-j-2-init-goal, distance_codes-loop-j-2-preserved-goal,
+    distance_codes-returns-goal,
+    codes_of-loop-c-preserved-goal, codes_of-returns-goal,
+    distance-returns-clause-mirrored-goal,
+    distance-returns-clause-zero-goal,
+    distance-returns-clause-lower-goal,
+    distance-returns-clause-upper-goal,
+    distance_bytes-returns-clause-mirrored-goal,
+    distance_bytes-returns-clause-zero-goal,
+    distance_bytes-returns-clause-lower-goal,
+    distance_bytes-returns-clause-upper-goal
 use Rattle.levenshtein.crate.proofs.LevenshteinLaws as laws
-use Rattle.levenshtein.crate.proofs.LevenshteinMetric as metric
+use Rattle.levenshtein.crate.proofs.Row as rows
 use Rattle.levenshtein.specs.Levenshtein as twin
 from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
-from Prim.Native.Nat use suc, ◌+◌, ◌-◌
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌
 from Rattle.core.specs.Text.Characters use characters_of
-from native.List use get_elem?, length
-from std.List use [], ◌++◌, ◌∷◌
-from std.Logic use inl, inr
-from std.Path use ap, sym, ◌∙◌, ◌≡◌
+from native.List use drop, length, length-drop
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 pub widen-loop-i-preserved {𝓁} : widen-loop-i-preserved-goal {𝓁}
@@ -58,125 +54,17 @@ codes_of-returns known =
     laws.chars-end known.loop-c.out (characters_of known.args.s.now)
       known.loop-c.c-iterator found.2 known.loop-c.invariant.1
 
-pub distance-returns-clause-symmetric {𝓁} : distance-returns-clause-symmetric-goal {𝓁}
-distance-returns-clause-symmetric known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    value ∙ metric.distance-comm x y
-
-pub distance-returns-clause-zero_means_equal {𝓁} : distance-returns-clause-zero_means_equal-goal {𝓁}
-distance-returns-clause-zero_means_equal known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    λ zero. metric.text-back known.args.a.now known.args.b.now known.codes_of.ensures.utf8 known.codes_of-2.ensures.utf8 (metric.distance-zero x y (sym value ∙ zero))
-
-pub distance-returns-clause-equal_means_zero {𝓁} : distance-returns-clause-equal_means_zero-goal {𝓁}
-distance-returns-clause-equal_means_zero known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    λ same-input. value ∙ metric.distance-self x y (ap characters_of same-input)
-
-pub distance-returns-clause-at_most_longer {𝓁} : distance-returns-clause-at_most_longer-goal {𝓁}
-distance-returns-clause-at_most_longer known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).0)
-
-pub distance-returns-clause-at_least_a_over_b {𝓁} : distance-returns-clause-at_least_a_over_b-goal {𝓁}
-distance-returns-clause-at_least_a_over_b known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).1)
-
-pub distance-returns-clause-at_least_b_over_a {𝓁} : distance-returns-clause-at_least_b_over_a-goal {𝓁}
-distance-returns-clause-at_least_b_over_a known =
-    let x = (characters_of known.args.a.now) in
-    let y = (characters_of known.args.b.now) in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).2)
-
-pub distance_bytes-returns-clause-symmetric {𝓁} : distance_bytes-returns-clause-symmetric-goal {𝓁}
-distance_bytes-returns-clause-symmetric known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    value ∙ metric.distance-comm x y
-
-pub distance_bytes-returns-clause-zero_means_equal {𝓁} : distance_bytes-returns-clause-zero_means_equal-goal {𝓁}
-distance_bytes-returns-clause-zero_means_equal known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    λ zero. metric.distance-zero x y (sym value ∙ zero)
-
-pub distance_bytes-returns-clause-equal_means_zero {𝓁} : distance_bytes-returns-clause-equal_means_zero-goal {𝓁}
-distance_bytes-returns-clause-equal_means_zero known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    λ same-input. value ∙ metric.distance-self x y (same-input)
-
-pub distance_bytes-returns-clause-at_most_longer {𝓁} : distance_bytes-returns-clause-at_most_longer-goal {𝓁}
-distance_bytes-returns-clause-at_most_longer known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).0)
-
-pub distance_bytes-returns-clause-at_least_a_over_b {𝓁} : distance_bytes-returns-clause-at_least_a_over_b-goal {𝓁}
-distance_bytes-returns-clause-at_least_a_over_b known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).1)
-
-pub distance_bytes-returns-clause-at_least_b_over_a {𝓁} : distance_bytes-returns-clause-at_least_b_over_a-goal {𝓁}
-distance_bytes-returns-clause-at_least_b_over_a known =
-    let x = known.args.a.now in
-    let y = known.args.b.now in
-    let value = known.distance_codes.ensures.value
-      ∙ (λ k. twin.distance twin.same
-          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
-          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
-    grind only (value, (metric.distance-bounds x y).2)
+pub distance_codes-loop-j-2-init {𝓁} : distance_codes-loop-j-2-init-goal {𝓁}
+distance_codes-loop-j-2-init known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let within : i ≤ length a = omega only (known.loop-i-test.is, known.len-4.ensures.value) in
+    let size : length (drop (length a - i) a) ≡ i = omega only (within, length-drop (length a - i) a) in
+    let pushed : known.borrow-push-2.new ≡ [ i ] =
+      known.push-2.ensures.value ∙ ap (λ l. l ++ [ i ]) known.new-cur.ensures.value in
+    (known.loop-i.invariant.0, within, omega, omega, known.loop-i.invariant.2,
+     pushed ∙ laws.row-start (drop (length a - i) a) b i size)
 
 pub distance_codes-loop-j-2-preserved {𝓁} : distance_codes-loop-j-2-preserved-goal {𝓁}
 distance_codes-loop-j-2-preserved known =
@@ -184,41 +72,154 @@ distance_codes-loop-j-2-preserved known =
     let b = known.args.b.now in
     let i = known.loop-i.i in
     let j = known.loop-j-2.j in
-    let above : known.element-value.value ≡ twin.lev twin.same a b (i - 1) j =
-      laws.row-read a b (i - 1) (length b + 1) j known.element-value.value
-        (grind (known.element-value.is, known.deref.ensures.value, known.loop-j-2.invariant.3)) in
-    let left : known.element-value-2.value ≡ twin.lev twin.same a b i (j - 1) =
-      laws.row-read a b i j (j - 1) known.element-value-2.value
-        (grind (known.element-value-2.is, known.deref-2.ensures.value, known.loop-j-2.invariant.2)) in
-    let corner : known.element-value-3.value ≡ twin.lev twin.same a b (i - 1) (j - 1) =
-      laws.row-read a b (i - 1) (length b + 1) (j - 1) known.element-value-3.value
-        (grind (known.element-value-3.is, known.deref-3.ensures.value, known.loop-j-2.invariant.3)) in
-    let cost : known.if-a-b.cost
-        ≡ twin.cost twin.same (get_elem? a (i - 1)) (get_elem? b (j - 1)) =
-      grind (known.if-a-b.branch, known.element-a.is, known.element-b.is) in
-    let picked : known.if-sub-best.best
-        ≡ twin.min_of_three known.del.result known.ins.result known.sub-5.result =
-      grind (known.if-ins-best.branch, known.if-sub-best.branch) in
-    let next : suc j ≡ known.j.result = omega only known.j.is in
-    let value : known.if-sub-best.best ≡ twin.lev twin.same a b i j = grind (
-      picked, laws.lev-step a b i j known.sub.passed known.loop-j-2.invariant.0,
-      above, left, corner, cost, known.del.is, known.ins.is, known.sub-5.is) in
-    let cur : known.borrow-push-3.new ≡ twin.row twin.same a b i (suc j) =
-      known.push-3.ensures.value
-      ∙ λ k. (known.loop-j-2.invariant.2 k) ++ [ value k ] in
-    (omega only (known.j.is, known.loop-j-2.invariant.0),
-      omega only (known.j.is, known.loop-j-2-test.is, known.len-5.ensures.value),
-      cur ∙ ap (twin.row twin.same a b i) next,
-      known.loop-j-2.invariant.3)
+    let cur = known.loop-j-2.cur in
+    let prev = known.loop-i.prev in
+    let one-i : 1 ≤ i = known.loop-j-2.invariant.0 in
+    let i-within : i ≤ length a = known.loop-j-2.invariant.1 in
+    let one-j : 1 ≤ j = known.loop-j-2.invariant.2 in
+    let j-within : j ≤ length b = omega only (known.loop-j-2-test.is, known.len-5.ensures.value) in
+    let above = known.loop-j-2.invariant.4 in
+    let here = known.loop-j-2.invariant.5 in
+    let left = drop (length a - i) a in
+    let right = drop (length b - j) b in
+    let xs = drop (length a - (i - 1)) a in
+    let ys = drop (length b - (j - 1)) b in
+    let x = known.element-a.value in
+    let y = known.element-b.value in
+    let at-a = ap (λ n. native.List.get_elem? a (n - i)) (sym known.len-6.ensures.value) ∙ known.element-a.is in
+    let at-b = ap (λ n. native.List.get_elem? b (n - j)) (sym known.len-7.ensures.value) ∙ known.element-b.is in
+    let is-left = laws.suffix-step a i x one-i i-within at-a in
+    let is-right = laws.suffix-step b j y one-j j-within at-b in
+    let p = known.element-value.value in
+    let q = known.element-value-2.value in
+    let r = known.element-value-3.value in
+    let is-p = laws.row-at xs b known.deref.result.now (length b + 1) j p
+      (known.deref.ensures.value ∙ above) (omega only j-within) known.element-value.is in
+    let is-q = laws.row-at left b known.deref-2.result.now j (j - 1) q
+      (known.deref-2.ensures.value ∙ here) (omega only one-j) known.element-value-2.is in
+    let is-r = laws.row-at xs b known.deref-3.result.now (length b + 1) (j - 1) r
+      (known.deref-3.ensures.value ∙ above) (omega only (one-j, j-within)) known.element-value-3.is in
+    let is-c : known.if-a-b.cost ≡ twin.cost (native.Bool.eqb x y) =
+      elim known.if-a-b.branch [
+        | inl way ↦ laws.cost-equal x y known.if-a-b.cost way.if-a-b.is way.cost-is
+        | inr way ↦ laws.cost-different x y known.if-a-b.cost way.if-a-b.is way.cost-is
+      ] in
+    let first : known.if-ins-best.best ≡ twin.min2 known.del.result known.ins.result =
+      elim known.if-ins-best.branch [
+        | inl way ↦ laws.min2-taken known.del.result known.ins.result known.if-ins-best.best way.if-ins-best.is way.best-is
+        | inr way ↦ laws.min2-kept known.del.result known.ins.result known.if-ins-best.best way.if-ins-best.is way.best-is
+      ] in
+    let best : known.if-sub-best.best ≡ twin.min2 known.if-ins-best.best known.sub-5.result =
+      elim known.if-sub-best.branch [
+        | inl way ↦ laws.min2-taken known.if-ins-best.best known.sub-5.result known.if-sub-best.best way.if-sub-best.is way.best-is
+        | inr way ↦ laws.min2-kept known.if-ins-best.best known.sub-5.result known.if-sub-best.best way.if-sub-best.is way.best-is
+      ] in
+    let value : known.if-sub-best.best ≡ twin.distance left right =
+      laws.cell xs ys x y known.del.result known.ins.result known.sub-5.result known.if-ins-best.best
+        known.if-sub-best.best known.if-a-b.cost p q r left right is-left is-right is-p is-q is-r is-c
+        known.del.is known.ins.is known.sub-5.is first best in
+    let next : known.j.result ≡ suc j = omega only known.j.is in
+    (one-i, i-within, omega only known.j.is, omega only (j-within, known.j.is), above,
+     known.push-3.ensures.value ∙ laws.row-next left b cur j known.if-sub-best.best here value
+       ∙ ap (rows.row left b) (sym next))
 
 pub distance_codes-returns {𝓁} : distance_codes-returns-goal {𝓁}
 distance_codes-returns known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
-    let found : known.element-value.value ≡ twin.lev twin.same a b (i - 1) known.len-6.result =
-      laws.row-read a b (i - 1) (length b + 1) known.len-6.result known.element-value.value
-        (grind (known.element-value.is, known.deref-4.ensures.value, known.loop-i.invariant.2)) in
-    let rows : i - 1 ≡ length a =
+    let done : length a - (i - 1) ≡ 0 =
       omega only (known.loop-i-test.is, known.len-4.ensures.value, known.loop-i.invariant.1) in
-    found ∙ (λ k. twin.lev twin.same a b (rows k) (known.len-6.ensures.value k))
+    let xs = drop (length a - (i - 1)) a in
+    let last : known.len-8.result ≡ length b = known.len-8.ensures.value in
+    let found = laws.row-at xs b known.deref-4.result.now (length b + 1) known.len-8.result known.element-value.value
+      (known.deref-4.ensures.value ∙ known.loop-i.invariant.2) (omega only last) known.element-value.is in
+    let whole : drop (length b - known.len-8.result) b ≡ b = laws.drop-none b (length b - known.len-8.result) (omega only last) in
+    found ∙ ap (twin.distance xs) whole ∙ ap (λ l. twin.distance l b) (laws.drop-none a (length a - (i - 1)) done)
+
+pub distance-returns-clause-mirrored {𝓁} : distance-returns-clause-mirrored-goal {𝓁}
+distance-returns-clause-mirrored known =
+    let x = (characters_of known.args.a.now) in
+    let y = (characters_of known.args.b.now) in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
+    value ∙ laws.symmetric x y
+
+pub distance-returns-clause-zero {𝓁} : distance-returns-clause-zero-goal {𝓁}
+distance-returns-clause-zero known =
+    let x = (characters_of known.args.a.now) in
+    let y = (characters_of known.args.b.now) in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
+    (λ none. laws.text-back known.args.a.now known.args.b.now known.codes_of.ensures.utf8 known.codes_of-2.ensures.utf8
+            (laws.zero-same x y (sym value ∙ none)),
+     λ same. value ∙ ap (λ l. twin.distance x (characters_of l)) (sym same) ∙ laws.same-zero x)
+
+pub distance-returns-clause-lower {𝓁} : distance-returns-clause-lower-goal {𝓁}
+distance-returns-clause-lower known =
+    let x = (characters_of known.args.a.now) in
+    let y = (characters_of known.args.b.now) in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
+    let both = laws.at-least x y in
+    (subst (λ n. length x - length y ≤ n) (sym value) both.0,
+     subst (λ n. length y - length x ≤ n) (sym value) both.1)
+
+pub distance-returns-clause-upper {𝓁} : distance-returns-clause-upper-goal {𝓁}
+distance-returns-clause-upper known =
+    let x = (characters_of known.args.a.now) in
+    let y = (characters_of known.args.b.now) in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.codes_of.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
+    subst (λ n. n ≤ twin.longer x y) (sym value) (laws.at-most x y)
+
+pub distance_bytes-returns-clause-mirrored {𝓁} : distance_bytes-returns-clause-mirrored-goal {𝓁}
+distance_bytes-returns-clause-mirrored known =
+    let x = known.args.a.now in
+    let y = known.args.b.now in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
+    value ∙ laws.symmetric x y
+
+pub distance_bytes-returns-clause-zero {𝓁} : distance_bytes-returns-clause-zero-goal {𝓁}
+distance_bytes-returns-clause-zero known =
+    let x = known.args.a.now in
+    let y = known.args.b.now in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
+    (λ none. laws.zero-same x y (sym value ∙ none),
+     λ same. value ∙ ap (λ l. twin.distance x (l)) (sym same) ∙ laws.same-zero x)
+
+pub distance_bytes-returns-clause-lower {𝓁} : distance_bytes-returns-clause-lower-goal {𝓁}
+distance_bytes-returns-clause-lower known =
+    let x = known.args.a.now in
+    let y = known.args.b.now in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
+    let both = laws.at-least x y in
+    (subst (λ n. length x - length y ≤ n) (sym value) both.0,
+     subst (λ n. length y - length x ≤ n) (sym value) both.1)
+
+pub distance_bytes-returns-clause-upper {𝓁} : distance_bytes-returns-clause-upper-goal {𝓁}
+distance_bytes-returns-clause-upper known =
+    let x = known.args.a.now in
+    let y = known.args.b.now in
+    let value = known.distance_codes.ensures.value
+      ∙ (λ k. twin.distance
+          ((known.as_slice.ensures.value ∙ known.widen.ensures.value) k)
+          ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
+    subst (λ n. n ≤ twin.longer x y) (sym value) (laws.at-most x y)
