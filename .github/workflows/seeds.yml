@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TOOLCHAIN_VERSION: 0.1.1
+  TOOLCHAIN_VERSION: 0.1.2
 
 jobs:
   publish:
@@ -98,26 +98,18 @@ jobs:
           go-version-file: seeds/tools/mkpkg/go.mod
           cache: false
 
-      - name: Install rtly
+      - name: Pin the toolchain version
         if: steps.state.outputs.published == 'false'
-        uses: rattlery/action@506d1fa6f26ee0c3b824c761102a1f435aff18ff # v0.5.0
-        with:
-          version: v0.14.0
+        working-directory: seeds
+        run: printf 'toolchain = "%s"\n' "$TOOLCHAIN_VERSION" > rtly.toml
 
-      - name: Install the toolchain from Rattlery
+      - name: Install rtly and the toolchain from Rattlery
         if: steps.state.outputs.published == 'false'
-        run: |
-          set -euo pipefail
-          mkdir "$RUNNER_TEMP/toolchain"
-          cd "$RUNNER_TEMP/toolchain"
-          rtly toolchain pin "$TOOLCHAIN_VERSION"
-          rtly toolchain install --json > install.json
-          workspace=$(jq -er .workspace install.json)
-          mkdir "$GITHUB_WORKSPACE/rattle-src"
-          cp -a "$(dirname "$workspace")/." "$GITHUB_WORKSPACE/rattle-src/"
-          cp "$(jq -er .dir install.json)/toolchain.json" "$GITHUB_WORKSPACE/rattle-src/"
-          : > "$GITHUB_WORKSPACE/rattle-src/rattle/user.bazelrc"
-          jq -er .bin install.json >> "$GITHUB_PATH"
+        uses: rattlery/action@c271bad099cff298eb0a15123a318bfd8d33e434 # v0.6.0
+        with:
+          toolchain: true
+          path: seeds
+          cache: false
 
       - name: Build, prove and pack
         if: steps.state.outputs.published == 'false'
@@ -129,7 +121,8 @@ jobs:
           out="$RUNNER_TEMP/signed/$PKG-$VERSION"
           mkdir -p "$out"
           claims=$(rtly claims --json "$PKG")
-          antt=$(jq -er .antt ../rattle-src/toolchain.json)
+          dir=$(rtly toolchain install --json | jq -er .dir)
+          antt=$(jq -er .antt "$dir/toolchain.json")
           printf '%s' "$claims" > "$out/claims.json"
           go -C tools/mkpkg run . -dir "../../$PKG" -toolchain "$antt" -out "$out"
 
@@ -144,9 +137,8 @@ jobs:
 
       - name: Publish
         if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'true'
-        uses: rattlery/action@506d1fa6f26ee0c3b824c761102a1f435aff18ff # v0.5.0
+        uses: rattlery/action@c271bad099cff298eb0a15123a318bfd8d33e434 # v0.6.0
         with:
-          version: v0.14.0
           archive: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/archive.tar.gz
           claims: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/claims.json
           signature: seeds/signatures/${{ matrix.pkg }}-${{ steps.state.outputs.version }}.sig
