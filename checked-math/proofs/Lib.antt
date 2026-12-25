@@ -1,3 +1,146 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
+mod MathLaws
+from Rattle.checked_math.crate.needs use
+    align_down_u64-returns-clause-multiple-goal, align_down_u64-returns-goal,
+    align_down_u64-returns-then-not-is_power_of_two-goal, align_up_u64-returns-clause-multiple-goal,
+    align_up_u64-returns-goal, align_up_u64-returns-then-not-is_power_of_two-goal,
+    gcd_u32-returns-clause-greatest-goal, gcd_u32-returns-goal, gcd_u64-loop-y-preserved-goal,
+    gcd_u64-returns-clause-greatest-goal, gcd_u64-returns-goal, gcd_usize-returns-clause-greatest-goal,
+    gcd_usize-returns-goal, isqrt_u64-returns-goal, lcm_u64-returns-clause-least-goal,
+    lcm_u64-returns-goal
+use Rattle.checked_math.crate.proofs.MathLaws as laws
+use Rattle.checked_math.specs.CheckedMath as twin
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
+from std.Bool use cond
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Numbers.Int use SomeIf, TrueIf
+from Rattle.core.specs.Numbers.Unsigned use IsPowerOfTwo
+from RattleLanguage.Target use address_space
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub isqrt_u64-returns {𝓁} : isqrt_u64-returns-goal {𝓁}
+isqrt_u64-returns known =
+    laws.root-only known.args.n known.isqrt.result known.isqrt.ensures.value
+
+pub gcd_u64-loop-y-preserved {𝓁} : gcd_u64-loop-y-preserved-goal {𝓁}
+gcd_u64-loop-y-preserved known =
+    ap (twin.gcd known.loop-y.y) known.t.is
+    ∙ sym (laws.gcd-step known.loop-y.x known.loop-y.y)
+    ∙ known.loop-y.invariant
+
+pub gcd_u64-returns {𝓁} : gcd_u64-returns-goal {𝓁}
+gcd_u64-returns known =
+    sym (laws.gcd-zero known.loop-y.x)
+    ∙ ap (twin.gcd known.loop-y.x) (sym known.loop-y-test.is)
+    ∙ known.loop-y.invariant
+
+pub gcd_u64-returns-clause-greatest {𝓁} : gcd_u64-returns-clause-greatest-goal {𝓁}
+gcd_u64-returns-clause-greatest known =
+    subst (λ it. twin.IsGcd known.args.a known.args.b it)
+      (sym (gcd_u64-returns known)) (laws.gcd-is known.args.a known.args.b)
+
+pub gcd_u32-returns {𝓁} : gcd_u32-returns-goal {𝓁}
+gcd_u32-returns known =
+    ap (λ it. it % 4294967296) known.gcd_u64.ensures.value
+    ∙ laws.gcd-narrow 4294967296 known.args.a known.args.b known.ranges.a known.ranges.b
+
+pub gcd_u32-returns-clause-greatest {𝓁} : gcd_u32-returns-clause-greatest-goal {𝓁}
+gcd_u32-returns-clause-greatest known =
+    subst (λ it. twin.IsGcd known.args.a known.args.b it)
+      (sym (gcd_u32-returns known)) (laws.gcd-is known.args.a known.args.b)
+
+pub gcd_usize-returns {𝓁} : gcd_usize-returns-goal {𝓁}
+gcd_usize-returns known =
+    ap (λ it. it % address_space known.target) known.gcd_u64.ensures.value
+    ∙ laws.gcd-narrow (address_space known.target) known.args.a known.args.b known.ranges.a known.ranges.b
+
+pub gcd_usize-returns-clause-greatest {𝓁} : gcd_usize-returns-clause-greatest-goal {𝓁}
+gcd_usize-returns-clause-greatest known =
+    subst (λ it. twin.IsGcd known.args.a known.args.b it)
+      (sym (gcd_usize-returns known)) (laws.gcd-is known.args.a known.args.b)
+
+pub lcm_u64-returns {𝓁} : lcm_u64-returns-goal {𝓁}
+lcm_u64-returns known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let g = known.gcd_u64-g.result in
+    let q = known.in_ok-q.field-0 in
+    let got = subst (λ it. SomeIf it (0 < g) (a / g)) known.in_ok-q.is known.checked_div-q.ensures.value in
+    let product : q * b ≡ twin.lcm a b =
+      ap (λ it. it * b) (got.1 ∙ ap (λ it. a / it) known.gcd_u64-g.ensures.value)
+      ∙ laws.lcm-by-quotient a b in
+    laws.fit-of known.checked_mul.result 18446744073709551616 (q * b) known.checked_mul.ensures.value
+    ∙ ap (twin.fit 18446744073709551616) product
+
+pub lcm_u64-returns-clause-least {𝓁} : lcm_u64-returns-clause-least-goal {𝓁}
+lcm_u64-returns-clause-least known l found =
+    let a = known.args.a in
+    let b = known.args.b in
+    subst (λ it. twin.IsLcm a b it)
+      (laws.fit-found 18446744073709551616 (twin.lcm a b) l (sym (lcm_u64-returns known) ∙ found))
+      (laws.lcm-is a b)
+
+pub align_up_u64-returns-then-not-is_power_of_two {𝓁} : align_up_u64-returns-then-not-is_power_of_two-goal {𝓁}
+align_up_u64-returns-then-not-is_power_of_two known =
+    let refused = subst (λ it. TrueIf it (IsPowerOfTwo known.args.align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    ap (λ it. cond it (twin.fit 18446744073709551616 (twin.quotient_up known.args.value known.args.align * known.args.align)) none)
+      (sym (laws.pow2-false known.args.align refused))
+
+pub align_up_u64-returns {𝓁} : align_up_u64-returns-goal {𝓁}
+align_up_u64-returns known =
+    let value = known.args.value in
+    let align = known.args.align in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    let positive = laws.pow2-positive align power in
+    let multiple = twin.quotient_up value align * align in
+    let raw = value + (align - value % align) % align in
+    laws.fit-while known.checked_next_multiple_of.result 18446744073709551616 raw (0 < align) positive
+      known.checked_next_multiple_of.ensures.value
+    ∙ ap (twin.fit 18446744073709551616) (laws.multiple-up value align positive)
+    ∙ sym (ap (λ it. cond it (twin.fit 18446744073709551616 multiple) none) (laws.pow2-true align power))
+
+pub align_up_u64-returns-clause-multiple {𝓁} : align_up_u64-returns-clause-multiple-goal {𝓁}
+align_up_u64-returns-clause-multiple known m found =
+    let value = known.args.value in
+    let align = known.args.align in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    let positive = laws.pow2-positive align power in
+    let multiple = twin.quotient_up value align * align in
+    let fitted : twin.fit 18446744073709551616 multiple ≡ some m =
+      ap (λ it. cond it (twin.fit 18446744073709551616 multiple) none) (sym (laws.pow2-true align power))
+      ∙ sym (align_up_u64-returns known) ∙ found in
+    subst (λ it. twin.IsAlignedUp value align it)
+      (laws.fit-found 18446744073709551616 multiple m fitted)
+      (laws.aligned-up value align positive)
+
+pub align_down_u64-returns-then-not-is_power_of_two {𝓁} : align_down_u64-returns-then-not-is_power_of_two-goal {𝓁}
+align_down_u64-returns-then-not-is_power_of_two known =
+    let refused = subst (λ it. TrueIf it (IsPowerOfTwo known.args.align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    ap (λ it. cond it (some (known.args.value / known.args.align * known.args.align)) none)
+      (sym (laws.pow2-false known.args.align refused))
+
+pub align_down_u64-returns {𝓁} : align_down_u64-returns-goal {𝓁}
+align_down_u64-returns known =
+    let value = known.args.value in
+    let align = known.args.align in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    ap some (laws.down-by-rest value align)
+    ∙ sym (ap (λ it. cond it (some (value / align * align)) none) (laws.pow2-true align power))
+
+pub align_down_u64-returns-clause-multiple {𝓁} : align_down_u64-returns-clause-multiple-goal {𝓁}
+align_down_u64-returns-clause-multiple known m found =
+    let value = known.args.value in
+    let align = known.args.align in
+    let power = subst (λ it. TrueIf it (IsPowerOfTwo align))
+      known.if-not-is_power_of_two.is known.is_power_of_two.ensures.value in
+    let same : value - value % align ≡ m = cc only found in
+    subst (λ it. twin.IsAlignedDown value align it)
+      (sym (laws.down-by-rest value align) ∙ same)
+      (laws.aligned-down value align (laws.pow2-positive align power))

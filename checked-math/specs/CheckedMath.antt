@@ -1,0 +1,78 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌∣◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.Gcd use gcd as native_gcd
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub fit : ℕ → ℕ → Option ℕ
+fit limit value = cond (ltb value limit) (some value) none
+
+abbrev pub is_zero : ℕ → Bool
+is_zero zero = true
+is_zero (suc _) = false
+
+abbrev pub gcd : ℕ → ℕ → ℕ
+gcd a b = native_gcd a b
+
+abbrev pub IsGcd : ℕ → ℕ → ℕ → Type 0
+IsGcd a b g = (g ∣ a) × (g ∣ b) × ((c : ℕ) → c ∣ a → c ∣ b → c ∣ g)
+
+abbrev pub lcm : ℕ → ℕ → ℕ
+lcm a b = a * b / gcd a b
+
+abbrev pub IsLcm : ℕ → ℕ → ℕ → Type 0
+IsLcm a b l = (a ∣ l) × (b ∣ l) × ((m : ℕ) → a ∣ m → b ∣ m → l ∣ m)
+
+abbrev pub root_step : ℕ → ℕ → ℕ
+root_step r n = cond (ltb n (suc r * suc r)) r (suc r)
+
+abbrev pub root : ℕ → ℕ
+root zero = zero
+root (suc n) = root_step (root n) (suc n)
+
+abbrev pub IsRoot : ℕ → ℕ → Type 0
+IsRoot n r = (r * r ≤ n) × (n < (r + 1) * (r + 1))
+
+abbrev pub power : ℕ → ℕ → ℕ
+power base exp = base ^ exp
+
+abbrev pub mul_div : ℕ → ℕ → ℕ → ℕ → Option ℕ
+mul_div limit a b c = cond (is_zero c) none (fit limit (a * b / c))
+
+abbrev pub quotient_up : ℕ → ℕ → ℕ
+quotient_up a b = (a + b - 1) / b
+
+abbrev pub ceil_div : ℕ → ℕ → Option ℕ
+ceil_div a b = cond (is_zero b) none (some (quotient_up a b))
+
+abbrev pub IsCeil : ℕ → ℕ → ℕ → Type 0
+IsCeil a b q = (a ≤ q * b) × (q * b < a + b)
+
+abbrev pub among_powers : ℕ → ℕ → Bool
+among_powers x zero = eqb x 1
+among_powers x (suc k) = cond (ltb x (2 ^ suc k)) (among_powers x k) (cond (ltb (2 ^ suc k) x) (among_powers x k) true)
+
+abbrev pub is_pow2 : ℕ → Bool
+is_pow2 x = among_powers x x
+
+abbrev pub align_up : ℕ → ℕ → ℕ → Option ℕ
+align_up limit value align = cond (is_pow2 align) (fit limit (quotient_up value align * align)) none
+
+abbrev pub IsAlignedUp : ℕ → ℕ → ℕ → Type 0
+IsAlignedUp value align m = (align ∣ m) × (value ≤ m) × (m < value + align)
+
+abbrev pub align_down : ℕ → ℕ → Option ℕ
+align_down value align = cond (is_pow2 align) (some (value / align * align)) none
+
+abbrev pub IsAlignedDown : ℕ → ℕ → ℕ → Type 0
+IsAlignedDown value align m = (align ∣ m) × (m ≤ value) × (value < m + align)
+
+abbrev pub smaller : ℕ → ℕ → ℕ
+smaller a b = cond (ltb a b) a b
+
+abbrev pub larger : ℕ → ℕ → ℕ
+larger a b = cond (ltb a b) b a
+
+abbrev pub clamp : ℕ → ℕ → ℕ → ℕ
+clamp x lo hi = cond (ltb x lo) lo (cond (ltb hi x) hi x)

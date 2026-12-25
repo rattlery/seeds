@@ -19,15 +19,6 @@ Each function comes in `u64`, `u32` and `usize` forms, named with a suffix such 
 
 ## What is checked
 
-The Rattle build proves the code is memory safe and free of undefined behaviour in the Rust dialect.
-
-Tested, not proved:
-
-- `checked_pow` returns `None` exactly when the result overflows.
-- `isqrt` is the floor of the square root.
-- `gcd` divides both inputs and `lcm` reports overflow.
-- `mul_div` has no intermediate overflow.
-- `ceil_div` is the least quotient that covers the input.
-- `align_up` and `align_down` give a multiple of a power of two and reject other alignments.
+The Rattle build proves what every function returns, for all inputs and all three widths: `gcd` is the greatest common divisor, `lcm` the least common multiple, `isqrt` the rounded-down square root, and `checked_pow`, `mul_div`, `ceil_div`, `align_up` and `align_down` give the exact value, or `None` exactly when it does not fit, divides by zero or the alignment is not a power of two. The `u64` helpers for saturating add and subtract, minimum, maximum, difference and clamp are proved to return their exact value.
 
 Licence: Apache-2.0.
