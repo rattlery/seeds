@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 pub enum ParseError {
     Empty,
@@ -123,6 +124,7 @@ pub fn format(ms: u64) -> String
 mod tests {
     use super::*;
 
+    #[partial]
     fn p(s: &str) -> Option<u64> {
         match parse(s) {
             Ok(v) => Some(v),
@@ -131,6 +133,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_values() {
         assert!(p("1h30m15s") == Some(5_415_000));
         assert!(p("250ms") == Some(250));
@@ -147,6 +150,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip() {
         let mut ms: u64 = 0;
         while ms < 5_000_000_000_000 {
@@ -163,6 +167,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn format_is_canonical() {
         let mut ms: u64 = 1;
         while ms < 10_000_000_000 {
@@ -184,6 +189,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_input() {
         assert!(matches!(parse(""), Err(ParseError::Empty)));
         assert!(matches!(parse("h"), Err(ParseError::BadNumber)));
@@ -199,6 +205,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_overflow() {
         assert!(matches!(parse("18446744073709551616ms"), Err(ParseError::Overflow)));
         assert!(matches!(parse("99999999999999999w"), Err(ParseError::Overflow)));

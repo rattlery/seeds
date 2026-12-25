@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.crc32.specs.Crc32 as twin };
 ghost { from Rattle.crc32.types use Variant };
@@ -112,6 +113,7 @@ pub fn crc32c_update(previous: u32, data: &[u8]) -> u32
 mod tests {
     use super::*;
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut data: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -122,6 +124,7 @@ mod tests {
         data
     }
 
+    #[partial]
     fn repeated(byte: u8, n: usize) -> Vec<u8> {
         let mut data: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -133,43 +136,51 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn crc32_check_value() {
         assert!(crc32(b"123456789") == 0xCBF43926);
     }
 
     #[test]
+    #[partial]
     fn crc32c_check_value() {
         assert!(crc32c(b"123456789") == 0xE3069283);
     }
 
     #[test]
+    #[partial]
     fn empty_input_is_zero() {
         assert!(crc32(b"") == 0);
         assert!(crc32c(b"") == 0);
     }
 
     #[test]
+    #[partial]
     fn crc32_short_strings() {
         assert!(crc32(b"a") == 0xE8B7BE43);
         assert!(crc32(b"abc") == 0x352441C2);
     }
 
     #[test]
+    #[partial]
     fn crc32_quick_brown_fox() {
         assert!(crc32(b"The quick brown fox jumps over the lazy dog") == 0x414FA339);
     }
 
     #[test]
+    #[partial]
     fn crc32c_iscsi_zeros() {
         assert!(crc32c(&repeated(0, 32)) == 0x8A9136AA);
     }
 
     #[test]
+    #[partial]
     fn crc32c_iscsi_ones() {
         assert!(crc32c(&repeated(0xFF, 32)) == 0x62A8AB43);
     }
 
     #[test]
+    #[partial]
     fn crc32c_iscsi_ascending() {
         let mut data: Vec<u8> = Vec::new();
         let mut i: u8 = 0;
@@ -181,6 +192,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn table_entries_match_known_values() {
         let ieee = Crc32::new(Variant::Ieee);
         assert!(ieee.table[0] == 0);
@@ -192,6 +204,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn incremental_matches_one_shot_at_every_split() {
         let data = sample(40);
         let whole = crc32(&data);
@@ -211,6 +224,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bytewise_matches_one_shot_for_all_lengths() {
         let data = sample(40);
         let mut n: usize = 0;
@@ -227,6 +241,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn update_continues_from_a_finished_value() {
         let data = sample(40);
         let mut s: usize = 0;
@@ -240,6 +255,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn value_can_be_read_mid_stream() {
         let mut c = Crc32::new(Variant::Ieee);
         c.update(b"1234");
@@ -250,6 +266,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn single_byte_values_are_all_distinct() {
         let mut seen: Vec<u32> = Vec::new();
         let mut b: usize = 0;
@@ -269,6 +286,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn variants_differ_on_same_data() {
         assert!(crc32(b"123456789") != crc32c(b"123456789"));
     }

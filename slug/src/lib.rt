@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.slug.specs.Slug as twin };
 
@@ -115,6 +116,7 @@ pub fn slugify_max(input: &str, max: usize) -> String
 mod tests {
     use super::*;
 
+    #[partial]
     fn titles() -> Vec<&'static str> {
         vec![
             "Hello, World!", "  leading and trailing  ", "Caf\u{e9} au Lait: 100% Good!", "Stra\u{df}e", "\u{c6}sop's Fables",
@@ -123,6 +125,7 @@ mod tests {
         ]
     }
 
+    #[partial]
     fn well_formed(s: &str) -> bool {
         let b = s.as_bytes();
         let mut i = 0;
@@ -141,6 +144,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_slugs() {
         assert!(slugify("Hello, World!") == "hello-world");
         assert!(slugify("Caf\u{e9} au Lait: 100% Good!") == "cafe-au-lait-100-good");
@@ -154,6 +158,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn output_is_well_formed_and_idempotent() {
         let all = titles();
         let mut i = 0;
@@ -166,6 +171,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn max_length() {
         assert!(slugify_max("one two three", 7) == "one-two");
         assert!(slugify_max("one two three", 8) == "one-two");

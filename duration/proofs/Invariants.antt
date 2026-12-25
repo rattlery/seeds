@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌≤◌, ◌+◌
+from Prim.Native.Nat use ◌≤◌, ◌+◌, ◌-◌
 from native.List use drop, length
 from Rattle.core.specs.Numbers.Decimal use value_after
 from std.Option use none
@@ -10,6 +10,7 @@ use Rattle.duration.specs.Duration as ds
 
 abbrev pub read_number : given.read_number-given
 read_number = record {
+  loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.from ≤ now.i)
       × (now.i ≤ length now.b.now)
@@ -23,6 +24,7 @@ read_number = record {
 
 abbrev pub parse : given.parse-given
 parse = record {
+  loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
       × (now.total ≤ 18446744073709551615)

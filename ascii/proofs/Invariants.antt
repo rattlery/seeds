@@ -9,6 +9,7 @@ use Rattle.ascii.specs.Ascii as ascii
 
 abbrev pub is_ascii : given.is_ascii-given
 is_ascii = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
       × (ascii.all_ascii (drop now.i now.bytes.now) ≡ ascii.all_ascii now.bytes.now);
@@ -16,6 +17,7 @@ is_ascii = record {
 
 abbrev pub to_lower : given.to_lower-given
 to_lower = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
       × (now.out ++ ascii.lower_all (drop now.i now.bytes.now) ≡ ascii.lower_all now.bytes.now);
@@ -23,6 +25,7 @@ to_lower = record {
 
 abbrev pub to_upper : given.to_upper-given
 to_upper = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
       × (now.out ++ ascii.upper_all (drop now.i now.bytes.now) ≡ ascii.upper_all now.bytes.now);
@@ -30,6 +33,7 @@ to_upper = record {
 
 abbrev pub eq_ignore_case : given.eq_ignore_case-given
 eq_ignore_case = record {
+  loop-i-measure = λ now. length now.a - now.i;
   loop-i = λ now.
       (now.i ≤ length now.a.now)
       × (length now.a.now ≡ length now.b.now)
@@ -39,6 +43,7 @@ eq_ignore_case = record {
 
 abbrev pub leading : given.leading-given
 leading = record {
+  loop-start-measure = λ now. length now.b - now.start;
   loop-start = λ now.
       (now.start ≤ length now.b.now)
       × (ascii.without_leading (drop now.start now.b.now) ≡ ascii.without_leading now.b.now);
@@ -46,6 +51,7 @@ leading = record {
 
 abbrev pub end_after : given.end_after-given
 end_after = record {
+  loop-end-measure = λ now. now.end;
   loop-end = λ now.
       (now.start ≤ now.end)
       × (now.end ≤ length now.b.now)
@@ -55,6 +61,7 @@ end_after = record {
 
 abbrev pub make_lower : given.make_lower-given
 make_lower = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes-initial.old)
       × (now.bytes.old
@@ -68,6 +75,7 @@ to_lower_str = record {
 
 abbrev pub make_upper : given.make_upper-given
 make_upper = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes-initial.old)
       × (now.bytes.old

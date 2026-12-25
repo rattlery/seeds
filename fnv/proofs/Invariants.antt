@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌≤◌
+from Prim.Native.Nat use ◌≤◌, ◌-◌
 from native.List use drop, length
 from std.Path use ◌≡◌
 use Rattle.fnv.crate.given {𝓁} as given
@@ -8,6 +8,7 @@ use Rattle.fnv.specs.Fnv as twin
 
 abbrev pub impl-Fnv1a32-update : given.impl-Fnv1a32-update-given
 impl-Fnv1a32-update = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.fnv1a twin.prime32 twin.size32 now.self.old.state (drop now.i now.data.now)
@@ -16,6 +17,7 @@ impl-Fnv1a32-update = record {
 
 abbrev pub fnv1_32 : given.fnv1_32-given
 fnv1_32 = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.fnv1 twin.prime32 twin.size32 now.h (drop now.i now.data.now)
@@ -24,6 +26,7 @@ fnv1_32 = record {
 
 abbrev pub impl-Fnv1a64-update : given.impl-Fnv1a64-update-given
 impl-Fnv1a64-update = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.fnv1a twin.prime64 twin.size64 now.self.old.state (drop now.i now.data.now)
@@ -32,6 +35,7 @@ impl-Fnv1a64-update = record {
 
 abbrev pub fnv1_64 : given.fnv1_64-given
 fnv1_64 = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.fnv1 twin.prime64 twin.size64 now.h (drop now.i now.data.now)

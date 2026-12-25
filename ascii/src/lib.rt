@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.ascii.specs.Ascii as twin };
 
@@ -300,6 +301,7 @@ pub fn trim_str(s: &str) -> &str
 mod tests {
     use super::*;
 
+    #[partial]
     fn all_bytes() -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut b: u32 = 0;
@@ -311,6 +313,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn class_counts() {
         let mut upper = 0;
         let mut lower = 0;
@@ -350,6 +353,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn class_edges() {
         assert!(is_upper(b'A') && is_upper(b'Z'));
         assert!(!is_upper(b'@') && !is_upper(b'['));
@@ -363,6 +367,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn whitespace_set() {
         assert!(is_whitespace(b' '));
         assert!(is_whitespace(9));
@@ -375,6 +380,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn byte_case_conversion() {
         assert!(to_lower_byte(b'A') == b'a');
         assert!(to_lower_byte(b'Z') == b'z');
@@ -389,6 +395,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn case_conversion_over_all_bytes() {
         let all = all_bytes();
         let lower = to_lower(&all);
@@ -413,6 +420,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn vectors() {
         assert!(to_lower(b"Hello, World!") == b"hello, world!".to_vec());
         assert!(to_upper(b"Hello, World!") == b"HELLO, WORLD!".to_vec());
@@ -420,6 +428,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn in_place() {
         let mut v = b"AbC-z9".to_vec();
         make_lower(&mut v);
@@ -429,6 +438,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn str_case_conversion() {
         assert!(to_lower_str("MiXeD 123").as_str() == "mixed 123");
         assert!(to_upper_str("MiXeD 123").as_str() == "MIXED 123");
@@ -438,6 +448,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn eq_ignore_case_vectors() {
         assert!(eq_ignore_case(b"HeLLo", b"hello"));
         assert!(eq_ignore_case(b"", b""));
@@ -450,6 +461,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn eq_ignore_case_all_pairs() {
         let mut a: u32 = 0;
         while a < 256 {
@@ -466,6 +478,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn is_ascii_checks() {
         assert!(is_ascii(b""));
         assert!(is_ascii(b"plain text"));
@@ -474,6 +487,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_bytes() {
         assert!(trim(b"  \t\r\nab c \x0c").to_vec() == b"ab c".to_vec());
         assert!(trim(b"ab").to_vec() == b"ab".to_vec());
@@ -483,6 +497,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_one_side() {
         assert!(trim_start(b"  x  ").to_vec() == b"x  ".to_vec());
         assert!(trim_end(b"  x  ").to_vec() == b"  x".to_vec());
@@ -493,11 +508,13 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn vertical_tab_is_kept() {
         assert!(trim(b"\x0bx\x0b").to_vec() == b"\x0bx\x0b".to_vec());
     }
 
     #[test]
+    #[partial]
     fn trim_strings() {
         assert!(trim_str("  hi there \n") == "hi there");
         assert!(trim_start_str("  hi ") == "hi ");
@@ -507,6 +524,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn trim_keeps_non_ascii_space() {
         assert!(trim_str("\u{a0}x\u{a0}") == "\u{a0}x\u{a0}");
         assert!(trim_str(" \u{a0} x ") == "\u{a0} x");

@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌≤◌
+from Prim.Native.Nat use ◌≤◌, ◌-◌
 from native.List use drop
 from std.Path use ◌≡◌
 use Rattle.uuid.crate.given {𝓁} as given
@@ -8,6 +8,7 @@ use Rattle.uuid.specs.Uuid as twin
 
 abbrev pub impl-Uuid-all_eq : given.impl-Uuid-all_eq-given
 impl-Uuid-all_eq = record {
+  loop-i-measure = λ now. 16 - now.i;
   loop-i = λ now.
       (now.i ≤ 16)
       × (twin.all_are now.x now.self.now.bytes ≡ twin.all_are now.x (drop now.i now.self.now.bytes));

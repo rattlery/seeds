@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { from native.List use take };
 ghost { use Rattle.base32.specs.Base32 as twin };
@@ -317,6 +318,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -324,6 +326,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn sample(len: usize) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut i = 0;
@@ -335,6 +338,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_vectors() {
         assert!(encode(b"") == "");
         assert!(encode(b"f") == "MY======");
@@ -349,6 +353,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn round_trip_and_lengths() {
         let mut len = 0;
         while len < 40 {
@@ -364,6 +369,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_bytes() {
         assert!(matches!(decode("MZXW6YT!"), Err(DecodeError::InvalidByte)));
         assert!(matches!(decode("mzxw6ytb"), Err(DecodeError::InvalidByte)));
@@ -372,6 +378,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_lengths_and_padding() {
         assert!(matches!(decode("MZXW6"), Err(DecodeError::InvalidLength)));
         assert!(matches!(decode_nopad("M"), Err(DecodeError::InvalidLength)));
@@ -386,6 +393,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_trailing_bits() {
         assert!(same(decode("MY======"), b"f"));
         assert!(matches!(decode("MZ======"), Err(DecodeError::TrailingBits)));

@@ -8,6 +8,8 @@ use Rattle.crc16.specs.Crc as twin
 
 abbrev pub msb : given.msb-given
 msb = record {
+  loop-i-measure = λ now. length now.data - now.i;
+  loop-bit-measure = λ now. 8 - now.bit;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.remainder 4129 now.crc (drop now.i now.data.now)
@@ -20,6 +22,8 @@ msb = record {
 
 abbrev pub lsb : given.lsb-given
 lsb = record {
+  loop-i-measure = λ now. length now.data - now.i;
+  loop-bit-measure = λ now. 8 - now.bit;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.reflected_remainder 40961 now.crc (drop now.i now.data.now)

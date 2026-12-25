@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌, ◌%◌
 from native.List use drop, take, length
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ◌≡◌
@@ -9,6 +9,9 @@ use Rattle.sha256.specs.Sha256 as twin
 
 abbrev pub compress : given.compress-given
 compress = record {
+  loop-t-measure = λ now. 16 - now.t;
+  loop-t-2-measure = λ now. 64 - now.t;
+  loop-t-3-measure = λ now. 64 - now.t;
   loop-t = λ now.
       (now.t ≤ 16)
       × (take now.t now.w ++ twin.words (16 - now.t) now.t now.block.now ≡ twin.words 16 0 now.block.now);
@@ -25,6 +28,7 @@ compress = record {
 
 abbrev pub impl-Sha256-update : given.impl-Sha256-update-given
 impl-Sha256-update = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (twin.feed (drop now.i now.data.now) (now.self.old.state, now.self.old.buf, now.self.old.buf_len)
@@ -33,6 +37,8 @@ impl-Sha256-update = record {
 
 abbrev pub impl-Sha256-finalize : given.impl-Sha256-finalize-given
 impl-Sha256-finalize = record {
+  loop-self-measure = λ now. (120 - now.self.buf_len) % 64;
+  loop-i-measure = λ now. 32 - now.i;
   loop-self = λ now.
       (now.self.buf_len < 64)
       × (twin.zero_fill (now.self.state, now.self.buf, now.self.buf_len)
@@ -44,6 +50,7 @@ impl-Sha256-finalize = record {
 
 abbrev pub to_hex : given.to_hex-given
 to_hex = record {
+  loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
       × (now.s ++ twin.to_hex (drop now.i now.bytes.now) ≡ twin.to_hex now.bytes.now);

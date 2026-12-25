@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 use core::marker::Model;
 use std::cmp::Ordering;
@@ -151,6 +152,7 @@ impl<K: Ord, V> SortedMap<K, V> {
 mod tests {
     use super::*;
 
+    #[partial]
     fn keys(m: &SortedMap<u32, u32>) -> Vec<u32> {
         let mut out = Vec::new();
         for (k, _) in m.iter() {
@@ -159,6 +161,7 @@ mod tests {
         out
     }
 
+    #[partial]
     fn strictly_ascending(m: &SortedMap<u32, u32>) -> bool {
         let ks = keys(m);
         let mut i = 1;
@@ -172,6 +175,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_map() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         assert!(m.len() == 0);
@@ -184,6 +188,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn insert_keeps_order() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         for k in [5u32, 1, 3, 2, 4] {
@@ -200,6 +205,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn insert_replaces_value() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         assert!(m.insert(1, 10).is_none());
@@ -209,6 +215,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn get_and_contains() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         m.insert(10, 100);
@@ -225,6 +232,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn get_mut_changes_value() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         m.insert(1, 10);
@@ -239,6 +247,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn remove_first_middle_last() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         for k in 1u32..=5 {
@@ -254,6 +263,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn extreme_keys() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         m.insert(u32::MAX, 1);
@@ -267,6 +277,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn string_keys() {
         let mut m: SortedMap<String, u32> = SortedMap::new();
         m.insert(String::from("b"), 2);
@@ -283,6 +294,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn scrambled_inserts() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         let mut i: u32 = 0;
@@ -302,6 +314,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn repeated_insert_one_key() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         let mut i: u32 = 0;
@@ -314,6 +327,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn remove_all_in_order() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         let mut k: u32 = 0;
@@ -334,6 +348,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn iteration_is_repeatable() {
         let mut m: SortedMap<u32, u32> = SortedMap::new();
         m.insert(2, 20);

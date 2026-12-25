@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.sha256.specs.Sha256 as twin };
 
@@ -163,10 +164,12 @@ pub fn to_hex(bytes: &[u8]) -> String
 mod tests {
     use super::*;
 
+    #[partial]
     fn check(data: &[u8], expect: &str) -> bool {
         to_hex(&sha256(data)).as_str() == expect
     }
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut data: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -177,6 +180,7 @@ mod tests {
         data
     }
 
+    #[partial]
     fn bytewise(data: &[u8]) -> String {
         let mut h = Sha256::new();
         let mut i: usize = 0;
@@ -188,21 +192,25 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_message() {
         assert!(check(b"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     }
 
     #[test]
+    #[partial]
     fn abc_message() {
         assert!(check(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
     }
 
     #[test]
+    #[partial]
     fn single_letter_a() {
         assert!(check(b"a", "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"));
     }
 
     #[test]
+    #[partial]
     fn fips_448_bit_message() {
         let m = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
         assert!(m.len() == 56);
@@ -210,6 +218,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn fips_896_bit_message() {
         let m = b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
         assert!(m.len() == 112);
@@ -217,6 +226,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn quick_brown_fox() {
         assert!(check(
             b"The quick brown fox jumps over the lazy dog",
@@ -225,6 +235,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bytewise_matches_one_shot_for_all_lengths() {
         let data = sample(130);
         let mut n: usize = 0;
@@ -236,6 +247,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_split_point_matches_one_shot() {
         let data = sample(130);
         let whole = to_hex(&sha256(&data));
@@ -250,6 +262,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn block_boundary_lengths_are_distinct() {
         let data = sample(70);
         let mut seen: Vec<String> = Vec::new();
@@ -270,6 +283,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn empty_updates_change_nothing() {
         let mut h = Sha256::new();
         h.update(b"");
@@ -279,12 +293,14 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn fresh_hasher_is_empty_hash() {
         let h = Sha256::new();
         assert!(to_hex(&h.finalize()) == to_hex(&sha256(b"")));
     }
 
     #[test]
+    #[partial]
     fn digest_is_32_bytes_and_hex_is_64_chars() {
         let d = sha256(b"abc");
         assert!(d.len() == 32);
@@ -292,17 +308,20 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn hex_is_lowercase_and_padded() {
         assert!(to_hex(&[0x00, 0xff, 0x0a, 0xa0]) == String::from("00ff0aa0"));
         assert!(to_hex(&[]) == String::new());
     }
 
     #[test]
+    #[partial]
     fn different_inputs_differ() {
         assert!(to_hex(&sha256(b"abc")) != to_hex(&sha256(b"abd")));
     }
 
     #[test]
+    #[partial]
     fn all_single_bytes_hash_without_panic() {
         let mut b: usize = 0;
         while b < 256 {

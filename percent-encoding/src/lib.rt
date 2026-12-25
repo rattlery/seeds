@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { from native.List use drop };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
@@ -188,6 +189,7 @@ pub fn decode_string(input: &str) -> Result<String, DecodeError>
 mod tests {
     use super::*;
 
+    #[partial]
     fn same(r: Result<Vec<u8>, DecodeError>, want: &[u8]) -> bool {
         match r {
             Ok(v) => v.as_slice() == want,
@@ -195,11 +197,13 @@ mod tests {
         }
     }
 
+    #[partial]
     fn upper_hex(c: u8) -> bool {
         (c >= b'0' && c <= b'9') || (c >= b'A' && c <= b'F')
     }
 
     #[test]
+    #[partial]
     fn every_byte_round_trips() {
         let mut b: usize = 0;
         while b < 256 {
@@ -211,6 +215,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn all_bytes_in_one_input() {
         let mut all: Vec<u8> = Vec::new();
         let mut b: usize = 0;
@@ -223,6 +228,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn output_alphabet_and_case() {
         let mut b: usize = 0;
         while b < 256 {
@@ -240,6 +246,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(encode_component(b"a b/c") == "a%20b%2Fc");
         assert!(encode_component(b"safe-._~09AZaz") == "safe-._~09AZaz");
@@ -252,6 +259,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rejects_bad_escapes() {
         assert!(matches!(decode("%"), Err(DecodeError::TruncatedEscape)));
         assert!(matches!(decode("%4"), Err(DecodeError::TruncatedEscape)));

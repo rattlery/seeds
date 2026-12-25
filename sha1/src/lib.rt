@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.sha1.specs.Sha1 as twin };
 
@@ -140,10 +141,12 @@ pub fn to_hex(bytes: &[u8]) -> String
 mod tests {
     use super::*;
 
+    #[partial]
     fn check(data: &[u8], expect: &str) -> bool {
         to_hex(&sha1(data)).as_str() == expect
     }
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut data: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -154,6 +157,7 @@ mod tests {
         data
     }
 
+    #[partial]
     fn bytewise(data: &[u8]) -> String {
         let mut h = Sha1::new();
         let mut i: usize = 0;
@@ -165,6 +169,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(check(b"", "da39a3ee5e6b4b0d3255bfef95601890afd80709"));
         assert!(check(b"abc", "a9993e364706816aba3e25717850c26c9cd0d89d"));
@@ -173,6 +178,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn million_a() {
         let mut h = Sha1::new();
         let chunk = [b'a'; 1000];
@@ -185,6 +191,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_split_point_matches_one_shot() {
         let data = sample(150);
         let want = to_hex(&sha1(&data));
@@ -199,6 +206,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn padding_edges_match_bytewise() {
         let lens: Vec<usize> = vec![0, 1, 54, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 129];
         let mut i = 0;
@@ -210,6 +218,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn digest_and_hex_sizes() {
         let d = sha1(b"x");
         assert!(d.len() == 20);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.fnv.specs.Fnv as twin };
 
@@ -116,6 +117,7 @@ pub fn fnv1_64(data: &[u8]) -> u64
 mod tests {
     use super::*;
 
+    #[partial]
     fn sample(n: usize) -> Vec<u8> {
         let mut v: Vec<u8> = Vec::new();
         let mut i: usize = 0;
@@ -127,6 +129,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn known_vectors() {
         assert!(fnv1a_32(b"") == 0x811c9dc5);
         assert!(fnv1a_32(b"a") == 0xe40c292c);
@@ -143,6 +146,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_split_matches_one_shot() {
         let data = sample(100);
         let w32 = fnv1a_32(&data);
@@ -162,6 +166,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn variants_differ_and_bytes_matter() {
         let data = sample(40);
         assert!(fnv1_32(&data) != fnv1a_32(&data));

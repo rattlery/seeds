@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![dialect(Rust)]
+#![total]
 
 ghost { use Rattle.uuid.specs.Uuid as twin };
 ghost { from Rattle.uuid.types use Variant };
@@ -277,6 +278,7 @@ impl Uuid {
 mod tests {
     use super::*;
 
+    #[partial]
     fn p(s: &str) -> Uuid {
         match Uuid::parse(s) {
             Ok(u) => u,
@@ -284,6 +286,7 @@ mod tests {
         }
     }
 
+    #[partial]
     fn round_trips(u: &Uuid) -> bool {
         match Uuid::parse(&u.to_string()) {
             Ok(q) => q.as_bytes() == u.as_bytes(),
@@ -292,6 +295,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn parses_known_vector() {
         let u = p("123e4567-e89b-12d3-a456-426614174000");
         let want = [
@@ -303,6 +307,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn rfc_4122_example() {
         let u = p("f81d4fae-7dec-11d0-a765-00a0c91e6bf6");
         assert!(u.as_bytes()[0] == 0xf8 && u.as_bytes()[15] == 0xf6);
@@ -312,6 +317,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn upper_case_parses_and_output_is_lower() {
         let a = p("F81D4FAE-7DEC-11D0-A765-00A0C91E6BF6");
         let b = p("f81d4fae-7dec-11d0-a765-00a0c91e6bf6");
@@ -322,6 +328,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn nil_and_max() {
         let n = Uuid::nil();
         let m = Uuid::max();
@@ -337,6 +344,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn variant_classes() {
         assert!(matches!(p("00000000-0000-0000-7f00-000000000000").variant(), Variant::Ncs));
         assert!(matches!(p("00000000-0000-0000-8000-000000000000").variant(), Variant::Rfc4122));
@@ -347,6 +355,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bad_lengths() {
         assert!(matches!(Uuid::parse(""), Err(UuidError::Length)));
         assert!(matches!(Uuid::parse("123e4567-e89b-12d3-a456-42661417400"), Err(UuidError::Length)));
@@ -355,6 +364,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn bad_separators_and_digits() {
         assert!(matches!(Uuid::parse("123e4567_e89b-12d3-a456-426614174000"), Err(UuidError::Separator)));
         assert!(matches!(Uuid::parse("123e4567-e89b-12d3-a456+426614174000"), Err(UuidError::Separator)));
@@ -365,6 +375,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn every_ascii_char_in_a_digit_slot() {
         let mut c = 0u8;
         while c < 128 {
@@ -378,6 +389,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn single_byte_patterns_round_trip() {
         let mut k = 0usize;
         while k < 16 {
@@ -393,6 +405,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn v4_known_vector() {
         let random = [
             0x91u8, 0x91, 0x08, 0xf7, 0x52, 0xd1, 0xf3, 0x20, 0xdb, 0xac, 0xf8, 0x47, 0xdb, 0x41, 0x48, 0xa8,
@@ -403,6 +416,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn v4_sets_version_and_variant_for_every_fill() {
         let mut fill = 0u32;
         while fill < 256 {
@@ -419,6 +433,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn v7_known_vector() {
         let random = [0xfcu8, 0xc3, 0xd8, 0xc4, 0xdc, 0x0c, 0x0c, 0x07, 0x39, 0x8f];
         let u = Uuid::v7(1645557742000, random);
@@ -429,6 +444,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn v7_timestamp_round_trips() {
         let top: u64 = (1u64 << 48) - 1;
         let stamps = [0u64, 1, 255, 256, 65535, 65536, 1645557742000, top - 1, top];
@@ -444,6 +460,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn v7_random_bits_are_kept() {
         let u = Uuid::v7(0, [0xffu8; 10]);
         assert!(u.to_string() == "00000000-0000-7fff-bfff-ffffffffffff");
@@ -452,6 +469,7 @@ mod tests {
     }
 
     #[test]
+    #[partial]
     fn timestamp_only_for_v7() {
         assert!(Uuid::v4([7u8; 16]).timestamp_ms().is_none());
         assert!(Uuid::nil().timestamp_ms().is_none());

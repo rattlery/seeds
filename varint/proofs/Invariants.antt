@@ -10,6 +10,7 @@ from Rattle.varint.crate.proofs.Shapes use Open, glue
 
 abbrev pub encode_u64 : given.encode_u64-given
 encode_u64 = record {
+  loop-v-measure = λ now. now.v;
   loop-v = λ now.
       (now.n ≤ 9)
       × (now.v < vi.scale (10 - now.n))
@@ -19,6 +20,7 @@ encode_u64 = record {
 
 abbrev pub decode_u64 : given.decode_u64-given
 decode_u64 = record {
+  loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now) × (now.i ≤ 9)
       × (now.scale ≡ vi.scale now.i)
