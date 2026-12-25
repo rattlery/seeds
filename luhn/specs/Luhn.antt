@@ -1,78 +1,46 @@
-from Prim.Native.Nat use ℕ, suc, zero, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
-from native.Bool use ltb
-from native.List use length
-from std.Bool use Bool, true, false
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, leb
+from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
-from std.List use List, [], ◌∷◌, ◌++◌
-from std.Path use ◌≡◌
+from std.Bool use Bool, false, true, cond
 
-abbrev pub doubling : Bool
-doubling = true
+abbrev pub is_digit : ℕ → Bool
+is_digit c = cond (leb 48 c) (leb c 57) false
 
-abbrev pub flip : Bool → Bool
-flip true = false
-flip false = true
-
-abbrev pub alternate : Bool → ℕ → Bool
-alternate first zero = first
-alternate first (suc position) = flip (alternate first position)
+abbrev pub digits : List ℕ → Bool
+digits [] = true
+digits (c ∷ rest) = cond (is_digit c) (digits rest) false
 
 abbrev pub weigh : Bool → ℕ → ℕ
-weigh false digit = digit
-weigh true digit = digit * 2 / 10 + digit * 2 % 10
+weigh true d = d * 2 / 10 + d * 2 % 10
+weigh false d = d
 
-abbrev pub digit_when : Bool → Bool → ℕ → Option ℕ
-digit_when true true digit = some digit
-digit_when true false digit = none
-digit_when false _ digit = none
+abbrev pub other : Bool → Bool
+other true = false
+other false = true
 
-abbrev pub value : ℕ → Option ℕ
-value octet = digit_when (ltb 47 octet) (ltb octet 58) (octet - 48)
+abbrev pub backwards : List ℕ → List ℕ
+backwards [] = []
+backwards (c ∷ rest) = backwards rest ++ (c ∷ [])
 
-abbrev pub combine : Option ℕ → Option ℕ → Bool → Option ℕ
-combine none digit doubled = none
-combine (some sum) none doubled = none
-combine (some sum) (some digit) doubled = some (sum + weigh doubled digit)
+abbrev pub total : Bool → List ℕ → ℕ
+total _ [] = 0
+total double (c ∷ rest) = weigh double (c - 48) + total (other double) rest
 
-abbrev pub luhn : Bool → List ℕ → Option ℕ
-luhn first [] = some 0
-luhn first (octet ∷ rest) =
-    combine (luhn first rest) (value octet) (alternate first (length rest))
+abbrev pub checked : Bool → List ℕ → Option ℕ
+checked double bytes = cond (digits bytes) (some (total double (backwards bytes))) none
 
-abbrev pub complement : Option ℕ → Option ℕ
-complement none = none
-complement (some sum) = some ((10 - sum % 10) % 10)
+abbrev pub long : List ℕ → Bool
+long (_ ∷ _ ∷ _) = true
+long _ = false
+
+abbrev pub valid : List ℕ → Bool
+valid bytes = cond (long bytes) (cond (digits bytes) (eqb (total false (backwards bytes) % 10) 0) false) false
 
 abbrev pub check : List ℕ → Option ℕ
 check [] = none
-check (octet ∷ rest) = complement (luhn true (octet ∷ rest))
+check (c ∷ rest) = cond (digits (c ∷ rest)) (some ((10 - total true (backwards (c ∷ rest)) % 10) % 10)) none
 
-abbrev pub tens : Option ℕ → Bool
-tens none = false
-tens (some sum) = ltb (sum % 10) 1
-
-abbrev pub long_enough : Bool → Option ℕ → Bool
-long_enough true sum = tens sum
-long_enough false sum = false
-
-abbrev pub valid : List ℕ → Bool
-valid number = long_enough (ltb 1 (length number)) (luhn false number)
-
-abbrev pub extended : List ℕ → ℕ → List ℕ
-extended payload digit = payload ++ [ 48 + digit ]
-
-abbrev pub appended_with : List ℕ → Option ℕ → Option (List ℕ)
-appended_with payload none = none
-appended_with payload (some digit) = some (extended payload digit)
-
-abbrev pub appended : List ℕ → Option (List ℕ)
-appended payload = appended_with payload (check payload)
-
-abbrev pub found : ℕ → Option ℕ
-found digit = some digit
-
-abbrev pub holds : Bool → Type 0
-holds flag = flag ≡ true
-
-abbrev pub is_decimal : ℕ → Type 0
-is_decimal digit = digit < 10
+abbrev pub with_digit : List ℕ → Option ℕ → Option (List ℕ)
+with_digit bytes (some d) = some (bytes ++ ((48 + d) ∷ []))
+with_digit _ none = none
