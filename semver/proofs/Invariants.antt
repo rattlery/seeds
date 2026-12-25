@@ -1,13 +1,16 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌≤◌
+from Prim.Native.Nat use ◌≤◌, ◌<◌, ◌-◌
 from native.List use drop, length
 from std.Path use ◌≡◌
+from std.Logic use ◌≢◌
+from RattleGenerated.Prelude use ⊤
 use Rattle.semver.crate.given {𝓁} as given
 use Rattle.semver.specs.SemVer as semver
 
 abbrev pub cmp_bytes : given.cmp_bytes-given
 cmp_bytes = record {
+  loop-i-measure = λ now. length now.a - now.i;
   loop-i = λ now.
       (now.i ≤ length now.a.now)
       × (now.i ≤ length now.b.now)
@@ -16,6 +19,7 @@ cmp_bytes = record {
 
 abbrev pub all_digits : given.all_digits-given
 all_digits = record {
+  loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
       × (semver.all_digits (drop now.i now.b.now) ≡ semver.all_digits now.s.now);
@@ -23,9 +27,38 @@ all_digits = record {
 
 abbrev pub cmp_pre : given.cmp_pre-given
 cmp_pre = record {
+  loop-i-measure = λ now. length now.a - now.i;
   loop-i = λ now.
       (now.i ≤ length now.a.now)
       × (now.i ≤ length now.b.now)
       × (semver.list_cmp semver.identifier_cmp (drop now.i now.a.now) (drop now.i now.b.now)
           ≡ semver.list_cmp semver.identifier_cmp now.a.now now.b.now);
+}
+
+abbrev pub parse_num : given.parse_num-given
+parse_num = record {
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now. (now.start ≤ now.i) × (now.start < now.i → now.i ≤ length now.b.now);
+}
+
+abbrev pub parse_idents : given.parse_idents-given
+parse_idents = record {
+  loop-id-measure = λ now. length now.b - now.i;
+  loop-id = λ now. ⊤;
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-i = λ now. (now.first ≤ now.i) × (length now.id ≢ 0 → now.first < now.i);
+}
+
+abbrev pub push_u64 : given.push_u64-given
+push_u64 = record {
+  loop-n-measure = λ now. now.n;
+  loop-n = λ now. ⊤;
+  loop-digits-measure = λ now. length now.digits;
+  loop-digits = λ now. ⊤;
+}
+
+abbrev pub push_ids : given.push_ids-given
+push_ids = record {
+  loop-i-measure = λ now. length now.ids - now.i;
+  loop-i = λ now. ⊤;
 }
