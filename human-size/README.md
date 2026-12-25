@@ -25,6 +25,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 It also proves that `format_binary` and `format_decimal` write the largest unit up to EiB or EB that keeps the number at least 1 (0 is `0 B`), with the first decimal, not rounded, and no decimal when it is zero. `parse` of that text returns the value whenever no digit was dropped.
 `parse` returns `Ok` exactly for spaces, digits, an optional point with more digits (only the first 18 count), spaces, an optional unit in any case and spaces. The result is the value they give, rounded down to a whole byte. `K` and `KiB` mean 1024, `KB` means 1000, and so on up to `E`. Every other input is an error, and so is a value above `u64::MAX`.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Which error `parse` returns.

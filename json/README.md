@@ -50,6 +50,8 @@ It also proves that some texts are never rejected. `parse` returns `Ok` for `nul
 
 `to_string` gives `null`, `true` and `false` for those values.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - That every other such text is accepted, such as strings, arrays and objects. Numbers too large for `f64` and unpaired surrogate escapes are rejected.

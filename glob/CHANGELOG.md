@@ -2,7 +2,8 @@
 
 ## 0.1.3
 
-- Proves that whenever `matches` returns, its answer follows the pattern language.
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
+- Proves that the answer of `matches` follows the pattern language.
 - The README shows the full package name, `github.com/rattlery/glob`.
 
 ## 0.1.2

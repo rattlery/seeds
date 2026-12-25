@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves that `compare` gives SemVer 2.0.0 precedence and that it is a total order.
 - The README shows the full package name, `github.com/rattlery/semver`.
 

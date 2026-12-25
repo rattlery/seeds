@@ -36,6 +36,8 @@ It also proves what the functions return:
 - `query_pairs` splits on every `&`, skips empty pieces and splits each piece at its first `=`.
 - `parse` returns `Err` only when the input cannot be written that way, so it accepts every URL of that shape. The shape is written down in `specs/Url.antt`.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved: which error `parse` returns.
 
 Licence: Apache-2.0.

@@ -23,6 +23,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that `parse` accepts an address exactly when it is the dotted decimal text `format` writes (four numbers up to 255, no leading zeros) and returns that address. `to_u32` and `from_u32` convert between octets and the 32-bit number, and `to_u32` of `from_u32(v)` is `v` for every `v`. For a prefix up to 32, `cidr_contains` is `Some(true)` when both addresses share that many leading bits and `Some(false)` when they do not. Above 32 it is `None`.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Which error `parse` reports for a refused input.

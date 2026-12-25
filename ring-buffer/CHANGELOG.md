@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves that the buffer behaves like a plain sequence of at most `capacity` items, oldest first.
 - The README shows the full package name, `github.com/rattlery/ring-buffer`.
 

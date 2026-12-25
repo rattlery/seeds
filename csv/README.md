@@ -25,7 +25,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves, for every input on which they return:
+It also proves, for every input:
 
 - `write` gives exactly the RFC 4180 text of the rows, quoting a field only where it holds a comma, quote or line break, or is the only field of its row and empty.
 - `parse` gives the rows and fields of RFC 4180. Records end with LF or CRLF, the last one may have no line end and a trailing comma gives a final empty field.
@@ -34,6 +34,6 @@ It also proves, for every input on which they return:
 
 The specification is `specs/Csv.antt`: `read` says how a text is read and `written` how rows are written.
 
-Tested, not proved: `parse` and `write` always return.
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
 
 Licence: Apache-2.0.

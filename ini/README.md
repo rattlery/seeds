@@ -24,7 +24,7 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves what `parse` reads, for every input on which it returns:
+It also proves what `parse` reads, for every input:
 
 - `get` returns the value of the last line with that key in that section, and none when no line has it. A section written twice is one section.
 - Keys before the first header are in the unnamed section.
@@ -36,5 +36,7 @@ It also proves what `parse` reads, for every input on which it returns:
 - `parse` fails exactly on an unclosed header, a line without `=` or an empty key. The error names the first such line and its number.
 
 The specification is `specs/Ini.antt`: `lookup` says which value wins, `declared` and `listed` say which sections and keys there are, and `fault` says which line is wrong.
+
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
 
 Licence: Apache-2.0.

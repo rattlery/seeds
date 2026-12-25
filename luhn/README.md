@@ -19,7 +19,9 @@ fn main() {
 
 The Rattle build proves the code is memory safe and free of undefined behaviour. This holds in the Rust dialect, where overflow, bad index and division by zero panic.
 
-It also proves that `is_valid` is true exactly when there are at least two characters, all digits, whose Luhn sum is divisible by ten. `check_digit` and `append` return `None` exactly when the payload is empty or holds a non-digit. Otherwise the digit `check_digit` returns makes the number valid, no other digit does, and `append` adds that digit. A digit sum above `u32::MAX`, which needs more than 470 million digits, panics. The definitions are in `specs/Luhn.antt`.
+It also proves that `is_valid` is true exactly when there are at least two characters, all digits, whose Luhn sum is divisible by ten. `check_digit` and `append` return `None` exactly when the payload is empty or holds a non-digit. Otherwise the digit `check_digit` returns makes the number valid, no other digit does, and `append` adds that digit. The definitions are in `specs/Luhn.antt`.
+
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
 
 Tested, not proved:
 

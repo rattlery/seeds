@@ -21,11 +21,13 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that `compare` gives the precedence of SemVer 2.0.0 section 11 for valid versions, ignoring build metadata, that this precedence is a total order and that only equal numbers and pre-release parts tie.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Strict `parse` accepts exactly the SemVer 2.0.0 grammar, with major, minor and patch up to 2^64 - 1.
 - `parse` reads back what `to_string` writes.
-- Bumps reset lower parts and never overflow.
+- Bumps reset lower parts.
 - Caret, tilde and exact requirement matching.
 
 Licence: Apache-2.0.

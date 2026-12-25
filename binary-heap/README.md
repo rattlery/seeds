@@ -30,6 +30,8 @@ It also proves, for every item type and whatever its comparison answers:
 - `into_sorted_vec` returns every item of the heap exactly once.
 - `len` and `is_empty` count the items.
 
+It also proves that every function but `left_child` returns and never panics, for every input its contract allows, unless memory or stack runs out. This assumes that the item's `cmp` returns and never panics.
+
 In the Rust dialect `Ord` carries no laws a proof can use, so what depends on the order is tested, not proved:
 
 - `pop` and `peek` give a smallest item, also with duplicates and interleaved pushes.

@@ -24,6 +24,8 @@ The Rattle build proves the code is memory safe and free of undefined behaviour.
 
 It also proves that every checksum is the Adler-32 of RFC 1950, the two sums modulo 65521, for every input, and that feeding the bytes to `Adler32` in pieces gives the same result as `checksum` in one go.
 
+It also proves that every function returns and never panics, for every input, unless memory or stack runs out.
+
 Tested, not proved:
 
 - Output matches the known vectors.

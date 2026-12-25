@@ -2,6 +2,7 @@
 
 ## 0.1.3
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves that `parse` reads text as RFC 4180 says and refuses exactly the malformed cases.
 - Proves that parsing what `write` writes gives back the rows, when every row has a field.
 - The README shows the full package name, `github.com/rattlery/csv`.

@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- Proves that every function returns and never panics, for every input unless memory or stack runs out.
 - Proves that `parse` accepts only JSON text as RFC 8259 writes it, nested at most 128 deep, and returns the value the text spells.
 - Proves that `parse` never rejects `null`, `true`, `false` or a number that `f64` reads as finite.
 - Proves that a printed string parses back unchanged.
