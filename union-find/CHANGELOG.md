@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Every public function, type and constant has a doc comment. The code, contracts and proofs are unchanged.
+
 ## 0.1.3
 
 - Proves that every method of `UnionFind` except `new` returns and never panics.
