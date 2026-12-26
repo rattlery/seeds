@@ -6,11 +6,14 @@
 
 ghost { use Rattle.fixed_point.specs.FixedPoint as twin };
 
+/// A signed 16.16 fixed-point number. `raw` is the value times 65536.
 pub struct Fixed {
     pub raw: i32,
 }
 
+/// The number 1.
 pub const ONE: Fixed = Fixed { raw: 65536 };
+/// The number 0.
 pub const ZERO: Fixed = Fixed { raw: 0 };
 
 fn narrow(v: i64) -> Option<Fixed>
@@ -24,18 +27,25 @@ fn narrow(v: i64) -> Option<Fixed>
 }
 
 impl Fixed {
+    /// Makes a number from its raw 16.16 bits.
     pub fn from_raw(raw: i32) -> Fixed
         ensures value { result ≡ record { raw = raw } }
     {
         Fixed { raw }
     }
 
+    /// Converts a whole number, or returns `None` if it is outside -32768 to 32767.
+    /// ```rust
+    /// assert!(fixed_point::Fixed::from_int(2).is_some());
+    /// assert!(fixed_point::Fixed::from_int(40000).is_none());
+    /// ```
     pub fn from_int(i: i32) -> Option<Fixed>
         ensures value { result ≡ twin.fit (λ r. record { raw = r }) (twin.scaled i) }
     {
         narrow((i as i64) << 16)
     }
 
+    /// Returns `num / den`, truncated toward zero. Returns `None` if `den` is zero or the result does not fit.
     pub fn from_ratio(num: i32, den: i32) -> Option<Fixed>
         ensures value { result ≡ twin.unless_zero den (twin.fit (λ r. record { raw = r }) (twin.quotient num den)) }
     {
@@ -45,18 +55,21 @@ impl Fixed {
         narrow(((num as i64) << 16) / (den as i64))
     }
 
+    /// Returns the sum, or `None` if it does not fit.
     pub fn checked_add(&self, o: &Fixed) -> Option<Fixed>
         ensures value { result ≡ twin.fit (λ r. record { raw = r }) (twin.sum self.now.raw o.now.raw) }
     {
         narrow(self.raw as i64 + o.raw as i64)
     }
 
+    /// Returns the difference, or `None` if it does not fit.
     pub fn checked_sub(&self, o: &Fixed) -> Option<Fixed>
         ensures value { result ≡ twin.fit (λ r. record { raw = r }) (twin.difference self.now.raw o.now.raw) }
     {
         narrow(self.raw as i64 - o.raw as i64)
     }
 
+    /// Returns the product rounded to the nearest step, halves upward, or `None` if it does not fit.
     pub fn checked_mul(&self, o: &Fixed) -> Option<Fixed>
         ensures value { result ≡ twin.fit (λ r. record { raw = r }) (twin.product self.now.raw o.now.raw) }
     {
@@ -64,6 +77,7 @@ impl Fixed {
         narrow((p + 0x8000) >> 16)
     }
 
+    /// Returns the quotient truncated toward zero. Returns `None` for division by zero or a result that does not fit.
     pub fn checked_div(&self, o: &Fixed) -> Option<Fixed>
         ensures value { result ≡ twin.unless_zero o.now.raw (twin.fit (λ r. record { raw = r }) (twin.quotient self.now.raw o.now.raw)) }
     {
@@ -73,6 +87,7 @@ impl Fixed {
         narrow(((self.raw as i64) << 16) / (o.raw as i64))
     }
 
+    /// Returns the largest whole number not above the value.
     pub fn floor(&self) -> i32
         ensures value { result ≡ twin.floor self.now.raw }
         ensures bounds { twin.IsFloor self.now.raw result }
@@ -80,6 +95,7 @@ impl Fixed {
         self.raw >> 16
     }
 
+    /// Returns the smallest whole number not below the value.
     pub fn ceil(&self) -> i32
         ensures value { result ≡ twin.ceil self.now.raw }
         ensures bounds { twin.IsCeil self.now.raw result }
@@ -87,6 +103,7 @@ impl Fixed {
         ((self.raw as i64 + 0xFFFF) >> 16) as i32
     }
 
+    /// Returns the nearest whole number, with halves rounded upward.
     pub fn round(&self) -> i32
         ensures value { result ≡ twin.round self.now.raw }
         ensures nearest { twin.IsRound self.now.raw result }
@@ -239,6 +256,7 @@ mod tests {
     }
 }
 
+/// Returns half of `x`, rounded down. It takes a plain `u64`, not a `Fixed`.
 pub fn half_raw(x: u64) -> u64
     ensures value { result ≡ x / 2 }
     ensures at_most { result ≤ x }
@@ -246,6 +264,7 @@ pub fn half_raw(x: u64) -> u64
     x / 2
 }
 
+/// Returns `a + b`, or `u64::MAX` if the sum does not fit. It takes plain `u64` values, not `Fixed`.
 pub fn sat_add_raw(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.smaller_sum a b }
     ensures sat_add_raw_1 { a ≤ result }

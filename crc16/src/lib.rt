@@ -48,24 +48,34 @@ fn lsb(data: &[u8], init: u16) -> u16
     crc
 }
 
+/// Returns the CRC-16/CCITT-FALSE of `data`: polynomial 0x1021, starting value 0xFFFF.
+/// ```rust
+/// assert!(crc16::ccitt_false(b"123456789") == 0x29B1);
+/// ```
 pub fn ccitt_false(data: &[u8]) -> u16
     ensures value { result ≡ twin.remainder 0x1021 0xFFFF data.now }
 {
     msb(data, 0xFFFF)
 }
 
+/// Returns the CRC-16/XMODEM of `data`: polynomial 0x1021, starting value zero.
 pub fn xmodem(data: &[u8]) -> u16
     ensures value { result ≡ twin.remainder 0x1021 0 data.now }
 {
     msb(data, 0x0000)
 }
 
+/// Returns the CRC-16/ARC of `data`: reflected polynomial 0xA001, starting value zero.
 pub fn arc(data: &[u8]) -> u16
     ensures value { result ≡ twin.reflected_remainder 0xA001 0 data.now }
 {
     lsb(data, 0x0000)
 }
 
+/// Returns the CRC-16/MODBUS of `data`: reflected polynomial 0xA001, starting value 0xFFFF.
+/// ```rust
+/// assert!(crc16::modbus(b"123456789") == 0x4B37);
+/// ```
 pub fn modbus(data: &[u8]) -> u16
     ensures value { result ≡ twin.reflected_remainder 0xA001 0xFFFF data.now }
 {
@@ -156,6 +166,7 @@ mod tests {
     }
 }
 
+/// Returns the lowest eight bits of `x`.
 pub fn low_byte(x: u32) -> u32
     ensures value { result ≡ x % 256 }
     ensures small { result ≤ 255 }
@@ -163,6 +174,7 @@ pub fn low_byte(x: u32) -> u32
     x % 256
 }
 
+/// Returns `x / 256`, which is the high byte when `x` is below 65536.
 pub fn high_byte(x: u32) -> u32
     requires { x ≤ 65535 }
     ensures value { result ≡ x / 256 }

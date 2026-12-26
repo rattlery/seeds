@@ -11,21 +11,25 @@ const PRIME_32: u32 = 0x01000193;
 const OFFSET_64: u64 = 0xcbf29ce484222325;
 const PRIME_64: u64 = 0x00000100000001b3;
 
+/// A running 32-bit FNV-1a hash, fed in pieces with `update`.
 pub struct Fnv1a32 {
     state: u32,
 }
 
+/// A running 64-bit FNV-1a hash, fed in pieces with `update`.
 pub struct Fnv1a64 {
     state: u64,
 }
 
 impl Fnv1a32 {
+    /// Starts a 32-bit hash at the FNV offset basis.
     pub fn new() -> Fnv1a32
         ensures value { result ≡ record { state = twin.basis32 } }
     {
         Fnv1a32 { state: OFFSET_32 }
     }
 
+    /// Adds bytes to the hash.
     pub fn update(&mut self, data: &[u8])
         ensures value { self.new ≡ record { state = twin.fnv1a twin.prime32 twin.size32 self.old.state data.now } }
         ensures pieces { (before : List ℕ) → self.old.state ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 before → self.new.state ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 (before ++ data.now) }
@@ -37,6 +41,7 @@ impl Fnv1a32 {
         }
     }
 
+    /// Returns the hash of all bytes fed in so far.
     pub fn finish(&self) -> u32
         ensures value { result ≡ self.now.state }
     {
@@ -45,12 +50,14 @@ impl Fnv1a32 {
 }
 
 impl Fnv1a64 {
+    /// Starts a 64-bit hash at the FNV offset basis.
     pub fn new() -> Fnv1a64
         ensures value { result ≡ record { state = twin.basis64 } }
     {
         Fnv1a64 { state: OFFSET_64 }
     }
 
+    /// Adds bytes to the hash.
     pub fn update(&mut self, data: &[u8])
         ensures value { self.new ≡ record { state = twin.fnv1a twin.prime64 twin.size64 self.old.state data.now } }
         ensures pieces { (before : List ℕ) → self.old.state ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 before → self.new.state ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 (before ++ data.now) }
@@ -62,6 +69,7 @@ impl Fnv1a64 {
         }
     }
 
+    /// Returns the hash of all bytes fed in so far.
     pub fn finish(&self) -> u64
         ensures value { result ≡ self.now.state }
     {
@@ -69,6 +77,10 @@ impl Fnv1a64 {
     }
 }
 
+/// Returns the 32-bit FNV-1a hash of `data`. It is not a cryptographic hash.
+/// ```rust
+/// assert!(fnv::fnv1a_32(b"a") == 0xe40c292c);
+/// ```
 pub fn fnv1a_32(data: &[u8]) -> u32
     ensures value { result ≡ twin.fnv1a twin.prime32 twin.size32 twin.basis32 data.now }
     ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a twin.prime32 twin.size32 (twin.fnv1a twin.prime32 twin.size32 twin.basis32 head) tail }
@@ -78,6 +90,10 @@ pub fn fnv1a_32(data: &[u8]) -> u32
     h.finish()
 }
 
+/// Returns the 64-bit FNV-1a hash of `data`. It is not a cryptographic hash.
+/// ```rust
+/// assert!(fnv::fnv1a_64(b"") == 0xcbf29ce484222325);
+/// ```
 pub fn fnv1a_64(data: &[u8]) -> u64
     ensures value { result ≡ twin.fnv1a twin.prime64 twin.size64 twin.basis64 data.now }
     ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1a twin.prime64 twin.size64 (twin.fnv1a twin.prime64 twin.size64 twin.basis64 head) tail }
@@ -87,6 +103,7 @@ pub fn fnv1a_64(data: &[u8]) -> u64
     h.finish()
 }
 
+/// Returns the 32-bit FNV-1 hash of `data`, which multiplies before it mixes in each byte.
 pub fn fnv1_32(data: &[u8]) -> u32
     ensures value { result ≡ twin.fnv1 twin.prime32 twin.size32 twin.basis32 data.now }
     ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1 twin.prime32 twin.size32 (twin.fnv1 twin.prime32 twin.size32 twin.basis32 head) tail }
@@ -100,6 +117,7 @@ pub fn fnv1_32(data: &[u8]) -> u32
     h
 }
 
+/// Returns the 64-bit FNV-1 hash of `data`.
 pub fn fnv1_64(data: &[u8]) -> u64
     ensures value { result ≡ twin.fnv1 twin.prime64 twin.size64 twin.basis64 data.now }
     ensures pieces { (head tail : _) → data.now ≡ head ++ tail → result ≡ twin.fnv1 twin.prime64 twin.size64 (twin.fnv1 twin.prime64 twin.size64 twin.basis64 head) tail }
@@ -182,12 +200,14 @@ mod tests {
     }
 }
 
+/// Returns the lower 32 bits of `x`.
 pub fn low_lane(x: u64) -> u64
     ensures value { result ≡ x % 4294967296 }
 {
     x % 4294967296
 }
 
+/// Reports whether `i` is below `n`.
 pub fn step_ok(i: usize, n: usize) -> bool
     ensures value { result ≡ ltb i n }
 {

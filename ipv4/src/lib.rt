@@ -8,6 +8,7 @@ ghost { use Rattle.ipv4.specs.Ipv4 as twin };
 ghost { from native.List use drop, get_elem?, length };
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 
+/// Why an address or CIDR block was refused: a bad octet, the wrong number of parts or a bad prefix.
 pub enum ParseError {
     BadOctet,
     WrongPartCount,
@@ -61,6 +62,12 @@ fn dot(b: &[u8]) -> Result<(), ParseError>
     Ok(())
 }
 
+/// Parses four decimal octets joined by dots. Returns a `ParseError` for anything else, including leading zeros and surrounding spaces.
+///
+/// ```rust
+/// assert!(ipv4::parse("192.168.0.1").is_ok());
+/// assert!(ipv4::parse("256.0.0.1").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<[u8; 4], ParseError>
     ensures only { (a : List ℕ) → result ≡ Ok(a) → input.now ≡ twin.dotted a }
     ensures undoes { (w x y z : ℕ) → w < 256 → x < 256 → y < 256 → z < 256 → input.now ≡ twin.dotted (w ∷ x ∷ y ∷ z ∷ []) → result ≡ Ok(w ∷ x ∷ y ∷ z ∷ []) }
@@ -88,6 +95,7 @@ pub fn parse(input: &str) -> Result<[u8; 4], ParseError>
     Err(ParseError::WrongPartCount)
 }
 
+/// Writes an address in dotted decimal.
 pub fn format(addr: [u8; 4]) -> String
     ensures { result ≡ twin.dotted addr }
 {
@@ -102,12 +110,14 @@ pub fn format(addr: [u8; 4]) -> String
     s
 }
 
+/// Returns the address as a number, with the first octet highest.
 pub fn to_u32(addr: [u8; 4]) -> u32
     ensures { result ≡ twin.number addr }
 {
     join_octets(addr[0], addr[1], addr[2], addr[3])
 }
 
+/// Splits a number into four octets, the highest first.
 pub fn from_u32(v: u32) -> [u8; 4]
     ensures value { result ≡ twin.octets v }
     ensures number { twin.number result ≡ v }
@@ -115,6 +125,7 @@ pub fn from_u32(v: u32) -> [u8; 4]
     [(v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8, v as u8]
 }
 
+/// Parses `address/prefix` with a prefix from 0 to 32, keeping the host bits. Returns a `ParseError` for a bad address, a missing slash or a bad prefix.
 pub fn parse_cidr(input: &str) -> Result<([u8; 4], u8), ParseError> {
     let b = input.as_bytes();
     let mut slash = 0;
@@ -147,6 +158,7 @@ pub fn parse_cidr(input: &str) -> Result<([u8; 4], u8), ParseError> {
     Ok((addr, prefix as u8))
 }
 
+/// Tells whether an address shares the first `prefix` bits of `net`. Returns `None` if `prefix` is over 32.
 pub fn cidr_contains(net: [u8; 4], prefix: u8, addr: [u8; 4]) -> Option<bool>
     ensures { result ≡ twin.contains net prefix addr }
 {
@@ -256,12 +268,14 @@ mod tests {
     }
 }
 
+/// Tells whether a number fits in one octet.
 pub fn octet_ok(v: u32) -> bool
     ensures { result ≡ true ↔ v ≤ 255 }
 {
     v <= 255
 }
 
+/// Builds a 32-bit number from four octets, `a` highest.
 pub fn join_octets(a: u8, b: u8, c: u8, d: u8) -> u32
     ensures { result ≡ a * 16777216 + b * 65536 + c * 256 + d }
 {

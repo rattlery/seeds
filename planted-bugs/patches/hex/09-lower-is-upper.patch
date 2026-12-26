@@ -4,7 +4,7 @@ Contract: encode_lower ensures value
 
 --- a/hex/src/lib.rt
 +++ b/hex/src/lib.rt
-@@ -56,7 +56,7 @@
+@@ -62,7 +62,7 @@ pub fn encode_lower(data: &[u8]) -> String
      ensures back { twin.decode result ≡ Some data.now }
      ensures size { length result ≡ 2 * length data.now }
  {
@@ -12,4 +12,4 @@ Contract: encode_lower ensures value
 +    encode_with(data, true)
  }
  
- pub fn encode_upper(data: &[u8]) -> String
+ /// Writes each byte as two upper case hex digits.

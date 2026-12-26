@@ -12,9 +12,7 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-Libraries for [Rattle](https://github.com/anthropics/rattle), Anthropic's programming language. Each has proved contracts on what it does, beyond memory safety.
-
-Install rtly, the package manager, on Linux or macOS. For Windows, see [Install rtly](https://rattlery.dev/install).
+Libraries for [Rattle](https://github.com/anthropics/rattle), Anthropic's programming language. Each has proved contracts on what it does, beyond memory safety. Install rtly, the package manager, on Linux or macOS. For Windows, see [Install rtly](https://rattlery.dev/install).
 
 ```sh
 curl -fsSL https://rattlery.dev/install.sh | sh

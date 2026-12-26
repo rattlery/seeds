@@ -9,6 +9,7 @@ ghost { use Rattle.core.specs.Text.Str as str };
 ghost { from native.List use get_elem?, length, take };
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 
+/// Why `parse` refused a URL: no `scheme://`, a bad scheme, a space or control character, a bad bracketed host or a bad port.
 pub enum UrlError {
     MissingScheme,
     BadScheme,
@@ -17,6 +18,7 @@ pub enum UrlError {
     BadPort,
 }
 
+/// The parts of a URL, without their separators. A bracketed host keeps its brackets.
 pub struct Url {
     pub scheme: String,
     pub userinfo: Option<String>,
@@ -86,6 +88,12 @@ fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError>
     Ok(v as u16)
 }
 
+/// Splits a `scheme://` URL into its parts without percent-decoding them or checking the host name. Returns a `UrlError` for a space or control character, text it cannot split, or a port that is empty, not a number, zero-padded or over 65535.
+///
+/// ```rust
+/// assert!(url_parts::parse("https://example.com:8080/a?b=1").is_ok());
+/// assert!(url_parts::parse("example.com").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<Url, UrlError>
     ensures value { elim result [ Ok url ↦ twin.Splits input.now url.scheme url.userinfo url.host url.port url.path url.query url.fragment | Err _ ↦ twin.NoSplit input.now ] }
 {
@@ -179,6 +187,7 @@ pub fn parse(input: &str) -> Result<Url, UrlError>
 }
 
 impl Url {
+    /// Joins the parts back into a URL with `://` and the other separators, without checking or escaping them.
     pub fn format(&self) -> String
         ensures value { result ≡ twin.written self.now.scheme self.now.userinfo self.now.host self.now.port self.now.path self.now.query self.now.fragment }
     {
@@ -207,6 +216,7 @@ impl Url {
     }
 }
 
+/// Splits a query at `&`, then each piece at its first `=`. A piece without `=` gets an empty value, empty pieces are skipped and nothing is percent-decoded.
 pub fn query_pairs(query: &str) -> Vec<(String, String)>
     ensures value { result ≡ twin.pairs query.now }
 {
@@ -330,6 +340,7 @@ mod tests {
     }
 }
 
+/// Tells whether a byte is an ASCII digit.
 pub fn is_port_digit(b: u8) -> bool
     ensures is_port_digit_1 { result ≡ true → 48 ≤ b }
     ensures is_port_digit_2 { result ≡ true → b ≤ 57 }
@@ -338,6 +349,7 @@ pub fn is_port_digit(b: u8) -> bool
     b >= 48 && b <= 57
 }
 
+/// Tells whether a number is at most 65535.
 pub fn port_ok(p: u64) -> bool
     ensures { result ≡ true → p ≤ 65535 }
     ensures exact { result ≡ true ↔ p ≤ 65535 }

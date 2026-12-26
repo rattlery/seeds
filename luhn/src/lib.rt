@@ -37,6 +37,7 @@ fn sum_from_right(b: &[u8], double_first: bool) -> Option<u128>
     Some(sum)
 }
 
+/// Returns the Luhn check digit to put after `payload`, or `None` if it is empty or holds anything but ASCII digits.
 pub fn check_digit(payload: &str) -> Option<u8>
     ensures value { result ≡ twin.check payload.now }
     ensures works { (d : ℕ) → result ≡ Some d → twin.valid (payload.now ++ [ 48 + d ]) ≡ true }
@@ -50,6 +51,7 @@ pub fn check_digit(payload: &str) -> Option<u8>
     Some(((10 - sum % 10) % 10) as u8)
 }
 
+/// Returns `payload` followed by its check digit, or `None` if it is empty or holds anything but ASCII digits.
 pub fn append(payload: &str) -> Option<String>
     ensures value { result ≡ twin.with_digit payload.now (twin.check payload.now) }
     ensures valid { (out : _) → result ≡ Some out → twin.valid out ≡ true }
@@ -60,6 +62,12 @@ pub fn append(payload: &str) -> Option<String>
     Some(out)
 }
 
+/// Tells whether a number passes the Luhn check. Text shorter than two bytes, or with any non-digit such as a space, is not valid.
+///
+/// ```rust
+/// assert!(luhn::is_valid("79927398713"));
+/// assert!(!luhn::is_valid("79927398710"));
+/// ```
 pub fn is_valid(number: &str) -> bool
     ensures value { result ≡ twin.valid number.now }
 {
@@ -194,6 +202,7 @@ mod tests {
     }
 }
 
+/// Doubles a digit and subtracts 9 if the result is over 9.
 pub fn double_digit(d: u8) -> u8
     requires { d ≤ 9 }
     ensures value { result ≡ twin.weigh true d }

@@ -6,6 +6,10 @@
 
 ghost { use Rattle.checked_math.specs.Math as twin };
 
+/// Returns the square root of `n` rounded down.
+/// ```rust
+/// assert!(checked_math::isqrt_u64(17) == 4);
+/// ```
 pub fn isqrt_u64(n: u64) -> u64
     ensures value { result ≡ twin.root n }
     ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
@@ -13,6 +17,7 @@ pub fn isqrt_u64(n: u64) -> u64
     n.isqrt()
 }
 
+/// Returns the greatest common divisor. If one argument is zero it returns the other.
 pub fn gcd_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
@@ -27,6 +32,7 @@ pub fn gcd_u64(a: u64, b: u64) -> u64
     x
 }
 
+/// Returns the least common multiple, zero if either argument is zero, or `None` if it does not fit.
 pub fn lcm_u64(a: u64, b: u64) -> Option<u64>
     ensures value { result ≡ twin.capped 18446744073709551615 (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
@@ -39,12 +45,18 @@ pub fn lcm_u64(a: u64, b: u64) -> Option<u64>
     q.checked_mul(b)
 }
 
+/// Returns `base` to the power `exp`, or `None` on overflow.
 pub fn checked_pow_u64(base: u64, exp: u32) -> Option<u64>
     ensures value { result ≡ twin.capped 18446744073709551615 (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
+/// Returns `a * b / c` rounded down, with no overflow in the product. Returns `None` if `c` is zero or the quotient does not fit.
+/// ```rust
+/// assert!(checked_math::mul_div_u64(10, 3, 4) == Some(7));
+/// assert!(checked_math::mul_div_u64(1, 1, 0).is_none());
+/// ```
 pub fn mul_div_u64(a: u64, b: u64, c: u64) -> Option<u64>
     ensures value { result ≡ twin.mul_div 18446744073709551615 a b c }
 {
@@ -53,6 +65,7 @@ pub fn mul_div_u64(a: u64, b: u64, c: u64) -> Option<u64>
     u64::try_from(q).ok()
 }
 
+/// Returns `a / b` rounded up, or `None` if `b` is zero.
 pub fn ceil_div_u64(a: u64, b: u64) -> Option<u64>
     ensures value { result ≡ twin.ceil_div a b }
     ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
@@ -66,6 +79,7 @@ pub fn ceil_div_u64(a: u64, b: u64) -> Option<u64>
     }
 }
 
+/// Rounds `value` up to a multiple of `align`. Returns `None` if `align` is not a power of two or the result does not fit.
 pub fn align_up_u64(value: u64, align: u64) -> Option<u64>
     ensures value { result ≡ twin.align_up 18446744073709551615 value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
@@ -77,6 +91,7 @@ pub fn align_up_u64(value: u64, align: u64) -> Option<u64>
     Some(sum - sum % align)
 }
 
+/// Rounds `value` down to a multiple of `align`. Returns `None` if `align` is not a power of two.
 pub fn align_down_u64(value: u64, align: u64) -> Option<u64>
     ensures value { result ≡ twin.align_down value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
@@ -87,6 +102,7 @@ pub fn align_down_u64(value: u64, align: u64) -> Option<u64>
     Some(value - value % align)
 }
 
+/// Returns the square root of `n` rounded down.
 pub fn isqrt_u32(n: u32) -> u32
     ensures value { result ≡ twin.root n }
     ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
@@ -94,6 +110,7 @@ pub fn isqrt_u32(n: u32) -> u32
     n.isqrt()
 }
 
+/// Returns the greatest common divisor. If one argument is zero it returns the other.
 pub fn gcd_u32(a: u32, b: u32) -> u32
     ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
@@ -101,6 +118,7 @@ pub fn gcd_u32(a: u32, b: u32) -> u32
     gcd_u64(a as u64, b as u64) as u32
 }
 
+/// Returns the least common multiple, zero if either argument is zero, or `None` if it does not fit.
 pub fn lcm_u32(a: u32, b: u32) -> Option<u32>
     ensures value { result ≡ twin.capped 4294967295 (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
@@ -109,12 +127,14 @@ pub fn lcm_u32(a: u32, b: u32) -> Option<u32>
     u32::try_from(x).ok()
 }
 
+/// Returns `base` to the power `exp`, or `None` on overflow.
 pub fn checked_pow_u32(base: u32, exp: u32) -> Option<u32>
     ensures value { result ≡ twin.capped 4294967295 (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
+/// Returns `a * b / c` rounded down, with no overflow in the product. Returns `None` if `c` is zero or the quotient does not fit.
 pub fn mul_div_u32(a: u32, b: u32, c: u32) -> Option<u32>
     ensures value { result ≡ twin.mul_div 4294967295 a b c }
 {
@@ -122,6 +142,7 @@ pub fn mul_div_u32(a: u32, b: u32, c: u32) -> Option<u32>
     u32::try_from(x).ok()
 }
 
+/// Returns `a / b` rounded up, or `None` if `b` is zero.
 pub fn ceil_div_u32(a: u32, b: u32) -> Option<u32>
     ensures value { result ≡ twin.ceil_div a b }
     ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
@@ -130,6 +151,7 @@ pub fn ceil_div_u32(a: u32, b: u32) -> Option<u32>
     u32::try_from(x).ok()
 }
 
+/// Rounds `value` up to a multiple of `align`. Returns `None` if `align` is not a power of two or the result does not fit.
 pub fn align_up_u32(value: u32, align: u32) -> Option<u32>
     ensures value { result ≡ twin.align_up 4294967295 value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
@@ -138,6 +160,7 @@ pub fn align_up_u32(value: u32, align: u32) -> Option<u32>
     u32::try_from(x).ok()
 }
 
+/// Rounds `value` down to a multiple of `align`. Returns `None` if `align` is not a power of two.
 pub fn align_down_u32(value: u32, align: u32) -> Option<u32>
     ensures value { result ≡ twin.align_down value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
@@ -146,6 +169,7 @@ pub fn align_down_u32(value: u32, align: u32) -> Option<u32>
     u32::try_from(x).ok()
 }
 
+/// Returns the square root of `n` rounded down.
 pub fn isqrt_usize(n: usize) -> usize
     ensures value { result ≡ twin.root n }
     ensures root { result * result ≤ n × n < (result + 1) * (result + 1) }
@@ -153,6 +177,7 @@ pub fn isqrt_usize(n: usize) -> usize
     n.isqrt()
 }
 
+/// Returns the greatest common divisor. If one argument is zero it returns the other.
 pub fn gcd_usize(a: usize, b: usize) -> usize
     ensures value { result ≡ twin.gcd_of a b }
     ensures greatest { twin.IsGcd a b result }
@@ -160,6 +185,7 @@ pub fn gcd_usize(a: usize, b: usize) -> usize
     gcd_u64(a as u64, b as u64) as usize
 }
 
+/// Returns the least common multiple, zero if either argument is zero, or `None` if it does not fit.
 pub fn lcm_usize(a: usize, b: usize) -> Option<usize>
     ensures value { result ≡ twin.capped (2 ^ usize_bits - 1) (twin.lcm a b) }
     ensures least { (l : ℕ) → result ≡ Some l → twin.IsLcm a b l }
@@ -168,12 +194,14 @@ pub fn lcm_usize(a: usize, b: usize) -> Option<usize>
     usize::try_from(x).ok()
 }
 
+/// Returns `base` to the power `exp`, or `None` on overflow.
 pub fn checked_pow_usize(base: usize, exp: u32) -> Option<usize>
     ensures value { result ≡ twin.capped (2 ^ usize_bits - 1) (base ^ exp) }
 {
     base.checked_pow(exp)
 }
 
+/// Returns `a * b / c` rounded down, with no overflow in the product. Returns `None` if `c` is zero or the quotient does not fit.
 pub fn mul_div_usize(a: usize, b: usize, c: usize) -> Option<usize>
     ensures value { result ≡ twin.mul_div (2 ^ usize_bits - 1) a b c }
 {
@@ -181,6 +209,7 @@ pub fn mul_div_usize(a: usize, b: usize, c: usize) -> Option<usize>
     usize::try_from(x).ok()
 }
 
+/// Returns `a / b` rounded up, or `None` if `b` is zero.
 pub fn ceil_div_usize(a: usize, b: usize) -> Option<usize>
     ensures value { result ≡ twin.ceil_div a b }
     ensures least { (q : ℕ) → result ≡ Some q → twin.IsCeil a b q }
@@ -189,6 +218,7 @@ pub fn ceil_div_usize(a: usize, b: usize) -> Option<usize>
     usize::try_from(x).ok()
 }
 
+/// Rounds `value` up to a multiple of `align`. Returns `None` if `align` is not a power of two or the result does not fit.
 pub fn align_up_usize(value: usize, align: usize) -> Option<usize>
     ensures value { result ≡ twin.align_up (2 ^ usize_bits - 1) value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedUp value align r }
@@ -197,6 +227,7 @@ pub fn align_up_usize(value: usize, align: usize) -> Option<usize>
     usize::try_from(x).ok()
 }
 
+/// Rounds `value` down to a multiple of `align`. Returns `None` if `align` is not a power of two.
 pub fn align_down_usize(value: usize, align: usize) -> Option<usize>
     ensures value { result ≡ twin.align_down value align }
     ensures aligned { (r : ℕ) → result ≡ Some r → twin.IsAlignedDown value align r }
@@ -391,6 +422,7 @@ mod tests {
     }
 }
 
+/// Returns `a + b`, or `u64::MAX` if the sum does not fit.
 pub fn sat_add_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.sat_add 18446744073709551615 a b }
     ensures sat_add_ge_a { a ≤ result }
@@ -399,6 +431,7 @@ pub fn sat_add_u64(a: u64, b: u64) -> u64
     if a > 18446744073709551615 - b { 18446744073709551615 } else { a + b }
 }
 
+/// Returns `a - b`, or zero if `b` is larger than `a`.
 pub fn sat_sub_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ a - b }
     ensures sat_sub_le_a { result ≤ a }
@@ -406,6 +439,7 @@ pub fn sat_sub_u64(a: u64, b: u64) -> u64
     if a > b { a - b } else { 0 }
 }
 
+/// Returns the smaller of two numbers.
 pub fn min_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.smaller a b }
     ensures min_le_a { result ≤ a }
@@ -414,6 +448,7 @@ pub fn min_u64(a: u64, b: u64) -> u64
     if a < b { a } else { b }
 }
 
+/// Returns the larger of two numbers.
 pub fn max_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.larger a b }
     ensures max_ge_a { a ≤ result }
@@ -422,6 +457,7 @@ pub fn max_u64(a: u64, b: u64) -> u64
     if a > b { a } else { b }
 }
 
+/// Returns the distance between two numbers.
 pub fn abs_diff_u64(a: u64, b: u64) -> u64
     ensures value { result ≡ twin.abs_diff a b }
     ensures diff_when_below { a ≤ b → result ≡ b - a }
@@ -430,6 +466,7 @@ pub fn abs_diff_u64(a: u64, b: u64) -> u64
     if a < b { b - a } else { a - b }
 }
 
+/// Limits `x` to the range `lo` to `hi`. `lo` must not be above `hi`; if it is, the result is `lo` for `x` below `lo` and `hi` otherwise.
 pub fn clamp_u64(x: u64, lo: u64, hi: u64) -> u64
     requires { lo ≤ hi }
     ensures value { result ≡ twin.clamp x lo hi }

@@ -8,6 +8,7 @@ ghost { use Rattle.levenshtein.specs.Levenshtein as twin };
 ghost { from Rattle.core.specs.Text.Characters use characters_of };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 
+/// Returns the fewest insertions, deletions and substitutions that turn one slice into the other. Returns `usize::MAX` if both are non-empty and one has `usize::MAX` items.
 pub fn distance_slices<T: PartialEq>(a: &[T], b: &[T]) -> usize {
     if a.len() == 0 {
         return b.len();
@@ -114,6 +115,7 @@ fn codes_of(s: &str) -> Vec<u32>
     out
 }
 
+/// Returns the edit distance between two byte strings.
 pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize
     ensures value { result ≡ twin.distance a.now b.now }
     ensures mirrored { result ≡ twin.distance b.now a.now }
@@ -124,6 +126,11 @@ pub fn distance_bytes(a: &[u8], b: &[u8]) -> usize
     distance_codes(widen(a).as_slice(), widen(b).as_slice())
 }
 
+/// Returns the edit distance between two texts, counted in characters, not bytes.
+///
+/// ```rust
+/// assert!(levenshtein::distance("kitten", "sitting") == 3);
+/// ```
 pub fn distance(a: &str, b: &str) -> usize
     ensures value { result ≡ twin.distance (twin.chars a.now) (twin.chars b.now) }
     ensures mirrored { result ≡ twin.distance (twin.chars b.now) (twin.chars a.now) }
@@ -134,6 +141,7 @@ pub fn distance(a: &str, b: &str) -> usize
     distance_codes(codes_of(a).as_slice(), codes_of(b).as_slice())
 }
 
+/// Tells whether the edit distance between two texts is at most `max`.
 pub fn within(a: &str, b: &str, max: usize) -> bool
     ensures value { result ≡ twin.within (twin.chars a.now) (twin.chars b.now) max }
 {
@@ -273,6 +281,7 @@ mod tests {
     }
 }
 
+/// Returns the smallest of three numbers.
 pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
     ensures min_of_three_value { result ≡ twin.min3 a b c }
     ensures min_of_three_1 { result ≤ a }
@@ -283,6 +292,7 @@ pub fn min_of_three(a: usize, b: usize, c: usize) -> usize
     if m < c { m } else { c }
 }
 
+/// Returns the cost of a substitution: 0 if the items are the same, else 1.
 pub fn cost_of(same: bool) -> usize
     ensures value { result ≡ twin.cost same }
     ensures small { result ≤ 1 }

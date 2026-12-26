@@ -8,6 +8,7 @@ ghost { use Rattle.csv.specs.Csv as twin };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 ghost { from Rattle.csv.types use UnterminatedQuote, StrayQuote, BareCr, BadUtf8 };
 
+/// Why `parse` refused a text: an unclosed quoted field, a misplaced quote, a carriage return without a line feed, or a field that is not UTF-8.
 pub enum CsvError {
     UnterminatedQuote,
     StrayQuote,
@@ -77,6 +78,11 @@ fn plain(b: &[u8], start: usize) -> Option<(Vec<u8>, usize)>
     Some((field, i))
 }
 
+/// Reads CSV text into rows of fields, comma separated, with rows ending in LF or CRLF. Empty input gives no rows, and rows may differ in length. Returns a `CsvError` for bad quoting or a lone carriage return.
+/// ```rust
+/// assert!(csv::parse("a,b\n1,2").is_ok());
+/// assert!(csv::parse("\"open").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<Vec<Vec<String>>, CsvError>
     ensures value {
         elim result [
@@ -165,6 +171,7 @@ fn needs_quotes(f: &str, lone: bool) -> bool
     false
 }
 
+/// Writes rows as CSV with CRLF after each row. A field is quoted if it holds a comma, quote or line break, or is the only field of its row and empty.
 pub fn write(rows: &[Vec<String>]) -> String
     ensures value { result ≡ twin.written rows.now }
 {
@@ -283,12 +290,14 @@ mod tests {
     }
 }
 
+/// Reports whether the byte is a line feed or carriage return.
 pub fn is_line_break(b: u8) -> bool
     ensures { result ≡ twin.line_break b }
 {
     b == 10 || b == 13
 }
 
+/// Reports whether the byte is a double quote.
 pub fn is_quote(b: u8) -> bool
     ensures { result ≡ twin.quote b }
 {

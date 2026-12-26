@@ -99,6 +99,7 @@ fn copy(word: &Vec<u8>) -> Vec<u8>
     out
 }
 
+/// Splits text into words at ASCII lower-to-upper changes, between a digit and a capital, before the last capital of a run that a lower case letter follows, and at any ASCII character that is not a letter or digit. Non-ASCII characters count as part of a word.
 pub fn words(input: &str) -> Vec<String>
     ensures value { result ≡ twin.words input.now }
     ensures shape { twin.all_words twin.is_word result ≡ true }
@@ -152,6 +153,10 @@ fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper
     to_text(out)
 }
 
+/// Returns the words in lower case joined with `_`.
+/// ```rust
+/// assert!(case_convert::to_snake("HelloWorld") == "hello_world");
+/// ```
 pub fn to_snake(input: &str) -> String
     ensures value { result ≡ twin.snake input.now }
     ensures twice { twin.snake result ≡ result }
@@ -160,6 +165,7 @@ pub fn to_snake(input: &str) -> String
     join(input, Some(b'_'), false, false, false)
 }
 
+/// Returns the words in lower case joined with `-`.
 pub fn to_kebab(input: &str) -> String
     ensures value { result ≡ twin.kebab input.now }
     ensures twice { twin.kebab result ≡ result }
@@ -168,6 +174,7 @@ pub fn to_kebab(input: &str) -> String
     join(input, Some(b'-'), false, false, false)
 }
 
+/// Returns the words in upper case joined with `_`.
 pub fn to_screaming_snake(input: &str) -> String
     ensures value { result ≡ twin.screaming input.now }
     ensures shape { twin.IsJoined twin.screaming_sep twin.big result }
@@ -175,6 +182,10 @@ pub fn to_screaming_snake(input: &str) -> String
     join(input, Some(b'_'), false, false, true)
 }
 
+/// Joins the words in camelCase: the first in lower case, each later one capitalised. Only ASCII letters change case.
+/// ```rust
+/// assert!(case_convert::to_camel("hello_world") == "helloWorld");
+/// ```
 pub fn to_camel(input: &str) -> String
     ensures value { result ≡ twin.camel input.now }
     ensures shape { twin.IsJoined twin.camel_sep twin.is_word result }
@@ -182,6 +193,7 @@ pub fn to_camel(input: &str) -> String
     join(input, None, false, true, false)
 }
 
+/// Joins the words in PascalCase, each one capitalised. Only ASCII letters change case.
 pub fn to_pascal(input: &str) -> String
     ensures value { result ≡ twin.pascal input.now }
     ensures shape { twin.IsJoined twin.pascal_sep twin.is_word result }
@@ -292,6 +304,7 @@ mod tests {
     }
 }
 
+/// Reports whether the byte is `-`, `_` or a space. `words` also splits at other punctuation.
 pub fn is_word_sep(b: u8) -> bool
     ensures value { result ≡ twin.is_word_sep b }
     ensures small { result ≡ true → b ≤ 95 }
@@ -299,6 +312,7 @@ pub fn is_word_sep(b: u8) -> bool
     b == 45 || b == 95 || b == 32
 }
 
+/// Reports whether the byte is `_`.
 pub fn is_underscore(b: u8) -> bool
     ensures value { result ≡ twin.is_underscore b }
     ensures only { result ≡ true → b ≡ 95 }

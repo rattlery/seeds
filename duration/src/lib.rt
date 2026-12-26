@@ -4,6 +4,7 @@
 #![dialect(Rust)]
 #![total]
 
+/// Why `parse` refused a text: it is empty, a number or unit is missing or unknown, units are out of order or repeated, or the total is too large.
 pub enum ParseError {
     Empty,
     BadNumber,
@@ -58,6 +59,11 @@ fn unit_at(b: &[u8], i: usize) -> Option<(usize, u128, usize)>
     }
 }
 
+/// Reads a duration such as `1h30m` into milliseconds. The units are `w`, `d`, `h`, `m`, `s` and `ms`, each at most once, largest first, with whole numbers and no spaces. Returns a `ParseError` for anything else or a total above `u64::MAX`.
+/// ```rust
+/// assert!(duration::parse("1h30m").is_ok());
+/// assert!(duration::parse("30m1h").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<u64, ParseError>
     ensures accepts { (v : ℕ) → result ≡ Ok(v) → twin.parsed input.now ≡ Some(v) }
     ensures complete { (v : ℕ) → twin.parsed input.now ≡ Some(v) → result ≡ Ok(v) }
@@ -104,6 +110,10 @@ fn piece(out: &mut String, count: u64, name: &str)
     }
 }
 
+/// Writes milliseconds as weeks, days, hours, minutes, seconds and milliseconds, leaving out the zero parts. Zero gives `0s`.
+/// ```rust
+/// assert!(duration::format(90_000) == "1m30s");
+/// ```
 pub fn format(ms: u64) -> String
     ensures value { result ≡ twin.formatted ms }
 {
@@ -214,6 +224,7 @@ mod tests {
     }
 }
 
+/// Converts seconds to milliseconds. `s` may be at most 2^50 - 1.
 pub fn secs_to_ms(s: u64) -> u64
     requires { s ≤ 1125899906842623 }
     ensures { result ≡ s * 1000 }
@@ -221,6 +232,7 @@ pub fn secs_to_ms(s: u64) -> u64
     s * 1000
 }
 
+/// Returns the minutes past the hour in `s` seconds.
 pub fn minute_part(s: u64) -> u64
     ensures { result ≡ s / 60 % 60 }
 {

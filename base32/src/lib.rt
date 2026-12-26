@@ -7,6 +7,7 @@
 ghost { from native.List use take };
 ghost { use Rattle.base32.specs.Base32 as twin };
 
+/// Why a decoder refused a text: a bad character, length or padding, or unused bits that are not zero.
 pub enum DecodeError {
     InvalidByte,
     InvalidLength,
@@ -102,6 +103,7 @@ fn encode_with(data: &[u8], pad: bool) -> String
     out
 }
 
+/// Encodes bytes as upper case RFC 4648 base32 without padding.
 pub fn encode_nopad(data: &[u8]) -> String
     ensures value { result ≡ twin.encode false data.now }
     ensures back { twin.decode_nopad result ≡ Some data.now }
@@ -110,6 +112,10 @@ pub fn encode_nopad(data: &[u8]) -> String
     encode_with(data, false)
 }
 
+/// Encodes bytes as upper case RFC 4648 base32 with `=` padding.
+/// ```rust
+/// assert!(base32::encode(b"foobar") == "MZXW6YTBOI======");
+/// ```
 pub fn encode(data: &[u8]) -> String
     ensures value { result ≡ twin.encode true data.now }
     ensures back { twin.decode_padded result ≡ Some data.now }
@@ -292,6 +298,7 @@ fn padding_for(used: usize) -> usize
     8 - used % 8
 }
 
+/// Decodes unpadded base32. Returns a `DecodeError` for padded or lower case text and any other text that `encode_nopad` could not have written.
 pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError>
     ensures value { elim result [ Ok bytes ↦ twin.decode_nopad input.now ≡ Some bytes | Err _ ↦ twin.decode_nopad input.now ≡ None ] }
     ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode false bytes }
@@ -299,6 +306,11 @@ pub fn decode_nopad(input: &str) -> Result<Vec<u8>, DecodeError>
     decode_chars(input.as_bytes())
 }
 
+/// Decodes padded base32. Returns a `DecodeError` for lower case text, whitespace, missing or wrong padding and any other text that `encode` could not have written.
+/// ```rust
+/// assert!(base32::decode("MZXQ====").is_ok());
+/// assert!(base32::decode("MZXQ").is_err());
+/// ```
 pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
     ensures value { elim result [ Ok bytes ↦ twin.decode_padded input.now ≡ Some bytes | Err _ ↦ twin.decode_padded input.now ≡ None ] }
     ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode true bytes }
@@ -401,6 +413,7 @@ mod tests {
     }
 }
 
+/// Returns `n` divided by five, rounded up.
 pub fn groups_of_five(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ twin.groups_of_five n }
@@ -409,6 +422,7 @@ pub fn groups_of_five(n: u64) -> u64
     (n + 4) / 5
 }
 
+/// Reports whether `v` is below 32, so a valid base32 digit value.
 pub fn index_ok(v: u8) -> bool
     ensures { result ≡ twin.index_ok v }
 {

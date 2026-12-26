@@ -9,6 +9,11 @@ ghost { use Rattle.murmur3.specs.Murmur3 as twin };
 const C1: u32 = 0xcc9e2d51;
 const C2: u32 = 0x1b873593;
 
+/// Returns the 32-bit MurmurHash3 (x86 variant) of `data` with the given seed.
+///
+/// ```rust
+/// assert!(murmur3::murmur3_32(b"", 0) == 0);
+/// ```
 pub fn murmur3_32(data: &[u8], seed: u32) -> u32
     ensures value { result ≡ twin.murmur3_32 data.now seed }
 {
@@ -126,6 +131,7 @@ mod tests {
     }
 }
 
+/// Returns how many bytes of an `n`-byte input are left after its whole 4-byte blocks.
 pub fn tail_len(n: u64) -> u64
     ensures value { result ≡ twin.tail_len n }
     ensures small { result ≤ 3 }
@@ -133,6 +139,7 @@ pub fn tail_len(n: u64) -> u64
     n % 4
 }
 
+/// Returns how many bytes of an `n`-byte input lie in whole 4-byte blocks.
 pub fn body_len(n: u64) -> u64
     ensures value { result ≡ twin.body_len n }
     ensures within { result ≤ n }

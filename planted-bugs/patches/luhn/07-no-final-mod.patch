@@ -4,7 +4,7 @@ Contract: check_digit ensures value
 
 --- a/luhn/src/lib.rt
 +++ b/luhn/src/lib.rt
-@@ -47,7 +47,7 @@
+@@ -48,7 +48,7 @@ pub fn check_digit(payload: &str) -> Option<u8>
          return None;
      }
      let sum = sum_from_right(b, true)?;
@@ -12,4 +12,4 @@ Contract: check_digit ensures value
 +    Some((10 - sum % 10) as u8)
  }
  
- pub fn append(payload: &str) -> Option<String>
+ /// Returns `payload` followed by its check digit, or `None` if it is empty or holds anything but ASCII digits.

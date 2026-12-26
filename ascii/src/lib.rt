@@ -6,6 +6,7 @@
 
 ghost { use Rattle.ascii.specs.Ascii as twin };
 
+/// Reports whether the byte is an ASCII upper case letter.
 pub fn is_upper(b: u8) -> bool
     ensures is_upper_lo { result ≡ true → 65 ≤ b }
     ensures is_upper_hi { result ≡ true → b ≤ 90 }
@@ -14,6 +15,7 @@ pub fn is_upper(b: u8) -> bool
     b >= b'A' && b <= b'Z'
 }
 
+/// Reports whether the byte is an ASCII lower case letter.
 pub fn is_lower(b: u8) -> bool
     ensures is_lower_lo { result ≡ true → 97 ≤ b }
     ensures is_lower_hi { result ≡ true → b ≤ 122 }
@@ -22,12 +24,14 @@ pub fn is_lower(b: u8) -> bool
     b >= b'a' && b <= b'z'
 }
 
+/// Reports whether the byte is an ASCII letter.
 pub fn is_alpha(b: u8) -> bool
     ensures value { result ≡ twin.is_alpha b }
 {
     is_upper(b) || is_lower(b)
 }
 
+/// Reports whether the byte is an ASCII digit, `0` to `9`.
 pub fn is_digit(b: u8) -> bool
     ensures is_digit_lo { result ≡ true → 48 ≤ b }
     ensures is_digit_hi { result ≡ true → b ≤ 57 }
@@ -36,42 +40,49 @@ pub fn is_digit(b: u8) -> bool
     b >= b'0' && b <= b'9'
 }
 
+/// Reports whether the byte is an ASCII letter or digit.
 pub fn is_alnum(b: u8) -> bool
     ensures value { result ≡ twin.is_alnum b }
 {
     is_alpha(b) || is_digit(b)
 }
 
+/// Reports whether the byte is a hex digit in either case.
 pub fn is_hex_digit(b: u8) -> bool
     ensures value { result ≡ twin.is_hex_digit b }
 {
     is_digit(b) || (b >= b'a' && b <= b'f') || (b >= b'A' && b <= b'F')
 }
 
+/// Reports whether the byte is a space, tab, line feed, form feed or carriage return. A vertical tab does not count.
 pub fn is_whitespace(b: u8) -> bool
     ensures value { result ≡ twin.is_whitespace b }
 {
     b == b' ' || b == b'\t' || b == b'\n' || b == 0x0C || b == b'\r'
 }
 
+/// Reports whether the byte is an ASCII control code, below 0x20 or equal to 0x7F.
 pub fn is_control(b: u8) -> bool
     ensures value { result ≡ twin.is_control b }
 {
     b < 0x20 || b == 0x7F
 }
 
+/// Reports whether the byte is a visible ASCII character, which excludes the space.
 pub fn is_graphic(b: u8) -> bool
     ensures value { result ≡ twin.is_graphic b }
 {
     b >= 0x21 && b <= 0x7E
 }
 
+/// Reports whether the byte is a visible ASCII character that is not a letter or digit.
 pub fn is_punct(b: u8) -> bool
     ensures value { result ≡ twin.is_punct b }
 {
     is_graphic(b) && !is_alnum(b)
 }
 
+/// Reports whether every byte is below 0x80. An empty slice gives `true`.
 pub fn is_ascii(bytes: &[u8]) -> bool
     ensures value { result ≡ twin.all_ascii bytes.now }
 {
@@ -85,6 +96,7 @@ pub fn is_ascii(bytes: &[u8]) -> bool
     true
 }
 
+/// Returns the lower case form of an ASCII upper case letter, and any other byte unchanged.
 pub fn to_lower_byte(b: u8) -> u8
     ensures lower_maps_upper { 65 ≤ b → b ≤ 90 → result ≡ b + 32 }
     ensures lower_keeps_rest { b < 65 → result ≡ b }
@@ -95,6 +107,7 @@ pub fn to_lower_byte(b: u8) -> u8
     if b >= 65 && b <= 90 { b + 32 } else { b }
 }
 
+/// Returns the upper case form of an ASCII lower case letter, and any other byte unchanged.
 pub fn to_upper_byte(b: u8) -> u8
     ensures upper_maps_lower { 97 ≤ b → b ≤ 122 → result ≡ b - 32 }
     ensures upper_keeps_rest { b < 97 → result ≡ b }
@@ -105,6 +118,7 @@ pub fn to_upper_byte(b: u8) -> u8
     if b >= 97 && b <= 122 { b - 32 } else { b }
 }
 
+/// Returns the lower case form of an ASCII upper case letter, and any other character unchanged.
 pub fn to_lower_char(c: char) -> char
     ensures value { result ≡ twin.lower c }
     ensures twice { twin.lower result ≡ result }
@@ -113,6 +127,7 @@ pub fn to_lower_char(c: char) -> char
     if u >= 65 && u <= 90 { char::from((u as u8) + 32) } else { c }
 }
 
+/// Returns the upper case form of an ASCII lower case letter, and any other character unchanged.
 pub fn to_upper_char(c: char) -> char
     ensures value { result ≡ twin.upper c }
     ensures twice { twin.upper result ≡ result }
@@ -121,6 +136,7 @@ pub fn to_upper_char(c: char) -> char
     if u >= 97 && u <= 122 { char::from((u as u8) - 32) } else { c }
 }
 
+/// Returns a copy of the bytes with ASCII upper case letters made lower case.
 pub fn to_lower(bytes: &[u8]) -> Vec<u8>
     ensures value { result ≡ twin.lower_all bytes.now }
     ensures twice { twin.lower_all result ≡ result }
@@ -135,6 +151,7 @@ pub fn to_lower(bytes: &[u8]) -> Vec<u8>
     out
 }
 
+/// Returns a copy of the bytes with ASCII lower case letters made upper case.
 pub fn to_upper(bytes: &[u8]) -> Vec<u8>
     ensures value { result ≡ twin.upper_all bytes.now }
     ensures twice { twin.upper_all result ≡ result }
@@ -149,6 +166,7 @@ pub fn to_upper(bytes: &[u8]) -> Vec<u8>
     out
 }
 
+/// Makes the ASCII upper case letters lower case in place.
 pub fn make_lower(bytes: &mut [u8])
     ensures value { bytes.new ≡ twin.lower_all bytes.old }
     ensures twice { twin.lower_all bytes.new ≡ bytes.new }
@@ -160,6 +178,7 @@ pub fn make_lower(bytes: &mut [u8])
     }
 }
 
+/// Makes the ASCII lower case letters upper case in place.
 pub fn make_upper(bytes: &mut [u8])
     ensures value { bytes.new ≡ twin.upper_all bytes.old }
     ensures twice { twin.upper_all bytes.new ≡ bytes.new }
@@ -171,6 +190,10 @@ pub fn make_upper(bytes: &mut [u8])
     }
 }
 
+/// Returns a copy of the text with ASCII upper case letters made lower case. Other characters stay as they are.
+/// ```rust
+/// assert!(ascii::to_lower_str("HeLLo") == "hello");
+/// ```
 pub fn to_lower_str(s: &str) -> String
     ensures value { result ≡ twin.lower_all s.now }
     ensures twice { twin.lower_all result ≡ result }
@@ -183,6 +206,7 @@ pub fn to_lower_str(s: &str) -> String
     out
 }
 
+/// Returns a copy of the text with ASCII lower case letters made upper case. Other characters stay as they are.
 pub fn to_upper_str(s: &str) -> String
     ensures value { result ≡ twin.upper_all s.now }
     ensures twice { twin.upper_all result ≡ result }
@@ -195,6 +219,7 @@ pub fn to_upper_str(s: &str) -> String
     out
 }
 
+/// Reports whether two byte slices are equal when ASCII case is ignored.
 pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool
     ensures value { result ≡ twin.same_ignoring_case a.now b.now }
 {
@@ -211,6 +236,10 @@ pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool
     true
 }
 
+/// Reports whether two texts are equal when ASCII case is ignored.
+/// ```rust
+/// assert!(ascii::eq_ignore_case_str("Rattle", "RATTLE"));
+/// ```
 pub fn eq_ignore_case_str(a: &str, b: &str) -> bool
     ensures value { result ≡ twin.same_ignoring_case a.now b.now }
 {
@@ -241,6 +270,7 @@ fn end_after(b: &[u8], start: usize) -> usize
     end
 }
 
+/// Returns the slice without its leading ASCII whitespace, as `is_whitespace` defines it.
 pub fn trim_start(b: &[u8]) -> &[u8]
     ensures value { result.now ≡ twin.without_leading b.now }
 {
@@ -250,6 +280,7 @@ pub fn trim_start(b: &[u8]) -> &[u8]
     }
 }
 
+/// Returns the slice without its trailing ASCII whitespace.
 pub fn trim_end(b: &[u8]) -> &[u8]
     ensures value { result.now ≡ twin.without_trailing b.now }
 {
@@ -259,6 +290,7 @@ pub fn trim_end(b: &[u8]) -> &[u8]
     }
 }
 
+/// Returns the slice without leading and trailing ASCII whitespace.
 pub fn trim(b: &[u8]) -> &[u8]
     ensures value { result.now ≡ twin.trim b.now }
 {
@@ -269,6 +301,7 @@ pub fn trim(b: &[u8]) -> &[u8]
     }
 }
 
+/// Returns the text without its leading ASCII whitespace.
 pub fn trim_start_str(s: &str) -> &str
     ensures value { result.now ≡ twin.without_leading s.now }
 {
@@ -278,6 +311,7 @@ pub fn trim_start_str(s: &str) -> &str
     }
 }
 
+/// Returns the text without its trailing ASCII whitespace.
 pub fn trim_end_str(s: &str) -> &str
     ensures value { result.now ≡ twin.without_trailing s.now }
 {
@@ -287,6 +321,7 @@ pub fn trim_end_str(s: &str) -> &str
     }
 }
 
+/// Returns the text without leading and trailing ASCII whitespace.
 pub fn trim_str(s: &str) -> &str
     ensures value { result.now ≡ twin.trim s.now }
 {
@@ -532,6 +567,7 @@ mod tests {
     }
 }
 
+/// Returns the value of an ASCII digit. A byte below `0` panics, and a byte above `9` gives a number above 9.
 pub fn digit_value(b: u8) -> u8
     requires { 48 ≤ b }
     requires { b ≤ 57 }
@@ -542,6 +578,7 @@ pub fn digit_value(b: u8) -> u8
     b - 48
 }
 
+/// Reports whether the byte is printable ASCII, from the space to `~`.
 pub fn is_printable(b: u8) -> bool
     ensures printable_lo { result ≡ true → 32 ≤ b }
     ensures printable_hi { result ≡ true → b ≤ 126 }

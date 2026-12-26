@@ -8,6 +8,7 @@ ghost { use Rattle.sha1.specs.Sha1 as twin };
 
 const HEX: [u8; 16] = *b"0123456789abcdef";
 
+/// A SHA-1 hash built up from pieces of input.
 pub struct Sha1 {
     state: [u32; 5],
     buf: [u8; 64],
@@ -61,6 +62,7 @@ fn compress(state: &mut [u32; 5], block: &[u8; 64])
 }
 
 impl Sha1 {
+    /// Starts a hash of no input.
     pub fn new() -> Sha1
         ensures value { result ≡ twin.fresh }
         ensures stream { twin.Holds [] result.state result.buf result.buf_len result.total }
@@ -73,6 +75,7 @@ impl Sha1 {
         }
     }
 
+    /// Adds more input. The byte count wraps on overflow.
     pub fn update(&mut self, data: &[u8])
         ensures value { self.new ≡ twin.update self.old data.now }
         ensures stream { (seen : _) → twin.Holds seen self.old.state self.old.buf self.old.buf_len self.old.total → twin.Holds (seen ++ data.now) self.new.state self.new.buf self.new.buf_len self.new.total }
@@ -92,6 +95,7 @@ impl Sha1 {
         }
     }
 
+    /// Consumes the hasher and returns the 20-byte digest of all input.
     pub fn finalize(mut self) -> [u8; 20]
         ensures value { result ≡ twin.finish (self.state, self.buf, self.buf_len) self.total }
         ensures stream { (seen : _) → twin.Holds seen self.state self.buf self.buf_len self.total → result ≡ twin.sha1 seen }
@@ -114,6 +118,11 @@ impl Sha1 {
     }
 }
 
+/// Returns the 20-byte SHA-1 digest of `data`.
+///
+/// ```rust
+/// assert!(sha1::to_hex(&sha1::sha1(b"abc")) == "a9993e364706816aba3e25717850c26c9cd0d89d");
+/// ```
 pub fn sha1(data: &[u8]) -> [u8; 20]
     ensures value { result ≡ twin.sha1 data.now }
 {
@@ -122,6 +131,7 @@ pub fn sha1(data: &[u8]) -> [u8; 20]
     hasher.finalize()
 }
 
+/// Writes each byte as two lower case hex digits.
 pub fn to_hex(bytes: &[u8]) -> String
     ensures value { result ≡ twin.to_hex bytes.now }
     ensures size { length result ≡ 2 * length bytes.now }
@@ -226,6 +236,7 @@ mod tests {
     }
 }
 
+/// Returns the number of 64-byte blocks hashed for an `n`-byte message, padding included.
 pub fn blocks_for(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ (n + 72) / 64 }
@@ -234,6 +245,7 @@ pub fn blocks_for(n: u64) -> u64
     (n + 72) / 64
 }
 
+/// Returns the number of zero bytes in the padding of an `n`-byte message.
 pub fn pad_zeros(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ (64 - (n + 9) % 64) % 64 }

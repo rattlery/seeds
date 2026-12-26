@@ -8,6 +8,7 @@ use core::cmp::Ordering;
 
 ghost { use Rattle.semver.specs.SemVer as twin };
 
+/// Why a version or requirement text was refused.
 pub enum ParseError {
     Empty,
     Number,
@@ -18,6 +19,7 @@ pub enum ParseError {
     Trailing,
 }
 
+/// A Semantic Versioning 2.0.0 version, with its pre-release and build identifiers.
 pub struct Version {
     pub major: u64,
     pub minor: u64,
@@ -26,12 +28,14 @@ pub struct Version {
     pub build: Vec<String>,
 }
 
+/// The operator of a requirement: exact (`=` or none), caret (`^`) or tilde (`~`).
 pub enum Op {
     Exact,
     Caret,
     Tilde,
 }
 
+/// A version requirement: one operator and one full version.
 pub struct Req {
     pub op: Op,
     pub version: Version,
@@ -129,10 +133,17 @@ fn parse_from(b: &[u8], start: usize) -> Result<Version, ParseError> {
     Ok(Version { major, minor, patch, pre, build })
 }
 
+/// Parses a version such as `1.2.3-rc.1+linux`. Anything else, including a `v` prefix, spaces or a missing part, gives a `ParseError`.
+///
+/// ```rust
+/// assert!(semver::parse("1.2.3").is_ok());
+/// assert!(semver::parse("1.2").is_err());
+/// ```
 pub fn parse(s: &str) -> Result<Version, ParseError> {
     parse_from(s.as_bytes(), 0)
 }
 
+/// Parses `^1.2.3`, `~1.2.3`, `=1.2.3` or `1.2.3`. A version with no operator means exact, not caret. Ranges, wildcards and partial versions give a `ParseError`.
 pub fn parse_req(s: &str) -> Result<Req, ParseError> {
     let b = s.as_bytes();
     if b.len() == 0 {
@@ -259,6 +270,7 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering
     cmp_u64(a.len() as u64, b.len() as u64)
 }
 
+/// Orders two versions by SemVer precedence, so a pre-release comes before its release. Build identifiers are ignored.
 pub fn compare(a: &Version, b: &Version) -> Ordering
     ensures value { result ≡ twin.precedence (twin.key a.now.major a.now.minor a.now.patch a.now.pre) (twin.key b.now.major b.now.minor b.now.patch b.now.pre) }
     ensures swapped { twin.precedence (twin.key b.now.major b.now.minor b.now.patch b.now.pre) (twin.key a.now.major a.now.minor a.now.patch a.now.pre) ≡ twin.reversed result }
@@ -282,6 +294,7 @@ pub fn compare(a: &Version, b: &Version) -> Ordering
 }
 
 impl Version {
+    /// Writes the version as text, with its pre-release and build identifiers.
     pub fn to_string(&self) -> String {
         let mut out = String::new();
         push_u64(&mut out, self.major);
@@ -294,6 +307,7 @@ impl Version {
         out
     }
 
+    /// Returns the next major version, with minor and patch at zero and no pre-release or build. `None` if the number would overflow.
     pub fn bump_major(&self) -> Option<Version> {
         match self.major.checked_add(1) {
             Some(m) => Some(Version { major: m, minor: 0, patch: 0, pre: Vec::new(), build: Vec::new() }),
@@ -301,6 +315,7 @@ impl Version {
         }
     }
 
+    /// Returns the next minor version, with patch at zero and no pre-release or build. `None` if the number would overflow.
     pub fn bump_minor(&self) -> Option<Version> {
         match self.minor.checked_add(1) {
             Some(m) => Some(Version { major: self.major, minor: m, patch: 0, pre: Vec::new(), build: Vec::new() }),
@@ -308,6 +323,7 @@ impl Version {
         }
     }
 
+    /// Adds one to the patch number and drops the pre-release and build, also when starting from a pre-release. `None` if the number would overflow.
     pub fn bump_patch(&self) -> Option<Version> {
         match self.patch.checked_add(1) {
             Some(p) => Some(Version { major: self.major, minor: self.minor, patch: p, pre: Vec::new(), build: Vec::new() }),
@@ -325,6 +341,14 @@ fn pre_ok(v: &Version, r: &Version) -> bool {
 
 impl Req {
     // A pre-release only matches a caret or tilde requirement that names a pre-release of the same x.y.z.
+    /// Tells whether a version satisfies the requirement. Exact ignores build identifiers. Caret and tilde take a pre-release only if the requirement names one with the same major, minor and patch.
+    ///
+    /// ```rust
+    /// match (semver::parse_req("^1.2.0"), semver::parse("1.4.0")) {
+    ///     (Ok(req), Ok(version)) => assert!(req.matches(&version)),
+    ///     _ => {}
+    /// }
+    /// ```
     pub fn matches(&self, v: &Version) -> bool {
         let r = &self.version;
         match self.op {
@@ -588,18 +612,21 @@ mod tests {
     }
 }
 
+/// Adds one, stopping at the largest `u64`.
 pub fn sat_inc(n: u64) -> u64
     ensures { n ≤ result }
 {
     if n == 18446744073709551615 { n } else { n + 1 }
 }
 
+/// Subtracts one, stopping at zero.
 pub fn sat_dec(n: u64) -> u64
     ensures { result ≤ n }
 {
     if n == 0 { 0 } else { n - 1 }
 }
 
+/// Tells whether a major number is 0, the SemVer range for initial development.
 pub fn is_zero_major(major: u64) -> bool
     ensures { result ≡ true → major ≡ 0 }
 {

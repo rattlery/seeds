@@ -56,6 +56,11 @@ fn class_match(p: &[char], at: usize, c: char) -> Option<(bool, usize)>
     None
 }
 
+/// Reports whether the whole text matches the pattern. `*` matches any run of characters, `/` included, `?` matches one, `[a-z]` one of a set, `[!a]` or `[^a]` one outside it, and `\` escapes. An unclosed `[` is a literal.
+/// ```rust
+/// assert!(glob::matches("*.rs", "main.rs"));
+/// assert!(!glob::matches("a?c", "ac"));
+/// ```
 pub fn matches(pattern: &str, text: &str) -> bool
     ensures value { result ≡ twin.glob (characters_of pattern.now) (characters_of text.now) }
 {
@@ -258,12 +263,14 @@ mod tests {
     }
 }
 
+/// Reports whether the byte is `*`.
 pub fn is_star(b: u8) -> bool
     ensures { result ≡ eqb b 42 }
 {
     b == 42
 }
 
+/// Reports whether the byte is `?`.
 pub fn is_question(b: u8) -> bool
     ensures { result ≡ eqb b 63 }
 {
