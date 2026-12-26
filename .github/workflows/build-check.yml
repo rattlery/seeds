@@ -63,6 +63,7 @@ jobs:
       - name: Install rtly and the toolchain from Rattlery
         uses: rattlery/action@c271bad099cff298eb0a15123a318bfd8d33e434 # v0.6.0
         with:
+          version: v0.18.0
           toolchain: true
           path: seeds
 
