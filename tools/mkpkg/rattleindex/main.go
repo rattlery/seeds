@@ -44,23 +44,40 @@ func download(ctx context.Context, address string) ([]byte, error) {
 	}
 
 	if response.StatusCode != http.StatusOK || len(data) > mostBytes {
-		return nil, fmt.Errorf("%w: %s answered %d with %d bytes", errDownload, address, response.StatusCode, len(data))
+		return nil, fmt.Errorf(
+			"%w: %s answered %d with %d bytes",
+			errDownload,
+			address,
+			response.StatusCode,
+			len(data),
+		)
 	}
 
 	return data, nil
 }
 
-func run() error {
-	out := flag.String("out", "", "folder of the index")
-	base := flag.String("base", "https://files.rattlery.com/rattle-index/", "address the folder is served at")
-	source := flag.String("source", "https://files.rattlery.com", "files host of the hub")
+func run(args []string) error {
+	flags := flag.NewFlagSet("rattleindex", flag.ContinueOnError)
+	out := flags.String("out", "", "folder of the index")
+	base := flags.String(
+		"base",
+		"https://files.rattlery.com/rattle-index/",
+		"address the folder is served at",
+	)
+	source := flags.String("source", "https://files.rattlery.com", "files host of the hub")
 
-	flag.Parse()
+	err := flags.Parse(args)
+	if err != nil {
+		return fmt.Errorf("read the flags: %w", err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
 	defer cancel()
 
-	added, err := update(ctx, &index{out: *out, base: *base, source: *source, names: indexNames(), fetch: download})
+	added, err := update(
+		ctx,
+		&index{out: *out, base: *base, source: *source, names: indexNames(), fetch: download},
+	)
 	if err != nil {
 		return err
 	}
@@ -77,7 +94,7 @@ func main() {
 	log.SetFlags(0)
 	log.SetPrefix("rattleindex: ")
 
-	err := run()
+	err := run(os.Args[1:])
 	if err != nil {
 		log.Fatal(err)
 	}

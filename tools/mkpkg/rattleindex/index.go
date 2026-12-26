@@ -33,12 +33,14 @@ const (
 	ownerID    = 371225965
 
 	// The names the validator of the index reserves, and the crates of Rattle's own library.
+	yankRecord = "yank"
+
 	reserved = "access\nalloc\nantt\narena\nbump\ncargo\ncore\nglobal\ngpu\nheap\nos\nrattle\nstd\n"
 )
 
 var (
 	errRefused = errors.New("refused")
-	versions   = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$`)
+	versions   = regexp.MustCompile(`^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$`)
 )
 
 type index struct {
@@ -55,7 +57,7 @@ type release struct {
 	Yanked bool   `json:"yanked"`
 }
 
-type owner struct {
+type owner struct { //nolint:govet // the field order is the key order of the written line
 	ID    int    `json:"id"`
 	Login string `json:"login"`
 }
@@ -65,18 +67,20 @@ type owners struct {
 	Github []owner `json:"github"`
 }
 
-type version struct {
+type version struct { //nolint:govet // the field order is the key order of the written line
 	T           string   `json:"t"`
 	Vers        string   `json:"vers"`
 	URL         string   `json:"url"`
 	Sha256      string   `json:"sha256"`
 	Size        int      `json:"size"`
 	Crates      []string `json:"crates"`
-	Requires    struct{} `json:"requires"`
+	Requires    nothing  `json:"requires"`
 	Description string   `json:"description"`
 	License     string   `json:"license"`
 	Repository  string   `json:"repository"`
 }
+
+type nothing struct{}
 
 type yank struct {
 	T      string `json:"t"`
@@ -90,7 +94,7 @@ type listed struct {
 	data         []byte
 }
 
-type found struct {
+type found struct { //nolint:govet // the field order is the key order of the written file
 	Name        string `json:"name"`
 	Version     string `json:"version"`
 	Yanked      bool   `json:"yanked"`
@@ -134,7 +138,9 @@ func packageFile(short string) string {
 func (ix *index) read(short string) (listed, error) {
 	list := listed{descriptions: map[string]string{}, yanked: map[string]bool{}, data: nil}
 
-	data, err := os.ReadFile(filepath.Clean(filepath.Join(ix.out, filepath.FromSlash(packageFile(short)))))
+	data, err := os.ReadFile(
+		filepath.Clean(filepath.Join(ix.out, filepath.FromSlash(packageFile(short)))),
+	)
 	if errors.Is(err, fs.ErrNotExist) {
 		return list, nil
 	}
@@ -160,8 +166,8 @@ func (ix *index) read(short string) (listed, error) {
 		switch record.T {
 		case "version":
 			list.descriptions[record.Vers] = record.Description
-		case "yank", "unyank":
-			list.yanked[record.Vers] = record.T == "yank"
+		case yankRecord, "unyank":
+			list.yanked[record.Vers] = record.T == yankRecord
 		default:
 		}
 	}
@@ -217,28 +223,12 @@ func (ix *index) add(ctx context.Context, name, short string) (int, error) {
 		return 0, err
 	}
 
-	var (
-		best  release
-		lines []byte
-		added int
-	)
-
-	for _, row := range all {
-		_, known := list.descriptions[row.Vers]
-		if known && row.Yanked && !list.yanked[row.Vers] {
-			text, lineErr := line(yank{T: "yank", Vers: row.Vers, Reason: "yanked on Rattlery"})
-			if lineErr != nil {
-				return 0, lineErr
-			}
-
-			lines = append(lines, text...)
-			list.yanked[row.Vers] = true
-		}
-
-		if !row.Yanked && versions.MatchString(row.Vers) && (best.Vers == "" || manifest.CompareVersions(row.Vers, best.Vers) > 0) {
-			best = row
-		}
+	lines, best, err := list.changes(all)
+	if err != nil {
+		return 0, err
 	}
+
+	added := 0
 
 	newest, _ := list.newest()
 	if best.Vers != "" && (newest == "" || manifest.CompareVersions(best.Vers, newest) > 0) {
@@ -254,16 +244,49 @@ func (ix *index) add(ctx context.Context, name, short string) (int, error) {
 		return 0, nil
 	}
 
-	if len(list.data) == 0 {
-		first, lineErr := line(owners{T: "owners", Github: []owner{{ID: ownerID, Login: ownerLogin}}})
-		if lineErr != nil {
-			return 0, lineErr
+	return added, ix.extend(short, list.data, lines)
+}
+
+func (ix *index) extend(short string, data, lines []byte) error {
+	if len(data) == 0 {
+		first, err := line(
+			owners{T: "owners", Github: []owner{{ID: ownerID, Login: ownerLogin}}},
+		)
+		if err != nil {
+			return err
 		}
 
-		list.data = first
+		data = first
 	}
 
-	return added, ix.write(packageFile(short), append(list.data, lines...))
+	return ix.write(packageFile(short), append(data, lines...))
+}
+
+func (l *listed) changes(all []release) ([]byte, release, error) {
+	var (
+		best  release
+		lines []byte
+	)
+
+	for _, row := range all {
+		_, known := l.descriptions[row.Vers]
+		if known && row.Yanked && !l.yanked[row.Vers] {
+			text, lineErr := line(yank{T: yankRecord, Vers: row.Vers, Reason: "yanked on Rattlery"})
+			if lineErr != nil {
+				return nil, best, lineErr
+			}
+
+			lines = append(lines, text...)
+			l.yanked[row.Vers] = true
+		}
+
+		if !row.Yanked && versions.MatchString(row.Vers) &&
+			(best.Vers == "" || manifest.CompareVersions(row.Vers, best.Vers) > 0) {
+			best = row
+		}
+	}
+
+	return lines, best, nil
 }
 
 func (ix *index) convert(ctx context.Context, name, short string, from *release) ([]byte, error) {
@@ -280,11 +303,6 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 	owner := path.Base(path.Dir(name))
 	file := path.Join("archives", owner, short+"-"+from.Vers+".zip")
 
-	address, err := url.JoinPath(ix.base, file)
-	if err != nil {
-		return nil, fmt.Errorf("address of %s: %w", file, err)
-	}
-
 	err = ix.write(file, packed.zip)
 	if err != nil {
 		return nil, err
@@ -293,10 +311,16 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 	sum := sha256.Sum256(packed.zip)
 
 	return line(version{
-		T: "version", Vers: from.Vers, URL: address, Sha256: hex.EncodeToString(sum[:]), Size: len(packed.zip),
-		Crates: []string{packed.crate}, Requires: struct{}{},
-		Description: packed.description, License: packed.meta.License,
-		Repository: "https://github.com/" + owner + "/seeds/tree/main/" + path.Base(name),
+		T:           "version",
+		Vers:        from.Vers,
+		URL:         ix.base + file,
+		Sha256:      hex.EncodeToString(sum[:]),
+		Size:        len(packed.zip),
+		Crates:      []string{packed.crate},
+		Requires:    struct{}{},
+		Description: packed.description,
+		License:     packed.meta.License,
+		Repository:  "https://github.com/" + owner + "/seeds/tree/main/" + path.Base(name),
 	})
 }
 
@@ -311,7 +335,15 @@ func (ix *index) search() error {
 
 		vers, yanked := list.newest()
 		if vers != "" {
-			entries = append(entries, found{Name: short, Version: vers, Yanked: yanked, Description: list.descriptions[vers]})
+			entries = append(
+				entries,
+				found{
+					Name:        short,
+					Version:     vers,
+					Yanked:      yanked,
+					Description: list.descriptions[vers],
+				},
+			)
 		}
 	}
 
@@ -323,16 +355,20 @@ func (ix *index) search() error {
 	return ix.write("search.json", text)
 }
 
-func update(ctx context.Context, ix *index) (int, error) {
-	address, err := url.Parse(ix.base)
-	if err != nil || address.Scheme != "https" || !strings.HasSuffix(ix.base, "/") || ix.out == "" {
-		return 0, fmt.Errorf("%w: give -out and a -base that is https and ends in a slash", errRefused)
+func update(ctx context.Context, target *index) (int, error) {
+	address, err := url.Parse(target.base)
+	if err != nil || address.Scheme != "https" || !strings.HasSuffix(target.base, "/") ||
+		target.out == "" {
+		return 0, fmt.Errorf(
+			"%w: give -out and a -base that is https and ends in a slash",
+			errRefused,
+		)
 	}
 
 	total := 0
 
-	for _, name := range slices.Sorted(maps.Keys(ix.names)) {
-		added, addErr := ix.add(ctx, name, ix.names[name])
+	for _, name := range slices.Sorted(maps.Keys(target.names)) {
+		added, addErr := target.add(ctx, name, target.names[name])
 		if addErr != nil {
 			return total, addErr
 		}
@@ -343,11 +379,11 @@ func update(ctx context.Context, ix *index) (int, error) {
 	for _, file := range [][2]string{
 		{"config.json", "{\"schema\":1}\n"}, {"hosts.txt", address.Host + "\n"}, {"reserved.txt", reserved},
 	} {
-		err = ix.write(file[0], []byte(file[1]))
+		err = target.write(file[0], []byte(file[1]))
 		if err != nil {
 			return total, err
 		}
 	}
 
-	return total, ix.search()
+	return total, target.search()
 }

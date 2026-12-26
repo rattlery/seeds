@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/rattlery/core/archive"
 	"github.com/rattlery/core/manifest"
@@ -59,15 +60,26 @@ func (h *hub) fetch(_ context.Context, address string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func mapped(data []byte) *fstest.MapFile {
+	return &fstest.MapFile{Data: data, Mode: 0, ModTime: time.Time{}, Sys: nil}
+}
+
 func (h *hub) publish(t *testing.T, vers, build string) {
 	t.Helper()
 
 	source := []byte("pub fn f() {}\n")
 
 	man := manifest.Manifest{
-		Name: full, Version: vers, Description: "Hex", Keywords: []string{}, License: "Apache-2.0",
-		Toolchain: "sha256:" + strings.Repeat("a", 64), Deps: []manifest.Dep{},
-		Files:    []manifest.File{{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))}},
+		Name:        full,
+		Version:     vers,
+		Description: "Hex",
+		Keywords:    []string{},
+		License:     "Apache-2.0",
+		Toolchain:   "sha256:" + strings.Repeat("a", 64),
+		Deps:        []manifest.Dep{},
+		Files: []manifest.File{
+			{Role: "source", Hash: manifest.Hash(source), Size: int64(len(source))},
+		},
 		CacheKey: "sha256:" + strings.Repeat("b", 64),
 	}
 
@@ -86,7 +98,11 @@ func (h *hub) publish(t *testing.T, vers, build string) {
 	var buf bytes.Buffer
 
 	err = archive.Write(&buf, fstest.MapFS{
-		"rattlery.json": {Data: meta}, "BUILD.bazel": {Data: []byte(build)}, "src/lib.rt": {Data: source},
+		"rattlery.json": mapped(
+			meta,
+		),
+		"BUILD.bazel": mapped([]byte(build)),
+		"src/lib.rt":  mapped(source),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +110,10 @@ func (h *hub) publish(t *testing.T, vers, build string) {
 
 	sum := strings.TrimPrefix(manifest.Hash(buf.Bytes()), "sha256:")
 	h.files[sum] = buf.Bytes()
-	h.rows = append(h.rows, release{Vers: vers, Sha256: sum, Size: int64(buf.Len()), Index: len(h.rows), Yanked: false})
+	h.rows = append(
+		h.rows,
+		release{Vers: vers, Sha256: sum, Size: int64(buf.Len()), Index: len(h.rows), Yanked: false},
+	)
 }
 
 func (h *hub) run(t *testing.T, out string) (int, error) {
@@ -139,18 +158,25 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 		}
 	}
 
+	site.appends(t, out, file, packed)
+}
+
+func (h *hub) appends(t *testing.T, out, file, packed string) {
+	t.Helper()
+
 	lines, first := contents(t, out, file), contents(t, out, packed)
 
-	site.publish(t, "0.2.0", plainBld)
-	site.rows[0].Yanked = true
+	h.publish(t, "0.2.0", plainBld)
+	h.rows[0].Yanked = true
 
-	added, err := site.run(t, out)
+	added, err := h.run(t, out)
 	if err != nil || added != 1 {
 		t.Fatal(added, err)
 	}
 
 	after := contents(t, out, file)
-	if !bytes.HasPrefix(after, lines) || bytes.Count(after, []byte("\n")) != bytes.Count(lines, []byte("\n"))+2 {
+	if !bytes.HasPrefix(after, lines) ||
+		bytes.Count(after, []byte("\n")) != bytes.Count(lines, []byte("\n"))+2 {
 		t.Errorf("not two lines appended: %s", after)
 	}
 
@@ -158,7 +184,7 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 		t.Error("a listed zip changed")
 	}
 
-	added, err = site.run(t, out)
+	added, err = h.run(t, out)
 	if err != nil || added != 0 || !bytes.Equal(after, contents(t, out, file)) {
 		t.Error("a run with nothing new changed the file", added, err)
 	}

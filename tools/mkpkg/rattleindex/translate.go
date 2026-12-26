@@ -43,7 +43,7 @@ type crate struct {
 	Deps []string `json:"deps"`
 }
 
-type rattle struct {
+type rattle struct { //nolint:govet // the field order is the key order of the written file
 	Name    string           `json:"name"`
 	Version string           `json:"version"`
 	Crates  map[string]crate `json:"crates"`
@@ -70,7 +70,12 @@ func unpack(tarball []byte, from *release) (map[string][]byte, error) {
 }
 
 func extract(tarball []byte, from *release, into string) (map[string][]byte, error) {
-	_, err := archive.Extract(bytes.NewReader(tarball), int64(len(tarball)), "sha256:"+from.Sha256, into)
+	_, err := archive.Extract(
+		bytes.NewReader(tarball),
+		int64(len(tarball)),
+		"sha256:"+from.Sha256,
+		into,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("unpack: %w", err)
 	}
@@ -86,7 +91,11 @@ func extract(tarball []byte, from *release, into string) (map[string][]byte, err
 		data, readErr := fs.ReadFile(tree, name)
 		files[name] = data
 
-		return readErr
+		if readErr != nil {
+			return fmt.Errorf("read %s: %w", name, readErr)
+		}
+
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the unpacked files: %w", err)
@@ -99,9 +108,11 @@ func extract(tarball []byte, from *release, into string) (map[string][]byte, err
 func buildRule(name string) *regexp.Regexp {
 	quoted := regexp.QuoteMeta(name)
 
-	return regexp.MustCompile(`^load\("@rattle//bazel:rules\.bzl", "rattle_library"(, "rattle_test")?\) ` +
-		`rattle_library\( name = "` + quoted + `", deps = \["@rattle//library/std"\], \)` +
-		`( rattle_test\( name = "` + quoted + `_test", size = "small", crate = ":` + quoted + `", \))?$`)
+	return regexp.MustCompile(
+		`^load\("@rattle//bazel:rules\.bzl", "rattle_library"(, "rattle_test")?\) ` +
+			`rattle_library\( name = "` + quoted + `", deps = \["@rattle//library/std"\], \)` +
+			`( rattle_test\( name = "` + quoted + `_test", size = "small", crate = ":` + quoted + `", \))?$`,
+	)
 }
 
 func plain(build []byte) string {
@@ -125,47 +136,68 @@ func bazelFile(name string) bool {
 	}
 }
 
-func check(files map[string][]byte, name, short, vers string) (manifest.Manifest, error) {
+func check(files map[string][]byte, name, vers string) (manifest.Manifest, error) {
 	meta, code := manifest.Parse(files["rattlery.json"])
 	if code != "" {
 		return meta, fmt.Errorf("%w: rattlery.json: %w", errRefused, code)
 	}
 
+	err := checkManifest(&meta, name, vers)
+	if err != nil {
+		return meta, err
+	}
+
+	return meta, checkFiles(files, name)
+}
+
+func checkManifest(meta *manifest.Manifest, name, vers string) error {
 	switch {
 	case meta.Name != name && "github.com/"+meta.Name != name, meta.Version != vers:
-		return meta, refuse("rattlery.json names another package or version")
+		return refuse("rattlery.json names another package or version")
 	case len(meta.Deps) != 0:
-		return meta, refuse("it needs other packages")
+		return refuse("it needs other packages")
 	case meta.Description == "" || len([]rune(describe(meta.Description, name))) > mostText:
-		return meta, refuse("its description is empty or too long")
+		return refuse("its description is empty or too long")
+	}
+
+	return nil
+}
+
+func checkFiles(files map[string][]byte, name string) error {
+	switch {
 	case !buildRule(strings.ReplaceAll(path.Base(name), "-", "_")).MatchString(plain(files[buildFile])):
-		return meta, refuse(buildFile + " is not one plain library and its test, named after the package")
+		return refuse(
+			buildFile + " is not one plain library and its test, named after the package",
+		)
 	case files["src/lib.rt"] == nil && files["src/lib.rs"] == nil:
-		return meta, refuse("it has no src/lib.rt or src/lib.rs")
+		return refuse("it has no src/lib.rt or src/lib.rs")
 	case files["Rattle.json"] != nil || files["NOTICE"] != nil:
-		return meta, refuse("it already has a Rattle.json or a NOTICE")
+		return refuse("it already has a Rattle.json or a NOTICE")
 	}
 
 	for file := range files {
 		if file != buildFile && bazelFile(file) {
-			return meta, refuse("it has a second Bazel file, " + file)
+			return refuse("it has a second Bazel file, " + file)
 		}
 	}
 
-	return meta, nil
+	return nil
 }
 
 // NOTICE holds only what the signed archive gives, so that anyone can rebuild the zip from it.
 func notice(name string, from *release) []byte {
-	return []byte("This zip was made by Rattlery's rule " + rule + " from its signed archive of " + name + " " + from.Vers + ",\n" +
-		"sha256 " + from.Sha256 + ".\n\n" +
-		"Rule " + rule + " adds Rattle.json and this file and leaves BUILD.bazel out, so that cargo rattle can read the package:\n" +
-		ruleAddress + "\n\n" +
-		"What differs from that archive:\n" +
-		"- Rattle.json is added.\n" +
-		"- NOTICE, this file, is added.\n" +
-		"- BUILD.bazel is left out.\n\n" +
-		"No other file is changed. The zip itself is not signed by the author and is not in the Rattlery log.\n")
+	return []byte(
+		"This zip was made by Rattlery's rule " + rule + " from its signed archive of " + name + " " + from.Vers + ",\n" +
+			"sha256 " + from.Sha256 + ".\n\n" +
+			"Rule " + rule + " adds Rattle.json and this file and leaves BUILD.bazel out, " +
+			"so that cargo rattle can read the package:\n" +
+			ruleAddress + "\n\n" +
+			"What differs from that archive:\n" +
+			"- Rattle.json is added.\n" +
+			"- NOTICE, this file, is added.\n" +
+			"- BUILD.bazel is left out.\n\n" +
+			"No other file is changed. The zip itself is not signed by the author and is not in the Rattlery log.\n",
+	)
 }
 
 // Files are stored, not compressed, so that no later Go release can change the bytes.
@@ -177,10 +209,13 @@ func zipped(folder string, files map[string][]byte) ([]byte, error) {
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		data := files[name]
 
-		entry, err := writer.CreateRaw(&zip.FileHeader{
-			Name: folder + "/" + name, Method: zip.Store, CreatorVersion: zipVersion, ReaderVersion: zipVersion,
-			CRC32: crc32.ChecksumIEEE(data), CompressedSize64: uint64(len(data)), UncompressedSize64: uint64(len(data)),
-		})
+		header := new(zip.FileHeader)
+		header.Name, header.Method = folder+"/"+name, zip.Store
+		header.CreatorVersion, header.ReaderVersion = zipVersion, zipVersion
+		header.CRC32 = crc32.ChecksumIEEE(data)
+		header.CompressedSize64, header.UncompressedSize64 = uint64(len(data)), uint64(len(data))
+
+		entry, err := writer.CreateRaw(header)
 		if err != nil {
 			return nil, fmt.Errorf("zip %s: %w", name, err)
 		}
@@ -207,14 +242,20 @@ func translate(tarball []byte, name, short string, from *release) (translated, e
 		return none, err
 	}
 
-	meta, err := check(files, name, short, from.Vers)
+	meta, err := check(files, name, from.Vers)
 	if err != nil {
 		return none, err
 	}
 
 	library := strings.ReplaceAll(short, "-", "_")
 
-	text, err := line(rattle{Name: short, Version: from.Vers, Crates: map[string]crate{library: {Path: ".", Deps: []string{"std"}}}})
+	text, err := line(
+		rattle{
+			Name:    short,
+			Version: from.Vers,
+			Crates:  map[string]crate{library: {Path: ".", Deps: []string{"std"}}},
+		},
+	)
 	if err != nil {
 		return none, err
 	}
@@ -227,5 +268,10 @@ func translate(tarball []byte, name, short string, from *release) (translated, e
 		return none, err
 	}
 
-	return translated{crate: library, description: describe(meta.Description, name), zip: packed, meta: meta}, nil
+	return translated{
+		crate:       library,
+		description: describe(meta.Description, name),
+		zip:         packed,
+		meta:        meta,
+	}, nil
 }
