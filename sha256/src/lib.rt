@@ -19,6 +19,7 @@ const K: [u32; 64] = [
 
 const HEX: [u8; 16] = *b"0123456789abcdef";
 
+/// A SHA-256 hash built up from pieces of input.
 pub struct Sha256 {
     state: [u32; 8],
     buf: [u8; 64],
@@ -81,6 +82,7 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64])
 }
 
 impl Sha256 {
+    /// Starts a hash of no input.
     pub fn new() -> Sha256
         ensures value { result ≡ twin.fresh }
         ensures stream { twin.Holds [] result.state result.buf result.buf_len result.total }
@@ -96,6 +98,7 @@ impl Sha256 {
         }
     }
 
+    /// Adds more input. The byte count wraps on overflow.
     pub fn update(&mut self, data: &[u8])
         ensures value { self.new ≡ twin.update self.old data.now }
         ensures stream { (seen : _) → twin.Holds seen self.old.state self.old.buf self.old.buf_len self.old.total → twin.Holds (seen ++ data.now) self.new.state self.new.buf self.new.buf_len self.new.total }
@@ -115,6 +118,7 @@ impl Sha256 {
         }
     }
 
+    /// Consumes the hasher and returns the 32-byte digest of all input.
     pub fn finalize(mut self) -> [u8; 32]
         ensures value { result ≡ twin.finish (self.state, self.buf, self.buf_len) self.total }
         ensures stream { (seen : _) → twin.Holds seen self.state self.buf self.buf_len self.total → result ≡ twin.sha256 seen }
@@ -137,6 +141,11 @@ impl Sha256 {
     }
 }
 
+/// Returns the 32-byte SHA-256 digest of `data`.
+///
+/// ```rust
+/// assert!(sha256::to_hex(&sha256::sha256(b"abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+/// ```
 pub fn sha256(data: &[u8]) -> [u8; 32]
     ensures value { result ≡ twin.sha256 data.now }
 {
@@ -145,6 +154,7 @@ pub fn sha256(data: &[u8]) -> [u8; 32]
     hasher.finalize()
 }
 
+/// Writes each byte as two lower case hex digits.
 pub fn to_hex(bytes: &[u8]) -> String
     ensures value { result ≡ twin.to_hex bytes.now }
     ensures size { length result ≡ 2 * length bytes.now }
@@ -332,6 +342,7 @@ mod tests {
     }
 }
 
+/// Returns the number of 64-byte blocks hashed for an `n`-byte message, padding included.
 pub fn block_count(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ (n + 72) / 64 }
@@ -340,6 +351,7 @@ pub fn block_count(n: u64) -> u64
     (n + 72) / 64
 }
 
+/// Returns the number of zero bytes in the padding of an `n`-byte message, not counting the `0x80` byte or the length.
 pub fn padding_len(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ (64 - (n + 9) % 64) % 64 }
@@ -348,6 +360,7 @@ pub fn padding_len(n: u64) -> u64
     (64 - (n + 9) % 64) % 64
 }
 
+/// Returns how many of the 64 rounds remain after `i`.
 pub fn rounds_left(i: u64) -> u64
     requires { i ≤ 64 }
     ensures value { result ≡ 64 - i }

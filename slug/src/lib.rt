@@ -52,6 +52,11 @@ fn text(out: Vec<u8>) -> String
     }
 }
 
+/// Makes a slug of lower case ASCII letters and digits joined by single hyphens. Latin-1 accented letters are folded to ASCII, and every other character separates words.
+///
+/// ```rust
+/// assert!(slug::slugify("Hello, World!") == "hello-world");
+/// ```
 pub fn slugify(input: &str) -> String
     ensures value { result ≡ twin.slug input.now }
     ensures shape { twin.IsSlug result }
@@ -86,6 +91,7 @@ pub fn slugify(input: &str) -> String
     text(out)
 }
 
+/// Makes a slug of at most `max` bytes, cut at a hyphen where possible and inside the first word otherwise.
 pub fn slugify_max(input: &str, max: usize) -> String
     ensures value { result ≡ twin.shortened max (twin.words_of input.now) }
     ensures shape { twin.IsSlug result }
@@ -194,12 +200,14 @@ mod tests {
     }
 }
 
+/// Tells whether a byte is a hyphen.
 pub fn is_dash(b: u8) -> bool
     ensures value { result ≡ twin.is_dash b }
 {
     b == 45
 }
 
+/// Tells whether a byte is an ASCII letter from `a` to `z`.
 pub fn is_lower_ascii(b: u8) -> bool
     ensures is_lower_ascii_1 { result ≡ true → 97 ≤ b }
     ensures is_lower_ascii_2 { result ≡ true → b ≤ 122 }

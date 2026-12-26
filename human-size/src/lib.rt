@@ -7,6 +7,7 @@
 ghost { use Rattle.human_size.specs.HumanSize as twin };
 ghost { from native.List use drop, get_elem?, length, take };
 
+/// Why `parse` refused a text: it is blank, the number or the unit is malformed, or the size is too large for `u64`.
 pub enum ParseError {
     Empty,
     BadNumber,
@@ -40,12 +41,18 @@ fn format_with(n: u64, base: u64, units: &[&str; 7]) -> String
     out
 }
 
+/// Writes a byte count in units of 1024, such as `KiB`, with at most one decimal. The decimal is cut off, not rounded, and left out when zero.
+///
+/// ```rust
+/// assert!(human_size::format_binary(1536) == "1.5 KiB");
+/// ```
 pub fn format_binary(n: u64) -> String
     ensures value { result ≡ twin.binary n }
 {
     format_with(n, 1024, &BIN)
 }
 
+/// Writes a byte count in units of 1000, such as `kB`, with at most one decimal. The decimal is cut off, not rounded, and left out when zero.
 pub fn format_decimal(n: u64) -> String
     ensures value { result ≡ twin.decimal n }
 {
@@ -241,6 +248,12 @@ fn parse_size(input: &str) -> Result<u64, ParseError>
     Ok(total as u64)
 }
 
+/// Reads a size such as `1.5 KiB` into bytes, rounding down. Units ignore case: `K` and `KiB` mean 1024, `KB` means 1000. Returns a `ParseError` for blank or malformed text and for a size over `u64::MAX`.
+///
+/// ```rust
+/// assert!(human_size::parse("2 kB").is_ok());
+/// assert!(human_size::parse("two").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<u64, ParseError>
     ensures value { elim result [ Ok n ↦ twin.parsed input.now ≡ Some n | Err _ ↦ twin.parsed input.now ≡ None ] }
     ensures binary { (n : ℕ) → input.now ≡ twin.binary n → n < 18446744073709551616 → n % (1024 ^ twin.binary_unit n) * 10 % (1024 ^ twin.binary_unit n) ≡ 0 → result ≡ Ok n }
@@ -381,6 +394,7 @@ mod tests {
     }
 }
 
+/// Returns the number of bytes in `n` KiB.
 pub fn kib_to_bytes(n: u64) -> u64
     requires { n ≤ 1125899906842623 }
     ensures { result ≡ n * 1024 }
@@ -388,6 +402,7 @@ pub fn kib_to_bytes(n: u64) -> u64
     n * 1024
 }
 
+/// Returns the number of whole KiB in `n` bytes, dropping the remainder.
 pub fn whole_kib(n: u64) -> u64
     ensures value { result ≡ n / 1024 }
 {

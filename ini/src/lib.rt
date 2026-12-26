@@ -9,12 +9,14 @@ ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 ghost { from native.List use length };
 ghost { from Rattle.ini.types use UnclosedSection, MissingEquals, EmptyKey };
 
+/// Why `parse` refused a text, with the line number counted from 1.
 pub enum ParseError {
     UnclosedSection(usize),
     MissingEquals(usize),
     EmptyKey(usize),
 }
 
+/// A parsed INI text: sections of key and value pairs.
 pub struct Ini {
     names: Vec<String>,
     entries: Vec<Vec<(String, String)>>,
@@ -114,6 +116,7 @@ impl Ini {
         self.names.len() - 1
     }
 
+    /// Returns the last value given for a key in a section, or `None` if there is none. The section `""` holds the keys before the first header.
     pub fn get(&self, section: &str, key: &str) -> Option<&str>
         ensures value { twin.viewed result ≡ twin.get self.now.names self.now.entries section.now key.now }
     {
@@ -135,6 +138,7 @@ impl Ini {
         None
     }
 
+    /// Returns the section names in order of first appearance, without the unnamed section.
     pub fn sections(&self) -> Vec<String>
         ensures value { result ≡ twin.sections self.now.names }
     {
@@ -149,6 +153,7 @@ impl Ini {
         out
     }
 
+    /// Returns the keys of a section in file order, repeats included. An unknown section gives an empty list.
     pub fn keys(&self, section: &str) -> Vec<String>
         ensures value { result ≡ twin.keys self.now.names self.now.entries section.now }
     {
@@ -168,6 +173,12 @@ impl Ini {
     }
 }
 
+/// Reads `[section]` headers and `key=value` lines, skipping blank lines and lines starting with `;` or `#`. Names, keys and values are trimmed. Returns a `ParseError` for an unclosed header, a line without `=` or an empty key.
+///
+/// ```rust
+/// assert!(ini::parse("[server]\nport=80").is_ok());
+/// assert!(ini::parse("[server").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<Ini, ParseError>
     ensures value {
         elim result [
@@ -311,12 +322,14 @@ mod tests {
     }
 }
 
+/// Tells whether a byte is `#` or `;`, which start a comment line.
 pub fn is_comment_byte(b: u8) -> bool
     ensures { result ≡ twin.comment b }
 {
     b == 35 || b == 59
 }
 
+/// Tells whether a byte is a space or a tab.
 pub fn is_blank_byte(b: u8) -> bool
     ensures { result ≡ twin.blank b }
 {

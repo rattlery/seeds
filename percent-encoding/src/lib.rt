@@ -8,6 +8,7 @@ ghost { from native.List use drop };
 ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 ghost { use Rattle.percent_encoding.specs.PercentEncoding as twin };
 
+/// Why decoding failed: a cut-off escape, a non-hex digit in an escape, or bytes that are not UTF-8.
 pub enum DecodeError {
     TruncatedEscape,
     InvalidEscape,
@@ -75,6 +76,11 @@ fn encode_with(data: &[u8], form: bool) -> String
     out
 }
 
+/// Percent-encodes every byte except ASCII letters, digits, `-`, `.`, `_` and `~`.
+///
+/// ```rust
+/// assert!(percent_encoding::encode_component(b"a b") == "a%20b");
+/// ```
 pub fn encode_component(data: &[u8]) -> String
     ensures value { result ≡ twin.encode false data.now }
     ensures alphabet { twin.Allowed false result }
@@ -83,6 +89,7 @@ pub fn encode_component(data: &[u8]) -> String
     encode_with(data, false)
 }
 
+/// Encodes like `encode_component`, but writes a space as `+`.
 pub fn encode_form(data: &[u8]) -> String
     ensures value { result ≡ twin.encode true data.now }
     ensures alphabet { twin.Allowed true result }
@@ -157,18 +164,26 @@ fn decode_with(input: &str, form: bool) -> Result<Vec<u8>, DecodeError>
     Ok(out)
 }
 
+/// Turns `%XX` escapes back into bytes and keeps all else, `+` included. Returns a `DecodeError` for a cut-off or non-hex escape.
+///
+/// ```rust
+/// assert!(percent_encoding::decode("a%20b").is_ok());
+/// assert!(percent_encoding::decode("%2").is_err());
+/// ```
 pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
     ensures value { elim result [ Ok bytes ↦ twin.decode false input.now ≡ Some bytes | Err _ ↦ twin.decode false input.now ≡ None ] }
 {
     decode_with(input, false)
 }
 
+/// Decodes like `decode`, but also reads `+` as a space.
 pub fn decode_form(input: &str) -> Result<Vec<u8>, DecodeError>
     ensures value { elim result [ Ok bytes ↦ twin.decode true input.now ≡ Some bytes | Err _ ↦ twin.decode true input.now ≡ None ] }
 {
     decode_with(input, true)
 }
 
+/// Decodes like `decode` into text. Returns `DecodeError::InvalidUtf8` if the bytes are not UTF-8.
 pub fn decode_string(input: &str) -> Result<String, DecodeError>
     ensures value { (text : _) → result ≡ Ok text → twin.decode false input.now ≡ Some text }
     ensures refused {
@@ -270,6 +285,7 @@ mod tests {
     }
 }
 
+/// Returns the ASCII code of the upper case hex digit for a value from 0 to 15.
 pub fn hex_upper_digit(v: u8) -> u8
     requires { v ≤ 15 }
     ensures value { result ≡ twin.hex v }
@@ -279,6 +295,7 @@ pub fn hex_upper_digit(v: u8) -> u8
     if v < 10 { 48 + v } else { 55 + v }
 }
 
+/// Returns the length of `n` bytes when every one is escaped.
 pub fn triplet_len(n: u64) -> u64
     requires { n ≤ 1152921504606846975 }
     ensures value { result ≡ twin.triplet_len n }

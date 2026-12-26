@@ -12,6 +12,7 @@ ghost { from native.Bool use eqb };
 ghost { from Rattle.core.specs.Traits.Iterator use Lifted };
 ghost { from native.List use drop, get_elem?, length };
 
+/// A first-in, first-out queue of fixed capacity that drops the oldest item when full.
 pub struct RingBuffer<T> {
     buf: Vec<Option<T>>,
     head: usize,
@@ -26,6 +27,7 @@ impl<T> Model for RingBuffer<T> {
     ghost RingBuffer = { λ buf head len. record { cap = length buf; items = ring.elements buf head len } };
 }
 
+/// Walks the items of a `RingBuffer` from oldest to newest.
 pub struct Iter<'a, T> {
     rb: &'a RingBuffer<T>,
     pos: usize,
@@ -63,6 +65,7 @@ fn position(cap: usize, head: usize, offset: usize) -> usize
 }
 
 impl<T> RingBuffer<T> {
+    /// Makes an empty buffer and allocates all `capacity` slots at once.
     pub fn new(capacity: usize) -> Self
         ensures value { result ≡ record { cap = capacity; items = [] } }
     {
@@ -75,6 +78,13 @@ impl<T> RingBuffer<T> {
         RingBuffer { buf, head: 0, len: 0 }
     }
 
+    /// Adds an item at the back. Returns the oldest item if it was dropped to make room, else `None`. With capacity 0 the new item comes straight back.
+    ///
+    /// ```rust
+    /// let mut queue = ring_buffer::RingBuffer::new(1);
+    /// assert!(queue.push(1).is_none());
+    /// assert!(queue.push(2).is_some());
+    /// ```
     pub fn push(&mut self, item: T) -> Option<T>
         ensures value { result ≡ twin.evicted self.old.cap (self.old.items ++ [ item ]) }
         ensures state { self.new ≡ record { cap = self.old.cap; items = twin.kept self.old.cap (self.old.items ++ [ item ]) } }
@@ -96,6 +106,7 @@ impl<T> RingBuffer<T> {
         }
     }
 
+    /// Removes and returns the oldest item, or `None` if the buffer is empty.
     pub fn pop_front(&mut self) -> Option<T>
         ensures value { result ≡ get_elem? self.old.items 0 }
         ensures state { self.new ≡ record { cap = self.old.cap; items = drop 1 self.old.items } }
@@ -110,6 +121,7 @@ impl<T> RingBuffer<T> {
         out
     }
 
+    /// Returns the item `i` places after the oldest, or `None` if there is none.
     pub fn get(&self, i: usize) -> Option<&T>
         ensures value { result ≡ twin.lent (get_elem? self.now.items i) }
         ensures below { (v : _) → result ≡ Some v → i + 1 < 2 ^ usize_bits }
@@ -123,12 +135,14 @@ impl<T> RingBuffer<T> {
         }
     }
 
+    /// Returns the oldest item, or `None` if the buffer is empty.
     pub fn front(&self) -> Option<&T>
         ensures value { result ≡ twin.lent (get_elem? self.now.items 0) }
     {
         self.get(0)
     }
 
+    /// Returns the newest item, or `None` if the buffer is empty.
     pub fn back(&self) -> Option<&T>
         ensures value { result ≡ twin.lent (get_elem? self.now.items (length self.now.items - 1)) }
     {
@@ -136,6 +150,7 @@ impl<T> RingBuffer<T> {
         self.get(last)
     }
 
+    /// Returns the number of items held.
     pub fn len(&self) -> usize
         ensures value { result ≡ length self.now.items }
         ensures within { result ≤ self.now.cap }
@@ -143,24 +158,28 @@ impl<T> RingBuffer<T> {
         self.len
     }
 
+    /// Tells whether the buffer holds no items.
     pub fn is_empty(&self) -> bool
         ensures value { result ≡ eqb (length self.now.items) 0 }
     {
         self.len == 0
     }
 
+    /// Returns the most items the buffer can hold.
     pub fn capacity(&self) -> usize
         ensures value { result ≡ self.now.cap }
     {
         self.buf.len()
     }
 
+    /// Tells whether no slot is free, which is always so with capacity 0.
     pub fn is_full(&self) -> bool
         ensures value { result ≡ eqb (length self.now.items) self.now.cap }
     {
         self.len == self.buf.len()
     }
 
+    /// Drops every item and keeps the capacity.
     pub fn clear(&mut self)
         ensures state { self.new ≡ record { cap = self.old.cap; items = [] } }
     {
@@ -174,6 +193,7 @@ impl<T> RingBuffer<T> {
         }
     }
 
+    /// Returns an iterator from the oldest item to the newest.
     pub fn iter(&self) -> Iter<'_, T>
         ensures value { result ≡ record { rb = self; pos = 0 } }
     {
@@ -396,6 +416,7 @@ mod tests {
     }
 }
 
+/// Returns the index after `i`, wrapping to 0 at `cap`.
 pub fn next_index(i: usize, cap: usize) -> usize
     requires in_range { i < cap }
     ensures value { result ≡ (i + 1) % cap }
@@ -404,6 +425,7 @@ pub fn next_index(i: usize, cap: usize) -> usize
     if i + 1 == cap { 0 } else { i + 1 }
 }
 
+/// Returns the index before `i`, wrapping from 0 to `cap - 1`.
 pub fn prev_index(i: usize, cap: usize) -> usize
     requires in_range { i < cap }
     ensures value { result ≡ (i + cap - 1) % cap }
@@ -412,6 +434,7 @@ pub fn prev_index(i: usize, cap: usize) -> usize
     if i == 0 { cap - 1 } else { i - 1 }
 }
 
+/// Returns the number of free slots.
 pub fn remaining(len: usize, cap: usize) -> usize
     requires within_cap { len ≤ cap }
     ensures value { result ≡ cap - len }
