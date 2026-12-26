@@ -1,0 +1,15 @@
+Function: decode_u64
+Behaviour: cut input reports the wrong error
+Contract: none: no contract names the error, so it should survive
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -59,7 +59,7 @@
+         }
+         scale *= 128;
+     }
+-    Err(VarintError::Truncated)
++    Err(VarintError::Overlong)
+ }
+ 
+ pub fn zigzag(v: i64) -> u64

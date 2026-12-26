@@ -1,0 +1,16 @@
+Function: body_len
+Behaviour: an impossible unpadded length is left to the decoder, which can report a bad byte instead
+Contract: body_len ensures value
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -216,9 +216,6 @@
+         }
+         return Ok(end);
+     }
+-    if len % 4 == 1 {
+-        return Err(DecodeError::InvalidLength);
+-    }
+     Ok(len)
+ }
+ 

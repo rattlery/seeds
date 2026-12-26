@@ -1,0 +1,15 @@
+Function: sum_from_right
+Behaviour: large doubled digits are one short
+Contract: sum_from_right ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -28,7 +28,7 @@
+         if dbl {
+             d *= 2;
+             if d > 9 {
+-                d -= 9;
++                d -= 10;
+             }
+         }
+         sum += d as u128;

@@ -1,0 +1,15 @@
+Function: check_digit
+Behaviour: doubling starts at the wrong digit
+Contract: check_digit ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -46,7 +46,7 @@
+     if b.is_empty() {
+         return None;
+     }
+-    let sum = sum_from_right(b, true)?;
++    let sum = sum_from_right(b, false)?;
+     Some(((10 - sum % 10) % 10) as u8)
+ }
+ 

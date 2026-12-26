@@ -1,0 +1,15 @@
+Function: encode_u64
+Behaviour: earlier bytes lose the continuation bit
+Contract: encode_u64 ensures value
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -24,7 +24,7 @@
+     let mut v = value;
+     let mut n: usize = 0;
+     while v >= 0x80 {
+-        out.push((v % 128) as u8 + 128);
++        out.push((v % 128) as u8);
+         v /= 128;
+         n += 1;
+     }

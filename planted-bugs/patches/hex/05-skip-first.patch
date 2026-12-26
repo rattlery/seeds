@@ -1,0 +1,15 @@
+Function: encode_with
+Behaviour: the first byte is not encoded
+Contract: encode_with ensures result = twin.encode
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -29,7 +29,7 @@
+     ensures { result ≡ twin.encode upper data.now }
+ {
+     let mut out = String::new();
+-    let mut i = 0;
++    let mut i = 1;
+     while i < data.len() {
+         let b = data[i];
+         out.push(digit(b >> 4, upper));

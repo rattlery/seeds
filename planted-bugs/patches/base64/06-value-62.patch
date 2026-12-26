@@ -1,0 +1,15 @@
+Function: value
+Behaviour: '+' or '-' decodes as 63
+Contract: value ensures value
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -92,7 +92,7 @@
+     } else if c >= b'0' && c <= b'9' {
+         Some((c - b'0') as u32 + 52)
+     } else if c == (if url { b'-' } else { b'+' }) {
+-        Some(62)
++        Some(63)
+     } else if c == (if url { b'_' } else { b'/' }) {
+         Some(63)
+     } else {

@@ -1,0 +1,15 @@
+Function: cmp_pre
+Behaviour: a longer pre-release list no longer wins
+Contract: cmp_pre ensures result = twin.pre_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -256,7 +256,7 @@
+         }
+         i += 1;
+     }
+-    cmp_u64(a.len() as u64, b.len() as u64)
++    Ordering::Equal
+ }
+ 
+ pub fn compare(a: &Version, b: &Version) -> Ordering

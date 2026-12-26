@@ -1,0 +1,15 @@
+Function: decode_i64
+Behaviour: decode_i64 always reports one byte used
+Contract: decode_i64 ensures value
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -101,7 +101,7 @@
+     }
+ {
+     let (n, used) = decode_u64(data)?;
+-    Ok((unzigzag(n), used))
++    Ok((unzigzag(n), 1))
+ }
+ 
+ #[cfg(test)]

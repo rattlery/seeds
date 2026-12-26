@@ -1,0 +1,15 @@
+Function: cmp_ident
+Behaviour: a numeric identifier sorts above a word
+Contract: cmp_ident ensures result = twin.identifier_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -228,7 +228,7 @@
+         };
+     }
+     if an {
+-        return Ordering::Less;
++        return Ordering::Greater;
+     }
+     if bn {
+         return Ordering::Greater;

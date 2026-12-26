@@ -1,0 +1,15 @@
+Function: cmp_bytes
+Behaviour: a prefix sorts after the longer text
+Contract: cmp_bytes ensures result = twin.byte_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -199,7 +199,7 @@
+         }
+         i += 1;
+     }
+-    cmp_u64(a.len() as u64, b.len() as u64)
++    cmp_u64(b.len() as u64, a.len() as u64)
+ }
+ 
+ fn all_digits(s: &str) -> bool

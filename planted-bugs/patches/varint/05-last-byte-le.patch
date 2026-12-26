@@ -1,0 +1,15 @@
+Function: decode_u64
+Behaviour: a byte of 128 ends the number
+Contract: decode_u64 ensures value
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -51,7 +51,7 @@
+         }
+         result += (b % 128) as u64 * scale;
+         i += 1;
+-        if b < 128 {
++        if b <= 128 {
+             if b == 0 && i > 1 {
+                 return Err(VarintError::Overlong);
+             }

@@ -1,0 +1,17 @@
+Function: compare
+Behaviour: the patch number is ignored
+Contract: compare ensures value
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -271,10 +271,6 @@
+         other => return other,
+     }
+     match cmp_u64(a.minor, b.minor) {
+-        Ordering::Equal => {}
+-        other => return other,
+-    }
+-    match cmp_u64(a.patch, b.patch) {
+         Ordering::Equal => {}
+         other => return other,
+     }
