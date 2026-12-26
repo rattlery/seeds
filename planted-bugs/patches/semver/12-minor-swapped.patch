@@ -1,0 +1,15 @@
+Function: compare
+Behaviour: minor versions order backwards
+Contract: compare ensures value
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -270,7 +270,7 @@
+         Ordering::Equal => {}
+         other => return other,
+     }
+-    match cmp_u64(a.minor, b.minor) {
++    match cmp_u64(b.minor, a.minor) {
+         Ordering::Equal => {}
+         other => return other,
+     }

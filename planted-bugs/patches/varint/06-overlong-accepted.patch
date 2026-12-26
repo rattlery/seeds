@@ -1,0 +1,16 @@
+Function: decode_u64
+Behaviour: overlong encodings are accepted
+Contract: decode_u64 ensures value and only
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -52,9 +52,6 @@
+         result += (b % 128) as u64 * scale;
+         i += 1;
+         if b < 128 {
+-            if b == 0 && i > 1 {
+-                return Err(VarintError::Overlong);
+-            }
+             return Ok((result, i));
+         }
+         scale *= 128;

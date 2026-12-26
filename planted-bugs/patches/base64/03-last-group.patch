@@ -1,0 +1,15 @@
+Function: encode_with
+Behaviour: a last full group of three bytes is dropped
+Contract: encode_with ensures result = twin.encode
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -55,7 +55,7 @@
+     let mut out = String::new();
+     let len = data.len();
+     let mut i = 0;
+-    while len - i >= 3 {
++    while len - i > 3 {
+         let n = (data[i] as u32) * 65536 + (data[i + 1] as u32) * 256 + (data[i + 2] as u32);
+         push_symbol(&mut out, n / 262144, url);
+         push_symbol(&mut out, n / 4096, url);

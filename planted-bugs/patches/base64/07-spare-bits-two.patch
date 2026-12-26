@@ -1,0 +1,15 @@
+Function: decode_chars
+Behaviour: non-canonical text with two characters of rest is accepted
+Contract: decode_chars ensures value
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -167,7 +167,7 @@
+             Some(n) => n,
+             None => return Err(DecodeError::InvalidByte),
+         };
+-        if n % 16 != 0 {
++        if n % 8 != 0 {
+             return Err(DecodeError::NonCanonical);
+         }
+         push_byte(&mut out, n / 16);

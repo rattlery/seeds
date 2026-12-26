@@ -1,0 +1,16 @@
+Function: decode
+Behaviour: text of odd length is accepted and its last character ignored
+Contract: decode ensures odd and value
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -75,9 +75,6 @@
+ {
+     let bytes = input.as_bytes();
+     let len = bytes.len();
+-    if len % 2 != 0 {
+-        return Err(DecodeError::OddLength);
+-    }
+     let mut out = Vec::new();
+     let mut i = 0;
+     while i + 1 < len {

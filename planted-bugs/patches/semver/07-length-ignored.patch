@@ -1,0 +1,18 @@
+Function: cmp_ident
+Behaviour: numeric identifiers compare as text, so 9 is above 10
+Contract: cmp_ident ensures result = twin.identifier_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -222,10 +222,7 @@
+     let an = all_digits(a);
+     let bn = all_digits(b);
+     if an && bn {
+-        return match cmp_u64(a.len() as u64, b.len() as u64) {
+-            Ordering::Equal => cmp_bytes(a.as_bytes(), b.as_bytes()),
+-            other => other,
+-        };
++        return cmp_bytes(a.as_bytes(), b.as_bytes());
+     }
+     if an {
+         return Ordering::Less;

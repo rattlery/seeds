@@ -33,6 +33,8 @@ curl -fsSL https://rattlery.dev/install.sh | sh
 
 [All 37 packages](docs/packages.md)
 
+Do the contracts catch bugs? See our [planted bug test](planted-bugs/README.md), which you can repeat.
+
 With Bazel alone, [tell it where Rattle is](https://rattlery.dev/bazel) and put this in `.bazelrc`:
 
 ```text

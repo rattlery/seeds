@@ -1,0 +1,14 @@
+Function: nibble
+Behaviour: decode refuses upper case digits
+Contract: nibble ensures value
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -46,7 +46,6 @@
+     match b {
+         b'0'..=b'9' => Some(b - b'0'),
+         b'a'..=b'f' => Some(b - b'a' + 10),
+-        b'A'..=b'F' => Some(b - b'A' + 10),
+         _ => None,
+     }
+ }

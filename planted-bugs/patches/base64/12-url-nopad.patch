@@ -1,0 +1,15 @@
+Function: decode_url
+Behaviour: decode_url expects unpadded text
+Contract: decode_url ensures value
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -283,7 +283,7 @@
+     ensures value { elim result [ Ok bytes ↦ twin.decode true true input.now ≡ Some bytes | Err _ ↦ twin.decode true true input.now ≡ None ] }
+     ensures canonical { (bytes : _) → result ≡ Ok bytes → input.now ≡ twin.encode true true bytes }
+ {
+-    decode_with(input, true, true)
++    decode_with(input, true, false)
+ }
+ 
+ pub fn decode_url_nopad(input: &str) -> Result<Vec<u8>, DecodeError>

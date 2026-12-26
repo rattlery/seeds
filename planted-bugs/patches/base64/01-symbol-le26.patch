@@ -1,0 +1,15 @@
+Function: symbol
+Behaviour: value 26 encodes as '[' instead of 'a'
+Contract: symbol ensures result = twin.digit
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -18,7 +18,7 @@
+     requires { v ≤ 63 }
+     ensures { result ≡ twin.digit url v }
+ {
+-    let b = if v < 26 {
++    let b = if v <= 26 {
+         b'A' + v
+     } else if v < 52 {
+         b'a' + (v - 26)

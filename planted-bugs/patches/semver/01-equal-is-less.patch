@@ -1,0 +1,15 @@
+Function: cmp_u64
+Behaviour: equal numbers compare as Less
+Contract: cmp_u64 ensures result = twin.nat_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -180,7 +180,7 @@
+ fn cmp_u64(a: u64, b: u64) -> Ordering
+     ensures { result ≡ twin.nat_cmp a b }
+ {
+-    if a < b {
++    if a <= b {
+         Ordering::Less
+     } else if a > b {
+         Ordering::Greater

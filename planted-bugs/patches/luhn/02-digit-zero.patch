@@ -1,0 +1,15 @@
+Function: digit
+Behaviour: every digit reads as 0
+Contract: digit ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -10,7 +10,7 @@
+     ensures value { result ≡ cond (twin.is_digit c) (Some (c - 48)) None }
+ {
+     if c >= b'0' && c <= b'9' {
+-        Some((c - b'0') as u32)
++        Some(0)
+     } else {
+         None
+     }

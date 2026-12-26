@@ -1,0 +1,15 @@
+Function: sum_from_right
+Behaviour: the doubling no longer alternates
+Contract: sum_from_right ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -32,7 +32,7 @@
+             }
+         }
+         sum += d as u128;
+-        dbl = !dbl;
++        dbl = dbl;
+     }
+     Some(sum)
+ }

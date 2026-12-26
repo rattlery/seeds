@@ -1,0 +1,15 @@
+Function: digit
+Behaviour: lower and upper case letters are swapped
+Contract: digit ensures result = twin.digit
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -17,7 +17,7 @@
+ {
+     let b = if v < 10 {
+         b'0' + v
+-    } else if upper {
++    } else if !upper {
+         b'A' + (v - 10)
+     } else {
+         b'a' + (v - 10)

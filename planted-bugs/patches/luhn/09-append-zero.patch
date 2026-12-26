@@ -1,0 +1,15 @@
+Function: append
+Behaviour: append always adds 0
+Contract: append ensures value and valid
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -56,7 +56,7 @@
+ {
+     let d = check_digit(payload)?;
+     let mut out = String::from(payload);
+-    out.push((b'0' + d) as char);
++    out.push('0');
+     Some(out)
+ }
+ 

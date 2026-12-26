@@ -1,0 +1,15 @@
+Function: all_digits
+Behaviour: every identifier is numeric
+Contract: all_digits ensures result = twin.all_digits
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -209,7 +209,7 @@
+     let mut i = 0;
+     while i < b.len() {
+         if b[i] < b'0' || b[i] > b'9' {
+-            return false;
++            return true;
+         }
+         i += 1;
+     }

@@ -1,0 +1,15 @@
+Function: decode
+Behaviour: decode joins the two nibbles the wrong way round
+Contract: decode ensures value
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -89,7 +89,7 @@
+             Some(v) => v,
+             None => return Err(DecodeError::InvalidByte),
+         };
+-        out.push(hi * 16 + lo);
++        out.push(lo * 16 + hi);
+         i += 2;
+     }
+     Ok(out)

@@ -1,0 +1,61 @@
+package,bug,breaks_public_contract,breaking_input,refused
+base64,01-symbol-le26,yes,"encode([0x68]) gives ""[A=="", not ""aA==""",yes
+base64,02-alphabets-swapped,yes,"encode([0xf8]) gives ""-A=="", not ""+A==""",yes
+base64,03-last-group,yes,"encode([0,0,0]) gives """", not ""AAAA""",yes
+base64,04-one-pad,yes,"encode([0]) gives ""AA="", not ""AA==""",yes
+base64,05-rest-order,yes,"encode([4]) gives ""AB=="", not ""BA==""",yes
+base64,06-value-62,yes,"decode(""+A=="") gives [252], not [248]",yes
+base64,07-spare-bits-two,yes,"decode(""AI=="") gives [0], not an error",yes
+base64,08-spare-bits-three,yes,"decode(""AAC="") gives [0,0], not an error",yes
+base64,09-bytes-swapped,yes,"decode(""AAEC"") gives [1,0,2], not [0,1,2]",yes
+base64,10-three-pads,no,"none. Private helper only: body_len(""A==="", true) gives Ok(1), not an error",yes
+base64,11-bad-length,no,"none. Private helper only: body_len(""A"", false) gives Ok(1), not an error",yes
+base64,12-url-nopad,yes,"decode_url(""AA=="") is an error, not [0]",yes
+hex,01-digit-le,yes,"encode_lower([0x0a]) gives ""0:"", not ""0a""",yes
+hex,02-digit-case,yes,"encode_lower([0x0a]) gives ""0A"", not ""0a""",yes
+hex,03-nibbles-swapped,yes,"encode_lower([0x01]) gives ""10"", not ""01""",yes
+hex,04-low-mod8,yes,"encode_lower([0x08]) gives ""00"", not ""08""",yes
+hex,05-skip-first,yes,"encode_lower([0x00]) gives """", not ""00""",yes
+hex,06-no-upper-input,yes,"decode(""AA"") is an error, not [0xaa]",yes
+hex,07-lower-off-one,yes,"decode(""0a"") gives [9], not [10]",yes
+hex,08-junk-is-zero,yes,"decode(""zz"") gives [0], not an error",yes
+hex,09-lower-is-upper,yes,"encode_lower([0x0a]) gives ""0A"", not ""0a""",yes
+hex,10-join-swapped,yes,"decode(""01"") gives [16], not [1]",yes
+hex,11-odd-accepted,yes,"decode(""0"") gives [], not an error",yes
+hex,12-odd-error-kind,no,none,no
+luhn,01-nine-refused,yes,"check_digit(""9"") gives None, not 1",yes
+luhn,02-digit-zero,yes,"check_digit(""1"") gives 0, not 8",yes
+luhn,03-double-other,yes,"check_digit(""1"") gives 9, not 8",yes
+luhn,04-add-not-double,yes,"check_digit(""1"") gives 7, not 8",yes
+luhn,05-minus-ten,yes,"check_digit(""5"") gives 0, not 9",yes
+luhn,06-no-alternate,yes,"check_digit(""10"") gives 8, not 9",yes
+luhn,07-no-final-mod,yes,"check_digit(""0"") gives 10, not 0",yes
+luhn,08-wrong-start,yes,"check_digit(""1"") gives 9, not 8",yes
+luhn,09-append-zero,yes,"append(""1"") gives ""10"", not ""18""",yes
+luhn,10-one-digit-valid,yes,"is_valid(""0"") gives true, not false",yes
+luhn,11-mod-five,yes,"is_valid(""05"") gives true, not false",yes
+luhn,12-junk-valid,yes,"is_valid(""ab"") gives true, not false",yes
+semver,01-equal-is-less,yes,"compare(1.0.0, 1.0.0) gives Less, not Equal",yes
+semver,02-equal-is-greater,yes,"compare(1.0.0, 1.0.0) gives Greater, not Equal",yes
+semver,03-bytes-swapped,yes,"compare(1.0.0-a, 1.0.0-b) gives Greater, not Less",yes
+semver,04-lengths-swapped,yes,"compare(1.0.0-a, 1.0.0-ab) gives Greater, not Less",yes
+semver,05-nine-not-digit,yes,"compare(1.0.0-9, 1.0.0-10) gives Greater, not Less",yes
+semver,06-always-digits,yes,"compare(1.0.0-b, 1.0.0-aa) gives Less, not Greater",yes
+semver,07-length-ignored,yes,"compare(1.0.0-9, 1.0.0-10) gives Greater, not Less",yes
+semver,08-number-above-word,yes,"compare(1.0.0-1, 1.0.0-a) gives Greater, not Less",yes
+semver,09-release-below,yes,"compare(1.0.0, 1.0.0-a) gives Less, not Greater",yes
+semver,10-shorter-ties,yes,"compare(1.0.0-a, 1.0.0-a.b) gives Equal, not Less",yes
+semver,11-patch-ignored,yes,"compare(1.0.0, 1.0.1) gives Equal, not Less",yes
+semver,12-minor-swapped,yes,"compare(1.0.0, 1.1.0) gives Greater, not Less",yes
+varint,01-split-gt,yes,"encode_u64(128) writes [128], not [128, 1]",yes
+varint,02-no-continue-bit,yes,"encode_u64(128) writes [0, 1], not [128, 1]",yes
+varint,03-count-short,yes,"encode_u64(0) returns 0, not 1",yes
+varint,04-tenth-byte,yes,"decode_u64([128 nine times, 2]) overflows and panics, where an error is due",yes
+varint,05-last-byte-le,yes,"decode_u64([128]) gives (0, 1), not an error",yes
+varint,06-overlong-accepted,yes,"decode_u64([128, 0]) gives (0, 2), not an error",yes
+varint,07-overlong-two,yes,"decode_u64([128, 0]) gives (0, 2), not an error",yes
+varint,08-error-kind,no,none,no
+varint,09-zig-negative,yes,"zigzag(-1) gives 0, not 1",yes
+varint,10-unzig-parity,yes,"unzigzag(1) gives 0, not -1",yes
+varint,11-signed-as-raw,yes,"encode_i64(1) writes [1], not [2]",yes
+varint,12-used-short,yes,"decode_i64([128, 1]) gives (64, 1), not (64, 2)",yes

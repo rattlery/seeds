@@ -1,0 +1,15 @@
+Function: check_digit
+Behaviour: the check digit can be 10
+Contract: check_digit ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -47,7 +47,7 @@
+         return None;
+     }
+     let sum = sum_from_right(b, true)?;
+-    Some(((10 - sum % 10) % 10) as u8)
++    Some((10 - sum % 10) as u8)
+ }
+ 
+ pub fn append(payload: &str) -> Option<String>

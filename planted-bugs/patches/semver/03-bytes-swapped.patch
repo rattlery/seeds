@@ -1,0 +1,15 @@
+Function: cmp_bytes
+Behaviour: differing bytes order backwards
+Contract: cmp_bytes ensures result = twin.byte_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -195,7 +195,7 @@
+     let mut i = 0;
+     while i < a.len() && i < b.len() {
+         if a[i] != b[i] {
+-            return cmp_u64(a[i] as u64, b[i] as u64);
++            return cmp_u64(b[i] as u64, a[i] as u64);
+         }
+         i += 1;
+     }

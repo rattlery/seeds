@@ -1,0 +1,15 @@
+Function: is_valid
+Behaviour: a single 0 is valid
+Contract: is_valid ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -64,7 +64,7 @@
+     ensures value { result ≡ twin.valid number.now }
+ {
+     let b = number.as_bytes();
+-    if b.len() < 2 {
++    if b.len() < 1 {
+         return false;
+     }
+     match sum_from_right(b, false) {

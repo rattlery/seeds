@@ -1,0 +1,15 @@
+Function: encode_u64
+Behaviour: the returned length is one short
+Contract: encode_u64 ensures length
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -29,7 +29,7 @@
+         n += 1;
+     }
+     out.push(v as u8);
+-    n + 1
++    n
+ }
+ 
+ pub fn decode_u64(data: &[u8]) -> Result<(u64, usize), VarintError>

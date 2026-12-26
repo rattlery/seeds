@@ -1,0 +1,15 @@
+Function: body_len
+Behaviour: three '=' pass this check, so a later error is reported
+Contract: body_len ensures value
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -211,7 +211,7 @@
+             return Err(DecodeError::InvalidLength);
+         }
+         let end = content_len(b);
+-        if len - end > 2 {
++        if len - end > 3 {
+             return Err(DecodeError::InvalidPadding);
+         }
+         return Ok(end);

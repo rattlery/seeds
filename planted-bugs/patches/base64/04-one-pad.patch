@@ -1,0 +1,15 @@
+Function: encode_with
+Behaviour: one byte of rest gets one '=' instead of two
+Contract: encode_with ensures result = twin.encode
+
+--- a/base64/src/lib.rt
++++ b/base64/src/lib.rt
+@@ -68,7 +68,7 @@
+         let n = (data[i] as u32) * 16;
+         push_symbol(&mut out, n / 64, url);
+         push_symbol(&mut out, n, url);
+-        pad_with(&mut out, pad, "==");
++        pad_with(&mut out, pad, "=");
+         return out;
+     } else if rest == 2 {
+         let n = ((data[i] as u32) * 256 + (data[i + 1] as u32)) * 4;
