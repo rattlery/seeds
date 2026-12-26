@@ -15,6 +15,10 @@ fn mask(width: u32) -> u64
     (1u64 << width) - 1
 }
 
+/// Returns the `width` bits of `value` starting at bit `lo`. Returns `None` if the width is zero or the field leaves the 64 bits.
+/// ```rust
+/// assert!(bit_math::extract(0b1011_0000, 4, 4) == Some(0b1011));
+/// ```
 pub fn extract(value: u64, lo: u32, width: u32) -> Option<u64>
     ensures value { result ≡ twin.extract value lo width }
 {
@@ -27,6 +31,7 @@ pub fn extract(value: u64, lo: u32, width: u32) -> Option<u64>
     Some((value >> lo) % (1u64 << width))
 }
 
+/// Returns `value` with the `width` bits from bit `lo` replaced by `field`. Returns `None` if the width is zero, the field leaves the 64 bits or `field` does not fit the width.
 pub fn insert(value: u64, lo: u32, width: u32, field: u64) -> Option<u64>
     ensures value { result ≡ twin.insert value lo width field }
     ensures stored { (r : ℕ) → result ≡ Some r → twin.Stored value lo width field r }
@@ -45,6 +50,10 @@ pub fn insert(value: u64, lo: u32, width: u32, field: u64) -> Option<u64>
     Some(value - old * step + field * step)
 }
 
+/// Reads the low `bits` bits as a two's complement number. Returns `None` if `bits` is zero or above 64, or `value` does not fit in `bits` bits.
+/// ```rust
+/// assert!(bit_math::sign_extend(0xFF, 8) == Some(-1));
+/// ```
 pub fn sign_extend(value: u64, bits: u32) -> Option<i64>
     ensures value { result ≡ twin.sign_extend value bits }
     ensures signed { (r : ℤ) → result ≡ Some r → twin.IsSigned value bits r }
@@ -63,6 +72,7 @@ pub fn sign_extend(value: u64, bits: u32) -> Option<i64>
     }
 }
 
+/// Returns the smallest power of two not below `n`, or `None` if it does not fit in `u64`.
 pub fn next_pow2(n: u64) -> Option<u64>
     ensures value { result ≡ twin.next_pow2 18446744073709551616 n }
     ensures least { (p : ℕ) → result ≡ Some p → twin.IsNextPow2 n p }
@@ -70,6 +80,7 @@ pub fn next_pow2(n: u64) -> Option<u64>
     n.checked_next_power_of_two()
 }
 
+/// Returns the base-two logarithm of `n` rounded down, or `None` for zero.
 pub fn ilog2(n: u64) -> Option<u32>
     ensures value { result ≡ twin.ilog2 n }
     ensures floor { (e : ℕ) → result ≡ Some e → 2 ^ e ≤ n × n < 2 ^ (e + 1) }
@@ -77,6 +88,7 @@ pub fn ilog2(n: u64) -> Option<u32>
     n.checked_ilog2()
 }
 
+/// Returns the base-two logarithm of `n` rounded up, or `None` for zero.
 pub fn ceil_log2(n: u64) -> Option<u32>
     ensures value { result ≡ twin.ceil_log2 n }
     ensures least { (e : ℕ) → result ≡ Some e → twin.IsCeilLog n e }
@@ -88,6 +100,7 @@ pub fn ceil_log2(n: u64) -> Option<u32>
     Some(f + 1)
 }
 
+/// Reports whether `n` is a power of two. Zero is not.
 pub fn is_pow2(n: u64) -> bool
     ensures value { result ≡ twin.is_pow2 n }
     ensures power { result ≡ true → (e : ℕ) × (n ≡ 2 ^ e) }
@@ -209,6 +222,7 @@ mod tests {
     }
 }
 
+/// Returns half of `x` rounded up. `x` may be at most 2^63 - 1.
 pub fn half_up(x: u64) -> u64
     requires { x ≤ 9223372036854775807 }
     ensures value { result ≡ (x + 1) / 2 }
@@ -217,6 +231,7 @@ pub fn half_up(x: u64) -> u64
     (x + 1) / 2
 }
 
+/// Returns half of `x` rounded down.
 pub fn half_down(x: u64) -> u64
     ensures value { result ≡ x / 2 }
     ensures at_most { result ≤ x }

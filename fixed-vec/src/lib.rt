@@ -9,6 +9,7 @@ use core::marker::Model;
 ghost { use Rattle.fixed_vec.specs.FixedVec as twin };
 ghost { from native.Bool use ltb };
 
+/// A vector that never holds more items than the capacity set at creation.
 pub struct FixedVec<T> {
     items: Vec<T>,
     cap: usize,
@@ -21,12 +22,17 @@ impl<T> Model for FixedVec<T> {
 }
 
 impl<T> FixedVec<T> {
+    /// Makes an empty vector that accepts at most `cap` items.
+    /// ```rust
+    /// assert!(fixed_vec::FixedVec::<u32>::new(4).is_empty());
+    /// ```
     pub fn new(cap: usize) -> FixedVec<T>
         ensures value { result ≡ twin.empty cap }
     {
         FixedVec { items: Vec::new(), cap }
     }
 
+    /// Returns the number of items.
     pub fn len(&self) -> usize
         ensures value { result ≡ length self.now.items }
         ensures within { result ≤ self.now.cap }
@@ -34,24 +40,28 @@ impl<T> FixedVec<T> {
         self.items.len()
     }
 
+    /// Reports whether there are no items.
     pub fn is_empty(&self) -> bool
         ensures value { result ≡ eqb (length self.now.items) 0 }
     {
         self.items.len() == 0
     }
 
+    /// Returns the most items the vector accepts.
     pub fn capacity(&self) -> usize
         ensures value { result ≡ self.now.cap }
     {
         self.cap
     }
 
+    /// Reports whether no more items fit.
     pub fn is_full(&self) -> bool
         ensures value { result ≡ twin.is_full self.now }
     {
         self.items.len() >= self.cap
     }
 
+    /// Appends an item. A full vector hands it back as `Err` and stays unchanged.
     pub fn push(&mut self, item: T) -> Result<(), T>
         ensures value { result ≡ twin.push_result self.old item }
         ensures contents { self.new ≡ twin.push self.old item }
@@ -64,6 +74,7 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
+    /// Removes and returns the last item, or `None` when empty.
     pub fn pop(&mut self) -> Option<T>
         ensures value { result ≡ twin.last self.old.items }
         ensures contents { self.new ≡ twin.pop self.old }
@@ -71,6 +82,7 @@ impl<T> FixedVec<T> {
         self.items.pop()
     }
 
+    /// Inserts an item before position `index`, which may equal the length. A full vector or a larger index hands the item back as `Err`.
     pub fn insert(&mut self, index: usize, item: T) -> Result<(), T>
         ensures value { result ≡ twin.insert_result self.old index item }
         ensures contents { self.new ≡ twin.insert self.old index item }
@@ -83,6 +95,7 @@ impl<T> FixedVec<T> {
         Ok(())
     }
 
+    /// Removes and returns the item at `index`, or `None` if there is none.
     pub fn remove(&mut self, index: usize) -> Option<T>
         ensures value { result ≡ twin.nth self.old index }
         ensures contents { self.new ≡ twin.remove self.old index }
@@ -93,18 +106,21 @@ impl<T> FixedVec<T> {
         Some(self.items.remove(index))
     }
 
+    /// Returns the item at `index`, or `None` if there is none.
     pub fn get(&self, index: usize) -> Option<&T>
         ensures value { result ≡ twin.get self.now index }
     {
         self.items.get(index)
     }
 
+    /// Returns the items as a slice.
     pub fn as_slice(&self) -> &[T]
         ensures value { result.now ≡ self.now.items }
     {
         self.items.as_slice()
     }
 
+    /// Removes all items and keeps the capacity.
     pub fn clear(&mut self)
         ensures contents { self.new ≡ twin.empty self.old.cap }
     {
@@ -188,12 +204,14 @@ mod tests {
     }
 }
 
+/// Reports whether `len` is below `cap`.
 pub fn has_room(len: usize, cap: usize) -> bool
     ensures value { result ≡ ltb len cap }
 {
     len < cap
 }
 
+/// Returns `cap - len`. A `len` above `cap` panics.
 pub fn room_left(len: usize, cap: usize) -> usize
     requires within_cap { len ≤ cap }
     ensures room_left_1 { result ≤ cap }
