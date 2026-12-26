@@ -1,0 +1,15 @@
+Function: zigzag
+Behaviour: negative numbers map onto even ones
+Contract: zigzag ensures value
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -69,7 +69,7 @@
+     if v >= 0 {
+         (v as u64) * 2
+     } else {
+-        ((-(v + 1)) as u64) * 2 + 1
++        ((-(v + 1)) as u64) * 2
+     }
+ }
+ 

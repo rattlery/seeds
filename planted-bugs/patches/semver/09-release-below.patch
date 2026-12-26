@@ -1,0 +1,15 @@
+Function: cmp_pre
+Behaviour: a release sorts below its pre-release
+Contract: cmp_pre ensures result = twin.pre_cmp
+
+--- a/semver/src/lib.rt
++++ b/semver/src/lib.rt
+@@ -243,7 +243,7 @@
+         return Ordering::Equal;
+     }
+     if a.len() == 0 {
+-        return Ordering::Greater;
++        return Ordering::Less;
+     }
+     if b.len() == 0 {
+         return Ordering::Less;

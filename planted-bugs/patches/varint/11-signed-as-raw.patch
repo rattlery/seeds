@@ -1,0 +1,15 @@
+Function: encode_i64
+Behaviour: signed values are written without zigzag
+Contract: encode_i64 ensures value
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -89,7 +89,7 @@
+     ensures length { result ≡ length (twin.leb (twin.zig value)) }
+     ensures back { (rest : _) → twin.signed (twin.decode (twin.leb (twin.zig value) ++ rest)) ≡ Some (value, length (twin.leb (twin.zig value))) }
+ {
+-    encode_u64(zigzag(value), out)
++    encode_u64(value as u64, out)
+ }
+ 
+ pub fn decode_i64(data: &[u8]) -> Result<(i64, usize), VarintError>

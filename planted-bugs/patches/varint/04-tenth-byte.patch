@@ -1,0 +1,15 @@
+Function: decode_u64
+Behaviour: a tenth byte of 2 is no longer refused
+Contract: decode_u64 ensures value, or the overflow check of +=
+
+--- a/varint/src/lib.rt
++++ b/varint/src/lib.rt
+@@ -46,7 +46,7 @@
+     let mut i: usize = 0;
+     while i < data.len() {
+         let b = data[i];
+-        if i == 9 && b > 1 {
++        if i == 9 && b > 2 {
+             return Err(VarintError::Overflow);
+         }
+         result += (b % 128) as u64 * scale;

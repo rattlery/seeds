@@ -1,0 +1,15 @@
+Function: nibble
+Behaviour: any other byte decodes as 0
+Contract: nibble ensures value
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -47,7 +47,7 @@
+         b'0'..=b'9' => Some(b - b'0'),
+         b'a'..=b'f' => Some(b - b'a' + 10),
+         b'A'..=b'F' => Some(b - b'A' + 10),
+-        _ => None,
++        _ => Some(0),
+     }
+ }
+ 

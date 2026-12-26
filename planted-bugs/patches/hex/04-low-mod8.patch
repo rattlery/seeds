@@ -1,0 +1,15 @@
+Function: encode_with
+Behaviour: the low nibble loses its top bit
+Contract: encode_with ensures result = twin.encode
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -33,7 +33,7 @@
+     while i < data.len() {
+         let b = data[i];
+         out.push(digit(b >> 4, upper));
+-        out.push(digit(b % 16, upper));
++        out.push(digit(b % 8, upper));
+         i += 1;
+     }
+     out

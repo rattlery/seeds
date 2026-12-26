@@ -1,0 +1,15 @@
+Function: is_valid
+Behaviour: sums ending in 5 are valid
+Contract: is_valid ensures value
+
+--- a/luhn/src/lib.rt
++++ b/luhn/src/lib.rt
+@@ -68,7 +68,7 @@
+         return false;
+     }
+     match sum_from_right(b, false) {
+-        Some(s) => s % 10 == 0,
++        Some(s) => s % 5 == 0,
+         None => false,
+     }
+ }

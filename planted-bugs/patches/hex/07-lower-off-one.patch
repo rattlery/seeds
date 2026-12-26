@@ -1,0 +1,15 @@
+Function: nibble
+Behaviour: lower case digits decode one too small
+Contract: nibble ensures value
+
+--- a/hex/src/lib.rt
++++ b/hex/src/lib.rt
+@@ -45,7 +45,7 @@
+ {
+     match b {
+         b'0'..=b'9' => Some(b - b'0'),
+-        b'a'..=b'f' => Some(b - b'a' + 10),
++        b'a'..=b'f' => Some(b - b'a' + 9),
+         b'A'..=b'F' => Some(b - b'A' + 10),
+         _ => None,
+     }
