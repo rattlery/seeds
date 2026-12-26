@@ -4,7 +4,7 @@ Contract: encode_i64 ensures value
 
 --- a/varint/src/lib.rt
 +++ b/varint/src/lib.rt
-@@ -89,7 +89,7 @@
+@@ -104,7 +104,7 @@ pub fn encode_i64(value: i64, out: &mut Vec<u8>) -> usize
      ensures length { result ≡ length (twin.leb (twin.zig value)) }
      ensures back { (rest : _) → twin.signed (twin.decode (twin.leb (twin.zig value) ++ rest)) ≡ Some (value, length (twin.leb (twin.zig value))) }
  {
@@ -12,4 +12,4 @@ Contract: encode_i64 ensures value
 +    encode_u64(value as u64, out)
  }
  
- pub fn decode_i64(data: &[u8]) -> Result<(i64, usize), VarintError>
+ /// Reads one zigzag varint and returns the number and the bytes used. Returns a `VarintError` as `decode_u64` does.

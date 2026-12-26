@@ -4,7 +4,7 @@ Contract: encode_u64 ensures length
 
 --- a/varint/src/lib.rt
 +++ b/varint/src/lib.rt
-@@ -29,7 +29,7 @@
+@@ -36,7 +36,7 @@ pub fn encode_u64(value: u64, out: &mut Vec<u8>) -> usize
          n += 1;
      }
      out.push(v as u8);
@@ -12,4 +12,4 @@ Contract: encode_u64 ensures length
 +    n
  }
  
- pub fn decode_u64(data: &[u8]) -> Result<(u64, usize), VarintError>
+ /// Reads one varint from the start of `data` and returns the value and the bytes used. Returns a `VarintError` for truncated, overlong or too large input.

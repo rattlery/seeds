@@ -4,7 +4,7 @@ Contract: cmp_pre ensures result = twin.pre_cmp
 
 --- a/semver/src/lib.rt
 +++ b/semver/src/lib.rt
-@@ -256,7 +256,7 @@
+@@ -267,7 +267,7 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering
          }
          i += 1;
      }
@@ -12,4 +12,4 @@ Contract: cmp_pre ensures result = twin.pre_cmp
 +    Ordering::Equal
  }
  
- pub fn compare(a: &Version, b: &Version) -> Ordering
+ /// Orders two versions by SemVer precedence, so a pre-release comes before its release. Build identifiers are ignored.
