@@ -52,7 +52,7 @@ fn text(out: Vec<u8>) -> String
     }
 }
 
-/// Makes a slug of lower case ASCII letters and digits joined by single hyphens. Latin-1 accented letters are folded to ASCII, and every other character separates words.
+/// Makes a slug of lower case ASCII letters and digits joined by single hyphens. Latin-1 letters from `À` to `ÿ` are folded to ASCII, and every other character that is not an ASCII letter or digit separates words.
 ///
 /// ```rust
 /// assert!(slug::slugify("Hello, World!") == "hello-world");

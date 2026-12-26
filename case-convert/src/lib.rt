@@ -99,7 +99,7 @@ fn copy(word: &Vec<u8>) -> Vec<u8>
     out
 }
 
-/// Splits text into words at case changes and at any ASCII character that is not a letter or digit. Non-ASCII characters count as part of a word.
+/// Splits text into words at ASCII lower-to-upper changes, between a digit and a capital, before the last capital of a run that a lower case letter follows, and at any ASCII character that is not a letter or digit. Non-ASCII characters count as part of a word.
 pub fn words(input: &str) -> Vec<String>
     ensures value { result ≡ twin.words input.now }
     ensures shape { twin.all_words twin.is_word result ≡ true }

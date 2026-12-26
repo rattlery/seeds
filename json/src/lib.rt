@@ -50,7 +50,7 @@ fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
     Err(ParseError { kind, offset })
 }
 
-/// Parses one strict RFC 8259 JSON text. Returns a `ParseError` for invalid text, for nesting deeper than `MAX_DEPTH` and for a number too large for `f64`.
+/// Parses one strict RFC 8259 JSON text. Returns a `ParseError` for invalid text, for nesting deeper than `MAX_DEPTH`, for a number too large for `f64` and for an unpaired surrogate escape.
 ///
 /// ```rust
 /// assert!(json::parse("[1, true, null]").is_ok());

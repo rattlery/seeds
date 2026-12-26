@@ -515,7 +515,7 @@ pub fn quads(n: u64) -> u64
     (n + 2) / 3
 }
 
-/// Returns the most bytes that `n` characters of padded base64 can decode to. It is too small for unpadded text whose length is not a multiple of four.
+/// Returns the most bytes that `n` characters of padded base64 can decode to. It is too small for unpadded text whose length is two or three more than a multiple of four.
 pub fn decoded_max(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures value { result ≡ twin.decoded_max n }

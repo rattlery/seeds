@@ -88,7 +88,7 @@ fn parse_port(b: &[u8], lo: usize, hi: usize) -> Result<u16, UrlError>
     Ok(v as u16)
 }
 
-/// Splits a `scheme://` URL into its parts without percent-decoding them or checking the host name. Returns a `UrlError` for text it cannot split or a port over 65535.
+/// Splits a `scheme://` URL into its parts without percent-decoding them or checking the host name. Returns a `UrlError` for a space or control character, text it cannot split, or a port that is empty, not a number, zero-padded or over 65535.
 ///
 /// ```rust
 /// assert!(url_parts::parse("https://example.com:8080/a?b=1").is_ok());
