@@ -26,10 +26,10 @@ done
 # The toolchain package github.com/rattlery/rattle-toolchain 0.1.2, the compiler these results come from.
 sum=27936da2e3019dfa4f1a0d5e733d281cfeb16bfb6751257f3d774a635a124cfe
 if [ -z "${RATTLE:-}" ] && [ ! -x "$rattle/build/rattle" ]; then
-  curl -fsSL --retry 3 -o "$work/toolchain.tar.gz" "https://files.rattlery.com/a/$sum"
-  echo "$sum  $work/toolchain.tar.gz" | sha256sum -c --quiet
+  curl -fsSL --retry 3 -o "$work/toolchain.tar" "https://files.rattlery.com/a/$sum"
+  echo "$sum  $work/toolchain.tar" | sha256sum -c --quiet
   mkdir -p "$work/toolchain"
-  tar -xzf "$work/toolchain.tar.gz" -C "$work/toolchain"
+  tar -xf "$work/toolchain.tar" -C "$work/toolchain"
   mkdir -p "$rattle/build"
   cp "$work/toolchain/bin/rattle" "$rattle/build/rattle"
 fi
