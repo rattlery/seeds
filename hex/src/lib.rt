@@ -6,6 +6,7 @@
 
 ghost { use Rattle.hex.specs.Hex as twin };
 
+/// Why `decode` refused a text: it has an odd length, or holds a byte that is not a hex digit.
 pub enum DecodeError {
     OddLength,
     InvalidByte,
@@ -51,6 +52,11 @@ fn nibble(b: u8) -> Option<u8>
     }
 }
 
+/// Writes each byte as two lower case hex digits.
+///
+/// ```rust
+/// assert!(hex::encode_lower(&[0xde, 0xad]) == "dead");
+/// ```
 pub fn encode_lower(data: &[u8]) -> String
     ensures value { result ≡ twin.encode false data.now }
     ensures back { twin.decode result ≡ Some data.now }
@@ -59,6 +65,7 @@ pub fn encode_lower(data: &[u8]) -> String
     encode_with(data, false)
 }
 
+/// Writes each byte as two upper case hex digits.
 pub fn encode_upper(data: &[u8]) -> String
     ensures value { result ≡ twin.encode true data.now }
     ensures back { twin.decode result ≡ Some data.now }
@@ -67,6 +74,11 @@ pub fn encode_upper(data: &[u8]) -> String
     encode_with(data, true)
 }
 
+/// Reads hex text in either case back into bytes. An odd length gives `DecodeError::OddLength`, and any other character gives `DecodeError::InvalidByte`.
+///
+/// ```rust
+/// assert!(hex::decode("xy").is_err());
+/// ```
 pub fn decode(input: &str) -> Result<Vec<u8>, DecodeError>
     ensures value { elim result [ Ok bytes ↦ twin.decode input.now ≡ Some bytes | Err _ ↦ twin.decode input.now ≡ None ] }
     ensures size { (bytes : _) → result ≡ Ok bytes → length input.now ≡ 2 * length bytes }
@@ -265,18 +277,21 @@ mod tests {
     }
 }
 
+/// Returns the upper four bits of a byte.
 pub fn high_nibble(b: u8) -> u8
     ensures { result ≤ 15 }
 {
     b / 16
 }
 
+/// Returns the lower four bits of a byte.
 pub fn low_nibble(b: u8) -> u8
     ensures { result ≤ 15 }
 {
     b % 16
 }
 
+/// Returns the number of hex digits needed for `n` bytes.
 pub fn encoded_len(n: u64) -> u64
     requires { n ≤ 4611686018427387903 }
     ensures { result ≡ n * 2 }
@@ -284,6 +299,7 @@ pub fn encoded_len(n: u64) -> u64
     n * 2
 }
 
+/// Returns the ASCII code of the lower case hex digit for a value from 0 to 15.
 pub fn nibble_char(v: u8) -> u8
     requires { v ≤ 15 }
     ensures nibble_char_lo { 48 ≤ result }
@@ -292,6 +308,7 @@ pub fn nibble_char(v: u8) -> u8
     if v < 10 { 48 + v } else { 87 + v }
 }
 
+/// Builds a byte from its upper and lower four bits.
 pub fn join_nibbles(hi: u8, lo: u8) -> u8
     requires { hi ≤ 15 }
     requires { lo ≤ 15 }

@@ -12,6 +12,7 @@ ghost { from native.List use drop, get_elem?, length };
 ghost { from native.Bool use leb };
 ghost { from std.Bool use cond };
 
+/// A JSON value. Numbers are held as `f64`, so large integers can lose precision. An object keeps its members in input order, duplicate keys included.
 pub enum Value {
     Null,
     Bool(bool),
@@ -21,6 +22,7 @@ pub enum Value {
     Object(Vec<(String, Value)>),
 }
 
+/// What was wrong with a refused JSON text.
 pub enum ErrorKind {
     UnexpectedEnd,
     UnexpectedByte,
@@ -33,11 +35,13 @@ pub enum ErrorKind {
     TrailingData,
 }
 
+/// A parse failure: what was wrong and the byte offset in the input.
 pub struct ParseError {
     pub kind: ErrorKind,
     pub offset: usize,
 }
 
+/// The deepest nesting of arrays and objects that `parse` accepts.
 pub const MAX_DEPTH: usize = 128;
 
 fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
@@ -46,6 +50,12 @@ fn err<T>(kind: ErrorKind, offset: usize) -> Result<T, ParseError>
     Err(ParseError { kind, offset })
 }
 
+/// Parses one strict RFC 8259 JSON text. Returns a `ParseError` for invalid text, for nesting deeper than `MAX_DEPTH` and for a number too large for `f64`.
+///
+/// ```rust
+/// assert!(json::parse("[1, true, null]").is_ok());
+/// assert!(json::parse("[1,]").is_err());
+/// ```
 pub fn parse(input: &str) -> Result<Value, ParseError>
     ensures value { elim result [ Ok _ ↦ twin.Document input.now | Err _ ↦ ⊤ ] }
     ensures reads { (text : _) → twin.Utf8 text → input.now ≡ twin.quoted text → result ≡ Ok (types.Value.String text) }
@@ -433,6 +443,7 @@ impl<'a> Parser<'a> {
 }
 
 impl Value {
+    /// Writes the value as compact JSON. A number that is not finite is written as `null`.
     pub fn to_string(&self) -> String
     ensures quoted { (text : _) → self.now ≡ types.Value.String text → result ≡ twin.quoted text }
     ensures null { self.now ≡ types.Value.Null → result ≡ [ 110, 117, 108, 108 ] }
@@ -854,6 +865,7 @@ mod tests {
     }
 }
 
+/// Tells whether a byte is JSON whitespace: space, tab, line feed or carriage return.
 pub fn is_space_byte(b: u8) -> bool
     ensures { result ≡ true → b ≤ 32 }
     ensures exact { result ≡ twin.is_space b }
@@ -861,6 +873,7 @@ pub fn is_space_byte(b: u8) -> bool
     b == 32 || b == 9 || b == 10 || b == 13
 }
 
+/// Tells whether a byte is an ASCII digit.
 pub fn is_digit_byte(b: u8) -> bool
     ensures digit_lo { result ≡ true → 48 ≤ b }
     ensures digit_hi { result ≡ true → b ≤ 57 }
@@ -869,6 +882,7 @@ pub fn is_digit_byte(b: u8) -> bool
     b >= 48 && b <= 57
 }
 
+/// Tells whether `depth` is no greater than `max`.
 pub fn depth_ok(depth: u64, max: u64) -> bool
     ensures { result ≡ true → depth ≤ max }
     ensures exact { result ≡ leb depth max }

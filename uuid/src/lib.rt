@@ -7,10 +7,12 @@
 ghost { use Rattle.uuid.specs.Uuid as twin };
 ghost { from Rattle.uuid.types use Variant };
 
+/// A UUID, held as its 16 bytes.
 pub struct Uuid {
     bytes: [u8; 16],
 }
 
+/// The layout family of a UUID. Versions 4 and 7 use `Rfc4122`.
 pub enum Variant {
     Ncs,
     Rfc4122,
@@ -18,6 +20,7 @@ pub enum Variant {
     Future,
 }
 
+/// Why a UUID text was refused: wrong length, a missing hyphen or a character that is not a hex digit.
 pub enum UuidError {
     Length,
     Separator,
@@ -124,24 +127,28 @@ fn render(b: [u8; 16]) -> String
 }
 
 impl Uuid {
+    /// Returns the UUID with every bit clear.
     pub fn nil() -> Uuid
         ensures { result.bytes ≡ twin.filled 0 }
     {
         Uuid { bytes: [0; 16] }
     }
 
+    /// Returns the UUID with every bit set.
     pub fn max() -> Uuid
         ensures { result.bytes ≡ twin.filled 255 }
     {
         Uuid { bytes: [255; 16] }
     }
 
+    /// Wraps 16 bytes as they are, without setting a version or variant.
     pub fn from_bytes(bytes: [u8; 16]) -> Uuid
         ensures { result.bytes ≡ bytes }
     {
         Uuid { bytes }
     }
 
+    /// Returns the 16 bytes.
     pub fn as_bytes(&self) -> &[u8; 16]
         ensures { result.now ≡ self.now.bytes }
     {
@@ -161,18 +168,26 @@ impl Uuid {
         true
     }
 
+    /// Tells whether every bit is clear.
     pub fn is_nil(&self) -> bool
         ensures { result ≡ twin.all_are 0 self.now.bytes }
     {
         self.all_eq(0)
     }
 
+    /// Tells whether every bit is set.
     pub fn is_max(&self) -> bool
         ensures { result ≡ twin.all_are 255 self.now.bytes }
     {
         self.all_eq(255)
     }
 
+    /// Parses the 36-character hyphenated form, in either case. Braces, a `urn:uuid:` prefix and the form without hyphens give a `UuidError`.
+    ///
+    /// ```rust
+    /// assert!(uuid::Uuid::parse("00000000-0000-0000-0000-000000000000").is_ok());
+    /// assert!(uuid::Uuid::parse("not-a-uuid").is_err());
+    /// ```
     pub fn parse(s: &str) -> Result<Uuid, UuidError>
         ensures value { elim result [ Ok id ↦ twin.parsed s.now ≡ Some id.bytes | Err _ ↦ twin.parsed s.now ≡ None ] }
     {
@@ -195,6 +210,7 @@ impl Uuid {
         Ok(Uuid { bytes: [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] })
     }
 
+    /// Writes the lower case hyphenated form.
     pub fn to_string(&self) -> String
         ensures value { result ≡ twin.print self.now.bytes }
         ensures back { twin.parsed result ≡ Some self.now.bytes }
@@ -203,12 +219,14 @@ impl Uuid {
         render(self.bytes)
     }
 
+    /// Returns the version number stored in the UUID.
     pub fn version(&self) -> u8
         ensures { result ≡ twin.byte self.now.bytes 6 / 16 }
     {
         self.bytes[6] / 16
     }
 
+    /// Returns the variant stored in the UUID.
     pub fn variant(&self) -> Variant
         ensures value {
         elim result [
@@ -229,6 +247,7 @@ impl Uuid {
         }
     }
 
+    /// Makes a version 4 UUID from 16 random bytes that you supply. It overwrites the version and variant bits and draws no randomness itself.
     pub fn v4(random: [u8; 16]) -> Uuid
         ensures value { result.bytes ≡ twin.v4 random }
         ensures version { twin.byte result.bytes 6 / 16 ≡ 4 }
@@ -242,6 +261,7 @@ impl Uuid {
     }
 
     // Only the low 48 bits of unix_ms are stored.
+    /// Makes a version 7 UUID from a Unix time in milliseconds and 10 random bytes that you supply.
     pub fn v7(unix_ms: u64, random: [u8; 10]) -> Uuid
         ensures value { result.bytes ≡ twin.v7 unix_ms random }
         ensures version { twin.byte result.bytes 6 / 16 ≡ 7 }
@@ -260,6 +280,7 @@ impl Uuid {
         ] }
     }
 
+    /// Returns the Unix time in milliseconds of a version 7 UUID, or `None` for any other version.
     pub fn timestamp_ms(&self) -> Option<u64>
         ensures { result ≡ twin.timestamp self.now.bytes }
     {
@@ -477,18 +498,21 @@ mod tests {
     }
 }
 
+/// Returns the upper four bits of byte 6, where a UUID stores its version.
 pub fn version_nibble(b6: u8) -> u8
     ensures { result ≡ b6 / 16 }
 {
     b6 / 16
 }
 
+/// Returns the upper two bits of byte 8, where a UUID stores its variant.
 pub fn variant_bits(b8: u8) -> u8
     ensures { result ≡ b8 / 64 }
 {
     b8 / 64
 }
 
+/// Returns byte 6 with its upper four bits replaced by the version `v`.
 pub fn with_version(b6: u8, v: u8) -> u8
     requires { v ≤ 15 }
     ensures { result ≡ b6 % 16 + v * 16 }
