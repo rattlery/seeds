@@ -2,6 +2,7 @@ name: gate
 on:
   pull_request:
   push:
+    branches: [main]
 permissions: {}
 concurrency:
   group: gate-${{ github.ref }}
