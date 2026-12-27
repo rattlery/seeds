@@ -41,7 +41,7 @@ func TestPendingSkipsSigned(t *testing.T) {
 	t.Parallel()
 
 	folder, signatures := t.TempDir(), t.TempDir()
-	for _, name := range []string{"hex-0.1.0", "ini-0.2.0"} {
+	for _, name := range []string{"hex-0.1.0", "ini-0.2.0", sharedCache} {
 		err := os.Mkdir(filepath.Join(folder, name), dirMode)
 		if err != nil {
 			t.Fatal(err)
