@@ -142,7 +142,8 @@ jobs:
           key: >-
             seed-archive-${{ matrix.pkg }}-${{ matrix.version }}-${{ hashFiles(
             format('seeds/{0}/**', matrix.pkg), 'seeds/tools/mkpkg/**', 'seeds/MODULE.bazel',
-            'seeds/.bazelrc', 'seeds/.github/workflows/seeds.yml') }}
+            'seeds/.bazelrc', 'seeds/.github/workflows/seeds.yml',
+            'seeds/.github/scripts/cached-bazel.sh') }}
 
       - if: steps.state.outputs.published == 'false' && steps.archive.outputs.cache-hit != 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -170,6 +171,8 @@ jobs:
         run: bash seeds/.github/scripts/cached-bazel.sh
 
       - name: Fetch what the prepare job built
+        id: shared
+        continue-on-error: true
         if: >-
           steps.state.outputs.published == 'false' &&
           steps.archive.outputs.cache-hit != 'true' &&
@@ -180,10 +183,7 @@ jobs:
           path: ${{ runner.temp }}/shared
 
       - name: Unpack the cache
-        if: >-
-          steps.state.outputs.published == 'false' &&
-          steps.archive.outputs.cache-hit != 'true' &&
-          needs.prepare.result == 'success'
+        if: steps.shared.outcome == 'success'
         run: |
           set -euo pipefail
           zstd -dc "$RUNNER_TEMP/shared/shared-proofs.tar.zst" | tar -C "$HOME/.cache" -xf -
@@ -204,6 +204,15 @@ jobs:
           printf '%s' "$claims" > "$out/claims.json"
           go -C tools/mkpkg run . -dir "../../$PKG" -toolchain "$antt" -out "$out"
 
+      - name: Upload for the owner to sign
+        if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.pkg }}-${{ steps.state.outputs.version }}
+          path: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}
+          if-no-files-found: error
+          overwrite: true
+
       - name: Keep the archive for the publishing run
         if: >-
           steps.state.outputs.published == 'false' &&
@@ -215,16 +224,8 @@ jobs:
           key: >-
             seed-archive-${{ matrix.pkg }}-${{ matrix.version }}-${{ hashFiles(
             format('seeds/{0}/**', matrix.pkg), 'seeds/tools/mkpkg/**', 'seeds/MODULE.bazel',
-            'seeds/.bazelrc', 'seeds/.github/workflows/seeds.yml') }}
-
-      - name: Upload for the owner to sign
-        if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'false'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.pkg }}-${{ steps.state.outputs.version }}
-          path: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}
-          if-no-files-found: error
-          overwrite: true
+            'seeds/.bazelrc', 'seeds/.github/workflows/seeds.yml',
+            'seeds/.github/scripts/cached-bazel.sh') }}
 
       - name: Publish
         if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'true'

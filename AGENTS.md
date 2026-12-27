@@ -28,7 +28,7 @@ The owner key has to sign it:
 2. Where the owner key is, with rtly 0.13.0 or newer: `gh run download <run-id> -p '*.*.*' --dir out` into an empty `out`, then `go -C tools/mkpkg run . -sign ../../out`.
 3. Merge the new files in `signatures/` and run the workflow again. It publishes the same bytes.
 
-If a package changes after it was signed, delete its signature and start again.
+If a package changes after it was signed, delete its signature and start again. If the hub answers `BAD_SIGNATURE`, also delete its `seed-archive-` cache (`gh cache list`, `gh cache delete`).
 
 ## Hard rules
 

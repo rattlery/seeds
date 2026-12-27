@@ -11,6 +11,7 @@ case "$code" in
   404) : > "$index" ;;
   *) echo "::error::the index answered $code" >&2; exit 1 ;;
 esac
+jq -s . "$index" > /dev/null || { echo "::error::the index answer is not JSON" >&2; exit 1; }
 published=false
 if jq -se --arg v "$version" 'any(.[]; .vers == $v)' "$index" > /dev/null; then published=true; fi
 signed=false
