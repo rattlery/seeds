@@ -1,10 +1,12 @@
 name: build-check
 on:
   pull_request:
+  push:
+    branches: [main]
 permissions: {}
 concurrency:
   group: build-check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TOOLCHAIN_VERSION: 0.1.2
@@ -12,6 +14,7 @@ env:
 jobs:
   changes:
     name: Find the packages to prove
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -51,6 +54,16 @@ jobs:
         with:
           path: seeds
           persist-credentials: false
+
+      - name: Take the cache the default branch built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/seeds-bazel
+          key: >-
+            seeds-bazel-${{ env.TOOLCHAIN_VERSION }}-${{ hashFiles(
+            'seeds/MODULE.bazel', 'seeds/.bazelrc', 'seeds/.github/workflows/build-check.yml',
+            'seeds/.github/scripts/cached-bazel.sh') }}
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: seeds/tools/mkpkg/go.mod
@@ -66,9 +79,77 @@ jobs:
           version: v0.18.0
           toolchain: true
           path: seeds
+          cache: false
+
+      - name: Share Bazel's cache between runs
+        # zizmor: ignore[github-env] the folder added to PATH is a fixed one under the runner temp
+        run: bash seeds/.github/scripts/cached-bazel.sh
 
       - name: Build, prove and print the claims
         working-directory: seeds
         env:
           PKG: ${{ matrix.pkg }}
         run: rtly claims "$PKG"
+
+  warm:
+    name: Build the cache pull requests start from
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: seeds
+          persist-credentials: false
+
+      - name: Look for the cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/seeds-bazel
+          lookup-only: true
+          key: >-
+            seeds-bazel-${{ env.TOOLCHAIN_VERSION }}-${{ hashFiles(
+            'seeds/MODULE.bazel', 'seeds/.bazelrc', 'seeds/.github/workflows/build-check.yml',
+            'seeds/.github/scripts/cached-bazel.sh') }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: seeds/tools/mkpkg/go.mod
+          cache: false
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Pin the toolchain version
+        working-directory: seeds
+        run: printf 'toolchain = "%s"\n' "$TOOLCHAIN_VERSION" > rtly.toml
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Install rtly and the toolchain from Rattlery
+        uses: rattlery/action@c271bad099cff298eb0a15123a318bfd8d33e434 # v0.6.0
+        with:
+          version: v0.18.0
+          toolchain: true
+          path: seeds
+          cache: false
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Share Bazel's cache between runs
+        # zizmor: ignore[github-env] the folder added to PATH is a fixed one under the runner temp
+        run: bash seeds/.github/scripts/cached-bazel.sh
+
+      # A copy under another path, so no real package's proof is ever in the cache.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Build and prove a copy of one package
+        working-directory: seeds
+        run: |
+          cp -r ascii warm-copy
+          rtly claims warm-copy
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/seeds-bazel
+          key: ${{ steps.cache.outputs.cache-primary-key }}
