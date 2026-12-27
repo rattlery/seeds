@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Every public function, type and constant has a doc comment. The code, contracts and proofs are unchanged.
+
 ## 0.4.2
 
 - Proves that every function returns and never panics, for every input its contract allows, unless memory or stack runs out.
