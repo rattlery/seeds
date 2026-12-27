@@ -16,7 +16,7 @@ Of the four error changes, two in `base64` were refused because a private helper
 - No harmless rewrites were run, so we do not know how often a correct change is refused.
 - The breaking inputs were checked in a small Python model of each function, not by running the Rattle code.
 - A refusal means the proof no longer fits the code. It does not always point to the bug.
-- A proof only guards what a contract says. All 12 `semver` bugs are in `compare` and its helpers. `parse`, among others, has no contract.
+- A proof only guards what a contract says. All 12 `semver` bugs are in `compare` and its helpers. `parse`, among others, has no contract. Some contracts are loose: `hex::high_nibble` only promises a result of at most 15.
 
 ## Repeat it
 
