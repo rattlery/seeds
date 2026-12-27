@@ -29,6 +29,7 @@ const (
 	dirMode     = 0o750
 	fileMode    = 0o600
 	archiveFile = "archive.tar.gz"
+	sharedCache = "shared-proofs"
 )
 
 type meta struct {
@@ -251,7 +252,7 @@ func pending(folder, signatures string) ([]string, error) {
 
 	for _, entry := range entries {
 		_, err = os.Stat(filepath.Join(signatures, entry.Name()+".sig"))
-		if errors.Is(err, os.ErrNotExist) && entry.IsDir() {
+		if errors.Is(err, os.ErrNotExist) && entry.IsDir() && entry.Name() != sharedCache {
 			names = append(names, entry.Name())
 		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("check signature: %w", err)
