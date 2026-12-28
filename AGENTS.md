@@ -8,6 +8,7 @@ The starter packages for Rattlery, written in Rattle and published with rtly. Pu
 | --- | --- |
 | Package folders | One package each: src/, proofs/, BUILD.bazel, package.json, its own README. |
 | docs/packages.md | The package list. |
+| tools/mkpkg/rattleindex | Writes the static cargo rattle index of our libraries from their published archives. `go -C tools/mkpkg run ./rattleindex -out <copy of the served folder>` only appends to what is there. |
 | signatures/ | One owner signature per published version, made offline. |
 | tools/mkpkg | Packs one package into a canonical archive and signs what CI built. Go. Builds against the core version pinned in its go.mod. |
 | .github/workflows | gate, the publish workflow, build checks, yank and the BCR resolve check. |
