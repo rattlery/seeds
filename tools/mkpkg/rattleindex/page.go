@@ -28,7 +28,16 @@ const pageText = `<!doctype html>
 <body>
 <h1>Rattlery for cargo rattle</h1>
 <p>Rattlery's packages for cargo rattle.</p>
+<h2>First try</h2>
+<p>On x86-64 Linux, with cargo installed.</p>
+<p><code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code></p>
+<p><code>cargo rattle new app &amp;&amp; cd app</code></p>
 <p><code>cargo rattle add {{.Example}} --index {{.Base}}</code></p>
+<p>Then add <code>hex</code> to your crate's dependencies in <code>Rattle.json</code>:</p>
+<p><code>"crates": {"app": {"deps": ["std", "hex"]}}</code></p>
+<p>A function that calls these packages
+has to be marked <code>#[unconfined]</code>, or <code>cargo rattle prove</code> refuses it.</p>
+<h2>Packages</h2>
 <p>If you use rtly, you do not need this. See <a href="{{.Site}}">rattlery.dev</a>.</p>
 <table border="1" cellpadding="4" cellspacing="0" width="100%">
 <thead>

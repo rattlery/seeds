@@ -131,6 +131,7 @@ type unyank struct {
 
 type listed struct {
 	descriptions map[string]string
+	addresses    map[string]string
 	yanked       map[string]bool
 	data         []byte
 }
@@ -140,6 +141,7 @@ type found struct { //nolint:govet // the field order is the key order of the wr
 	Version     string `json:"version"`
 	Yanked      bool   `json:"yanked"`
 	Description string `json:"description"`
+	From        string `json:"from"`
 }
 
 func line(value any) ([]byte, error) {
@@ -177,7 +179,12 @@ func packageFile(short string) string {
 }
 
 func (ix *index) read(short string) (listed, error) {
-	list := listed{descriptions: map[string]string{}, yanked: map[string]bool{}, data: nil}
+	list := listed{
+		descriptions: map[string]string{},
+		addresses:    map[string]string{},
+		yanked:       map[string]bool{},
+		data:         nil,
+	}
 
 	data, err := os.ReadFile(
 		filepath.Clean(filepath.Join(ix.out, filepath.FromSlash(packageFile(short)))),
@@ -197,6 +204,7 @@ func (ix *index) read(short string) (listed, error) {
 			T           string `json:"t"`
 			Vers        string `json:"vers"`
 			Description string `json:"description"`
+			From        string `json:"from"`
 		}
 
 		err = json.Unmarshal(text, &record)
@@ -207,6 +215,7 @@ func (ix *index) read(short string) (listed, error) {
 		switch record.T {
 		case "version":
 			list.descriptions[record.Vers] = record.Description
+			list.addresses[record.Vers] = record.From
 		case yankRecord, unyankRecord:
 			list.yanked[record.Vers] = record.T == yankRecord
 		default:
@@ -462,6 +471,8 @@ func (ix *index) search() error {
 					Version:     vers,
 					Yanked:      yanked,
 					Description: list.descriptions[vers],
+					// cargo rattle reads it to add a package by its address.
+					From: list.addresses[vers],
 				},
 			)
 		}

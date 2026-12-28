@@ -32,6 +32,8 @@ A package that can't be translated is named and skipped. The others are written 
 
 `index.html` lists the packages for people who open the served address. It is built from the same entries as `search.json`. It has no styles, since the files host forbids them.
 
+Each entry of `search.json` has a `from`, the package's address. `cargo rattle add <address>` finds a package of a served index through it.
+
 ## Checks
 
 Run the index validator's `lint` on the folder and its `archive` on each listed line. Its `check` judges pull requests on a shared index, with a limit on new names, so it does not apply here.

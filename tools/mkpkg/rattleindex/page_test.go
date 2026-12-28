@@ -17,7 +17,7 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 	}
 	entries := []found{{
 		Name: namePrefix + "hex", Version: `1.0.0"<i>`, Yanked: true,
-		Description: describe(`<script>x</script> & "y"`, full),
+		Description: describe(`<script>x</script> & "y"`, full), From: "",
 	}}
 
 	err := listing.page(entries)
@@ -28,6 +28,8 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 	got := contents(t, listing.out, pageFile)
 	for _, want := range []string{
 		"<code>cargo rattle add rattlery__hex --index " + listBase + "</code>",
+		"<code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code>",
+		`<code>"crates": {"app": {"deps": ["std", "hex"]}}</code>`,
 		`<a href="https://rattlery.dev/github.com/rattlery/hex">rattlery__hex</a>`,
 		`<td>1.0.0&#34;&lt;i&gt; (yanked)</td><td>&lt;script&gt;x&lt;/script&gt; &amp; &#34;y&#34;</td>`,
 	} {

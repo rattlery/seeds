@@ -216,6 +216,12 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 	}
 
 	pinned(t, out, file)
+
+	address := []byte(`"from":"github.com/rattlery/seeds/hex"`)
+	if !bytes.Contains(contents(t, out, "search.json"), address) {
+		t.Error("search.json gives no address to add the package by")
+	}
+
 	site.appends(t, out, file, packed)
 }
 
