@@ -209,7 +209,7 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 
 	const file, packed = "packages/ra/" + namePrefix + "hex.json", "archives/rattlery/" + namePrefix + "hex-0.1.0.zip"
 
-	for _, name := range []string{file, packed, "search.json"} {
+	for _, name := range []string{file, packed, "search.json", pageFile} {
 		if !bytes.Equal(contents(t, out, name), contents(t, again, name)) {
 			t.Error("two runs differ in", name)
 		}

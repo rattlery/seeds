@@ -28,6 +28,10 @@ A listed line never changes, so run over a copy of the served folder, with the s
 
 A package that can't be translated is named and skipped. The others are written and the exit code is 1.
 
+## Page
+
+`index.html` lists the packages for people who open the served address. It is built from the same entries as `search.json`. It has no styles, since the files host forbids them.
+
 ## Checks
 
 Run the index validator's `lint` on the folder and its `archive` on each listed line. Its `check` judges pull requests on a shared index, with a limit on new names, so it does not apply here.

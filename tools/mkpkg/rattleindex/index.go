@@ -472,7 +472,12 @@ func (ix *index) search() error {
 		return err
 	}
 
-	return ix.write("search.json", text)
+	err = ix.write("search.json", text)
+	if err != nil {
+		return err
+	}
+
+	return ix.page(entries)
 }
 
 func update(ctx context.Context, target *index) (int, error) {
