@@ -2,12 +2,12 @@ name: yank
 on:
   workflow_dispatch:
     inputs:
-      package:
-        description: Package to yank, for example github.com/rattlery/ascii
+      versions:
+        description: Versions to yank, separated by spaces, for example github.com/rattlery/ascii@0.1.0
         required: true
-      version:
-        description: Version to yank, for example 0.1.0
-        required: true
+      reason:
+        description: Why, shown next to each yank (up to 500 characters)
+        required: false
 
 permissions: {}
 
@@ -17,9 +17,9 @@ concurrency:
 
 jobs:
   yank:
-    name: Yank ${{ inputs.package }}@${{ inputs.version }}
+    name: Yank versions
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 180
     permissions:
       contents: read
       id-token: write # keyless identity for rtly
@@ -30,7 +30,7 @@ jobs:
           cache: false
       - name: Install rtly
         env:
-          RTLY_COMMIT: fa798196299bf3cfca348b0b6b8860f96d0832fd
+          RTLY_COMMIT: 32e04e5cfd271f91564204e3bcf070845f877d02
           GOBIN: ${{ runner.temp }}/rtly-bin
         run: |
           set -euo pipefail
@@ -38,5 +38,36 @@ jobs:
           echo "$GOBIN" >> "$GITHUB_PATH"
       - name: Yank
         env:
-          SPEC: ${{ inputs.package }}@${{ inputs.version }}
-        run: rtly yank "$SPEC"
+          VERSIONS: ${{ inputs.versions }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          read -r -d '' -a specs <<< "$VERSIONS" || true
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "no versions given"
+            exit 1
+          fi
+          flags=()
+          if [ -n "$REASON" ]; then
+            flags=(--reason "$REASON")
+          fi
+          spec_form='^github\.com/rattlery/[a-z0-9_-]+@[0-9]+\.[0-9]+\.[0-9]+$'
+          log="$RUNNER_TEMP/yank.log"
+          failed=()
+          for spec in "${specs[@]}"; do
+            if ! [[ $spec =~ $spec_form ]]; then
+              echo "$spec: refused, not github.com/rattlery/<name>@<x.y.z>"
+              failed+=("$spec")
+            elif rtly yank "$spec" "${flags[@]}" 2>&1 | tee "$log"; then
+              echo "$spec: yanked"
+            elif grep -qE '\(409\): .* already yanked' "$log"; then
+              echo "$spec: was already yanked"
+            else
+              echo "$spec: failed"
+              failed+=("$spec")
+            fi
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "failed: ${failed[*]}"
+            exit 1
+          fi
