@@ -7,7 +7,7 @@ Writes a static package index for cargo rattle from our published libraries.
 A zip is made from the signed archive alone, so anyone can rebuild it and get the same hash.
 
 1. The archive is the unpacked tar that the log entry names by its SHA-256.
-2. The name is `namePrefix` from `names.go`, then the last part of the full name. A crate is the name with each dash as an underscore.
+2. The name is `namePrefix` from `names.go`, then the last part of the full name. The crate is that last part with each dash as an underscore, since the sources name it.
 3. `BUILD.bazel` is left out.
 4. `Rattle.json` is added. It is one line of compact JSON with a final newline: `name`, `version`, and `crates` with one crate, whose `path` is `.` and whose `deps` is `["std"]`.
 5. `NOTICE` is added, with the words in `translate.go`. It names the full name, version and SHA-256 and links this page.
@@ -19,6 +19,10 @@ A change to any of this is a new rule number and applies only to versions not ye
 ## Lines
 
 Zips are served as `archives/OWNER/NAME-VERSION.zip`. A line's `repository` is the package's folder and its description ends in the full name.
+
+`from` is `github.com/rattlery/seeds/NAME` and `folder` is `NAME`. `commit` is the one that the hub's log entry of the version names as published from. `repository_id` is that of rattlery/seeds.
+
+A listed line never changes, so run over a copy of the served folder, with the served `-base`. A run into an empty folder lists only the newest versions.
 
 ## Checks
 

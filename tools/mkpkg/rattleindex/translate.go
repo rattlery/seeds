@@ -247,7 +247,8 @@ func translate(tarball []byte, name, short string, from *release) (translated, e
 		return none, err
 	}
 
-	library := strings.ReplaceAll(short, "-", "_")
+	// The sources name their own crate, so it keeps the folder's name under any package name.
+	library := strings.ReplaceAll(path.Base(name), "-", "_")
 
 	text, err := line(
 		rattle{

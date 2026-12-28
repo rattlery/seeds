@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -39,11 +40,16 @@ rattle_test(
 )
 
 type hub struct {
-	files map[string][]byte
-	rows  []release
+	files     map[string][]byte
+	publisher string
+	rows      []release
 }
 
 func (h *hub) fetch(_ context.Context, address string) ([]byte, error) {
+	if _, number, ok := strings.Cut(address, "/log/entries/"); ok {
+		return h.logged(number)
+	}
+
 	if !strings.HasSuffix(address, "/index/"+full) {
 		return h.files[address[strings.LastIndex(address, "/")+1:]], nil
 	}
@@ -58,6 +64,25 @@ func (h *hub) fetch(_ context.Context, address string) ([]byte, error) {
 	}
 
 	return buf.Bytes(), nil
+}
+
+func (h *hub) logged(number string) ([]byte, error) {
+	at, err := strconv.Atoi(number)
+	if err != nil {
+		return nil, fmt.Errorf("parse: %w", err)
+	}
+
+	row := h.rows[at]
+
+	return fmt.Appendf(
+		nil,
+		`{"kind":"publish","name":%q,"publisher":{"ci":%q,"sha":%q},"sha256":%q,"version":%q}`+"\nseal\n",
+		full,
+		h.publisher,
+		strings.Repeat("c", 40),
+		row.Sha256,
+		row.Vers,
+	), nil
 }
 
 func mapped(data []byte) *fstest.MapFile {
@@ -121,7 +146,7 @@ func (h *hub) run(t *testing.T, out string) (int, error) {
 
 	return update(t.Context(), &index{
 		out: out, base: "https://files.example.com/i/", source: "https://hub.example.com",
-		names: map[string]string{full: "hex"}, fetch: h.fetch,
+		names: map[string]string{full: "rattlery__hex"}, fetch: h.fetch,
 	})
 }
 
@@ -139,7 +164,7 @@ func contents(t *testing.T, out, name string) []byte {
 func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 	t.Parallel()
 
-	site := &hub{files: map[string][]byte{}, rows: nil}
+	site := &hub{files: map[string][]byte{}, publisher: "rattlery/seeds", rows: nil}
 	site.publish(t, "0.1.0", plainBld)
 
 	out, again := t.TempDir(), t.TempDir()
@@ -150,7 +175,7 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 		}
 	}
 
-	const file, packed = "packages/he/hex.json", "archives/rattlery/hex-0.1.0.zip"
+	const file, packed = "packages/ra/" + namePrefix + "hex.json", "archives/rattlery/" + namePrefix + "hex-0.1.0.zip"
 
 	for _, name := range []string{file, packed, "search.json"} {
 		if !bytes.Equal(contents(t, out, name), contents(t, again, name)) {
@@ -158,7 +183,26 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 		}
 	}
 
+	pinned(t, out, file)
 	site.appends(t, out, file, packed)
+}
+
+// A listed version can never change, so another Go or another edit must give these very bytes.
+func pinned(t *testing.T, out, file string) {
+	t.Helper()
+
+	const want = `{"t":"owners","github":[{"id":371225965,"login":"rattlery"}]}
+{"t":"version","vers":"0.1.0","from":"github.com/rattlery/seeds/hex",` +
+		`"commit":"cccccccccccccccccccccccccccccccccccccccc","folder":"hex","repository_id":1504701432,` +
+		`"url":"https://files.example.com/i/archives/rattlery/` + namePrefix + `hex-0.1.0.zip",` +
+		`"sha256":"1bf0e8c92fb6ac6a0373080d3ef118710ddefbc0341706cf80b3e78ac248fb2e","size":1650,` +
+		`"crates":["hex"],"requires":{},"description":"Hex (github.com/rattlery/hex)","license":"Apache-2.0",` +
+		`"repository":"https://github.com/rattlery/seeds/tree/main/hex"}
+`
+
+	if got := string(contents(t, out, file)); got != want {
+		t.Errorf("the listed lines changed:\n%s", got)
+	}
 }
 
 func (h *hub) appends(t *testing.T, out, file, packed string) {
@@ -198,12 +242,24 @@ func TestIndexRefusesWhatDoesNotTranslate(t *testing.T) {
 		strings.Replace(plainBld, "library/std", "library/os", 1),
 		plainBld + "exports_files([\"x\"])\n",
 	} {
-		site := &hub{files: map[string][]byte{}, rows: nil}
+		site := &hub{files: map[string][]byte{}, publisher: "rattlery/seeds", rows: nil}
 		site.publish(t, "0.1.0", build)
 
 		_, err := site.run(t, t.TempDir())
 		if !errors.Is(err, errRefused) {
 			t.Error("not refused:", build, err)
 		}
+	}
+}
+
+func TestIndexNeedsTheCommitFromTheLog(t *testing.T) {
+	t.Parallel()
+
+	site := &hub{files: map[string][]byte{}, publisher: "someone/else", rows: nil}
+	site.publish(t, "0.1.0", plainBld)
+
+	_, err := site.run(t, t.TempDir())
+	if !errors.Is(err, errRefused) {
+		t.Error("listed without a commit of rattlery/seeds:", err)
 	}
 }

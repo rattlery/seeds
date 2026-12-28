@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rattlery/core/manifest"
@@ -32,15 +33,20 @@ const (
 	ownerLogin = "rattlery"
 	ownerID    = 371225965
 
-	// The names the validator of the index reserves, and the crates of Rattle's own library.
+	// The repository that publishes every listed library, and its GitHub id.
+	sourceRepo   = "rattlery/seeds"
+	sourceRepoID = 1504701432
+
 	yankRecord = "yank"
 
-	reserved = "access\nalloc\nantt\narena\nbump\ncargo\ncore\nglobal\ngpu\nheap\nos\nrattle\nstd\n"
+	// The names that the RFC of the index reserves.
+	reserved = "access\nalloc\nantt\ncargo\ncore\nglobal\nheap\nos\nrattle\nstd\n"
 )
 
 var (
 	errRefused = errors.New("refused")
 	versions   = regexp.MustCompile(`^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$`)
+	commits    = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
 type index struct {
@@ -67,9 +73,27 @@ type owners struct {
 	Github []owner `json:"github"`
 }
 
+// What the hub's log says about who published a version.
+type logged struct {
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Sha256    string `json:"sha256"`
+	Publisher ciRun  `json:"publisher"`
+}
+
+type ciRun struct {
+	CI  string `json:"ci"`
+	Sha string `json:"sha"`
+}
+
 type version struct { //nolint:govet // the field order is the key order of the written line
 	T           string   `json:"t"`
 	Vers        string   `json:"vers"`
+	From        string   `json:"from"`
+	Commit      string   `json:"commit"`
+	Folder      string   `json:"folder"`
+	RepoID      int      `json:"repository_id"` //nolint:tagliatelle // the key is the index format's
 	URL         string   `json:"url"`
 	Sha256      string   `json:"sha256"`
 	Size        int      `json:"size"`
@@ -289,6 +313,32 @@ func (l *listed) changes(all []release) ([]byte, release, error) {
 	return lines, best, nil
 }
 
+func (ix *index) commit(ctx context.Context, name string, from *release) (string, error) {
+	data, err := ix.fetch(ctx, ix.source+"/log/entries/"+strconv.Itoa(from.Index))
+	if err != nil {
+		return "", err
+	}
+
+	var entry logged
+
+	err = json.NewDecoder(bytes.NewReader(data)).Decode(&entry)
+	if err != nil {
+		return "", fmt.Errorf("parse log entry %d: %w", from.Index, err)
+	}
+
+	if entry.Kind != "publish" || entry.Name != name || entry.Version != from.Vers ||
+		entry.Sha256 != from.Sha256 || entry.Publisher.CI != sourceRepo ||
+		!commits.MatchString(entry.Publisher.Sha) {
+		return "", refuse(
+			"log entry " + strconv.Itoa(
+				from.Index,
+			) + " does not show " + sourceRepo + " publishing it",
+		)
+	}
+
+	return entry.Publisher.Sha, nil
+}
+
 func (ix *index) convert(ctx context.Context, name, short string, from *release) ([]byte, error) {
 	tarball, err := ix.fetch(ctx, ix.source+"/a/"+from.Sha256)
 	if err != nil {
@@ -300,7 +350,12 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 		return nil, err
 	}
 
-	owner := path.Base(path.Dir(name))
+	commit, err := ix.commit(ctx, name, from)
+	if err != nil {
+		return nil, err
+	}
+
+	owner, folder := path.Base(path.Dir(name)), path.Base(name)
 	file := path.Join("archives", owner, short+"-"+from.Vers+".zip")
 
 	err = ix.write(file, packed.zip)
@@ -313,6 +368,10 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 	return line(version{
 		T:           "version",
 		Vers:        from.Vers,
+		From:        "github.com/" + sourceRepo + "/" + folder,
+		Commit:      commit,
+		Folder:      folder,
+		RepoID:      sourceRepoID,
 		URL:         ix.base + file,
 		Sha256:      hex.EncodeToString(sum[:]),
 		Size:        len(packed.zip),
@@ -320,7 +379,7 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 		Requires:    struct{}{},
 		Description: packed.description,
 		License:     packed.meta.License,
-		Repository:  "https://github.com/" + owner + "/seeds/tree/main/" + path.Base(name),
+		Repository:  "https://github.com/" + sourceRepo + "/tree/main/" + folder,
 	})
 }
 

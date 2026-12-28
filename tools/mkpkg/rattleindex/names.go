@@ -6,7 +6,7 @@ package main
 import "path"
 
 // The one setting for the names in the index. A name there is this and then the last part of the full name.
-const namePrefix = ""
+const namePrefix = "rattlery__"
 
 func indexNames() map[string]string {
 	names := map[string]string{}
