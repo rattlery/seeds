@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/rattlery/core/manifest"
 )
@@ -37,7 +38,8 @@ const (
 	sourceRepo   = "rattlery/seeds"
 	sourceRepoID = 1504701432
 
-	yankRecord = "yank"
+	yankRecord   = "yank"
+	unyankRecord = "unyank"
 
 	// The names that the RFC of the index reserves.
 	reserved = "access\nalloc\nantt\ncargo\ncore\nglobal\nheap\nos\nrattle\nstd\n"
@@ -45,22 +47,32 @@ const (
 
 var (
 	errRefused = errors.New("refused")
+	errMissing = errors.New("not there")
 	versions   = regexp.MustCompile(`^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$`)
 	commits    = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	listNames  = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,63}$`)
+	// The characters that the index validator takes in no text.
+	unfit = regexp.MustCompile(
+		`[\x00-\x1f\x7f-\x{a0}\x{ad}\x{34f}\x{61c}\x{115f}\x{1160}\x{1680}\x{17b4}\x{17b5}\x{180b}-\x{180f}` +
+			`\x{2000}-\x{200f}\x{2028}-\x{202f}\x{205f}-\x{206f}\x{2800}\x{3000}\x{3164}\x{fe00}-\x{fe0f}\x{feff}` +
+			`\x{ffa0}\x{fff9}-\x{fffb}\x{e000}-\x{f8ff}\x{e0000}-\x{e01ef}\x{f0000}-\x{10ffff}]`,
+	)
 )
 
 type index struct {
 	names             map[string]string
 	fetch             func(context.Context, string) ([]byte, error)
 	out, base, source string
+	first             bool
 }
 
-type release struct {
+type release struct { //nolint:govet // the order is the hub's
 	Vers   string `json:"vers"`
 	Sha256 string `json:"sha256"`
 	Size   int64  `json:"size"`
 	Index  int    `json:"index"`
 	Yanked bool   `json:"yanked"`
+	Reason string `json:"yank_reason"` //nolint:tagliatelle // the key is the hub's
 }
 
 type owner struct { //nolint:govet // the field order is the key order of the written line
@@ -110,6 +122,11 @@ type yank struct {
 	T      string `json:"t"`
 	Vers   string `json:"vers"`
 	Reason string `json:"reason"`
+}
+
+type unyank struct {
+	T    string `json:"t"`
+	Vers string `json:"vers"`
 }
 
 type listed struct {
@@ -190,7 +207,7 @@ func (ix *index) read(short string) (listed, error) {
 		switch record.T {
 		case "version":
 			list.descriptions[record.Vers] = record.Description
-		case yankRecord, "unyank":
+		case yankRecord, unyankRecord:
 			list.yanked[record.Vers] = record.T == yankRecord
 		default:
 		}
@@ -252,23 +269,71 @@ func (ix *index) add(ctx context.Context, name, short string) (int, error) {
 		return 0, err
 	}
 
+	var failed error
+
 	added := 0
 
-	newest, _ := list.newest()
-	if best.Vers != "" && (newest == "" || manifest.CompareVersions(best.Vers, newest) > 0) {
+	if list.wants(best.Vers) {
 		record, recordErr := ix.convert(ctx, name, short, &best)
 		if recordErr != nil {
-			return 0, fmt.Errorf("%s %s: %w", name, best.Vers, recordErr)
+			failed = fmt.Errorf("%s: %w", best.Vers, recordErr)
+		} else {
+			lines, added = append(lines, record...), 1
+		}
+	}
+
+	// A yank is written even when the version that should follow it can't be.
+	if len(lines) == 0 {
+		return 0, failed
+	}
+
+	err = ix.extend(short, list.data, lines)
+	if err != nil {
+		return 0, errors.Join(failed, err)
+	}
+
+	return added, failed
+}
+
+// A version is listed once, when it is newer than every good one or no listed one is good.
+func (l *listed) wants(vers string) bool {
+	if _, known := l.descriptions[vers]; known || vers == "" {
+		return false
+	}
+
+	newest, yanked := l.newest()
+
+	return newest == "" || yanked || manifest.CompareVersions(vers, newest) > 0
+}
+
+func reason(text string) string {
+	clean := strings.Map(func(char rune) rune {
+		if !unicode.IsGraphic(char) || unfit.MatchString(string(char)) {
+			return ' '
 		}
 
-		lines, added = append(lines, record...), 1
+		return char
+	}, text)
+
+	runes := []rune(strings.TrimSpace(clean))
+	if len(runes) == 0 {
+		return "yanked on Rattlery"
 	}
 
-	if len(lines) == 0 {
-		return 0, nil
+	return strings.TrimSpace(string(runes[:min(len(runes), mostText)]))
+}
+
+func (l *listed) mark(row *release) ([]byte, error) {
+	if _, known := l.descriptions[row.Vers]; !known || row.Yanked == l.yanked[row.Vers] {
+		return nil, nil
 	}
 
-	return added, ix.extend(short, list.data, lines)
+	l.yanked[row.Vers] = row.Yanked
+	if !row.Yanked {
+		return line(unyank{T: unyankRecord, Vers: row.Vers})
+	}
+
+	return line(yank{T: yankRecord, Vers: row.Vers, Reason: reason(row.Reason)})
 }
 
 func (ix *index) extend(short string, data, lines []byte) error {
@@ -293,16 +358,12 @@ func (l *listed) changes(all []release) ([]byte, release, error) {
 	)
 
 	for _, row := range all {
-		_, known := l.descriptions[row.Vers]
-		if known && row.Yanked && !l.yanked[row.Vers] {
-			text, lineErr := line(yank{T: yankRecord, Vers: row.Vers, Reason: "yanked on Rattlery"})
-			if lineErr != nil {
-				return nil, best, lineErr
-			}
-
-			lines = append(lines, text...)
-			l.yanked[row.Vers] = true
+		text, err := l.mark(&row)
+		if err != nil {
+			return nil, best, err
 		}
+
+		lines = append(lines, text...)
 
 		if !row.Yanked && versions.MatchString(row.Vers) &&
 			(best.Vers == "" || manifest.CompareVersions(row.Vers, best.Vers) > 0) {
@@ -424,12 +485,19 @@ func update(ctx context.Context, target *index) (int, error) {
 		)
 	}
 
+	err = target.covers(ctx)
+	if err != nil {
+		return 0, err
+	}
+
 	total := 0
+
+	var skipped []error
 
 	for _, name := range slices.Sorted(maps.Keys(target.names)) {
 		added, addErr := target.add(ctx, name, target.names[name])
 		if addErr != nil {
-			return total, addErr
+			skipped = append(skipped, fmt.Errorf("skipped %s: %w", name, addErr))
 		}
 
 		total += added
@@ -440,9 +508,82 @@ func update(ctx context.Context, target *index) (int, error) {
 	} {
 		err = target.write(file[0], []byte(file[1]))
 		if err != nil {
-			return total, err
+			return total, errors.Join(append(skipped, err)...)
 		}
 	}
 
-	return total, target.search()
+	return total, errors.Join(append(skipped, target.search())...)
+}
+
+// The names that the served index lists, and those that this run may list.
+func (ix *index) served(ctx context.Context) ([]string, error) {
+	names := slices.Collect(maps.Values(ix.names))
+
+	data, err := ix.fetch(ctx, ix.base+"search.json")
+	if errors.Is(err, errMissing) {
+		if ix.first {
+			return names, nil
+		}
+
+		return nil, refuse(
+			"no index is served at " + ix.base + ": give -first for the very first run",
+		)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	var entries []found
+
+	err = json.Unmarshal(data, &entries)
+	if err != nil {
+		return nil, fmt.Errorf("parse the served search.json: %w", err)
+	}
+
+	for _, entry := range entries {
+		if !listNames.MatchString(entry.Name) {
+			return nil, refuse("the served search.json has a name that is none")
+		}
+
+		names = append(names, entry.Name)
+	}
+
+	return names, nil
+}
+
+// A served line can never go away, so the folder has to begin every served package file.
+func (ix *index) covers(ctx context.Context) error {
+	names, err := ix.served(ctx)
+	if err != nil {
+		return err
+	}
+
+	slices.Sort(names)
+
+	for _, short := range slices.Compact(names) {
+		data, fetchErr := ix.fetch(ctx, ix.base+packageFile(short))
+		if errors.Is(fetchErr, errMissing) {
+			continue
+		}
+
+		if fetchErr != nil {
+			return fetchErr
+		}
+
+		list, readErr := ix.read(short)
+		if readErr != nil {
+			return readErr
+		}
+
+		if !bytes.HasPrefix(list.data, data) {
+			return refuse(
+				ix.out + " lacks lines of the served " + packageFile(
+					short,
+				) + ": run over a copy of the served folder",
+			)
+		}
+	}
+
+	return nil
 }

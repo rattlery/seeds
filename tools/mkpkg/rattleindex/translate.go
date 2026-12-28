@@ -26,8 +26,9 @@ const (
 	buildFile  = "BUILD.bazel"
 	zipVersion = 20
 	// The version of the rule in README.md that makes a zip.
-	rule        = "1"
-	ruleAddress = "https://github.com/rattlery/seeds/blob/main/tools/mkpkg/rattleindex/README.md"
+	rule = "1"
+	// A package's page never moves, and a NOTICE can never change.
+	pageAddress = "https://rattlery.dev/packages/"
 	// The longest description a line of the index may have.
 	mostText = 280
 )
@@ -190,13 +191,16 @@ func notice(name string, from *release) []byte {
 		"This zip was made by Rattlery's rule " + rule + " from its signed archive of " + name + " " + from.Vers + ",\n" +
 			"sha256 " + from.Sha256 + ".\n\n" +
 			"Rule " + rule + " adds Rattle.json and this file and leaves BUILD.bazel out, " +
-			"so that cargo rattle can read the package:\n" +
-			ruleAddress + "\n\n" +
+			"so that cargo rattle can read the package.\n" +
+			"The package's page is " + pageAddress + name + "\n\n" +
 			"What differs from that archive:\n" +
 			"- Rattle.json is added.\n" +
 			"- NOTICE, this file, is added.\n" +
 			"- BUILD.bazel is left out.\n\n" +
-			"No other file is changed. The zip itself is not signed by the author and is not in the Rattlery log.\n",
+			"No other file is changed. The zip itself is not signed by the author and is not in the Rattlery log.\n\n" +
+			"To make this zip again from that archive: every entry is its top folder and its path, stored and not\n" +
+			"compressed, in byte order of path. There are no folder entries, times, attributes, extra fields,\n" +
+			"comments or data descriptors, and the creator and reader versions are 20.\n",
 	)
 }
 

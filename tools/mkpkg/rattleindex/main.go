@@ -3,7 +3,7 @@
 
 // Command rattleindex adds the newest version of each listed library to a static package index for cargo rattle.
 //
-//	rattleindex -out <folder that holds the served index> [-base <its address>] [-source <files host>]
+//	rattleindex -out <folder that holds the served index> [-base <its address>] [-source <files host>] [-first]
 package main
 
 import (
@@ -43,6 +43,10 @@ func download(ctx context.Context, address string) ([]byte, error) {
 		return nil, fmt.Errorf("read %s: %w", address, err)
 	}
 
+	if response.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: %s", errMissing, address)
+	}
+
 	if response.StatusCode != http.StatusOK || len(data) > mostBytes {
 		return nil, fmt.Errorf(
 			"%w: %s answered %d with %d bytes",
@@ -65,6 +69,7 @@ func run(args []string) error {
 		"address the folder is served at",
 	)
 	source := flags.String("source", "https://files.rattlery.com", "files host of the hub")
+	first := flags.Bool("first", false, "the very first run, while nothing is served at -base")
 
 	err := flags.Parse(args)
 	if err != nil {
@@ -76,18 +81,22 @@ func run(args []string) error {
 
 	added, err := update(
 		ctx,
-		&index{out: *out, base: *base, source: *source, names: indexNames(), fetch: download},
+		&index{
+			out:    *out,
+			base:   *base,
+			source: *source,
+			first:  *first,
+			names:  indexNames(),
+			fetch:  download,
+		},
 	)
-	if err != nil {
-		return err
+
+	_, printErr := fmt.Fprintln(os.Stdout, "added", added)
+	if printErr != nil {
+		return errors.Join(err, fmt.Errorf("print result: %w", printErr))
 	}
 
-	_, err = fmt.Fprintln(os.Stdout, "added", added)
-	if err != nil {
-		return fmt.Errorf("print result: %w", err)
-	}
-
-	return nil
+	return err
 }
 
 func main() {
