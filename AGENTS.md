@@ -24,9 +24,9 @@ MODULE.bazel stays at the root because Bazel reads it there.
 
 The owner key has to sign it:
 
-1. Run the `seeds` workflow. It builds and proves every unpublished version and uploads each as an artefact, and keeps a copy that the publishing run takes.
+1. Run the `seeds` workflow on main. It builds and proves every unpublished version and uploads each as an artefact, and keeps a copy that the publishing run takes.
 2. Where the owner key is, with rtly 0.13.0 or newer: `gh run download <run-id> -p '*.*.*' --dir out` into an empty `out`, then `go -C tools/mkpkg run . -sign ../../out`.
-3. Merge the new files in `signatures/` and run the workflow again. It publishes the same bytes.
+3. Merge the new files in `signatures/`, put a signed `vX.Y.Z` tag on that commit of main and run the workflow on the tag. It publishes the same bytes. On any other ref it refuses every signed version.
 
 If a package changes after it was signed, delete its signature and start again. If the hub answers `BAD_SIGNATURE`, also delete its `seed-archive-` cache (`gh cache list`, `gh cache delete`).
 
