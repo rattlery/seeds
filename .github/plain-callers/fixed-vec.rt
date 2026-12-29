@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    let mut list = fixed_vec::FixedVec::new(1);
+    if list.push(1u8).is_ok() && list.push(2u8).is_err() && list.len() == 1 { 0 } else { 1 }
+}
