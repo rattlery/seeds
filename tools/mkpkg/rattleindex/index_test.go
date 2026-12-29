@@ -217,9 +217,8 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 
 	pinned(t, out, file)
 
-	address := []byte(`"from":"github.com/rattlery/seeds/hex"`)
-	if !bytes.Contains(contents(t, out, "search.json"), address) {
-		t.Error("search.json gives no address to add the package by")
+	if bytes.Contains(contents(t, out, "search.json"), []byte(`"from"`)) {
+		t.Error("search.json gives an address that no released cargo rattle reads")
 	}
 
 	site.appends(t, out, file, packed)
@@ -230,8 +229,7 @@ func pinned(t *testing.T, out, file string) {
 	t.Helper()
 
 	const want = `{"t":"owners","github":[{"id":371225965,"login":"rattlery"}]}
-{"t":"version","vers":"0.1.0","from":"github.com/rattlery/seeds/hex",` +
-		`"commit":"cccccccccccccccccccccccccccccccccccccccc","folder":"hex","repository_id":1504701432,` +
+{"t":"version","vers":"0.1.0",` +
 		`"url":"https://files.example.com/i/archives/rattlery/` + namePrefix + `hex-0.1.0.zip",` +
 		`"sha256":"a75de456f97e9daad49906ce0a93eca0df76277ffdd4037c47a3e2a4ed325c97","size":1921,` +
 		`"crates":["hex"],"requires":{},"description":"Hex (github.com/rattlery/hex)","license":"Apache-2.0",` +
