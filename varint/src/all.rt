@@ -1,0 +1,263 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+ghost { use Rattle.varint.specs.Varint as twin };
+ghost { from native.List use length, take };
+
+/// Why a varint was refused: the input ends early, it uses more bytes than needed, or the value does not fit in `u64`.
+pub enum VarintError {
+    Truncated,
+    Overlong,
+    Overflow,
+}
+
+/// Appends `value` as an unsigned LEB128 varint and returns the number of bytes written.
+///
+/// ```rust
+/// let mut out = Vec::new();
+/// assert!(varint::encode_u64(300, &mut out) == 2);
+/// ```
+pub fn encode_u64(value: u64, out: &mut Vec<u8>) -> usize
+    ensures value { out.new ≡ out.old ++ twin.leb value }
+    ensures length { result ≡ length (twin.leb value) }
+    ensures shortest { (value < twin.scale result) × (2 ≤ result → twin.scale (result - 1) ≤ value) }
+    ensures back { (rest : _) → twin.decode (twin.leb value ++ rest) ≡ Some (value, length (twin.leb value)) }
+    ensures cut { (k : ℕ) → k < result → twin.decode (take k (twin.leb value)) ≡ None }
+    ensures most { result ≤ 10 }
+{
+    let mut v = value;
+    let mut n: usize = 0;
+    while v >= 0x80 {
+        out.push((v % 128) as u8 + 128);
+        v /= 128;
+        n += 1;
+    }
+    out.push(v as u8);
+    n + 1
+}
+
+/// Reads one varint from the start of `data` and returns the value and the bytes used. Returns a `VarintError` for truncated, overlong or too large input.
+///
+/// ```rust
+/// assert!(varint::decode_u64(&[0x80]).is_err());
+/// ```
+pub fn decode_u64(data: &[u8]) -> Result<(u64, usize), VarintError>
+    ensures value {
+        elim result [
+            Ok found ↦ twin.decode data.now ≡ Some (found.0, found.1)
+          | Err _ ↦ twin.decode data.now ≡ None
+        ]
+    }
+    ensures only { elim result [ Ok found ↦ take found.1 data.now ≡ twin.leb found.0 | Err _ ↦ Unit ] }
+{
+    let mut result: u64 = 0;
+    let mut scale: u64 = 1;
+    let mut i: usize = 0;
+    while i < data.len() {
+        let b = data[i];
+        if i == 9 && b > 1 {
+            return Err(VarintError::Overflow);
+        }
+        result += (b % 128) as u64 * scale;
+        i += 1;
+        if b < 128 {
+            if b == 0 && i > 1 {
+                return Err(VarintError::Overlong);
+            }
+            return Ok((result, i));
+        }
+        scale *= 128;
+    }
+    Err(VarintError::Truncated)
+}
+
+/// Maps a signed number to an unsigned one so that values near zero stay small.
+pub fn zigzag(v: i64) -> u64
+    ensures value { result ≡ twin.zig v }
+    ensures back { twin.unzig result ≡ v }
+{
+    if v >= 0 {
+        (v as u64) * 2
+    } else {
+        ((-(v + 1)) as u64) * 2 + 1
+    }
+}
+
+/// Reverses `zigzag`.
+pub fn unzigzag(n: u64) -> i64
+    ensures value { result ≡ twin.unzig n }
+    ensures back { twin.zig result ≡ n }
+{
+    if n % 2 == 0 {
+        (n / 2) as i64
+    } else {
+        -((n / 2) as i64) - 1
+    }
+}
+
+/// Appends a signed number as a zigzag varint and returns the number of bytes written.
+pub fn encode_i64(value: i64, out: &mut Vec<u8>) -> usize
+    ensures value { out.new ≡ out.old ++ twin.leb (twin.zig value) }
+    ensures length { result ≡ length (twin.leb (twin.zig value)) }
+    ensures back { (rest : _) → twin.signed (twin.decode (twin.leb (twin.zig value) ++ rest)) ≡ Some (value, length (twin.leb (twin.zig value))) }
+{
+    encode_u64(zigzag(value), out)
+}
+
+/// Reads one zigzag varint and returns the number and the bytes used. Returns a `VarintError` as `decode_u64` does.
+pub fn decode_i64(data: &[u8]) -> Result<(i64, usize), VarintError>
+    ensures value {
+        elim result [
+            Ok found ↦ twin.signed (twin.decode data.now) ≡ Some (found.0, found.1)
+          | Err _ ↦ twin.decode data.now ≡ None
+        ]
+    }
+{
+    let (n, used) = decode_u64(data)?;
+    Ok((unzigzag(n), used))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[partial]
+    fn dec(data: &[u8]) -> Option<(u64, usize)> {
+        match decode_u64(data) {
+            Ok(r) => Some(r),
+            Err(_) => None,
+        }
+    }
+
+    #[partial]
+    fn edge_values() -> Vec<u64> {
+        let mut v: Vec<u64> = vec![0, 1, 127, 128, 255, 300, 16383, 16384, u64::MAX, u64::MAX - 1];
+        let mut bit: u32 = 0;
+        while bit < 64 {
+            let p = 1u64 << bit;
+            v.push(p);
+            v.push(p - 1);
+            v.push(p + 1);
+            bit += 1;
+        }
+        v
+    }
+
+    #[test]
+    #[partial]
+    fn known_vectors() {
+        let mut out: Vec<u8> = Vec::new();
+        encode_u64(0, &mut out);
+        assert!(out == vec![0x00]);
+        out.clear();
+        encode_u64(127, &mut out);
+        assert!(out == vec![0x7f]);
+        out.clear();
+        encode_u64(128, &mut out);
+        assert!(out == vec![0x80, 0x01]);
+        out.clear();
+        encode_u64(300, &mut out);
+        assert!(out == vec![0xac, 0x02]);
+        out.clear();
+        encode_u64(624485, &mut out);
+        assert!(out == vec![0xe5, 0x8e, 0x26]);
+    }
+
+    #[test]
+    #[partial]
+    fn round_trip_and_length() {
+        let vals = edge_values();
+        let mut i = 0;
+        while i < vals.len() {
+            let x = vals[i];
+            let mut out: Vec<u8> = Vec::new();
+            let n = encode_u64(x, &mut out);
+            assert!(n == out.len());
+            assert!(n >= 1 && n <= 10);
+            assert!(dec(&out) == Some((x, n)));
+            i += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn zigzag_round_trip() {
+        let vals: Vec<i64> = vec![0, -1, 1, -2, 2, 63, -64, 64, -65, i64::MAX, i64::MIN, i64::MIN + 1];
+        let mut i = 0;
+        while i < vals.len() {
+            let x = vals[i];
+            assert!(unzigzag(zigzag(x)) == x);
+            let mut out: Vec<u8> = Vec::new();
+            let n = encode_i64(x, &mut out);
+            match decode_i64(&out) {
+                Ok((y, used)) => assert!(y == x && used == n),
+                Err(_) => assert!(false),
+            }
+            i += 1;
+        }
+        assert!(zigzag(0) == 0 && zigzag(-1) == 1 && zigzag(1) == 2 && zigzag(-2) == 3);
+    }
+
+    #[test]
+    #[partial]
+    fn small_magnitudes_stay_short() {
+        let mut x: i64 = -64;
+        while x < 64 {
+            let mut out: Vec<u8> = Vec::new();
+            assert!(encode_i64(x, &mut out) == 1);
+            x += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn stops_at_first_varint() {
+        let data: Vec<u8> = vec![0xac, 0x02, 0xff, 0xff];
+        assert!(dec(&data) == Some((300, 2)));
+    }
+
+    #[test]
+    #[partial]
+    fn rejects_truncated() {
+        assert!(matches!(decode_u64(&[]), Err(VarintError::Truncated)));
+        assert!(matches!(decode_u64(&[0x80]), Err(VarintError::Truncated)));
+        assert!(matches!(decode_u64(&[0xff, 0xff]), Err(VarintError::Truncated)));
+    }
+
+    #[test]
+    #[partial]
+    fn rejects_overlong() {
+        assert!(matches!(decode_u64(&[0x80, 0x00]), Err(VarintError::Overlong)));
+        assert!(matches!(decode_u64(&[0xff, 0x80, 0x00]), Err(VarintError::Overlong)));
+    }
+
+    #[test]
+    #[partial]
+    fn rejects_overflow() {
+        let max: Vec<u8> = vec![0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01];
+        assert!(dec(&max) == Some((u64::MAX, 10)));
+        let big: Vec<u8> = vec![0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02];
+        assert!(matches!(decode_u64(&big), Err(VarintError::Overflow)));
+        let long: Vec<u8> = vec![0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01];
+        assert!(matches!(decode_u64(&long), Err(VarintError::Overflow)));
+    }
+}
+
+/// Returns the number of 7-bit groups needed to hold `bits` bits, which is 0 for 0 bits.
+pub fn groups_for_bits(bits: u64) -> u64
+    requires { bits ≤ 64 }
+    ensures value { result ≡ twin.groups_for_bits bits }
+    ensures { result ≤ 10 }
+{
+    (bits + 6) / 7
+}
+
+/// Returns the lower seven bits of a byte, the data part of a varint byte.
+pub fn payload_bits(b: u8) -> u8
+    ensures value { result ≡ twin.payload_bits b }
+    ensures { result ≤ 127 }
+{
+    b % 128
+}

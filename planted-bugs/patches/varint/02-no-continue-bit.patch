@@ -2,8 +2,8 @@ Function: encode_u64
 Behaviour: earlier bytes lose the continuation bit
 Contract: encode_u64 ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -24,7 +24,7 @@
      let mut v = value;
      let mut n: usize = 0;

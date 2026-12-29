@@ -2,8 +2,8 @@ Function: encode_u64
 Behaviour: the returned length is one short
 Contract: encode_u64 ensures length
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -36,7 +36,7 @@ pub fn encode_u64(value: u64, out: &mut Vec<u8>) -> usize
          n += 1;
      }

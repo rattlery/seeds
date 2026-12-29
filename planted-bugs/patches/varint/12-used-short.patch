@@ -2,8 +2,8 @@ Function: decode_i64
 Behaviour: decode_i64 always reports one byte used
 Contract: decode_i64 ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -101,7 +101,7 @@
      }
  {

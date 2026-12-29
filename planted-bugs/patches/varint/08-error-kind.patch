@@ -2,8 +2,8 @@ Function: decode_u64
 Behaviour: cut input reports the wrong error
 Contract: none: no contract names the error, so it should survive
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -71,7 +71,7 @@ pub fn decode_u64(data: &[u8]) -> Result<(u64, usize), VarintError>
          }
          scale *= 128;
