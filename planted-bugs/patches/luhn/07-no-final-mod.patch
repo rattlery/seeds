@@ -2,8 +2,8 @@ Function: check_digit
 Behaviour: the check digit can be 10
 Contract: check_digit ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -48,7 +48,7 @@ pub fn check_digit(payload: &str) -> Option<u8>
          return None;
      }

@@ -2,8 +2,8 @@ Function: digit
 Behaviour: every digit reads as 0
 Contract: digit ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -10,7 +10,7 @@
      ensures value { result ≡ cond (twin.is_digit c) (Some (c - 48)) None }
  {

@@ -1,0 +1,211 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+ghost { use Rattle.luhn.specs.Luhn as twin };
+
+fn digit(c: u8) -> Option<u32>
+    ensures value { result ≡ cond (twin.is_digit c) (Some (c - 48)) None }
+{
+    if c >= b'0' && c <= b'9' {
+        Some((c - b'0') as u32)
+    } else {
+        None
+    }
+}
+
+fn sum_from_right(b: &[u8], double_first: bool) -> Option<u128>
+    ensures value { result ≡ twin.checked double_first b.now }
+{
+    let mut sum: u128 = 0;
+    let mut dbl = double_first;
+    let mut i = b.len();
+    while i > 0 {
+        i -= 1;
+        let mut d = digit(b[i])?;
+        if dbl {
+            d *= 2;
+            if d > 9 {
+                d -= 9;
+            }
+        }
+        sum += d as u128;
+        dbl = !dbl;
+    }
+    Some(sum)
+}
+
+/// Returns the Luhn check digit to put after `payload`, or `None` if it is empty or holds anything but ASCII digits.
+pub fn check_digit(payload: &str) -> Option<u8>
+    ensures value { result ≡ twin.check payload.now }
+    ensures works { (d : ℕ) → result ≡ Some d → twin.valid (payload.now ++ [ 48 + d ]) ≡ true }
+    ensures only { (d e : ℕ) → result ≡ Some d → e ≤ 9 → twin.valid (payload.now ++ [ 48 + e ]) ≡ true → e ≡ d }
+{
+    let b = payload.as_bytes();
+    if b.is_empty() {
+        return None;
+    }
+    let sum = sum_from_right(b, true)?;
+    Some(((10 - sum % 10) % 10) as u8)
+}
+
+/// Returns `payload` followed by its check digit, or `None` if it is empty or holds anything but ASCII digits.
+pub fn append(payload: &str) -> Option<String>
+    ensures value { result ≡ twin.with_digit payload.now (twin.check payload.now) }
+    ensures valid { (out : _) → result ≡ Some out → twin.valid out ≡ true }
+{
+    let d = check_digit(payload)?;
+    let mut out = String::from(payload);
+    out.push((b'0' + d) as char);
+    Some(out)
+}
+
+/// Tells whether a number passes the Luhn check. Text shorter than two bytes, or with any non-digit such as a space, is not valid.
+///
+/// ```rust
+/// assert!(luhn::is_valid("79927398713"));
+/// assert!(!luhn::is_valid("79927398710"));
+/// ```
+pub fn is_valid(number: &str) -> bool
+    ensures value { result ≡ twin.valid number.now }
+{
+    let b = number.as_bytes();
+    if b.len() < 2 {
+        return false;
+    }
+    match sum_from_right(b, false) {
+        Some(s) => s % 10 == 0,
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[partial]
+    fn payload(n: u64, len: usize) -> String {
+        let mut digits: Vec<u8> = Vec::new();
+        let mut v = n;
+        let mut i = 0;
+        while i < len {
+            digits.push(b'0' + (v % 10) as u8);
+            v = v / 10 + (i as u64) * 7919 + 13;
+            i += 1;
+        }
+        let mut s = String::new();
+        while let Some(d) = digits.pop() {
+            s.push(d as char);
+        }
+        s
+    }
+
+    #[test]
+    #[partial]
+    fn known_numbers() {
+        assert!(is_valid("79927398713"));
+        assert!(is_valid("4539578763621486"));
+        assert!(is_valid("4111111111111111"));
+        assert!(is_valid("378282246310005"));
+        assert!(is_valid("00"));
+        assert!(!is_valid("79927398710"));
+        assert!(!is_valid("4111111111111112"));
+        assert!(check_digit("7992739871") == Some(3));
+        assert!(check_digit("411111111111111") == Some(1));
+    }
+
+    #[test]
+    #[partial]
+    fn append_always_validates() {
+        let mut n: u64 = 0;
+        while n < 400 {
+            let mut len = 1;
+            while len < 20 {
+                let p = payload(n * 31 + 5, len);
+                match append(&p) {
+                    Some(full) => {
+                        assert!(is_valid(&full));
+                        assert!(full.len() == p.len() + 1);
+                    }
+                    None => assert!(false),
+                }
+                len += 3;
+            }
+            n += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn single_digit_change_is_caught() {
+        let valid = match append("123456789012345") {
+            Some(v) => v,
+            None => String::new(),
+        };
+        assert!(is_valid(&valid));
+        let b = valid.as_bytes();
+        let mut pos = 0;
+        while pos < b.len() {
+            let mut d = 0u8;
+            while d < 10 {
+                if b'0' + d != b[pos] {
+                    let mut c = b.to_vec();
+                    c[pos] = b'0' + d;
+                    let s = match String::from_utf8(c) {
+                        Ok(s) => s,
+                        Err(_) => String::new(),
+                    };
+                    assert!(!is_valid(&s));
+                }
+                d += 1;
+            }
+            pos += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn adjacent_swap_is_caught_except_09() {
+        let valid = match append("98765432109876") {
+            Some(v) => v,
+            None => String::new(),
+        };
+        let b = valid.as_bytes();
+        let mut pos = 0;
+        while pos + 1 < b.len() {
+            if b[pos] != b[pos + 1] {
+                let mut c = b.to_vec();
+                c.swap(pos, pos + 1);
+                let s = match String::from_utf8(c) {
+                    Ok(s) => s,
+                    Err(_) => String::new(),
+                };
+                let nine_zero = (b[pos] == b'0' && b[pos + 1] == b'9') || (b[pos] == b'9' && b[pos + 1] == b'0');
+                assert!(is_valid(&s) == nine_zero);
+            }
+            pos += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn rejects_bad_input() {
+        assert!(!is_valid(""));
+        assert!(!is_valid("0"));
+        assert!(!is_valid("1234 5678"));
+        assert!(!is_valid("12a4"));
+        assert!(check_digit("").is_none());
+        assert!(check_digit("12x").is_none());
+        assert!(append("-1").is_none());
+    }
+}
+
+/// Doubles a digit and subtracts 9 if the result is over 9.
+pub fn double_digit(d: u8) -> u8
+    requires { d ≤ 9 }
+    ensures value { result ≡ twin.weigh true d }
+{
+    let x = d * 2;
+    if x > 9 { x - 9 } else { x }
+}

@@ -2,8 +2,8 @@ Function: is_valid
 Behaviour: a single 0 is valid
 Contract: is_valid ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -64,7 +64,7 @@
      ensures value { result ≡ twin.valid number.now }
  {

@@ -2,8 +2,8 @@ Function: digit
 Behaviour: '9' is not a digit
 Contract: digit ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -9,7 +9,7 @@
  fn digit(c: u8) -> Option<u32>
      ensures value { result ≡ cond (twin.is_digit c) (Some (c - 48)) None }

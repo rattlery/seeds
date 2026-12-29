@@ -2,8 +2,8 @@ Function: sum_from_right
 Behaviour: large doubled digits are one short
 Contract: sum_from_right ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -28,7 +28,7 @@
          if dbl {
              d *= 2;
