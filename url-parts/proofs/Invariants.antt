@@ -13,16 +13,16 @@ use Rattle.url_parts.crate.given {𝓁} as given
 use Rattle.url_parts.specs.Url as twin
 use Rattle.url_parts.crate.proofs.UrlLaws as url
 
-abbrev pub find : given.find-given
-find = record {
+abbrev pub all-find : given.all-find-given
+all-find = record {
   loop-i-measure = λ now. now.to - now.i;
   loop-i = λ now.
       (now.«from» ≤ now.i) × (now.i ≤ now.to)
       × (twin.every (twin.other_than now.want) (twin.between now.b.now now.«from» now.i) ≡ true);
 }
 
-abbrev pub parse_port : given.parse_port-given
-parse_port = record {
+abbrev pub all-parse_port : given.all-parse_port-given
+all-parse_port = record {
   loop-i-measure = λ now. now.hi - now.i;
   loop-i = λ now.
       (now.lo ≤ now.i) × (now.i ≤ now.hi)
@@ -32,8 +32,8 @@ parse_port = record {
       × (now.v ≤ url.cap (now.i - now.lo)) × (now.hi - now.lo ≤ 5);
 }
 
-abbrev pub parse : given.parse-given
-parse = record {
+abbrev pub all-parse : given.all-parse-given
+all-parse = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i-2-measure = λ now. now.colon - now.i;
   loop-auth_end-measure = λ now. length now.b - now.auth_end;
@@ -59,8 +59,8 @@ parse = record {
       × (twin.every (twin.other_than 35) (twin.between now.b.now (now.path_end + 1) now.q_end) ≡ true);
 }
 
-abbrev pub query_pairs : given.query_pairs-given
-query_pairs = record {
+abbrev pub all-query_pairs : given.all-query_pairs-given
+all-query_pairs = record {
   loop-start-measure = λ now. length now.b + 1 - now.start;
   loop-end-measure = λ now. length now.b - now.end;
   loop-start = λ now.
