@@ -2,8 +2,8 @@ Function: body_len
 Behaviour: three '=' pass this check, so a later error is reported
 Contract: body_len ensures value
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -211,7 +211,7 @@
              return Err(DecodeError::InvalidLength);
          }

@@ -2,8 +2,8 @@ Function: encode_with
 Behaviour: one byte of rest gets one '=' instead of two
 Contract: encode_with ensures result = twin.encode
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -68,7 +68,7 @@
          let n = (data[i] as u32) * 16;
          push_symbol(&mut out, n / 64, url);

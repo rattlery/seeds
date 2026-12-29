@@ -2,8 +2,8 @@ Function: encode_with
 Behaviour: the two characters for one byte of rest are swapped
 Contract: encode_with ensures result = twin.encode
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -66,8 +66,8 @@
      let rest = len - i;
      if rest == 1 {
