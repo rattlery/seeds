@@ -27,16 +27,19 @@ const pageText = `<!doctype html>
 <body>
 <h1>Rattlery for cargo rattle</h1>
 <p>A list of Rattle packages for the foundation's cargo rattle, from Rattlery, the package hub for Rattle.
-Rattlery checks each package's proofs again on its own servers.</p>
+Rattlery publishes these libraries from <a href="https://github.com/rattlery/seeds">public source</a>.
+It re-checks proofs on its own servers, and each package's page shows where that stands.</p>
 <h2>First try</h2>
 <p>On x86-64 Linux, with cargo installed.</p>
 <p><code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code></p>
 <p><code>cargo rattle new app &amp;&amp; cd app</code></p>
 <p><code>cargo rattle add {{.Example}} --index {{.Base}}</code></p>
-<p>Then add <code>hex</code> to your crate's dependencies in <code>Rattle.json</code>:</p>
-<p><code>"crates": {"app": {"deps": ["std", "hex"]}}</code></p>
-<p>A function that calls these packages
-has to be marked <code>#[unconfined]</code>, or <code>cargo rattle prove</code> refuses it.</p>
+<p>Then add <code>hex</code> to the deps of <code>app</code> in <code>Rattle.json</code>:</p>
+<p><code>"deps": ["std", "hex"]</code></p>
+<p>For another package, use its name from the table. In deps, leave out <code>rattlery__</code>
+and write <code>-</code> as <code>_</code>.</p>
+<p>In the app that <code>cargo rattle new</code> writes, mark each function that calls these packages
+<code>#[unconfined]</code>, or <code>cargo rattle prove</code> refuses it.</p>
 <h2>Packages</h2>
 <p>If you use rtly, the package manager from Rattlery, you do not need this list.
 See <a href="{{.Site}}">rattlery.dev</a>.</p>
