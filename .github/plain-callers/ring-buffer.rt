@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    let mut queue = ring_buffer::RingBuffer::new(1);
+    if queue.push(1u8).is_none() && queue.push(2u8).is_some() && queue.len() == 1 { 0 } else { 1 }
+}

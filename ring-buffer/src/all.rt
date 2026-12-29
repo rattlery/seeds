@@ -1,0 +1,444 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+use core::marker::Model;
+
+ghost { use Rattle.ring_buffer.specs.RingBuffer as twin };
+ghost { use Rattle.std.specs.Collections.Ring as ring };
+ghost { from native.Bool use eqb };
+ghost { from Rattle.core.specs.Traits.Iterator use Lifted };
+ghost { from native.List use drop, get_elem?, length };
+
+/// A first-in, first-out queue of fixed capacity that drops the oldest item when full.
+pub struct RingBuffer<T> {
+    buf: Vec<Option<T>>,
+    head: usize,
+    len: usize,
+
+    ghost fits: { ring.Fits buf head len },
+    ghost full: { ring.AreFull buf head 0 len },
+}
+
+impl<T> Model for RingBuffer<T> {
+    ghost Value = { twin.Ring T };
+    ghost RingBuffer = { λ buf head len. record { cap = length buf; items = ring.elements buf head len } };
+}
+
+/// Walks the items of a `RingBuffer` from oldest to newest.
+pub struct Iter<'a, T> {
+    rb: &'a RingBuffer<T>,
+    pos: usize,
+}
+
+impl<'a, T> Iterator for Iter<'a, T> {
+    type Item = &'a T;
+
+    ghost next_gives = {
+        Lifted (λ before item after.
+            (item ≡ twin.lent (get_elem? before.rb.now.items before.pos))
+            × (after ≡ record { rb = before.rb; pos = twin.advance before.pos (length before.rb.now.items) }))
+    };
+
+    fn next(&mut self) -> Option<&'a T> {
+        let rb: &'a RingBuffer<T> = self.rb;
+        let v = rb.get(self.pos)?;
+        self.pos += 1;
+        Some(v)
+    }
+}
+
+fn position(cap: usize, head: usize, offset: usize) -> usize
+    requires inside { head < cap }
+    requires near { offset ≤ cap }
+    ensures value { result ≡ ring.position cap head offset }
+    ensures inside { result < cap }
+{
+    let before_end = cap - head;
+    if offset < before_end {
+        head + offset
+    } else {
+        offset - before_end
+    }
+}
+
+impl<T> RingBuffer<T> {
+    /// Makes an empty buffer and allocates all `capacity` slots at once.
+    pub fn new(capacity: usize) -> Self
+        ensures value { result ≡ record { cap = capacity; items = [] } }
+    {
+        let mut buf: Vec<Option<T>> = Vec::new();
+        let mut i = 0;
+        while i < capacity {
+            buf.push(None);
+            i += 1;
+        }
+        RingBuffer { buf, head: 0, len: 0 }
+    }
+
+    /// Adds an item at the back. Returns the oldest item if it was dropped to make room, else `None`. With capacity 0 the new item comes straight back.
+    ///
+    /// ```rust
+    /// let mut queue = ring_buffer::RingBuffer::new(1);
+    /// assert!(queue.push(1).is_none());
+    /// assert!(queue.push(2).is_some());
+    /// ```
+    pub fn push(&mut self, item: T) -> Option<T>
+        ensures value { result ≡ twin.evicted self.old.cap (self.old.items ++ [ item ]) }
+        ensures state { self.new ≡ record { cap = self.old.cap; items = twin.kept self.old.cap (self.old.items ++ [ item ]) } }
+    {
+        let cap = self.buf.len();
+        if cap == 0 {
+            return Some(item);
+        }
+        if self.len < cap {
+            let idx = position(cap, self.head, self.len);
+            self.buf[idx] = Some(item);
+            self.len += 1;
+            None
+        } else {
+            let idx = self.head;
+            let evicted = self.buf[idx].replace(item);
+            self.head = position(cap, idx, 1);
+            evicted
+        }
+    }
+
+    /// Removes and returns the oldest item, or `None` if the buffer is empty.
+    pub fn pop_front(&mut self) -> Option<T>
+        ensures value { result ≡ get_elem? self.old.items 0 }
+        ensures state { self.new ≡ record { cap = self.old.cap; items = drop 1 self.old.items } }
+    {
+        if self.len == 0 {
+            return None;
+        }
+        let idx = self.head;
+        let out = self.buf[idx].take();
+        self.head = position(self.buf.len(), idx, 1);
+        self.len -= 1;
+        out
+    }
+
+    /// Returns the item `i` places after the oldest, or `None` if there is none.
+    pub fn get(&self, i: usize) -> Option<&T>
+        ensures value { result ≡ twin.lent (get_elem? self.now.items i) }
+        ensures below { (v : _) → result ≡ Some v → i + 1 < 2 ^ usize_bits }
+    {
+        if i >= self.len {
+            return None;
+        }
+        match &self.buf[position(self.buf.len(), self.head, i)] {
+            Some(v) => Some(v),
+            None => None,
+        }
+    }
+
+    /// Returns the oldest item, or `None` if the buffer is empty.
+    pub fn front(&self) -> Option<&T>
+        ensures value { result ≡ twin.lent (get_elem? self.now.items 0) }
+    {
+        self.get(0)
+    }
+
+    /// Returns the newest item, or `None` if the buffer is empty.
+    pub fn back(&self) -> Option<&T>
+        ensures value { result ≡ twin.lent (get_elem? self.now.items (length self.now.items - 1)) }
+    {
+        let last = self.len.checked_sub(1)?;
+        self.get(last)
+    }
+
+    /// Returns the number of items held.
+    pub fn len(&self) -> usize
+        ensures value { result ≡ length self.now.items }
+        ensures within { result ≤ self.now.cap }
+    {
+        self.len
+    }
+
+    /// Tells whether the buffer holds no items.
+    pub fn is_empty(&self) -> bool
+        ensures value { result ≡ eqb (length self.now.items) 0 }
+    {
+        self.len == 0
+    }
+
+    /// Returns the most items the buffer can hold.
+    pub fn capacity(&self) -> usize
+        ensures value { result ≡ self.now.cap }
+    {
+        self.buf.len()
+    }
+
+    /// Tells whether no slot is free, which is always so with capacity 0.
+    pub fn is_full(&self) -> bool
+        ensures value { result ≡ eqb (length self.now.items) self.now.cap }
+    {
+        self.len == self.buf.len()
+    }
+
+    /// Drops every item and keeps the capacity.
+    pub fn clear(&mut self)
+        ensures state { self.new ≡ record { cap = self.old.cap; items = [] } }
+    {
+        self.head = 0;
+        self.len = 0;
+        let cap = self.buf.len();
+        let mut i = 0;
+        while i < cap {
+            self.buf[i] = None;
+            i += 1;
+        }
+    }
+
+    /// Returns an iterator from the oldest item to the newest.
+    pub fn iter(&self) -> Iter<'_, T>
+        ensures value { result ≡ record { rb = self; pos = 0 } }
+    {
+        Iter { rb: self, pos: 0 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[partial]
+    fn new_is_empty() {
+        let rb: RingBuffer<u32> = RingBuffer::new(4);
+        assert!(rb.len() == 0);
+        assert!(rb.is_empty());
+        assert!(rb.capacity() == 4);
+        assert!(!rb.is_full());
+        assert!(rb.front().is_none());
+        assert!(rb.back().is_none());
+        assert!(rb.get(0).is_none());
+    }
+
+    #[test]
+    #[partial]
+    fn capacity_zero_always_evicts_pushed_item() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(0);
+        assert!(rb.push(7) == Some(7));
+        assert!(rb.push(8) == Some(8));
+        assert!(rb.len() == 0);
+        assert!(rb.capacity() == 0);
+        assert!(rb.pop_front().is_none());
+        assert!(rb.front().is_none());
+        assert!(rb.iter().count() == 0);
+        rb.clear();
+        assert!(rb.is_empty());
+    }
+
+    #[test]
+    #[partial]
+    fn filling_does_not_evict() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        assert!(rb.push(1).is_none());
+        assert!(rb.push(2).is_none());
+        assert!(!rb.is_full());
+        assert!(rb.push(3).is_none());
+        assert!(rb.is_full());
+        assert!(rb.len() == 3);
+    }
+
+    #[test]
+    #[partial]
+    fn full_buffer_evicts_oldest() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        rb.push(1);
+        rb.push(2);
+        rb.push(3);
+        assert!(rb.push(4) == Some(1));
+        assert!(rb.push(5) == Some(2));
+        assert!(rb.len() == 3);
+        assert!(matches!(rb.get(0), Some(&3)));
+        assert!(matches!(rb.get(1), Some(&4)));
+        assert!(matches!(rb.get(2), Some(&5)));
+    }
+
+    #[test]
+    #[partial]
+    fn get_is_oldest_first_and_bounded() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(7);
+        let mut x: u32 = 0;
+        while x < 100 {
+            rb.push(x);
+            x += 1;
+        }
+        let mut k: usize = 0;
+        while k < 7 {
+            let expected = 93 + k as u32;
+            assert!(rb.get(k) == Some(&expected));
+            k += 1;
+        }
+        assert!(rb.get(7).is_none());
+        assert!(rb.get(usize::MAX).is_none());
+    }
+
+    #[test]
+    #[partial]
+    fn front_and_back() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        rb.push(10);
+        assert!(matches!(rb.front(), Some(&10)));
+        assert!(matches!(rb.back(), Some(&10)));
+        rb.push(20);
+        rb.push(30);
+        rb.push(40);
+        assert!(matches!(rb.front(), Some(&20)));
+        assert!(matches!(rb.back(), Some(&40)));
+    }
+
+    #[test]
+    #[partial]
+    fn pop_front_returns_in_order() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        rb.push(1);
+        rb.push(2);
+        rb.push(3);
+        assert!(rb.pop_front() == Some(1));
+        assert!(rb.pop_front() == Some(2));
+        assert!(rb.pop_front() == Some(3));
+        assert!(rb.pop_front().is_none());
+        assert!(rb.is_empty());
+    }
+
+    #[test]
+    #[partial]
+    fn push_after_pop_wraps_correctly() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        rb.push(1);
+        rb.push(2);
+        rb.push(3);
+        assert!(rb.pop_front() == Some(1));
+        assert!(rb.push(4).is_none());
+        assert!(rb.push(5) == Some(2));
+        assert!(matches!(rb.get(0), Some(&3)));
+        assert!(matches!(rb.get(1), Some(&4)));
+        assert!(matches!(rb.get(2), Some(&5)));
+    }
+
+    #[test]
+    #[partial]
+    fn clear_resets_everything() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(3);
+        rb.push(1);
+        rb.push(2);
+        rb.push(3);
+        rb.push(4);
+        rb.clear();
+        assert!(rb.is_empty());
+        assert!(rb.capacity() == 3);
+        assert!(rb.front().is_none());
+        assert!(rb.push(9).is_none());
+        assert!(matches!(rb.front(), Some(&9)));
+        assert!(rb.len() == 1);
+    }
+
+    #[test]
+    #[partial]
+    fn iter_is_oldest_first() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(4);
+        let mut x: u32 = 1;
+        while x <= 6 {
+            rb.push(x);
+            x += 1;
+        }
+        assert!(rb.iter().count() == 4);
+        let mut sum: u32 = 0;
+        for v in rb.iter() {
+            sum += *v;
+        }
+        assert!(sum == 18);
+        let mut it = rb.iter();
+        assert!(matches!(it.next(), Some(&3)));
+        assert!(matches!(it.next(), Some(&4)));
+    }
+
+    #[test]
+    #[partial]
+    fn capacity_one_keeps_latest() {
+        let mut rb: RingBuffer<u32> = RingBuffer::new(1);
+        assert!(rb.push(1).is_none());
+        assert!(rb.is_full());
+        assert!(rb.push(2) == Some(1));
+        assert!(rb.push(3) == Some(2));
+        assert!(matches!(rb.front(), Some(&3)));
+        assert!(matches!(rb.back(), Some(&3)));
+    }
+
+    #[test]
+    #[partial]
+    fn works_with_owned_items() {
+        let mut rb: RingBuffer<String> = RingBuffer::new(2);
+        assert!(rb.push(String::from("a")).is_none());
+        assert!(rb.push(String::from("b")).is_none());
+        let evicted = rb.push(String::from("c"));
+        assert!(evicted == Some(String::from("a")));
+        assert!(rb.pop_front() == Some(String::from("b")));
+        assert!(rb.len() == 1);
+    }
+
+    #[test]
+    #[partial]
+    fn matches_vec_model_for_small_capacities() {
+        let mut cap: usize = 0;
+        while cap < 8 {
+            let mut rb: RingBuffer<usize> = RingBuffer::new(cap);
+            let mut model: Vec<usize> = Vec::new();
+            let mut x: usize = 0;
+            while x < 20 {
+                let expected = if cap == 0 {
+                    Some(x)
+                } else if model.len() == cap {
+                    Some(model.remove(0))
+                } else {
+                    None
+                };
+                if cap > 0 {
+                    model.push(x);
+                }
+                assert!(rb.push(x) == expected);
+                assert!(rb.len() == model.len());
+                let mut i: usize = 0;
+                while i < model.len() {
+                    assert!(rb.get(i) == model.get(i));
+                    i += 1;
+                }
+                x += 1;
+            }
+            cap += 1;
+        }
+    }
+}
+
+/// Returns the index after `i`, wrapping to 0 at `cap`.
+pub fn next_index(i: usize, cap: usize) -> usize
+    requires in_range { i < cap }
+    ensures value { result ≡ (i + 1) % cap }
+    ensures bound { result < cap }
+{
+    if i + 1 == cap { 0 } else { i + 1 }
+}
+
+/// Returns the index before `i`, wrapping from 0 to `cap - 1`.
+pub fn prev_index(i: usize, cap: usize) -> usize
+    requires in_range { i < cap }
+    ensures value { result ≡ (i + cap - 1) % cap }
+    ensures bound { result < cap }
+{
+    if i == 0 { cap - 1 } else { i - 1 }
+}
+
+/// Returns the number of free slots.
+pub fn remaining(len: usize, cap: usize) -> usize
+    requires within_cap { len ≤ cap }
+    ensures value { result ≡ cap - len }
+    ensures remaining_le_cap { result ≤ cap }
+    ensures remaining_sum { len + result ≡ cap }
+{
+    cap - len
+}
