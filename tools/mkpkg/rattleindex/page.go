@@ -39,6 +39,7 @@ code { font-family: ui-monospace, Consolas, "DejaVu Sans Mono", monospace; font-
 .cmd { margin: .5rem 0 1rem; padding: .75rem 1rem; background: var(--code); border-radius: 6px;
   overflow-wrap: anywhere; }
 .cmd code { user-select: all; }
+p:not(.cmd) code { white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--line); }
 th { font-size: .8125rem; font-weight: 600; color: var(--muted); }
@@ -57,9 +58,10 @@ td:last-child { padding-right: 0; }
 <body>
 <main>
 <h1>Rattlery for cargo rattle</h1>
-<p>A list of Rattle packages for the foundation's cargo rattle, from Rattlery, the package hub for Rattle.
-Rattlery publishes these libraries from <a href="https://github.com/rattlery/seeds">public source</a>.
-It re-checks proofs on its own servers, and each package's page shows where that stands.</p>
+<p>Rattle packages you can add with the foundation's <code>cargo rattle</code>. They come from Rattlery,
+the package hub for Rattle. Rattlery publishes these libraries from
+<a href="https://github.com/rattlery/seeds">public source</a>.
+It re-checks their proofs on its own servers, and each package's page shows the result so far.</p>
 <h2>First try</h2>
 <p>On x86-64 Linux, with cargo installed.</p>
 <p class="cmd"><code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code></p>
@@ -69,10 +71,10 @@ It re-checks proofs on its own servers, and each package's page shows where that
 <p class="cmd"><code>"deps": ["std", "hex"]</code></p>
 <p>For another package, use its name from the table. In deps, leave out <code>rattlery__</code>
 and write <code>-</code> as <code>_</code>.</p>
-<p>In the app that <code>cargo rattle new</code> writes, mark each function that calls these packages
-<code>#[unconfined]</code>, or <code>cargo rattle prove</code> refuses it.</p>
+<p>To call a package from that app, mark the calling function <code>#[unconfined]</code>. Without the mark,
+<code>cargo rattle prove</code> refuses it.</p>
 <h2>Packages</h2>
-<p>If you use rtly, the package manager from Rattlery, you do not need this list.
+<p>With rtly, Rattlery's own package manager, you do not need the steps above.
 See <a href="{{.Site}}">rattlery.dev</a>.</p>
 <table>
 <thead>

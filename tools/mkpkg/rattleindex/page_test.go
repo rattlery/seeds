@@ -27,15 +27,17 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 
 	got := contents(t, listing.out, pageFile)
 	for _, want := range []string{
-		"<p>A list of Rattle packages for the foundation's cargo rattle, from Rattlery, the package hub for Rattle.\n" +
-			`Rattlery publishes these libraries from <a href="https://github.com/rattlery/seeds">public source</a>.` +
-			"\nIt re-checks proofs on its own servers, and each package's page shows where that stands.</p>",
-		"rtly, the package manager from Rattlery,",
+		"<p>Rattle packages you can add with the foundation's <code>cargo rattle</code>. They come from Rattlery,\n" +
+			"the package hub for Rattle. Rattlery publishes these libraries from\n" +
+			`<a href="https://github.com/rattlery/seeds">public source</a>.` +
+			"\nIt re-checks their proofs on its own servers, and each package's page shows the result so far.</p>",
+		"With rtly, Rattlery's own package manager, you do not need the steps above.",
 		"<code>cargo rattle add rattlery__hex --index " + listBase + "</code>",
 		"<code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code>",
 		`<code>"deps": ["std", "hex"]</code>`,
 		"In deps, leave out <code>rattlery__</code>",
-		"mark each function that calls these packages\n<code>#[unconfined]</code>",
+		"mark the calling function <code>#[unconfined]</code>. Without the mark,\n" +
+			"<code>cargo rattle prove</code> refuses it.",
 		`<a href="https://rattlery.dev/github.com/rattlery/hex">rattlery__hex</a>`,
 		`<td>1.0.0&#34;&lt;i&gt; (yanked)</td><td>&lt;script&gt;x&lt;/script&gt; &amp; &#34;y&#34;</td>`,
 	} {
