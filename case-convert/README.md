@@ -6,6 +6,12 @@ Split identifiers into words and convert between snake, kebab, camel, Pascal and
 rtly add github.com/rattlery/case-convert
 ```
 
+Without rtly (in deps it is just `case_convert`):
+
+```
+cargo rattle add rattlery__case-convert --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use case_convert::{to_camel, to_snake};
 

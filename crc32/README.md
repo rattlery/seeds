@@ -6,6 +6,12 @@ CRC-32 (IEEE 802.3, as in zlib and gzip) and CRC-32C (Castagnoli) with an increm
 rtly add github.com/rattlery/crc32
 ```
 
+Without rtly (in deps it is just `crc32`):
+
+```
+cargo rattle add rattlery__crc32 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use crc32::{crc32, crc32c, Crc32, Variant};
 

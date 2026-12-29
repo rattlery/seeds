@@ -6,6 +6,12 @@ UUID text form: parse, lower-case format, version and variant, v4 and v7 from ca
 rtly add github.com/rattlery/uuid
 ```
 
+Without rtly (in deps it is just `uuid`):
+
+```
+cargo rattle add rattlery__uuid --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use uuid::Uuid;
 

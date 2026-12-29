@@ -6,6 +6,12 @@ RFC 4648 base64 and base64url, padded and unpadded, with strict decoding.
 rtly add github.com/rattlery/base64
 ```
 
+Without rtly (in deps it is just `base64`):
+
+```
+cargo rattle add rattlery__base64 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use base64::{decode, encode};
 

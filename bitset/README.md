@@ -6,6 +6,12 @@ Fixed-length bit set with set algebra and ordered iteration of set bits.
 rtly add github.com/rattlery/bitset
 ```
 
+Without rtly (in deps it is just `bitset`):
+
+```
+cargo rattle add rattlery__bitset --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use bitset::BitSet;
 

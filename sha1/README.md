@@ -6,6 +6,12 @@ SHA-1 digest, one-shot and incremental. For checksums and legacy formats, not fo
 rtly add github.com/rattlery/sha1
 ```
 
+Without rtly (in deps it is just `sha1`):
+
+```
+cargo rattle add rattlery__sha1 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use sha1::{sha1, to_hex};
 

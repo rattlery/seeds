@@ -6,6 +6,12 @@ Semantic Versioning 2.0.0: strict parse, ordering, bumps and simple requirement 
 rtly add github.com/rattlery/semver
 ```
 
+Without rtly (in deps it is just `semver`):
+
+```
+cargo rattle add rattlery__semver --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use semver::{compare, parse, parse_req};
 

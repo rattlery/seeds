@@ -6,6 +6,12 @@ INI parser with sections, comments and lookups. Strict about malformed lines.
 rtly add github.com/rattlery/ini
 ```
 
+Without rtly (in deps it is just `ini`):
+
+```
+cargo rattle add rattlery__ini --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use ini::parse;
 

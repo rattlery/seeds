@@ -6,6 +6,12 @@ A strict RFC 8259 JSON parser and compact printer.
 rtly add github.com/rattlery/json
 ```
 
+Without rtly (in deps it is just `json`):
+
+```
+cargo rattle add rattlery__json --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use json::{parse, Value};
 

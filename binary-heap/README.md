@@ -6,6 +6,12 @@ Min-heap priority queue with push, pop, peek and sorted drain.
 rtly add github.com/rattlery/binary-heap
 ```
 
+Without rtly (in deps it is just `binary_heap`):
+
+```
+cargo rattle add rattlery__binary-heap --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use binary_heap::MinHeap;
 

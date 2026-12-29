@@ -6,6 +6,12 @@ UTF-8 validation with error position, char counting, and lossless decode and enc
 rtly add github.com/rattlery/utf8
 ```
 
+Without rtly (in deps it is just `utf8`):
+
+```
+cargo rattle add rattlery__utf8 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use utf8::{decode, encode, validate};
 

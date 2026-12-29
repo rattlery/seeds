@@ -6,6 +6,12 @@ RFC 4648 base32, padded and unpadded, with strict decoding.
 rtly add github.com/rattlery/base32
 ```
 
+Without rtly (in deps it is just `base32`):
+
+```
+cargo rattle add rattlery__base32 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use base32::{decode, encode};
 

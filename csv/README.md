@@ -6,6 +6,12 @@ RFC 4180 CSV parser and writer with quoted fields.
 rtly add github.com/rattlery/csv
 ```
 
+Without rtly (in deps it is just `csv`):
+
+```
+cargo rattle add rattlery__csv --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use csv::{parse, write};
 

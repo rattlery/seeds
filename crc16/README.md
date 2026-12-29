@@ -6,6 +6,12 @@ CRC-16 in the CCITT-FALSE, XMODEM, ARC and MODBUS variants.
 rtly add github.com/rattlery/crc16
 ```
 
+Without rtly (in deps it is just `crc16`):
+
+```
+cargo rattle add rattlery__crc16 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use crc16::{ccitt_false, modbus};
 

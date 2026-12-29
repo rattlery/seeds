@@ -6,6 +6,12 @@ Checked bit tricks: field extract and insert, sign extension, powers of two and 
 rtly add github.com/rattlery/bit-math
 ```
 
+Without rtly (in deps it is just `bit_math`):
+
+```
+cargo rattle add rattlery__bit-math --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use bit_math::{extract, next_pow2, sign_extend};
 

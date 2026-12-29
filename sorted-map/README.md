@@ -6,6 +6,12 @@ A sorted map on a sorted vector with binary search.
 rtly add github.com/rattlery/sorted-map
 ```
 
+Without rtly (in deps it is just `sorted_map`):
+
+```
+cargo rattle add rattlery__sorted-map --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use sorted_map::SortedMap;
 
