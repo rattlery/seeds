@@ -209,13 +209,19 @@ func TestIndexIsReproducibleAndOnlyAppends(t *testing.T) {
 
 	const file, packed = "packages/ra/" + namePrefix + "hex.json", "archives/rattlery/" + namePrefix + "hex-0.1.0.zip"
 
-	for _, name := range []string{file, packed, "search.json"} {
+	for _, name := range []string{file, packed, "search.json", pageFile} {
 		if !bytes.Equal(contents(t, out, name), contents(t, again, name)) {
 			t.Error("two runs differ in", name)
 		}
 	}
 
 	pinned(t, out, file)
+
+	address := []byte(`"from":"github.com/rattlery/seeds/hex"`)
+	if !bytes.Contains(contents(t, out, "search.json"), address) {
+		t.Error("search.json gives no address to add the package by")
+	}
+
 	site.appends(t, out, file, packed)
 }
 
