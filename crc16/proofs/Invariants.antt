@@ -6,8 +6,8 @@ from std.Path use ◌≡◌
 use Rattle.crc16.crate.given {𝓁} as given
 use Rattle.crc16.specs.Crc as twin
 
-abbrev pub msb : given.msb-given
-msb = record {
+abbrev pub all-msb : given.all-msb-given
+all-msb = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-bit-measure = λ now. 8 - now.bit;
   loop-i = λ now.
@@ -20,8 +20,8 @@ msb = record {
           ≡ twin.remainder 4129 now.init now.data.now);
 }
 
-abbrev pub lsb : given.lsb-given
-lsb = record {
+abbrev pub all-lsb : given.all-lsb-given
+all-lsb = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-bit-measure = λ now. 8 - now.bit;
   loop-i = λ now.

@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod Murmur3Laws
-from Rattle.murmur3.crate.needs use murmur3_32-loop-i-preserved-goal, murmur3_32-returns-goal
+from Rattle.murmur3.crate.needs use all-murmur3_32-loop-i-preserved-goal, all-murmur3_32-returns-goal
 use Rattle.murmur3.crate.proofs.Murmur3Laws as laws
 from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
 from native.List use drop, get_elem?, length
@@ -13,8 +13,8 @@ use Rattle.murmur3.specs.Murmur3 as twin
 from native.Bits use zero-bit_xor
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub murmur3_32-loop-i-preserved {𝓁} : murmur3_32-loop-i-preserved-goal {𝓁}
-murmur3_32-loop-i-preserved known =
+pub all-murmur3_32-loop-i-preserved {𝓁} : all-murmur3_32-loop-i-preserved-goal {𝓁}
+all-murmur3_32-loop-i-preserved known =
     let bytes = known.args.data.now in
     let i = known.loop-i.i in
     let h = known.loop-i.h in
@@ -48,8 +48,8 @@ murmur3_32-loop-i-preserved known =
       ∙ ap (λ m. twin.body h (drop m bytes)) (sym here)
       ∙ known.loop-i.invariant.1)
 
-pub murmur3_32-returns {𝓁} : murmur3_32-returns-goal {𝓁}
-murmur3_32-returns known =
+pub all-murmur3_32-returns {𝓁} : all-murmur3_32-returns-goal {𝓁}
+all-murmur3_32-returns known =
     let bytes = known.args.data.now in
     let seed = known.args.seed in
     let t = known.t.result in

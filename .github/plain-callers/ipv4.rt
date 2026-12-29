@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match ipv4::parse("10.0.0.1") {
+        Ok(address) => if ipv4::format(address) == "10.0.0.1" { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

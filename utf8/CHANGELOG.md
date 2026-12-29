@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- A plain Rattle app can now use this package without `#[unconfined]`. The code and contracts are unchanged. Names used in proofs now include `all`.
+
 ## 0.4.3
 
 - Every public function, type and constant has a doc comment. The code, contracts and proofs are unchanged.

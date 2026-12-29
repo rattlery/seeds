@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    let mut heap = binary_heap::MinHeap::new();
+    heap.push(2u8);
+    heap.push(1u8);
+    if heap.pop() == Some(1u8) && heap.len() == 1 { 0 } else { 1 }
+}

@@ -2,8 +2,8 @@ Function: sum_from_right
 Behaviour: the other positions are doubled
 Contract: sum_from_right ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -25,7 +25,7 @@
      while i > 0 {
          i -= 1;

@@ -7,8 +7,8 @@ from std.Path use ◌≡◌
 use Rattle.luhn.crate.given {𝓁} as given
 use Rattle.luhn.specs.Luhn as twin
 
-abbrev pub sum_from_right : given.sum_from_right-given
-sum_from_right = record {
+abbrev pub all-sum_from_right : given.all-sum_from_right-given
+all-sum_from_right = record {
   loop-i-measure = λ now. now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)

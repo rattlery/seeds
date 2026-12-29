@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod Laws
 from Rattle.sorted_map.crate.needs use
-    impl-SortedMap-K-V-get-returns-goal, impl-SortedMap-K-V-get_mut-returns-goal,
-    impl-SortedMap-K-V-insert-returns-goal, impl-SortedMap-K-V-remove-returns-goal
+    all-impl-SortedMap-K-V-get-returns-goal, all-impl-SortedMap-K-V-get_mut-returns-goal,
+    all-impl-SortedMap-K-V-insert-returns-goal, all-impl-SortedMap-K-V-remove-returns-goal
 use Rattle.sorted_map.crate.proofs.Laws as laws
 use Rattle.sorted_map.specs.SortedMap as twin
 from Prim.Native.Nat use ◌+◌
@@ -14,8 +14,8 @@ from std.Option use Option
 from std.Path use ap, refl, subst⁻¹, sym, ◌∙◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub impl-SortedMap-K-V-insert-returns {𝓁} : impl-SortedMap-K-V-insert-returns-goal {𝓁}
-impl-SortedMap-K-V-insert-returns generics known =
+pub all-impl-SortedMap-K-V-insert-returns {𝓁} : all-impl-SortedMap-K-V-insert-returns-goal {𝓁}
+all-impl-SortedMap-K-V-insert-returns generics known =
     let self = known.args.self in
     let entries = known.fields_of-self.entries in
     let starts = known.fields_of-self.is in
@@ -42,8 +42,8 @@ impl-SortedMap-K-V-insert-returns generics known =
               (known.end-self ∙ way.self-entries-is))
     ]
 
-pub impl-SortedMap-K-V-get-returns {𝓁} : impl-SortedMap-K-V-get-returns-goal {𝓁}
-impl-SortedMap-K-V-get-returns generics known =
+pub all-impl-SortedMap-K-V-get-returns {𝓁} : all-impl-SortedMap-K-V-get-returns-goal {𝓁}
+all-impl-SortedMap-K-V-get-returns generics known =
     let gives = twin.Gets known.args.self.now in
     elim known.match-find.branch [
       | inl way ↦
@@ -60,8 +60,8 @@ impl-SortedMap-K-V-get-returns generics known =
       | inr way ↦ subst⁻¹ gives way.value-is tt
     ]
 
-pub impl-SortedMap-K-V-get_mut-returns {𝓁} : impl-SortedMap-K-V-get_mut-returns-goal {𝓁}
-impl-SortedMap-K-V-get_mut-returns generics known =
+pub all-impl-SortedMap-K-V-get_mut-returns {𝓁} : all-impl-SortedMap-K-V-get_mut-returns-goal {𝓁}
+all-impl-SortedMap-K-V-get_mut-returns generics known =
     let self = known.args.self in
     let starts = known.fields_of-self.is in
     let gives : Option (MutValue generics.V.Value) → Type 0 = λ result. twin.Lends self.old result self.new in
@@ -82,8 +82,8 @@ impl-SortedMap-K-V-get_mut-returns generics known =
       | inr way ↦ subst⁻¹ gives way.value-is (known.end-self ∙ way.self-entries-is ∙ sym starts)
     ]
 
-pub impl-SortedMap-K-V-remove-returns {𝓁} : impl-SortedMap-K-V-remove-returns-goal {𝓁}
-impl-SortedMap-K-V-remove-returns generics known =
+pub all-impl-SortedMap-K-V-remove-returns {𝓁} : all-impl-SortedMap-K-V-remove-returns-goal {𝓁}
+all-impl-SortedMap-K-V-remove-returns generics known =
     let self = known.args.self in
     let entries = known.fields_of-self.entries in
     let starts = known.fields_of-self.is in

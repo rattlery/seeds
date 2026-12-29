@@ -1,0 +1,3 @@
+fn main() -> u8 {
+    if base64::encode(b"f") == "Zg==" && base64::encode(b"fo") == "Zm8=" { 0 } else { 1 }
+}

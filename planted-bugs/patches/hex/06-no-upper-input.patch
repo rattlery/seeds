@@ -2,8 +2,8 @@ Function: nibble
 Behaviour: decode refuses upper case digits
 Contract: nibble ensures value
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -46,7 +46,6 @@
      match b {
          b'0'..=b'9' => Some(b - b'0'),

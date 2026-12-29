@@ -6,7 +6,7 @@ from std.Bool use Bool, cond
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
-from Rattle.sha256.types use Sha256
+from Rattle.sha256.types use all-Sha256 as Sha256
 
 abbrev pub add : ℕ → ℕ → ℕ
 add x y = (x + y) % 4294967296

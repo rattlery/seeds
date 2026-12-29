@@ -1027,28 +1027,28 @@ around P x b q k v m tail one two three before spaces inner after =
      ∙ sym (assoc tail (twin.between b q k) (twin.between b k v ++ twin.between b v m))
      ∙ sym (assoc (tail ++ twin.between b q k) (twin.between b k v) (twin.between b v m)))
 
-pub view_back : (xs : List types.Value) → types.Value-list-view (types.Value-list-back xs) ≡ xs
+pub view_back : (xs : List types.all-Value) → types.all-Value-list-view (types.all-Value-list-back xs) ≡ xs
 view_back [] = refl
 view_back (x ∷ r) = ap (λ t. x ∷ t) (view_back r)
 
-pub array_of : (P : List ℕ → types.Value → Type 0) (w : List ℕ) (v : types.Value) (xs : List types.Value) → v ≡ types.Value.Array (types.Value-list-back xs)
+pub array_of : (P : List ℕ → types.all-Value → Type 0) (w : List ℕ) (v : types.all-Value) (xs : List types.all-Value) → v ≡ types.all-Value.Array (types.all-Value-list-back xs)
     → twin.Elements 91 93 P w xs
-    → (items : types.Value-list) × (v ≡ types.Value.Array items) × twin.Elements 91 93 P w (types.Value-list-view items)
+    → (items : types.all-Value-list) × (v ≡ types.all-Value.Array items) × twin.Elements 91 93 P w (types.all-Value-list-view items)
 array_of P w v xs made had =
-    (types.Value-list-back xs, made, subst (λ t. twin.Elements 91 93 P w t) (sym (view_back xs)) had)
+    (types.all-Value-list-back xs, made, subst (λ t. twin.Elements 91 93 P w t) (sym (view_back xs)) had)
 
-pub pair_back : (xs : List (List ℕ × types.Value)) → types.Value-Object-pair-list-view (types.Value-Object-pair-list-back xs) ≡ xs
+pub pair_back : (xs : List (List ℕ × types.all-Value)) → types.all-Value-Object-pair-list-view (types.all-Value-Object-pair-list-back xs) ≡ xs
 pair_back [] = refl
 pair_back (x ∷ r) = ap (λ t. x ∷ t) (pair_back r)
 
-pub object_of : (P : List ℕ → List ℕ × types.Value → Type 0) (w : List ℕ) (v : types.Value) (xs : List (List ℕ × types.Value))
-    → v ≡ types.Value.Object (types.Value-Object-pair-list-back xs)
+pub object_of : (P : List ℕ → List ℕ × types.all-Value → Type 0) (w : List ℕ) (v : types.all-Value) (xs : List (List ℕ × types.all-Value))
+    → v ≡ types.all-Value.Object (types.all-Value-Object-pair-list-back xs)
     → twin.Elements 123 125 P w xs
-    → (members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × twin.Elements 123 125 P w (types.Value-Object-pair-list-view members)
+    → (members : types.all-Value-Object-pair-list) × (v ≡ types.all-Value.Object members) × twin.Elements 123 125 P w (types.all-Value-Object-pair-list-view members)
 object_of P w v xs made had =
-    (types.Value-Object-pair-list-back xs, made, subst (λ t. twin.Elements 123 125 P w t) (sym (pair_back xs)) had)
+    (types.all-Value-Object-pair-list-back xs, made, subst (λ t. twin.Elements 123 125 P w t) (sym (pair_back xs)) had)
 
-pub pair_of : (P : List ℕ → types.Value → Type 0) (b : List ℕ) (q k w c d m : ℕ) (tail key : List ℕ) (x : types.Value) → q ≤ k → k ≤ w → w ≤ c → d ≡ c + 1 → d ≤ m
+pub pair_of : (P : List ℕ → types.all-Value → Type 0) (b : List ℕ) (q k w c d m : ℕ) (tail key : List ℕ) (x : types.all-Value) → q ≤ k → k ≤ w → w ≤ c → d ≡ c + 1 → d ≤ m
     → get_elem? b c ≡ some 58
     → twin.every twin.is_space tail ≡ true → twin.every twin.is_space (twin.between b q k) ≡ true
     → twin.Quote (twin.between b k w) key → twin.every twin.is_space (twin.between b w c) ≡ true
@@ -1069,13 +1069,13 @@ pair_of P b q k w c d m tail key x one two three next last colon before spaces q
      ∙ sym (assoc (tail ++ twin.between b q k) (twin.between b k w) (twin.between b w c ++ (58 ∷ twin.between b d m)))
      ∙ sym (assoc ((tail ++ twin.between b q k) ++ twin.between b k w) (twin.between b w c) (58 ∷ twin.between b d m)))
 
-pub leaf : (room : ℕ) (w : List ℕ) (v : types.Value) → twin.Leaf w v → twin.Means room w v
+pub leaf : (room : ℕ) (w : List ℕ) (v : types.all-Value) → twin.Leaf w v → twin.Means room w v
 unfolding twin.Means
 leaf zero w v s = s
 leaf (suc _) w v s = inl s
 
-pub nested : (d : ℕ) (w : List ℕ) (v : types.Value) → d < 128
-    → (items : types.Value-list) × (v ≡ types.Value.Array items) × twin.Elements 91 93 (twin.Around (twin.Means (127 - d))) w (types.Value-list-view items)
+pub nested : (d : ℕ) (w : List ℕ) (v : types.all-Value) → d < 128
+    → (items : types.all-Value-list) × (v ≡ types.all-Value.Array items) × twin.Elements 91 93 (twin.Around (twin.Means (127 - d))) w (types.all-Value-list-view items)
     → twin.Means (128 - d) w v
 unfolding twin.Means
 nested d w v under c =
@@ -1083,8 +1083,8 @@ nested d w v under c =
     let made : twin.Means (suc (127 - d)) w v = inr (inl c) in
     subst (λ n. twin.Means n w v) room made
 
-pub keyed_means : (d : ℕ) (w : List ℕ) (v : types.Value) → d < 128
-    → (members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × twin.Elements 123 125 (twin.Pair (twin.Means (127 - d))) w (types.Value-Object-pair-list-view members)
+pub keyed_means : (d : ℕ) (w : List ℕ) (v : types.all-Value) → d < 128
+    → (members : types.all-Value-Object-pair-list) × (v ≡ types.all-Value.Object members) × twin.Elements 123 125 (twin.Pair (twin.Means (127 - d))) w (types.all-Value-Object-pair-list-view members)
     → twin.Means (128 - d) w v
 unfolding twin.Means
 keyed_means d w v under c =

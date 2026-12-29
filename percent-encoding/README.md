@@ -29,7 +29,7 @@ It also proves that every function returns and never panics, for every input its
 
 Tested, not proved:
 
-- Output matches the test vectors in `src/lib.rt`.
+- Output matches the test vectors in `src/all.rt`.
 - Which error a refused text gets.
 
 Licence: Apache-2.0.

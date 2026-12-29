@@ -4,8 +4,8 @@ from Prim.Native.Nat use ◌-◌, ◌≤◌, ◌<◌, ◌^◌
 from native.List use length
 use Rattle.ipv4.crate.given {𝓁} as given
 
-abbrev pub parse_cidr : given.parse_cidr-given
-parse_cidr = record {
+abbrev pub all-parse_cidr : given.all-parse_cidr-given
+all-parse_cidr = record {
   loop-slash-measure = λ now. length now.b - now.slash;
   loop-slash = λ now. now.slash ≤ length now.b.now;
   loop-i-measure = λ now. length now.rest - now.i;

@@ -6,7 +6,7 @@ The starter packages for Rattlery, written in Rattle and published with rtly. Pu
 
 | Path | What |
 | --- | --- |
-| Package folders | One package each: src/, proofs/, BUILD.bazel, package.json, its own README. |
+| Package folders | One package each: src/, proofs/, BUILD.bazel, package.json, its own README. src/lib.rt has no dialect and re-exports src/all.rt, which holds the code. .github/plain-callers/ calls each one from a plain app. |
 | docs/packages.md | The package list. |
 | tools/mkpkg/rattleindex | Writes the static cargo rattle index of our libraries from their published archives. `go -C tools/mkpkg run ./rattleindex -out <copy of the served folder>` only appends to what is there. |
 | signatures/ | One owner signature per published version, made offline. |

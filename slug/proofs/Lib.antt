@@ -2,18 +2,18 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod SlugLaws
 from Rattle.slug.crate.needs use
-    text-returns-goal,
-    slugify-loop-i-preserved-goal,
-    slugify-returns-goal,
-    slugify-returns-clause-shape-goal,
-    slugify-returns-clause-twice-goal,
-    slugify-text-requires-goal,
-    slugify_max-loop-i-preserved-goal,
-    slugify_max-returns-goal,
-    slugify_max-returns-clause-shape-goal,
-    slugify_max-returns-clause-short-goal,
-    slugify_max-returns-then-len-max-goal,
-    slugify_max-text-requires-goal
+    all-text-returns-goal,
+    all-slugify-loop-i-preserved-goal,
+    all-slugify-returns-goal,
+    all-slugify-returns-clause-shape-goal,
+    all-slugify-returns-clause-twice-goal,
+    all-slugify-text-requires-goal,
+    all-slugify_max-loop-i-preserved-goal,
+    all-slugify_max-returns-goal,
+    all-slugify_max-returns-clause-shape-goal,
+    all-slugify_max-returns-clause-short-goal,
+    all-slugify_max-returns-then-len-max-goal,
+    all-slugify_max-text-requires-goal
 use Rattle.slug.crate.proofs.SlugLaws as laws
 use Rattle.slug.specs.Slug as twin
 from RattleGenerated.Prelude use Err, Ok, inl, inr
@@ -27,8 +27,8 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub text-returns {𝓁} : text-returns-goal {𝓁}
-text-returns known = 
+pub all-text-returns {𝓁} : all-text-returns-goal {𝓁}
+all-text-returns known = 
     let out = known.args.out in
     elim known.match-from_utf8.branch [
       | inl way ↦
@@ -45,8 +45,8 @@ text-returns known =
           absurd (fails (laws.ascii-utf8 out known.requires))
     ]
 
-pub slugify-loop-i-preserved {𝓁} : slugify-loop-i-preserved-goal {𝓁}
-slugify-loop-i-preserved known = 
+pub all-slugify-loop-i-preserved {𝓁} : all-slugify-loop-i-preserved-goal {𝓁}
+all-slugify-loop-i-preserved known = 
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -148,8 +148,8 @@ slugify-loop-i-preserved known =
       ∙ ap (laws.scan out pending) (sym stepped.0)
       ∙ known.loop-i.invariant.1)
 
-pub slugify-text-requires {𝓁} : slugify-text-requires-goal {𝓁}
-slugify-text-requires known = 
+pub all-slugify-text-requires {𝓁} : all-slugify-text-requires-goal {𝓁}
+all-slugify-text-requires known = 
     let b = known.as_bytes-b.result.now in
     let out = known.loop-i.out in
     let past = laws.short b known.loop-i.i
@@ -163,8 +163,8 @@ slugify-text-requires known =
       (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
     laws.slug-ascii out shaped
 
-pub slugify-returns {𝓁} : slugify-returns-goal {𝓁}
-slugify-returns known = 
+pub all-slugify-returns {𝓁} : all-slugify-returns-goal {𝓁}
+all-slugify-returns known = 
     let b = known.as_bytes-b.result.now in
     let out = known.loop-i.out in
     let past = laws.short b known.loop-i.i
@@ -178,8 +178,8 @@ slugify-returns known =
       (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
     known.text.ensures.value ∙ spelt
 
-pub slugify-returns-clause-shape {𝓁} : slugify-returns-clause-shape-goal {𝓁}
-slugify-returns-clause-shape known = 
+pub all-slugify-returns-clause-shape {𝓁} : all-slugify-returns-clause-shape-goal {𝓁}
+all-slugify-returns-clause-shape known = 
     let b = known.as_bytes-b.result.now in
     let out = known.loop-i.out in
     let past = laws.short b known.loop-i.i
@@ -193,8 +193,8 @@ slugify-returns-clause-shape known =
       (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
     subst twin.IsSlug (sym known.text.ensures.value) shaped
 
-pub slugify-returns-clause-twice {𝓁} : slugify-returns-clause-twice-goal {𝓁}
-slugify-returns-clause-twice known = λ already.
+pub all-slugify-returns-clause-twice {𝓁} : all-slugify-returns-clause-twice-goal {𝓁}
+all-slugify-returns-clause-twice known = λ already.
     let b = known.as_bytes-b.result.now in
     let out = known.loop-i.out in
     let past = laws.short b known.loop-i.i
@@ -208,8 +208,8 @@ slugify-returns-clause-twice known = λ already.
       (twin.words_of known.args.input.now, laws.words-good known.args.input.now, spelt) in
     known.text.ensures.value ∙ spelt ∙ laws.idem known.args.input.now already
 
-pub slugify_max-loop-i-preserved {𝓁} : slugify_max-loop-i-preserved-goal {𝓁}
-slugify_max-loop-i-preserved known = 
+pub all-slugify_max-loop-i-preserved {𝓁} : all-slugify_max-loop-i-preserved-goal {𝓁}
+all-slugify_max-loop-i-preserved known = 
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let max = known.args.max in
@@ -228,8 +228,8 @@ slugify_max-loop-i-preserved known =
           known.loop-i-test.is chosen)
       ∙ known.loop-i.invariant.1)
 
-pub slugify_max-text-requires {𝓁} : slugify_max-text-requires-goal {𝓁}
-slugify_max-text-requires known = 
+pub all-slugify_max-text-requires {𝓁} : all-slugify_max-text-requires-goal {𝓁}
+all-slugify_max-text-requires known = 
     let b = known.as_bytes-b.result.now in
     let max = known.args.max in
     let ws = twin.words_of known.args.input.now in
@@ -264,8 +264,8 @@ slugify_max-text-requires known =
           (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
     subst twin.IsAscii (sym out) (laws.slug-ascii (twin.shortened max ws) shaped)
 
-pub slugify_max-returns {𝓁} : slugify_max-returns-goal {𝓁}
-slugify_max-returns known = 
+pub all-slugify_max-returns {𝓁} : all-slugify_max-returns-goal {𝓁}
+all-slugify_max-returns known = 
     let b = known.as_bytes-b.result.now in
     let max = known.args.max in
     let ws = twin.words_of known.args.input.now in
@@ -300,8 +300,8 @@ slugify_max-returns known =
           (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
     known.text.ensures.value ∙ out
 
-pub slugify_max-returns-clause-shape {𝓁} : slugify_max-returns-clause-shape-goal {𝓁}
-slugify_max-returns-clause-shape known = 
+pub all-slugify_max-returns-clause-shape {𝓁} : all-slugify_max-returns-clause-shape-goal {𝓁}
+all-slugify_max-returns-clause-shape known = 
     let b = known.as_bytes-b.result.now in
     let max = known.args.max in
     let ws = twin.words_of known.args.input.now in
@@ -336,8 +336,8 @@ slugify_max-returns-clause-shape known =
           (known.into_bytes-kept.ensures.value ∙ sym known.as_bytes-b.ensures.same) ∙ taken in
     subst twin.IsSlug (sym (known.text.ensures.value ∙ out)) shaped
 
-pub slugify_max-returns-clause-short {𝓁} : slugify_max-returns-clause-short-goal {𝓁}
-slugify_max-returns-clause-short known = 
+pub all-slugify_max-returns-clause-short {𝓁} : all-slugify_max-returns-clause-short-goal {𝓁}
+all-slugify_max-returns-clause-short known = 
     let b = known.as_bytes-b.result.now in
     let max = known.args.max in
     let ws = twin.words_of known.args.input.now in
@@ -373,8 +373,8 @@ slugify_max-returns-clause-short known =
     subst (λ l. length l ≤ max) (sym (known.text.ensures.value ∙ out))
         (laws.shortened-size ws max good)
 
-pub slugify_max-returns-then-len-max {𝓁} : slugify_max-returns-then-len-max-goal {𝓁}
-slugify_max-returns-then-len-max known = 
+pub all-slugify_max-returns-then-len-max {𝓁} : all-slugify_max-returns-then-len-max-goal {𝓁}
+all-slugify_max-returns-then-len-max known = 
     let ws = twin.words_of known.args.input.now in
     let fits : length (twin.join ws) ≤ known.args.max =
       subst (λ l. length l ≤ known.args.max) known.slugify-full.ensures.value

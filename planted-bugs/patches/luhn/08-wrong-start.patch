@@ -2,8 +2,8 @@ Function: check_digit
 Behaviour: doubling starts at the wrong digit
 Contract: check_digit ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -46,7 +46,7 @@
      if b.is_empty() {
          return None;

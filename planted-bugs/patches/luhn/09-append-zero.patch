@@ -2,8 +2,8 @@ Function: append
 Behaviour: append always adds 0
 Contract: append ensures value and valid
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -56,7 +56,7 @@
  {
      let d = check_digit(payload)?;

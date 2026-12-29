@@ -2,8 +2,8 @@ Function: decode_chars
 Behaviour: the first two bytes of each group are swapped
 Contract: decode_chars ensures value
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -154,8 +154,8 @@
              Some(n) => n,
              None => return Err(DecodeError::InvalidByte),

@@ -1,0 +1,5 @@
+fn main() -> u8 {
+    let mut set = bitset::BitSet::new(8);
+    set.set(3);
+    if set.get(3) && !set.get(2) && set.count_ones() == 1 { 0 } else { 1 }
+}

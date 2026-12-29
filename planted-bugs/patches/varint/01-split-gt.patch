@@ -2,8 +2,8 @@ Function: encode_u64
 Behaviour: 128 is written as one byte
 Contract: encode_u64 ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -23,7 +23,7 @@
  {
      let mut v = value;

@@ -7,8 +7,8 @@ from std.Path use ◌≡◌
 use Rattle.utf8.crate.given {𝓁} as given
 use Rattle.utf8.specs.Utf8 as utf8
 
-abbrev pub count_chars : given.count_chars-given
-count_chars = record {
+abbrev pub all-count_chars : given.all-count_chars-given
+all-count_chars = record {
   loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
@@ -17,8 +17,8 @@ count_chars = record {
           ≡ utf8.tally 0 (utf8.scan 0 0 now.bytes.now));
 }
 
-abbrev pub decode : given.decode-given
-decode = record {
+abbrev pub all-decode : given.all-decode-given
+all-decode = record {
   loop-i-measure = λ now. length now.bytes - now.i;
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
@@ -26,8 +26,8 @@ decode = record {
           ≡ utf8.scan 0 0 now.bytes.now);
 }
 
-abbrev pub encode : given.encode-given
-encode = record {
+abbrev pub all-encode : given.all-encode-given
+all-encode = record {
   loop-i-measure = λ now. length now.chars - now.i;
   loop-i = λ now.
       (now.i ≤ length now.chars.now)

@@ -7,8 +7,8 @@ from std.Path use ◌≡◌
 use Rattle.percent_encoding.crate.given {𝓁} as given
 use Rattle.percent_encoding.specs.PercentEncoding as twin
 
-abbrev pub encode_with : given.encode_with-given
-encode_with = record {
+abbrev pub all-encode_with : given.all-encode_with-given
+all-encode_with = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
@@ -16,8 +16,8 @@ encode_with = record {
         ≡ twin.encode now.form now.data.now);
 }
 
-abbrev pub decode_with : given.decode_with-given
-decode_with = record {
+abbrev pub all-decode_with : given.all-decode_with-given
+all-decode_with = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)

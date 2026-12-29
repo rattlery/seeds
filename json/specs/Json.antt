@@ -204,13 +204,13 @@ Decoded w s = (us : List (List ℕ)) × (ds : List (List ℕ)) × Pieces us ds �
 abbrev pub Quote : (w s : List ℕ) → Type 0
 Quote w s = (inner : List ℕ) × Decoded inner s × (w ≡ 34 ∷ inner ++ (34 ∷ []))
 
-abbrev pub Leaf : (w : List ℕ) (v : types.Value) → Type 0
+abbrev pub Leaf : (w : List ℕ) (v : types.all-Value) → Type 0
 Leaf w v =
-    ((w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []) × (v ≡ types.Value.Null))
-    ⊎ ((w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []) × (v ≡ types.Value.Bool true))
-    ⊎ ((w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []) × (v ≡ types.Value.Bool false))
-    ⊎ ((s : List ℕ) × (v ≡ types.Value.String s) × Quote w s)
-    ⊎ ((f : _) × (v ≡ types.Value.Number f) × Number w)
+    ((w ≡ 110 ∷ 117 ∷ 108 ∷ 108 ∷ []) × (v ≡ types.all-Value.Null))
+    ⊎ ((w ≡ 116 ∷ 114 ∷ 117 ∷ 101 ∷ []) × (v ≡ types.all-Value.Bool true))
+    ⊎ ((w ≡ 102 ∷ 97 ∷ 108 ∷ 115 ∷ 101 ∷ []) × (v ≡ types.all-Value.Bool false))
+    ⊎ ((s : List ℕ) × (v ≡ types.all-Value.String s) × Quote w s)
+    ⊎ ((f : _) × (v ≡ types.all-Value.Number f) × Number w)
 
 abbrev pub Each : {A : Type 0} (P : List ℕ → A → Type 0) (ws : List (List ℕ)) (xs : List A) → Type 0
 Each P [] [] = ⊤
@@ -230,19 +230,19 @@ Around P w x =
     × (every is_space lead ≡ true) × P inner x × (every is_space trail ≡ true)
     × (w ≡ lead ++ inner ++ trail)
 
-abbrev pub Pair : (P : List ℕ → types.Value → Type 0) (w : List ℕ) (m : List ℕ × types.Value) → Type 0
+abbrev pub Pair : (P : List ℕ → types.all-Value → Type 0) (w : List ℕ) (m : List ℕ × types.all-Value) → Type 0
 Pair P w m =
     (lead : List ℕ) × (key : List ℕ) × (gap : List ℕ) × (rest : List ℕ)
     × (every is_space lead ≡ true) × Quote key m.0 × (every is_space gap ≡ true) × Around P rest m.1
     × (w ≡ lead ++ key ++ gap ++ (58 ∷ rest))
 
-unfoldable pub Means : (room : ℕ) (w : List ℕ) (v : types.Value) → Type 0
+unfoldable pub Means : (room : ℕ) (w : List ℕ) (v : types.all-Value) → Type 0
 Means zero w v = Leaf w v
 Means (suc room) w v =
     Leaf w v
-    ⊎ ((items : types.Value-list) × (v ≡ types.Value.Array items) × Elements 91 93 (Around (Means room)) w (types.Value-list-view items))
-    ⊎ ((members : types.Value-Object-pair-list) × (v ≡ types.Value.Object members) × Elements 123 125 (Pair (Means room)) w (types.Value-Object-pair-list-view members))
+    ⊎ ((items : types.all-Value-list) × (v ≡ types.all-Value.Array items) × Elements 91 93 (Around (Means room)) w (types.all-Value-list-view items))
+    ⊎ ((members : types.all-Value-Object-pair-list) × (v ≡ types.all-Value.Object members) × Elements 123 125 (Pair (Means room)) w (types.all-Value-Object-pair-list-view members))
 
-abbrev pub Reads : (w : List ℕ) (v : types.Value) → Type 0
+abbrev pub Reads : (w : List ℕ) (v : types.all-Value) → Type 0
 Reads w v = Around (Means 128) w v
 

@@ -43,6 +43,8 @@ func TestAffected(t *testing.T) {
 		"solo/proofs/Lib.antt\n":                        {"solo"},
 		"gone/src/lib.rt\n":                             {},
 		"MODULE.bazel\n":                                all,
+		".github/plain-callers/solo.rt\n":               all[2:3],
+		".github/scripts/plain-caller.sh\n":             all,
 		".github/workflows/build-check.yml\n":           all,
 	} {
 		got, err := affected(root, strings.NewReader(changed))

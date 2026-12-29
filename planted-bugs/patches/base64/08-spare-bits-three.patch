@@ -2,8 +2,8 @@ Function: decode_chars
 Behaviour: non-canonical text with three characters of rest is accepted
 Contract: decode_chars ensures value
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -177,7 +177,7 @@
              Some(n) => n,
              None => return Err(DecodeError::InvalidByte),

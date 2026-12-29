@@ -2,8 +2,8 @@ Function: encode_with
 Behaviour: a last full group of three bytes is dropped
 Contract: encode_with ensures result = twin.encode
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -55,7 +55,7 @@
      let mut out = String::new();
      let len = data.len();

@@ -2,8 +2,8 @@ Function: is_valid
 Behaviour: sums ending in 5 are valid
 Contract: is_valid ensures value
 
---- a/luhn/src/lib.rt
-+++ b/luhn/src/lib.rt
+--- a/luhn/src/all.rt
++++ b/luhn/src/all.rt
 @@ -68,7 +68,7 @@
          return false;
      }

@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod AdlerLaws
 from Rattle.adler32.crate.needs use
-    impl-Adler32-update-loop-i-preserved-goal, impl-Adler32-update-add-allowed-goal, impl-Adler32-update-add-2-allowed-goal, impl-Adler32-update-returns-clause-stream-goal, impl-Adler32-finish-returns-clause-stream-goal
+    all-impl-Adler32-update-loop-i-preserved-goal, all-impl-Adler32-update-add-allowed-goal, all-impl-Adler32-update-add-2-allowed-goal, all-impl-Adler32-update-returns-clause-stream-goal, all-impl-Adler32-finish-returns-clause-stream-goal
 use Rattle.adler32.crate.proofs.AdlerLaws as laws
 use Rattle.adler32.specs.Adler32 as twin
 from Prim.Native.Nat use ◌%◌, ◌+◌, ◌<◌
@@ -12,8 +12,8 @@ from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub impl-Adler32-update-loop-i-preserved {𝓁} : impl-Adler32-update-loop-i-preserved-goal {𝓁}
-impl-Adler32-update-loop-i-preserved known = let octet = known.element-data.value in
+pub all-impl-Adler32-update-loop-i-preserved {𝓁} : all-impl-Adler32-update-loop-i-preserved-goal {𝓁}
+all-impl-Adler32-update-loop-i-preserved known = let octet = known.element-data.value in
     let a = known.loop-i.self-a in
     let b = known.loop-i.self-b in
     let bytes = known.args.data.now in
@@ -39,8 +39,8 @@ impl-Adler32-update-loop-i-preserved known = let octet = known.element-data.valu
         let small : (a + octet) % 65521 < 65521 = omega in small,
         let small : (b + (a + octet) % 65521) % 65521 < 65521 = omega in small)
 
-pub impl-Adler32-update-returns-clause-stream {𝓁} : impl-Adler32-update-returns-clause-stream-goal {𝓁}
-impl-Adler32-update-returns-clause-stream known = λ seen is.
+pub all-impl-Adler32-update-returns-clause-stream {𝓁} : all-impl-Adler32-update-returns-clause-stream-goal {𝓁}
+all-impl-Adler32-update-returns-clause-stream known = λ seen is.
     let bytes = known.args.data.now in
     let ended : drop known.loop-i.i bytes ≡ [] =
       drop_of_length-le bytes (omega only (known.loop-i-test.is, known.len.ensures.value)) in
@@ -61,8 +61,8 @@ impl-Adler32-update-returns-clause-stream known = λ seen is.
     ∙ ap (λ sum. record { a = sum; b = known.loop-i.self-b }) new-a
     ∙ ap (λ sum. record { a = twin.s1 (seen ++ bytes); b = sum }) new-b
 
-pub impl-Adler32-finish-returns-clause-stream {𝓁} : impl-Adler32-finish-returns-clause-stream-goal {𝓁}
-impl-Adler32-finish-returns-clause-stream known = λ seen is.
+pub all-impl-Adler32-finish-returns-clause-stream {𝓁} : all-impl-Adler32-finish-returns-clause-stream-goal {𝓁}
+all-impl-Adler32-finish-returns-clause-stream known = λ seen is.
     let low : known.args.self.now.a ≡ twin.s1 seen = ap (λ state. state.a) is in
     let high : known.args.self.now.b ≡ twin.s2 seen = ap (λ state. state.b) is in
     let low-small : twin.s1 seen < 65536 = omega in
@@ -71,11 +71,11 @@ impl-Adler32-finish-returns-clause-stream known = λ seen is.
     ∙ ap (λ sum. twin.join sum (twin.s1 seen)) high
     ∙ laws.joined (twin.s2 seen) (twin.s1 seen) high-small low-small
 
-pub impl-Adler32-update-add-allowed {𝓁} : impl-Adler32-update-add-allowed-goal {𝓁}
-impl-Adler32-update-add-allowed known = λ over.
+pub all-impl-Adler32-update-add-allowed {𝓁} : all-impl-Adler32-update-add-allowed-goal {𝓁}
+all-impl-Adler32-update-add-allowed known = λ over.
     absurd (omega only (over, known.loop-i.invariant.2, known.ranges-data.value))
 
-pub impl-Adler32-update-add-2-allowed {𝓁} : impl-Adler32-update-add-2-allowed-goal {𝓁}
-impl-Adler32-update-add-2-allowed known = λ over.
+pub all-impl-Adler32-update-add-2-allowed {𝓁} : all-impl-Adler32-update-add-2-allowed-goal {𝓁}
+all-impl-Adler32-update-add-2-allowed known = λ over.
     let small : (known.loop-i.self-a + known.element-data.value) % 65521 < 65521 = omega in
     absurd (omega only (over, small, known.loop-i.invariant.3))

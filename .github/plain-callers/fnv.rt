@@ -1,0 +1,5 @@
+fn main() -> u8 {
+    let mut sum = fnv::Fnv1a32::new();
+    sum.update(b"a");
+    if sum.finish() == 0xe40c292c && fnv::fnv1a_32(b"foobar") == 0xbf9cf968 { 0 } else { 1 }
+}

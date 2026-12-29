@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    let zero = uuid::Uuid::nil();
+    if zero.is_nil() && !zero.is_max() && zero.to_string() == "00000000-0000-0000-0000-000000000000" { 0 } else { 1 }
+}

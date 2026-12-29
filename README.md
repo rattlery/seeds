@@ -43,7 +43,7 @@ common --registry=https://bcr.bazel.build
 And this in `MODULE.bazel`:
 
 ```starlark
-bazel_dep(name = "rtly_rattlery_sha256", version = "0.3.3")
+bazel_dep(name = "rtly_rattlery_sha256", version = "0.3.4")
 ```
 
 [Rattlery](https://rattlery.dev) is an independent package registry for Rattle, and rtly is its package manager. Each version is built and proved in GitHub Actions and published with the run's own identity. Rattlery then proves new versions again on separate builders, and each package page shows the result. Each package folder has its own README, source and proofs. To share your own library, read [how to publish a Rattle package](https://rattlery.dev/guides/publish).

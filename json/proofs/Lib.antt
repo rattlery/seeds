@@ -2,90 +2,90 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod JsonLaws
 from Rattle.json.crate.needs use
-    impl-Parser-a-peek-returns-clause-exact-goal,
-    impl-Parser-a-skip_ws-loop-self-preserved-goal,
-    impl-Parser-a-digits-loop-self-preserved-goal,
-    impl-Parser-a-literal-loop-i-preserved-goal,
-    impl-Parser-a-literal-returns-clause-spelled-goal,
-    impl-Parser-a-escape-returns-clause-read-goal,
-    impl-Parser-a-string-loop-self-init-goal,
-    impl-Parser-a-string-loop-self-preserved-goal,
-    impl-Parser-a-string-returns-clause-read-goal,
-    impl-Parser-a-array-returns-then-peek-eq93-clause-read-goal,
-    impl-Parser-a-array-loop-self-init-goal,
-    impl-Parser-a-object-returns-then-peek-eq125-clause-read-goal,
-    impl-Parser-a-object-loop-self-init-goal,
-    impl-Parser-a-array-loop-self-preserved-goal,
-    impl-Parser-a-array-returns-in_93-clause-read-goal,
-    impl-Parser-a-object-loop-self-preserved-goal,
-    impl-Parser-a-object-returns-in_125-clause-read-goal,
-    impl-Parser-a-value-returns-clause-read-goal,
-    parse-returns-goal,
-    impl-Parser-a-number-returns-2-clause-read-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in-None-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-else-peek-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in-None-2-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-in_default-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-clause-undone-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-in-None-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex_one-returns-clause-read-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-clause-exact-goal
-from Rattle.json.crate.needs use impl-Parser-a-string-returns-in-None-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-string-returns-in_err-escape-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-string-returns-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-reads-goal
-from Rattle.json.crate.needs use write_string-loop-ch-preserved-goal
-from Rattle.json.crate.needs use write_string-returns-clause-quoted-goal
-from Rattle.json.crate.needs use impl-Parser-a-hex4-returns-clause-read-goal
-from Rattle.json.crate.needs use impl-Parser-a-escape-returns-clause-decoded-goal
-from Rattle.json.crate.needs use impl-Parser-a-string-returns-clause-decoded-goal
-from Rattle.json.crate.needs use impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal
-from Rattle.json.crate.needs use impl-Parser-a-array-returns-in_93-clause-means-goal
-from Rattle.json.crate.needs use impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal
-from Rattle.json.crate.needs use impl-Parser-a-object-returns-in_125-clause-means-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-means-goal
-from Rattle.json.crate.needs use parse-returns-clause-means-goal
-from Rattle.json.crate.needs use impl-Parser-a-skip_ws-returns-clause-stops-goal
-from Rattle.json.crate.needs use impl-Parser-a-digits-returns-clause-stops-goal
-from Rattle.json.crate.needs use impl-Parser-a-literal-returns-else-peek-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-number-returns-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-number-returns-in-Err-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-number-returns-2-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-in_err-s-clause-whole-goal
-from Rattle.json.crate.needs use impl-Parser-a-value-returns-clause-whole-goal
-from Rattle.json.crate.needs use parse-returns-in_err-v-clause-complete-goal
-from Rattle.json.crate.needs use parse-returns-then-pos-len-clause-complete-goal
-from Rattle.json.crate.needs use Value-impl-Drop-drop-drop-value-field-0-ends-goal, Value-impl-Drop-drop-drop-value-field-0-ends-2-goal
-from Rattle.json.contracts use Value-make-Array, Value-make-Object
+    all-impl-Parser-a-peek-returns-clause-exact-goal,
+    all-impl-Parser-a-skip_ws-loop-self-preserved-goal,
+    all-impl-Parser-a-digits-loop-self-preserved-goal,
+    all-impl-Parser-a-literal-loop-i-preserved-goal,
+    all-impl-Parser-a-literal-returns-clause-spelled-goal,
+    all-impl-Parser-a-escape-returns-clause-read-goal,
+    all-impl-Parser-a-string-loop-self-init-goal,
+    all-impl-Parser-a-string-loop-self-preserved-goal,
+    all-impl-Parser-a-string-returns-clause-read-goal,
+    all-impl-Parser-a-array-returns-then-peek-eq93-clause-read-goal,
+    all-impl-Parser-a-array-loop-self-init-goal,
+    all-impl-Parser-a-object-returns-then-peek-eq125-clause-read-goal,
+    all-impl-Parser-a-object-loop-self-init-goal,
+    all-impl-Parser-a-array-loop-self-preserved-goal,
+    all-impl-Parser-a-array-returns-in_93-clause-read-goal,
+    all-impl-Parser-a-object-loop-self-preserved-goal,
+    all-impl-Parser-a-object-returns-in_125-clause-read-goal,
+    all-impl-Parser-a-value-returns-clause-read-goal,
+    all-parse-returns-goal,
+    all-impl-Parser-a-number-returns-2-clause-read-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-in-None-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-else-peek-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-in-None-2-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-in_default-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-clause-undone-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex_one-returns-in-None-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex_one-returns-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex_one-returns-clause-read-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex4-returns-clause-exact-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-string-returns-in-None-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-string-returns-in_err-escape-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-string-returns-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-clause-reads-goal
+from Rattle.json.crate.needs use all-write_string-loop-ch-preserved-goal
+from Rattle.json.crate.needs use all-write_string-returns-clause-quoted-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-hex4-returns-clause-read-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-escape-returns-clause-decoded-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-string-returns-clause-decoded-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-array-returns-in_93-clause-means-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-object-returns-in_125-clause-means-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-clause-means-goal
+from Rattle.json.crate.needs use all-parse-returns-clause-means-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-skip_ws-returns-clause-stops-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-digits-returns-clause-stops-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-literal-returns-else-peek-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-number-returns-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-number-returns-in-Err-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-number-returns-2-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-in_err-s-clause-whole-goal
+from Rattle.json.crate.needs use all-impl-Parser-a-value-returns-clause-whole-goal
+from Rattle.json.crate.needs use all-parse-returns-in_err-v-clause-complete-goal
+from Rattle.json.crate.needs use all-parse-returns-then-pos-len-clause-complete-goal
+from Rattle.json.crate.needs use all-Value-impl-Drop-drop-drop-value-field-0-ends-goal, all-Value-impl-Drop-drop-drop-value-field-0-ends-2-goal
+from Rattle.json.contracts use all-Value-make-Array, all-Value-make-Object
 from Rattle.json.crate.invariants use inside_array, inside_object, under_array, under_object, items_step, members_step, weigh, weigh_items, weigh_members, below_items, below_members
 from Rattle.json.crate.needs use
-    write_value-write_value-smaller-goal,
-    write_value-write_value-in-Object-smaller-goal,
-    write_value-loop-item-init-goal,
-    write_value-loop-item-preserved-goal,
-    write_value-loop-member-init-goal,
-    write_value-loop-member-preserved-goal
+    all-write_value-write_value-smaller-goal,
+    all-write_value-write_value-in-Object-smaller-goal,
+    all-write_value-loop-item-init-goal,
+    all-write_value-loop-item-preserved-goal,
+    all-write_value-loop-member-init-goal,
+    all-write_value-loop-member-preserved-goal
 from Rattle.core.specs.Traits.Iterator use YieldsFirstRef
-from Rattle.json.contracts use Value-Value
+from Rattle.json.contracts use all-Value-Value
 from Rattle.std.contracts use string-String-Value
 use Rattle.json.crate.proofs.JsonLaws as laws
 use Rattle.core.specs.Lemmas.Text.Characters as characters
@@ -109,16 +109,16 @@ from std.List use List, [], ◌++◌, ◌∷◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub impl-Parser-a-peek-returns-clause-exact {𝓁} : impl-Parser-a-peek-returns-clause-exact-goal {𝓁}
-impl-Parser-a-peek-returns-clause-exact known =
+pub all-impl-Parser-a-peek-returns-clause-exact {𝓁} : all-impl-Parser-a-peek-returns-clause-exact-goal {𝓁}
+all-impl-Parser-a-peek-returns-clause-exact known =
     elim known.if-pos-len.branch [
       | inl way ↦ way.value-is ∙ sym way.element-self-bytes.is
       | inr way ↦
           way.value-is ∙ sym (get_elem?-eq-none known.args.self.now.bytes.now (omega only (way.if-pos-len.is, known.len.ensures.value)))
     ]
 
-pub impl-Parser-a-skip_ws-loop-self-preserved {𝓁} : impl-Parser-a-skip_ws-loop-self-preserved-goal {𝓁}
-impl-Parser-a-skip_ws-loop-self-preserved known =
+pub all-impl-Parser-a-skip_ws-loop-self-preserved {𝓁} : all-impl-Parser-a-skip_ws-loop-self-preserved-goal {𝓁}
+all-impl-Parser-a-skip_ws-loop-self-preserved known =
     let b = known.args.self.old.bytes.now in
     let lo = known.args.self.old.pos in
     let i = known.loop-self.self.pos in
@@ -144,8 +144,8 @@ impl-Parser-a-skip_ws-loop-self-preserved known =
      laws.grow twin.is_space b lo i known.borrow-advance.new.pos c known.advance.ensures.step
          known.loop-self.invariant.1 found known.loop-self.invariant.3 space)
 
-pub impl-Parser-a-digits-loop-self-preserved {𝓁} : impl-Parser-a-digits-loop-self-preserved-goal {𝓁}
-impl-Parser-a-digits-loop-self-preserved known =
+pub all-impl-Parser-a-digits-loop-self-preserved {𝓁} : all-impl-Parser-a-digits-loop-self-preserved-goal {𝓁}
+all-impl-Parser-a-digits-loop-self-preserved known =
     let b = known.args.self.old.bytes.now in
     let lo = known.args.self.old.pos in
     let i = known.loop-self.self.pos in
@@ -162,8 +162,8 @@ impl-Parser-a-digits-loop-self-preserved known =
      laws.grow twin.is_digit b lo i known.borrow-advance.new.pos c known.advance.ensures.step
          known.loop-self.invariant.1 found known.loop-self.invariant.4 (laws.digity c known.if-c-ge48.is known.if-c-le57.is))
 
-pub impl-Parser-a-literal-loop-i-preserved {𝓁} : impl-Parser-a-literal-loop-i-preserved-goal {𝓁}
-impl-Parser-a-literal-loop-i-preserved known =
+pub all-impl-Parser-a-literal-loop-i-preserved {𝓁} : all-impl-Parser-a-literal-loop-i-preserved-goal {𝓁}
+all-impl-Parser-a-literal-loop-i-preserved known =
     let b = known.args.self.old.bytes.now in
     let lo = known.args.self.old.pos in
     let i = known.loop-i.self.pos in
@@ -196,8 +196,8 @@ impl-Parser-a-literal-loop-i-preserved known =
         ap (λ n. drop n b) next ∙ laws.tail_of b i c (drop (suc k) word ++ rest) here
         ∙ ap (λ n. drop n word ++ rest) up))
 
-pub impl-Parser-a-literal-returns-clause-spelled {𝓁} : impl-Parser-a-literal-returns-clause-spelled-goal {𝓁}
-impl-Parser-a-literal-returns-clause-spelled known =
+pub all-impl-Parser-a-literal-returns-clause-spelled {𝓁} : all-impl-Parser-a-literal-returns-clause-spelled-goal {𝓁}
+all-impl-Parser-a-literal-returns-clause-spelled known =
     let b = known.args.self.old.bytes.now in
     let lo = known.args.self.old.pos in
     let word = known.args.word.now in
@@ -209,8 +209,8 @@ impl-Parser-a-literal-returns-clause-spelled known =
         (sym (ap (λ r. r.pos) known.end-self))
         (known.loop-i.invariant.1, known.loop-i.invariant.2, known.loop-i.invariant.4 ∙ all)
 
-pub impl-Parser-a-escape-returns-clause-read {𝓁} : impl-Parser-a-escape-returns-clause-read-goal {𝓁}
-impl-Parser-a-escape-returns-clause-read known =
+pub all-impl-Parser-a-escape-returns-clause-read {𝓁} : all-impl-Parser-a-escape-returns-clause-read-goal {𝓁}
+all-impl-Parser-a-escape-returns-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let c = known.in-Some.field-0 in
@@ -296,8 +296,8 @@ impl-Parser-a-escape-returns-clause-read known =
           ]
     ]
 
-pub impl-Parser-a-string-loop-self-init {𝓁} : impl-Parser-a-string-loop-self-init-goal {𝓁}
-impl-Parser-a-string-loop-self-init known =
+pub all-impl-Parser-a-string-loop-self-init {𝓁} : all-impl-Parser-a-string-loop-self-init-goal {𝓁}
+all-impl-Parser-a-string-loop-self-init known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let kept : known.borrow-advance.new.bytes.now ≡ b = ap (λ r. r.now) known.advance.ensures.same in
@@ -310,8 +310,8 @@ impl-Parser-a-string-loop-self-init known =
      laws.decoded_none b (p + 1) known.borrow-advance.new.pos _ known.advance.ensures.step known.new-out.ensures.value)
 
 
-pub impl-Parser-a-string-returns-clause-read {𝓁} : impl-Parser-a-string-returns-clause-read-goal {𝓁}
-impl-Parser-a-string-returns-clause-read known =
+pub all-impl-Parser-a-string-returns-clause-read {𝓁} : all-impl-Parser-a-string-returns-clause-read-goal {𝓁}
+all-impl-Parser-a-string-returns-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let i = known.loop-self.self.pos in
@@ -329,8 +329,8 @@ impl-Parser-a-string-returns-clause-read known =
            known.advance-then-c-eq34.ensures.step known.requires.unnamed-1 shut known.loop-self.invariant.3) in
     laws.either _ _ _ known.match-from_utf8.value-2 done
 
-pub impl-Parser-a-array-returns-then-peek-eq93-clause-read {𝓁} : impl-Parser-a-array-returns-then-peek-eq93-clause-read-goal {𝓁}
-impl-Parser-a-array-returns-then-peek-eq93-clause-read known =
+pub all-impl-Parser-a-array-returns-then-peek-eq93-clause-read {𝓁} : all-impl-Parser-a-array-returns-then-peek-eq93-clause-read-goal {𝓁}
+all-impl-Parser-a-array-returns-then-peek-eq93-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -351,8 +351,8 @@ impl-Parser-a-array-returns-then-peek-eq93-clause-read known =
      laws.hollow (twin.Padded (twin.Value (127 - known.args.depth))) 91 93 b p known.borrow-advance.new.pos k j
        known.advance.ensures.step spaces.0 known.advance-then-peek-eq93.ensures.step known.requires.unnamed-2 found spaces.2)
 
-pub impl-Parser-a-array-loop-self-init {𝓁} : impl-Parser-a-array-loop-self-init-goal {𝓁}
-impl-Parser-a-array-loop-self-init known =
+pub all-impl-Parser-a-array-loop-self-init {𝓁} : all-impl-Parser-a-array-loop-self-init-goal {𝓁}
+all-impl-Parser-a-array-loop-self-init known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -373,8 +373,8 @@ impl-Parser-a-array-loop-self-init known =
        (laws.began (twin.Around (twin.Means (127 - known.args.depth))) 91 b p known.borrow-advance.new.pos k
        known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2))
 
-pub impl-Parser-a-object-returns-then-peek-eq125-clause-read {𝓁} : impl-Parser-a-object-returns-then-peek-eq125-clause-read-goal {𝓁}
-impl-Parser-a-object-returns-then-peek-eq125-clause-read known =
+pub all-impl-Parser-a-object-returns-then-peek-eq125-clause-read {𝓁} : all-impl-Parser-a-object-returns-then-peek-eq125-clause-read-goal {𝓁}
+all-impl-Parser-a-object-returns-then-peek-eq125-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -395,8 +395,8 @@ impl-Parser-a-object-returns-then-peek-eq125-clause-read known =
      laws.hollow (twin.Member (twin.Value (127 - known.args.depth))) 123 125 b p known.borrow-advance.new.pos k j
        known.advance.ensures.step spaces.0 known.advance-then-peek-eq125.ensures.step known.requires.unnamed-2 found spaces.2)
 
-pub impl-Parser-a-object-loop-self-init {𝓁} : impl-Parser-a-object-loop-self-init-goal {𝓁}
-impl-Parser-a-object-loop-self-init known =
+pub all-impl-Parser-a-object-loop-self-init {𝓁} : all-impl-Parser-a-object-loop-self-init-goal {𝓁}
+all-impl-Parser-a-object-loop-self-init known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -417,8 +417,8 @@ impl-Parser-a-object-loop-self-init known =
        (laws.began (twin.Pair (twin.Means (127 - known.args.depth))) 123 b p known.borrow-advance.new.pos k
           known.advance.ensures.step (omega only (known.advance.ensures.step, spaces.0)) known.requires.unnamed-2 spaces.2))
 
-pub impl-Parser-a-array-loop-self-preserved {𝓁} : impl-Parser-a-array-loop-self-preserved-goal {𝓁}
-impl-Parser-a-array-loop-self-preserved known =
+pub all-impl-Parser-a-array-loop-self-preserved {𝓁} : all-impl-Parser-a-array-loop-self-preserved-goal {𝓁}
+all-impl-Parser-a-array-loop-self-preserved known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -475,8 +475,8 @@ impl-Parser-a-array-loop-self-preserved known =
          before_q low known.advance-in_44.ensures.step found known.loop-self.invariant.5
          (λ tail before. laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b q k v m tail lead.0 read.0 trail.0 before lead.2 meant trail.2)))
 
-pub impl-Parser-a-array-returns-in_93-clause-read {𝓁} : impl-Parser-a-array-returns-in_93-clause-read-goal {𝓁}
-impl-Parser-a-array-returns-in_93-clause-read known =
+pub all-impl-Parser-a-array-returns-in_93-clause-read {𝓁} : all-impl-Parser-a-array-returns-in_93-clause-read-goal {𝓁}
+all-impl-Parser-a-array-returns-in_93-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -518,8 +518,8 @@ impl-Parser-a-array-returns-in_93-clause-read known =
      laws.close (twin.Padded (twin.Value (127 - known.args.depth))) 91 93 b p q m known.args.self.new.pos
          before_q low known.advance-in_93.ensures.step found known.loop-self.invariant.4 item)
 
-pub impl-Parser-a-object-loop-self-preserved {𝓁} : impl-Parser-a-object-loop-self-preserved-goal {𝓁}
-impl-Parser-a-object-loop-self-preserved known =
+pub all-impl-Parser-a-object-loop-self-preserved {𝓁} : all-impl-Parser-a-object-loop-self-preserved-goal {𝓁}
+all-impl-Parser-a-object-loop-self-preserved known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -613,8 +613,8 @@ impl-Parser-a-object-loop-self-preserved known =
           known.advance-2.ensures.step high colon before lead.2 quote gap.2
           (laws.around (twin.Means (127 - known.args.depth)) known.in_ok-v.field-0 b d e v m [] before_value.0 read.0 trail.0 refl before_value.2 meant trail.2))))
 
-pub impl-Parser-a-object-returns-in_125-clause-read {𝓁} : impl-Parser-a-object-returns-in_125-clause-read-goal {𝓁}
-impl-Parser-a-object-returns-in_125-clause-read known =
+pub all-impl-Parser-a-object-returns-in_125-clause-read {𝓁} : all-impl-Parser-a-object-returns-in_125-clause-read-goal {𝓁}
+all-impl-Parser-a-object-returns-in_125-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -685,8 +685,8 @@ impl-Parser-a-object-returns-in_125-clause-read known =
      laws.close (twin.Member (twin.Value (127 - known.args.depth))) 123 125 b p q m known.args.self.new.pos
          before_q low known.advance-in_125.ensures.step found known.loop-self.invariant.4 item)
 
-pub impl-Parser-a-value-returns-clause-read {𝓁} : impl-Parser-a-value-returns-clause-read-goal {𝓁}
-impl-Parser-a-value-returns-clause-read known =
+pub all-impl-Parser-a-value-returns-clause-read {𝓁} : all-impl-Parser-a-value-returns-clause-read-goal {𝓁}
+all-impl-Parser-a-value-returns-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let j = known.args.self.new.pos in
@@ -744,8 +744,8 @@ impl-Parser-a-value-returns-clause-read known =
               (laws.mapped _ _ ⊥ (laws.Span b p depth j) w.unexpected.result (λ h. absurd h) w.unexpected.ensures.fails)
     ]
 
-pub parse-returns {𝓁} : parse-returns-goal {𝓁}
-parse-returns known =
+pub all-parse-returns {𝓁} : all-parse-returns-goal {𝓁}
+all-parse-returns known =
     let b = known.as_bytes.result.now in
     let k = known.borrow-skip_ws.new.pos in
     let v = known.borrow-value.new.pos in
@@ -773,8 +773,8 @@ parse-returns known =
     let same : b ≡ known.args.input.now = known.as_bytes.ensures.same in
     subst (λ t. twin.Document t) (entire ∙ same) made
 
-pub impl-Parser-a-number-returns-2-clause-read {𝓁} : impl-Parser-a-number-returns-2-clause-read-goal {𝓁}
-impl-Parser-a-number-returns-2-clause-read known =
+pub all-impl-Parser-a-number-returns-2-clause-read {𝓁} : all-impl-Parser-a-number-returns-2-clause-read-goal {𝓁}
+all-impl-Parser-a-number-returns-2-clause-read known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let r = known.after-match-peek.self-pos in
@@ -906,16 +906,16 @@ impl-Parser-a-number-returns-2-clause-read known =
           (laws.numeral b p r s t q one.1 two.1 three.1 four) in
     laws.either _ _ _ known.after-match-parse.value done
 
-pub impl-Parser-a-escape-returns-in-None-clause-undone {𝓁} : impl-Parser-a-escape-returns-in-None-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-in-None-clause-undone known =
+pub all-impl-Parser-a-escape-returns-in-None-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-in-None-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-in-None-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
     let gone : get_elem? s p ≡ none = sym known.peek.ensures.exact ∙ known.in-None.is in
     absurd (laws.nothing_there s rest p b gone (laws.undo b (drop p s) rest whole))
 
-pub impl-Parser-a-escape-returns-in_err-hi-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-in_err-hi-clause-undone known =
+pub all-impl-Parser-a-escape-returns-in_err-hi-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-in_err-hi-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-in_err-hi-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -931,8 +931,8 @@ impl-Parser-a-escape-returns-in_err-hi-clause-undone known =
         (laws.hexc_back (b / 16) top).0 (laws.hexc_back (b % 16) bottom).0 in
     absurd (cc only (known.in_err-hi.is, read.0))
 
-pub impl-Parser-a-escape-returns-else-peek-clause-undone {𝓁} : impl-Parser-a-escape-returns-else-peek-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-else-peek-clause-undone known =
+pub all-impl-Parser-a-escape-returns-else-peek-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-else-peek-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-else-peek-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -950,8 +950,8 @@ impl-Parser-a-escape-returns-else-peek-clause-undone known =
       cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
     absurd (omega only (value, u.0, known.if-hi-ge55296.is))
 
-pub impl-Parser-a-escape-returns-else-peek-2-clause-undone {𝓁} : impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-else-peek-2-clause-undone known =
+pub all-impl-Parser-a-escape-returns-else-peek-2-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-else-peek-2-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-else-peek-2-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -969,8 +969,8 @@ impl-Parser-a-escape-returns-else-peek-2-clause-undone known =
       cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
     absurd (omega only (value, u.0, known.if-hi-ge55296.is))
 
-pub impl-Parser-a-escape-returns-in_err-lo-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-in_err-lo-clause-undone known =
+pub all-impl-Parser-a-escape-returns-in_err-lo-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-in_err-lo-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-in_err-lo-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -988,8 +988,8 @@ impl-Parser-a-escape-returns-in_err-lo-clause-undone known =
       cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
     absurd (omega only (value, u.0, known.if-hi-ge55296.is))
 
-pub impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone {𝓁} : impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone known =
+pub all-impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -1007,8 +1007,8 @@ impl-Parser-a-escape-returns-then-lo-gt57343-clause-undone known =
       cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
     absurd (omega only (value, u.0, known.if-hi-ge55296.is))
 
-pub impl-Parser-a-escape-returns-then-hi-le57343-clause-undone {𝓁} : impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-then-hi-le57343-clause-undone known =
+pub all-impl-Parser-a-escape-returns-then-hi-le57343-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-then-hi-le57343-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-then-hi-le57343-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -1026,8 +1026,8 @@ impl-Parser-a-escape-returns-then-hi-le57343-clause-undone known =
       cc only (known.in_ok-hi.is, read.0) ∙ laws.spelt b u.0 in
     absurd (omega only (value, u.0, known.if-hi-ge56320.is))
 
-pub impl-Parser-a-escape-returns-in-None-2-clause-undone {𝓁} : impl-Parser-a-escape-returns-in-None-2-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-in-None-2-clause-undone known =
+pub all-impl-Parser-a-escape-returns-in-None-2-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-in-None-2-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-in-None-2-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -1051,8 +1051,8 @@ impl-Parser-a-escape-returns-in-None-2-clause-undone known =
     let made = (known.from_u32.ensures.value b).1 (sym code, inl scalar) in
     absurd (cc only (made, known.in-None-from_u32.is))
 
-pub impl-Parser-a-escape-returns-in_default-clause-undone {𝓁} : impl-Parser-a-escape-returns-in_default-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-in_default-clause-undone known =
+pub all-impl-Parser-a-escape-returns-in_default-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-in_default-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-in_default-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -1076,8 +1076,8 @@ impl-Parser-a-escape-returns-in_default-clause-undone known =
           absurd (grind only (known.in_default.is, is))
     ]
 
-pub impl-Parser-a-escape-returns-clause-undone {𝓁} : impl-Parser-a-escape-returns-clause-undone-goal {𝓁}
-impl-Parser-a-escape-returns-clause-undone known =
+pub all-impl-Parser-a-escape-returns-clause-undone {𝓁} : all-impl-Parser-a-escape-returns-clause-undone-goal {𝓁}
+all-impl-Parser-a-escape-returns-clause-undone known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ b rest whole.
@@ -1159,8 +1159,8 @@ impl-Parser-a-escape-returns-clause-undone known =
           ]
     ]
 
-pub impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal {𝓁}
-impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact known =
+pub all-impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact {𝓁} : all-impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ d rest whole good.
@@ -1181,16 +1181,16 @@ impl-Parser-a-hex_one-returns-else-peek-ge65-clause-exact known =
     ] in
     absurd (laws.unhex c one two three (ap twin.is_hex is ∙ good))
 
-pub impl-Parser-a-hex_one-returns-in-None-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-in-None-clause-exact-goal {𝓁}
-impl-Parser-a-hex_one-returns-in-None-clause-exact known =
+pub all-impl-Parser-a-hex_one-returns-in-None-clause-exact {𝓁} : all-impl-Parser-a-hex_one-returns-in-None-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex_one-returns-in-None-clause-exact known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ d rest whole good.
     let h = laws.headed s p d rest whole in
     absurd (cc only (h.0, sym known.peek.ensures.exact ∙ known.in-None.is))
 
-pub impl-Parser-a-hex_one-returns-clause-exact {𝓁} : impl-Parser-a-hex_one-returns-clause-exact-goal {𝓁}
-impl-Parser-a-hex_one-returns-clause-exact known =
+pub all-impl-Parser-a-hex_one-returns-clause-exact {𝓁} : all-impl-Parser-a-hex_one-returns-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex_one-returns-clause-exact known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     λ d rest whole good.
@@ -1204,8 +1204,8 @@ impl-Parser-a-hex_one-returns-clause-exact known =
     ] in
     (ap (λ v. Ok v) (value ∙ ap twin.hexval is), known.advance.ensures.step)
 
-pub impl-Parser-a-hex_one-returns-clause-read {𝓁} : impl-Parser-a-hex_one-returns-clause-read-goal {𝓁}
-impl-Parser-a-hex_one-returns-clause-read known =
+pub all-impl-Parser-a-hex_one-returns-clause-read {𝓁} : all-impl-Parser-a-hex_one-returns-clause-read-goal {𝓁}
+all-impl-Parser-a-hex_one-returns-clause-read known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let c = known.in-Some.field-0 in
@@ -1228,8 +1228,8 @@ impl-Parser-a-hex_one-returns-clause-read known =
       ap (twin.every twin.is_hex) (laws.one s p q c step found) ∙ ap (λ t. cond t true false) fine.1 in
     (step, omega only (under, step), fine.0, spelling)
 
-pub impl-Parser-a-hex4-returns-in_err-b-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal {𝓁}
-impl-Parser-a-hex4-returns-in_err-b-clause-exact known =
+pub all-impl-Parser-a-hex4-returns-in_err-b-clause-exact {𝓁} : all-impl-Parser-a-hex4-returns-in_err-b-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex4-returns-in_err-b-clause-exact known =
     λ a b c d rest whole ha hb hc hd.
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1243,8 +1243,8 @@ impl-Parser-a-hex4-returns-in_err-b-clause-exact known =
     let at2 : drop p2 s ≡ c ∷ d ∷ rest = laws.moved s p1 p2 _ two.1 (laws.headed s p1 b _ at1).1 in
     absurd (cc only (two.0, known.in_err-b.is))
 
-pub impl-Parser-a-hex4-returns-in_err-c-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal {𝓁}
-impl-Parser-a-hex4-returns-in_err-c-clause-exact known =
+pub all-impl-Parser-a-hex4-returns-in_err-c-clause-exact {𝓁} : all-impl-Parser-a-hex4-returns-in_err-c-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex4-returns-in_err-c-clause-exact known =
     λ a b c d rest whole ha hb hc hd.
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1262,8 +1262,8 @@ impl-Parser-a-hex4-returns-in_err-c-clause-exact known =
     let at3 : drop p3 s ≡ d ∷ rest = laws.moved s p2 p3 _ three.1 (laws.headed s p2 c _ at2).1 in
     absurd (cc only (three.0, known.in_err-c.is))
 
-pub impl-Parser-a-hex4-returns-in_err-d-clause-exact {𝓁} : impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal {𝓁}
-impl-Parser-a-hex4-returns-in_err-d-clause-exact known =
+pub all-impl-Parser-a-hex4-returns-in_err-d-clause-exact {𝓁} : all-impl-Parser-a-hex4-returns-in_err-d-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex4-returns-in_err-d-clause-exact known =
     λ a b c d rest whole ha hb hc hd.
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1282,8 +1282,8 @@ impl-Parser-a-hex4-returns-in_err-d-clause-exact known =
     let four = known.hex_one-d.ensures.exact d rest (ap (drop p3) s3 ∙ at3) hd in
     absurd (cc only (four.0, known.in_err-d.is))
 
-pub impl-Parser-a-hex4-returns-clause-exact {𝓁} : impl-Parser-a-hex4-returns-clause-exact-goal {𝓁}
-impl-Parser-a-hex4-returns-clause-exact known =
+pub all-impl-Parser-a-hex4-returns-clause-exact {𝓁} : all-impl-Parser-a-hex4-returns-clause-exact-goal {𝓁}
+all-impl-Parser-a-hex4-returns-clause-exact known =
     λ a b c d rest whole ha hb hc hd.
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1313,8 +1313,8 @@ impl-Parser-a-hex4-returns-clause-exact known =
     let q = known.args.self.new.pos in
     let last : q ≡ p + 4 = omega only (one.1, two.1, three.1, four.1) in
     (ap (λ v. Ok v) total, last)
-pub impl-Parser-a-string-loop-self-preserved {𝓁} : impl-Parser-a-string-loop-self-preserved-goal {𝓁}
-impl-Parser-a-string-loop-self-preserved known =
+pub all-impl-Parser-a-string-loop-self-preserved {𝓁} : all-impl-Parser-a-string-loop-self-preserved-goal {𝓁}
+all-impl-Parser-a-string-loop-self-preserved known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let i = known.loop-self.self.pos in
@@ -1421,8 +1421,8 @@ impl-Parser-a-string-loop-self-preserved known =
            subst (λ q. twin.Decoded (twin.between b (p + 1) q.pos) known.if-c-eq92.out) (sym w.self-is) six)
     ]
 
-pub impl-Parser-a-string-returns-in-None-clause-reads {𝓁} : impl-Parser-a-string-returns-in-None-clause-reads-goal {𝓁}
-impl-Parser-a-string-returns-in-None-clause-reads known =
+pub all-impl-Parser-a-string-returns-in-None-clause-reads {𝓁} : all-impl-Parser-a-string-returns-in-None-clause-reads-goal {𝓁}
+all-impl-Parser-a-string-returns-in-None-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1434,8 +1434,8 @@ impl-Parser-a-string-returns-in-None-clause-reads known =
     let found = (laws.headed b i next.0 next.1 (had.4 ∙ next.2)).0 in
     absurd (cc only (found, sym seen ∙ known.in-None.is))
 
-pub impl-Parser-a-string-returns-then-c-lt32-clause-reads {𝓁} : impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal {𝓁}
-impl-Parser-a-string-returns-then-c-lt32-clause-reads known =
+pub all-impl-Parser-a-string-returns-then-c-lt32-clause-reads {𝓁} : all-impl-Parser-a-string-returns-then-c-lt32-clause-reads-goal {𝓁}
+all-impl-Parser-a-string-returns-then-c-lt32-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1450,8 +1450,8 @@ impl-Parser-a-string-returns-then-c-lt32-clause-reads known =
     let is : c ≡ next.0 = cc only (found, there) in
     absurd (next.3 (omega only (is, known.if-c-lt32.is)))
 
-pub impl-Parser-a-string-returns-in_err-escape-clause-reads {𝓁} : impl-Parser-a-string-returns-in_err-escape-clause-reads-goal {𝓁}
-impl-Parser-a-string-returns-in_err-escape-clause-reads known =
+pub all-impl-Parser-a-string-returns-in_err-escape-clause-reads {𝓁} : all-impl-Parser-a-string-returns-in_err-escape-clause-reads-goal {𝓁}
+all-impl-Parser-a-string-returns-in_err-escape-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1471,8 +1471,8 @@ impl-Parser-a-string-returns-in_err-escape-clause-reads known =
     let done = known.escape.ensures.undone next.0 (twin.escaped next.1 ++ (34 ∷ [])) input in
     absurd (cc only (done.0, known.in_err-escape.is))
 
-pub impl-Parser-a-string-returns-clause-reads {𝓁} : impl-Parser-a-string-returns-clause-reads-goal {𝓁}
-impl-Parser-a-string-returns-clause-reads known =
+pub all-impl-Parser-a-string-returns-clause-reads {𝓁} : all-impl-Parser-a-string-returns-clause-reads-goal {𝓁}
+all-impl-Parser-a-string-returns-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1506,8 +1506,8 @@ impl-Parser-a-string-returns-clause-reads known =
           absurd (refused good)
     ]
 
-pub impl-Parser-a-value-returns-in_err-literal-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-clause-reads-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-clause-reads known =
+pub all-impl-Parser-a-value-returns-in_err-literal-clause-reads {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-clause-reads-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1516,8 +1516,8 @@ impl-Parser-a-value-returns-in_err-literal-clause-reads known =
     let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
     absurd (cc only (is, known.in_110.is))
 
-pub impl-Parser-a-value-returns-in_err-literal-2-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-2-clause-reads known =
+pub all-impl-Parser-a-value-returns-in_err-literal-2-clause-reads {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-2-clause-reads-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-2-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1526,8 +1526,8 @@ impl-Parser-a-value-returns-in_err-literal-2-clause-reads known =
     let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
     absurd (cc only (is, known.in_116.is))
 
-pub impl-Parser-a-value-returns-in_err-literal-3-clause-reads {𝓁} : impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-3-clause-reads known =
+pub all-impl-Parser-a-value-returns-in_err-literal-3-clause-reads {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-3-clause-reads-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-3-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1536,8 +1536,8 @@ impl-Parser-a-value-returns-in_err-literal-3-clause-reads known =
     let is : known.in-Some.field-0 ≡ 34 = cc only (seen, known.in-Some.is) in
     absurd (cc only (is, known.in_102.is))
 
-pub impl-Parser-a-value-returns-clause-reads {𝓁} : impl-Parser-a-value-returns-clause-reads-goal {𝓁}
-impl-Parser-a-value-returns-clause-reads known =
+pub all-impl-Parser-a-value-returns-clause-reads {𝓁} : all-impl-Parser-a-value-returns-clause-reads-goal {𝓁}
+all-impl-Parser-a-value-returns-clause-reads known =
     λ text utf whole.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -1556,7 +1556,7 @@ impl-Parser-a-value-returns-clause-reads known =
       | inr (inr (inr (inl w))) ↦
           let got = w.string-s.ensures.reads text utf whole in
           let same : w.in_ok-s.field-0 ≡ text = cc only (got.0, w.in_ok-s.is) in
-          (w.value-is ∙ ap (λ s. Ok (types.Value.String s)) same, got.1)
+          (w.value-is ∙ ap (λ s. Ok (types.all-Value.String s)) same, got.1)
       | inr (inr (inr (inr (inl w)))) ↦
           let is : w.in-Some.field-0 ≡ 34 = cc only (seen, w.in-Some.is) in
           absurd (cc only (is, w.in_91.is))
@@ -1575,8 +1575,8 @@ impl-Parser-a-value-returns-clause-reads known =
           ]
     ]
 
-pub write_string-loop-ch-preserved {𝓁} : write_string-loop-ch-preserved-goal {𝓁}
-write_string-loop-ch-preserved known =
+pub all-write_string-loop-ch-preserved {𝓁} : all-write_string-loop-ch-preserved-goal {𝓁}
+all-write_string-loop-ch-preserved known =
     let c = known.in-Some.field-0 in
     let had = known.loop-ch.invariant in
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-ch.ch-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
@@ -1647,16 +1647,16 @@ write_string-loop-ch-preserved known =
         known.loop-ch.out known.after-match-ch.out c had.1 took.1 had.2 grown in
     (had.0 ++ encode c, next.0, next.1)
 
-pub write_string-returns-clause-quoted {𝓁} : write_string-returns-clause-quoted-goal {𝓁}
-write_string-returns-clause-quoted known =
+pub all-write_string-returns-clause-quoted {𝓁} : all-write_string-returns-clause-quoted-goal {𝓁}
+all-write_string-returns-clause-quoted known =
     let had = known.loop-ch.invariant in
     let ended = subst (λ r. utf8.Takes utf8.IsFirst known.loop-ch.ch-iterator r known.borrow-next.new) known.in-None.is known.next.ensures.value.lower in
     let empty : known.loop-ch.ch-iterator ≡ [] = ended.2 in
     laws.closed known.args.s.now had.0 known.args.out.old known.loop-ch.out known.args.out.new
         (had.1 ∙ ap (λ t. had.0 ++ t) empty) had.2 known.push-2.ensures.value
 
-pub impl-Parser-a-hex4-returns-clause-read {𝓁} : impl-Parser-a-hex4-returns-clause-read-goal {𝓁}
-impl-Parser-a-hex4-returns-clause-read known =
+pub all-impl-Parser-a-hex4-returns-clause-read {𝓁} : all-impl-Parser-a-hex4-returns-clause-read-goal {𝓁}
+all-impl-Parser-a-hex4-returns-clause-read known =
     let s = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q1 = known.borrow-hex_one.new.pos in
@@ -1684,8 +1684,8 @@ impl-Parser-a-hex4-returns-clause-read known =
             (laws.hex_run s p q1 q2 (omega only (e1)) (omega only (e2)) one.3 t2) t3) t4 in
     (omega only (last), bound, last, all)
 
-pub impl-Parser-a-escape-returns-clause-decoded {𝓁} : impl-Parser-a-escape-returns-clause-decoded-goal {𝓁}
-impl-Parser-a-escape-returns-clause-decoded known =
+pub all-impl-Parser-a-escape-returns-clause-decoded {𝓁} : all-impl-Parser-a-escape-returns-clause-decoded-goal {𝓁}
+all-impl-Parser-a-escape-returns-clause-decoded known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let c = known.in-Some.field-0 in
@@ -1795,8 +1795,8 @@ impl-Parser-a-escape-returns-clause-decoded known =
            ])
     ]
 
-pub impl-Parser-a-string-returns-clause-decoded {𝓁} : impl-Parser-a-string-returns-clause-decoded-goal {𝓁}
-impl-Parser-a-string-returns-clause-decoded known =
+pub all-impl-Parser-a-string-returns-clause-decoded {𝓁} : all-impl-Parser-a-string-returns-clause-decoded-goal {𝓁}
+all-impl-Parser-a-string-returns-clause-decoded known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let i = known.loop-self.self.pos in
@@ -1822,8 +1822,8 @@ impl-Parser-a-string-returns-clause-decoded known =
     ]
 
 
-pub impl-Parser-a-array-returns-then-peek-eq93-clause-means {𝓁} : impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal {𝓁}
-impl-Parser-a-array-returns-then-peek-eq93-clause-means known =
+pub all-impl-Parser-a-array-returns-then-peek-eq93-clause-means {𝓁} : all-impl-Parser-a-array-returns-then-peek-eq93-clause-means-goal {𝓁}
+all-impl-Parser-a-array-returns-then-peek-eq93-clause-means known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -1845,8 +1845,8 @@ impl-Parser-a-array-returns-then-peek-eq93-clause-means known =
         (laws.bare (twin.Around (twin.Means (127 - known.args.depth))) 91 93 b p known.borrow-advance.new.pos k j
           known.advance.ensures.step spaces.0 known.advance-then-peek-eq93.ensures.step known.requires.unnamed-2 found spaces.2))
 
-pub impl-Parser-a-array-returns-in_93-clause-means {𝓁} : impl-Parser-a-array-returns-in_93-clause-means-goal {𝓁}
-impl-Parser-a-array-returns-in_93-clause-means known =
+pub all-impl-Parser-a-array-returns-in_93-clause-means {𝓁} : all-impl-Parser-a-array-returns-in_93-clause-means-goal {𝓁}
+all-impl-Parser-a-array-returns-in_93-clause-means known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -1897,8 +1897,8 @@ impl-Parser-a-array-returns-in_93-clause-means known =
     laws.array_of (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) _ known.borrow-push.new refl
       (subst (λ xs. twin.Elements 91 93 (twin.Around (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) xs) (sym pushed) made)
 
-pub impl-Parser-a-object-returns-then-peek-eq125-clause-means {𝓁} : impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal {𝓁}
-impl-Parser-a-object-returns-then-peek-eq125-clause-means known =
+pub all-impl-Parser-a-object-returns-then-peek-eq125-clause-means {𝓁} : all-impl-Parser-a-object-returns-then-peek-eq125-clause-means-goal {𝓁}
+all-impl-Parser-a-object-returns-then-peek-eq125-clause-means known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let k = known.borrow-skip_ws.new.pos in
@@ -1918,8 +1918,8 @@ impl-Parser-a-object-returns-then-peek-eq125-clause-means known =
         (laws.bare (twin.Pair (twin.Means (127 - known.args.depth))) 123 125 b p known.borrow-advance.new.pos k j
           known.advance.ensures.step spaces.0 known.advance-then-peek-eq125.ensures.step known.requires.unnamed-2 found spaces.2))
 
-pub impl-Parser-a-object-returns-in_125-clause-means {𝓁} : impl-Parser-a-object-returns-in_125-clause-means-goal {𝓁}
-impl-Parser-a-object-returns-in_125-clause-means known =
+pub all-impl-Parser-a-object-returns-in_125-clause-means {𝓁} : all-impl-Parser-a-object-returns-in_125-clause-means-goal {𝓁}
+all-impl-Parser-a-object-returns-in_125-clause-means known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let q = known.loop-self.self.pos in
@@ -2008,8 +2008,8 @@ impl-Parser-a-object-returns-in_125-clause-means known =
       (subst (λ xs. twin.Elements 123 125 (twin.Pair (twin.Means (127 - known.args.depth))) (twin.between b p known.args.self.new.pos) xs) (sym pushed) made)
 
 
-pub impl-Parser-a-value-returns-clause-means {𝓁} : impl-Parser-a-value-returns-clause-means-goal {𝓁}
-impl-Parser-a-value-returns-clause-means known =
+pub all-impl-Parser-a-value-returns-clause-means {𝓁} : all-impl-Parser-a-value-returns-clause-means-goal {𝓁}
+all-impl-Parser-a-value-returns-clause-means known =
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
     let j = known.args.self.new.pos in
@@ -2068,8 +2068,8 @@ impl-Parser-a-value-returns-clause-means known =
                   (λ x h _. absurd h) w.unexpected.ensures.fails w.unexpected.ensures.fails)
     ]
 
-pub parse-returns-clause-means {𝓁} : parse-returns-clause-means-goal {𝓁}
-parse-returns-clause-means known =
+pub all-parse-returns-clause-means {𝓁} : all-parse-returns-clause-means-goal {𝓁}
+all-parse-returns-clause-means known =
     let b = known.as_bytes.result.now in
     let k = known.borrow-skip_ws.new.pos in
     let v = known.borrow-value.new.pos in
@@ -2103,8 +2103,8 @@ parse-returns-clause-means known =
     let same : b ≡ known.args.input.now = known.as_bytes.ensures.same in
     subst (λ t. twin.Reads t known.in_ok-v.field-0) (entire ∙ same) made
 
-pub impl-Parser-a-skip_ws-returns-clause-stops {𝓁} : impl-Parser-a-skip_ws-returns-clause-stops-goal {𝓁}
-impl-Parser-a-skip_ws-returns-clause-stops known =
+pub all-impl-Parser-a-skip_ws-returns-clause-stops {𝓁} : all-impl-Parser-a-skip_ws-returns-clause-stops-goal {𝓁}
+all-impl-Parser-a-skip_ws-returns-clause-stops known =
     λ c t found.
     let p = known.loop-self.self.pos in
     let b = known.args.self.old.bytes.now in
@@ -2121,8 +2121,8 @@ impl-Parser-a-skip_ws-returns-clause-stops known =
       | inr w ↦ absurd (cc only (w.in-None.is, there))
     ]
 
-pub impl-Parser-a-digits-returns-clause-stops {𝓁} : impl-Parser-a-digits-returns-clause-stops-goal {𝓁}
-impl-Parser-a-digits-returns-clause-stops known =
+pub all-impl-Parser-a-digits-returns-clause-stops {𝓁} : all-impl-Parser-a-digits-returns-clause-stops-goal {𝓁}
+all-impl-Parser-a-digits-returns-clause-stops known =
     λ c t found.
     let p = known.loop-self.self.pos in
     let b = known.args.self.old.bytes.now in
@@ -2140,8 +2140,8 @@ impl-Parser-a-digits-returns-clause-stops known =
       | inr w ↦ absurd (cc only (w.in-None.is, there))
     ]
 
-pub impl-Parser-a-literal-returns-else-peek-clause-whole {𝓁} : impl-Parser-a-literal-returns-else-peek-clause-whole-goal {𝓁}
-impl-Parser-a-literal-returns-else-peek-clause-whole known =
+pub all-impl-Parser-a-literal-returns-else-peek-clause-whole {𝓁} : all-impl-Parser-a-literal-returns-else-peek-clause-whole-goal {𝓁}
+all-impl-Parser-a-literal-returns-else-peek-clause-whole known =
     λ rest h.
     let b = known.args.self.old.bytes.now in
     let i = known.loop-i.self.pos in
@@ -2161,8 +2161,8 @@ impl-Parser-a-literal-returns-else-peek-clause-whole known =
           w.if-peek-word.is (a ∙ sym e)
     ])
 
-pub impl-Parser-a-number-returns-clause-whole {𝓁} : impl-Parser-a-number-returns-clause-whole-goal {𝓁}
-impl-Parser-a-number-returns-clause-whole known =
+pub all-impl-Parser-a-number-returns-clause-whole {𝓁} : all-impl-Parser-a-number-returns-clause-whole-goal {𝓁}
+all-impl-Parser-a-number-returns-clause-whole known =
     λ w rest num fin stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2221,8 +2221,8 @@ impl-Parser-a-number-returns-clause-whole known =
       ] in
     absurd lost
 
-pub impl-Parser-a-number-returns-then-digits-eq0-clause-whole {𝓁} : impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal {𝓁}
-impl-Parser-a-number-returns-then-digits-eq0-clause-whole known =
+pub all-impl-Parser-a-number-returns-then-digits-eq0-clause-whole {𝓁} : all-impl-Parser-a-number-returns-then-digits-eq0-clause-whole-goal {𝓁}
+all-impl-Parser-a-number-returns-then-digits-eq0-clause-whole known =
     λ w rest num fin stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2318,8 +2318,8 @@ impl-Parser-a-number-returns-then-digits-eq0-clause-whole known =
                 (λ c t e. (laws.exp_head expo rest num.7 stops c t e).0) in
             absurd (omega only (known.if-digits-eq0.is, known.digits-then-peek-eq46.ensures.counted.2, ends))
 
-pub impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole {𝓁} : impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal {𝓁}
-impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole known =
+pub all-impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole {𝓁} : all-impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole-goal {𝓁}
+all-impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole known =
     λ w rest num fin stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2505,8 +2505,8 @@ impl-Parser-a-number-returns-then-digits-eq0-2-clause-whole known =
         (λ c more e. (laws.rest_head rest stops c more e).0) in
     absurd (omega only (known.if-digits-eq0-then-peek-eq69.is, known.digits-then-peek-eq69.ensures.counted.2, ends))
 
-pub impl-Parser-a-number-returns-in-Err-clause-whole {𝓁} : impl-Parser-a-number-returns-in-Err-clause-whole-goal {𝓁}
-impl-Parser-a-number-returns-in-Err-clause-whole known =
+pub all-impl-Parser-a-number-returns-in-Err-clause-whole {𝓁} : all-impl-Parser-a-number-returns-in-Err-clause-whole-goal {𝓁}
+all-impl-Parser-a-number-returns-in-Err-clause-whole known =
     λ w rest num fin stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2728,8 +2728,8 @@ impl-Parser-a-number-returns-in-Err-clause-whole known =
         | Err _ ↦ ¬ (utf8.IsUtf8 known.in-Some-get.field-0.now)
       ]) known.in-Err.is known.from_utf8.ensures.value plain)
 
-pub impl-Parser-a-number-returns-2-clause-whole {𝓁} : impl-Parser-a-number-returns-2-clause-whole-goal {𝓁}
-impl-Parser-a-number-returns-2-clause-whole known =
+pub all-impl-Parser-a-number-returns-2-clause-whole {𝓁} : all-impl-Parser-a-number-returns-2-clause-whole-goal {𝓁}
+all-impl-Parser-a-number-returns-2-clause-whole known =
     λ w rest num fin stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2970,8 +2970,8 @@ impl-Parser-a-number-returns-2-clause-whole known =
           ])
     ]
 
-pub impl-Parser-a-value-returns-in_err-literal-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-clause-whole-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-clause-whole known =
+pub all-impl-Parser-a-value-returns-in_err-literal-clause-whole {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-clause-whole-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-clause-whole known =
     λ w rest acc stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2984,8 +2984,8 @@ impl-Parser-a-value-returns-in_err-literal-clause-whole known =
     let done_ = known.literal.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
     absurd (cc only (done_.0, known.in_err-literal.is))
 
-pub impl-Parser-a-value-returns-in_err-literal-2-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-2-clause-whole known =
+pub all-impl-Parser-a-value-returns-in_err-literal-2-clause-whole {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-2-clause-whole-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-2-clause-whole known =
     λ w rest acc stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -2998,8 +2998,8 @@ impl-Parser-a-value-returns-in_err-literal-2-clause-whole known =
     let done_ = known.literal-in_116.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
     absurd (cc only (done_.0, known.in_err-literal-2.is))
 
-pub impl-Parser-a-value-returns-in_err-literal-3-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal {𝓁}
-impl-Parser-a-value-returns-in_err-literal-3-clause-whole known =
+pub all-impl-Parser-a-value-returns-in_err-literal-3-clause-whole {𝓁} : all-impl-Parser-a-value-returns-in_err-literal-3-clause-whole-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-literal-3-clause-whole known =
     λ w rest acc stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -3012,8 +3012,8 @@ impl-Parser-a-value-returns-in_err-literal-3-clause-whole known =
     let done_ = known.literal-in_102.ensures.whole rest (there ∙ ap (λ y. y ++ rest) spelt) in
     absurd (cc only (done_.0, known.in_err-literal-3.is))
 
-pub impl-Parser-a-value-returns-in_err-s-clause-whole {𝓁} : impl-Parser-a-value-returns-in_err-s-clause-whole-goal {𝓁}
-impl-Parser-a-value-returns-in_err-s-clause-whole known =
+pub all-impl-Parser-a-value-returns-in_err-s-clause-whole {𝓁} : all-impl-Parser-a-value-returns-in_err-s-clause-whole-goal {𝓁}
+all-impl-Parser-a-value-returns-in_err-s-clause-whole known =
     λ w rest acc stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -3023,8 +3023,8 @@ impl-Parser-a-value-returns-in_err-s-clause-whole known =
     let seen : get_elem? b p ≡ some c = laws.head_of b p c (head.1 ++ rest) at in
     absurd (laws.head_other w c head.3 (inl (cc only (seen, known.peek.ensures.exact, known.in-Some.is, known.in_34.is))))
 
-pub impl-Parser-a-value-returns-clause-whole {𝓁} : impl-Parser-a-value-returns-clause-whole-goal {𝓁}
-impl-Parser-a-value-returns-clause-whole known =
+pub all-impl-Parser-a-value-returns-clause-whole {𝓁} : all-impl-Parser-a-value-returns-clause-whole-goal {𝓁}
+all-impl-Parser-a-value-returns-clause-whole known =
     λ w rest acc stops there.
     let b = known.args.self.old.bytes.now in
     let p = known.args.self.old.pos in
@@ -3106,8 +3106,8 @@ impl-Parser-a-value-returns-clause-whole known =
         ]
     ]
 
-pub parse-returns-in_err-v-clause-complete {𝓁} : parse-returns-in_err-v-clause-complete-goal {𝓁}
-parse-returns-in_err-v-clause-complete known =
+pub all-parse-returns-in_err-v-clause-complete {𝓁} : all-parse-returns-in_err-v-clause-complete-goal {𝓁}
+all-parse-returns-in_err-v-clause-complete known =
     λ padded.
     let lead = padded.0 in
     let inner = padded.1 in
@@ -3131,8 +3131,8 @@ parse-returns-in_err-v-clause-complete known =
         (ap (drop k) kept ∙ at_k) in
     subst (λ r2. elim r2 [ Ok _ ↦ known.borrow-value.new.pos ≡ k + length inner | Err _ ↦ ⊥ ]) known.in_err-v.is whole
 
-pub parse-returns-then-pos-len-clause-complete {𝓁} : parse-returns-then-pos-len-clause-complete-goal {𝓁}
-parse-returns-then-pos-len-clause-complete known =
+pub all-parse-returns-then-pos-len-clause-complete {𝓁} : all-parse-returns-then-pos-len-clause-complete-goal {𝓁}
+all-parse-returns-then-pos-len-clause-complete known =
     λ padded.
     let lead = padded.0 in
     let inner = padded.1 in
@@ -3175,68 +3175,68 @@ parse-returns-then-pos-len-clause-complete known =
     let lost : ⊥ = omega only (first, after, ends, total, size, known.if-pos-len.is) in
     absurd lost
 
-pub Value-impl-Drop-drop-drop-value-field-0-ends {𝓁} : Value-impl-Drop-drop-drop-value-field-0-ends-goal {𝓁}
-unfolding Value-make-Array Value-make-Object
-Value-impl-Drop-drop-drop-value-field-0-ends known = λ total. λ limit. λ fits.
+pub all-Value-impl-Drop-drop-drop-value-field-0-ends {𝓁} : all-Value-impl-Drop-drop-drop-value-field-0-ends-goal {𝓁}
+unfolding all-Value-make-Array all-Value-make-Object
+all-Value-impl-Drop-drop-drop-value-field-0-ends known = λ total. λ limit. λ fits.
     let top : weigh {𝓁} known.args.self ≤ limit = fits in
     ((λ index x at. (tt, (let inside = inside_array {𝓁} _ index x at in let same = ap (weigh {𝓁}) known.in-Array.is in let done : weigh {𝓁} x < limit = omega only (inside, same, top) in done))),
      ((λ a s n. tt), ((λ a p s n. tt), ((λ a s n. tt), ((λ a p s n m. tt), tt)))),
      (λ alloc. tt))
 
-pub Value-impl-Drop-drop-drop-value-field-0-ends-2 {𝓁} : Value-impl-Drop-drop-drop-value-field-0-ends-2-goal {𝓁}
-unfolding Value-make-Array Value-make-Object
-Value-impl-Drop-drop-drop-value-field-0-ends-2 known = λ total. λ limit. λ fits.
+pub all-Value-impl-Drop-drop-drop-value-field-0-ends-2 {𝓁} : all-Value-impl-Drop-drop-drop-value-field-0-ends-2-goal {𝓁}
+unfolding all-Value-make-Array all-Value-make-Object
+all-Value-impl-Drop-drop-drop-value-field-0-ends-2 known = λ total. λ limit. λ fits.
     let top : weigh {𝓁} known.args.self ≤ limit = fits in
     ((λ index x at. record { lower = (tt, (tt, (let inside = inside_object {𝓁} _ index x at in let same = ap (weigh {𝓁}) known.in-Object.is in let done : weigh {𝓁} x.1 < limit = omega only (inside, same, top) in done))) }),
      ((λ a s n. tt), ((λ a p s n. tt), ((λ a s n. tt), ((λ a p s n m. tt), tt)))),
      (λ alloc. tt))
 
-pub write_value-write_value-smaller {𝓁} : write_value-write_value-smaller-goal {𝓁}
+pub all-write_value-write_value-smaller {𝓁} : all-write_value-write_value-smaller-goal {𝓁}
 unfolding YieldsFirstRef
-write_value-write_value-smaller known =
+all-write_value-write_value-smaller known =
     let gives : known.loop-item.item-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
-      subst (λ r. YieldsFirstRef {A = Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
+      subst (λ r. YieldsFirstRef {A = all-Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
     let step = items_step {𝓁} known.loop-item.item-iterator known.borrow-next.new known.in-Some.field-0.now gives in
     omega only (step.0, known.loop-item.invariant)
 
-pub write_value-write_value-in-Object-smaller {𝓁} : write_value-write_value-in-Object-smaller-goal {𝓁}
+pub all-write_value-write_value-in-Object-smaller {𝓁} : all-write_value-write_value-in-Object-smaller-goal {𝓁}
 unfolding YieldsFirstRef
-write_value-write_value-in-Object-smaller known =
+all-write_value-write_value-in-Object-smaller known =
     let gives : known.loop-member.member-iterator ≡ known.in-Some-next.field-0.now ∷ known.borrow-next-in-Object.new =
-      subst (λ r. YieldsFirstRef {A = string-String-Value × Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
+      subst (λ r. YieldsFirstRef {A = string-String-Value × all-Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
     let step = members_step {𝓁} known.loop-member.member-iterator known.borrow-next-in-Object.new known.in-Some-next.field-0.now gives in
     omega only (step.0, known.loop-member.invariant)
 
-pub write_value-loop-item-init {𝓁} : write_value-loop-item-init-goal {𝓁}
-unfolding Value-make-Array Value-make-Object
-write_value-loop-item-init known =
+pub all-write_value-loop-item-init {𝓁} : all-write_value-loop-item-init-goal {𝓁}
+unfolding all-Value-make-Array all-Value-make-Object
+all-write_value-loop-item-init known =
     let held : known.iter.result ≡ known.in-Array.field-0 = known.iter.ensures.value ∙ known.deref-in-Array.ensures.value in
-    let same = ap (λ t. weigh_items {𝓁} (types.Value-list-back t)) held in
-    let under = under_array {𝓁} (types.Value-list-back known.in-Array.field-0) in
+    let same = ap (λ t. weigh_items {𝓁} (types.all-Value-list-back t)) held in
+    let under = under_array {𝓁} (types.all-Value-list-back known.in-Array.field-0) in
     let whole = ap (weigh {𝓁}) known.in-Array.is in
     omega only (same, under, whole)
 
-pub write_value-loop-item-preserved {𝓁} : write_value-loop-item-preserved-goal {𝓁}
+pub all-write_value-loop-item-preserved {𝓁} : all-write_value-loop-item-preserved-goal {𝓁}
 unfolding YieldsFirstRef
-write_value-loop-item-preserved known =
+all-write_value-loop-item-preserved known =
     let gives : known.loop-item.item-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
-      subst (λ r. YieldsFirstRef {A = Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
+      subst (λ r. YieldsFirstRef {A = all-Value-Value} known.loop-item.item-iterator r known.borrow-next.new) known.in-Some.is known.next.ensures.value.lower in
     let step = items_step {𝓁} known.loop-item.item-iterator known.borrow-next.new known.in-Some.field-0.now gives in
     omega only (step.1, known.loop-item.invariant)
 
-pub write_value-loop-member-init {𝓁} : write_value-loop-member-init-goal {𝓁}
-unfolding Value-make-Array Value-make-Object
-write_value-loop-member-init known =
+pub all-write_value-loop-member-init {𝓁} : all-write_value-loop-member-init-goal {𝓁}
+unfolding all-Value-make-Array all-Value-make-Object
+all-write_value-loop-member-init known =
     let held : known.iter-in-Object.result ≡ known.in-Object.field-0 = known.iter-in-Object.ensures.value ∙ known.deref-in-Object.ensures.value in
-    let same = ap (λ t. weigh_members {𝓁} (types.Value-Object-pair-list-back t)) held in
-    let under = under_object {𝓁} (types.Value-Object-pair-list-back known.in-Object.field-0) in
+    let same = ap (λ t. weigh_members {𝓁} (types.all-Value-Object-pair-list-back t)) held in
+    let under = under_object {𝓁} (types.all-Value-Object-pair-list-back known.in-Object.field-0) in
     let whole = ap (weigh {𝓁}) known.in-Object.is in
     omega only (same, under, whole)
 
-pub write_value-loop-member-preserved {𝓁} : write_value-loop-member-preserved-goal {𝓁}
+pub all-write_value-loop-member-preserved {𝓁} : all-write_value-loop-member-preserved-goal {𝓁}
 unfolding YieldsFirstRef
-write_value-loop-member-preserved known =
+all-write_value-loop-member-preserved known =
     let gives : known.loop-member.member-iterator ≡ known.in-Some-next.field-0.now ∷ known.borrow-next-in-Object.new =
-      subst (λ r. YieldsFirstRef {A = string-String-Value × Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
+      subst (λ r. YieldsFirstRef {A = string-String-Value × all-Value-Value} known.loop-member.member-iterator r known.borrow-next-in-Object.new) known.in-Some-next.is known.next-in-Object.ensures.value.lower in
     let step = members_step {𝓁} known.loop-member.member-iterator known.borrow-next-in-Object.new known.in-Some-next.field-0.now gives in
     omega only (step.1, known.loop-member.invariant)

@@ -2,8 +2,8 @@ Function: decode_u64
 Behaviour: a byte of 128 ends the number
 Contract: decode_u64 ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -51,7 +51,7 @@
          }
          result += (b % 128) as u64 * scale;

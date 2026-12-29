@@ -3,13 +3,13 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 mod Scan
 mod GlobLaws
 from Rattle.glob.crate.needs use
-    collect-loop-c-preserved-goal, collect-returns-goal,
-    class_match-loop-i-init-goal, class_match-loop-i-preserved-goal,
-    class_match-returns-then-i-first-goal, class_match-returns-goal,
-    matches-loop-ti-preserved-goal, matches-loop-ti-preserved-2-goal,
-    matches-returns-else-has_star-goal, matches-loop-pi-init-goal,
-    matches-loop-pi-preserved-goal, matches-returns-goal, matches-sub-adv-allowed-goal,
-    matches-loop-ti-smaller-2-goal
+    all-collect-loop-c-preserved-goal, all-collect-returns-goal,
+    all-class_match-loop-i-init-goal, all-class_match-loop-i-preserved-goal,
+    all-class_match-returns-then-i-first-goal, all-class_match-returns-goal,
+    all-matches-loop-ti-preserved-goal, all-matches-loop-ti-preserved-2-goal,
+    all-matches-returns-else-has_star-goal, all-matches-loop-pi-init-goal,
+    all-matches-loop-pi-preserved-goal, all-matches-returns-goal, all-matches-sub-adv-allowed-goal,
+    all-matches-loop-ti-smaller-2-goal
 use Rattle.glob.crate.proofs.GlobLaws as laws
 use Rattle.glob.specs.Glob as twin
 from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_after
@@ -35,8 +35,8 @@ chars-first c rest scalar (characters, scalars, same-bytes) =
     ∙ characters_back (c ∷ characters) (scalar, scalars)
     ∙ sym (ap (λ it. c ∷ it) (ap characters_of same-bytes ∙ characters_back characters scalars))
 
-pub collect-loop-c-preserved {𝓁} : collect-loop-c-preserved-goal {𝓁}
-collect-loop-c-preserved known =
+pub all-collect-loop-c-preserved {𝓁} : all-collect-loop-c-preserved-goal {𝓁}
+all-collect-loop-c-preserved known =
     let found = (rw known.in-Some.is at known.next.ensures.value).lower in
     let c = known.in-Some.field-0 in
     let after = known.borrow-next.new in
@@ -48,15 +48,15 @@ collect-loop-c-preserved known =
       ∙ known.loop-c.invariant.1 in
     (utf8, ap (λ out. out ++ characters_of after) known.push.ensures.value ∙ so-far)
 
-pub collect-returns {𝓁} : collect-returns-goal {𝓁}
-collect-returns known =
+pub all-collect-returns {𝓁} : all-collect-returns-goal {𝓁}
+all-collect-returns known =
     let found = (rw known.in-None.is at known.next.ensures.value).lower in
     sym (append-nil known.loop-c.v)
     ∙ sym (ap (λ it. known.loop-c.v ++ characters_of it) found.2)
     ∙ known.loop-c.invariant.1
 
-pub class_match-loop-i-init {𝓁} : class_match-loop-i-init-goal {𝓁}
-class_match-loop-i-init known =
+pub all-class_match-loop-i-init {𝓁} : all-class_match-loop-i-init-goal {𝓁}
+all-class_match-loop-i-init known =
     let p = known.args.p.now in
     let j = known.args.at + 1 in
     let negate = known.after-if-i-len.negate in
@@ -84,8 +84,8 @@ class_match-loop-i-init known =
                     (omega only (way.i-is, known.i.is)))) in
     (omega, start.0, start.1.0, laws.begin p known.args.c i)
 
-pub class_match-returns-then-i-first {𝓁} : class_match-returns-then-i-first-goal {𝓁}
-class_match-returns-then-i-first known =
+pub all-class_match-returns-then-i-first {𝓁} : all-class_match-returns-then-i-first-goal {𝓁}
+all-class_match-returns-then-i-first known =
     let p = known.args.p.now in
     let i = known.loop-i.i in
     let first = known.after-if-i-len.i in
@@ -97,15 +97,15 @@ class_match-returns-then-i-first known =
       found later known.loop-i.invariant.1 known.loop-i.invariant.2 known.loop-i.invariant.3
       (sym (laws.differs-is known.loop-i.hit known.after-if-i-len.negate)) refl
 
-pub class_match-returns {𝓁} : class_match-returns-goal {𝓁}
-class_match-returns known =
+pub all-class_match-returns {𝓁} : all-class_match-returns-goal {𝓁}
+all-class_match-returns known =
     laws.finish-none known.args.p.now known.args.at known.args.c known.after-if-i-len.i
       known.loop-i.i known.loop-i.hit
       (omega only (known.loop-i-test.is, known.len-2.ensures.value))
       known.loop-i.invariant.2 known.loop-i.invariant.3
 
-pub class_match-loop-i-preserved {𝓁} : class_match-loop-i-preserved-goal {𝓁}
-class_match-loop-i-preserved known =
+pub all-class_match-loop-i-preserved {𝓁} : all-class_match-loop-i-preserved-goal {𝓁}
+all-class_match-loop-i-preserved known =
     let p = known.args.p.now in
     let c = known.args.c in
     let i = known.loop-i.i in
@@ -191,8 +191,8 @@ class_match-loop-i-preserved known =
       ∙ (λ k. carried known.after-if-add-len.hit
             (seen c (items_of ((sym later) k) (drop next p)))))
 
-pub matches-loop-ti-preserved {𝓁} : matches-loop-ti-preserved-goal {𝓁}
-matches-loop-ti-preserved known =
+pub all-matches-loop-ti-preserved {𝓁} : all-matches-loop-ti-preserved-goal {𝓁}
+all-matches-loop-ti-preserved known =
     let p = known.collect-p.result in
     let t = known.collect-t.result in
     let i = known.loop-ti.pi in
@@ -211,8 +211,8 @@ matches-loop-ti-preserved known =
           (inside, omega only more, moved-on, λ _. laws.star-back p t i j inside) in
     (state.0, state.1, state.2, state.3, omega)
 
-pub matches-loop-ti-preserved-2 {𝓁} : matches-loop-ti-preserved-2-goal {𝓁}
-matches-loop-ti-preserved-2 known =
+pub all-matches-loop-ti-preserved-2 {𝓁} : all-matches-loop-ti-preserved-2-goal {𝓁}
+all-matches-loop-ti-preserved-2 known =
     let p = known.collect-p.result in
     let t = known.collect-t.result in
     let i = known.loop-ti.pi in
@@ -324,8 +324,8 @@ matches-loop-ti-preserved-2 known =
           (state.0, state.1, state.2, state.3,
             omega only (way.ti-is, way.star_t-is, way.star_t.is)))
 
-pub matches-returns-else-has_star {𝓁} : matches-returns-else-has_star-goal {𝓁}
-matches-returns-else-has_star known =
+pub all-matches-returns-else-has_star {𝓁} : all-matches-returns-else-has_star-goal {𝓁}
+all-matches-returns-else-has_star known =
     let p = known.collect-p.result in
     let t = known.collect-t.result in
     let i = known.loop-ti.pi in
@@ -414,8 +414,8 @@ matches-returns-else-has_star known =
       (λ v. judged.1 v known.if-matched.is) read.1 so-far
     ∙ (λ k. twin.glob (known.collect-p.ensures.value k) (known.collect-t.ensures.value k))
 
-pub matches-loop-pi-init {𝓁} : matches-loop-pi-init-goal {𝓁}
-matches-loop-pi-init known =
+pub all-matches-loop-pi-init {𝓁} : all-matches-loop-pi-init-goal {𝓁}
+all-matches-loop-pi-init known =
     let p = known.collect-p.result in
     let t = known.collect-t.result in
     let i = known.loop-ti.pi in
@@ -429,8 +429,8 @@ matches-loop-pi-init known =
         known.loop-ti.has_star (twin.glob p t) over
         known.loop-ti.invariant.2 known.loop-ti.invariant.3)
 
-pub matches-loop-pi-preserved {𝓁} : matches-loop-pi-preserved-goal {𝓁}
-matches-loop-pi-preserved known =
+pub all-matches-loop-pi-preserved {𝓁} : all-matches-loop-pi-preserved-goal {𝓁}
+all-matches-loop-pi-preserved known =
     let p = known.collect-p.result in
     let i = known.loop-pi.pi in
     let found : get_elem? p i ≡ some 42 =
@@ -441,8 +441,8 @@ matches-loop-pi-preserved known =
     ((subst (λ n. n ≤ length p) (sym known.pi.is) inside),
       moved-on ∙ ap (λ n. twin.accepts (twin.parsed (drop n p)) []) (sym known.pi.is))
 
-pub matches-returns {𝓁} : matches-returns-goal {𝓁}
-matches-returns known =
+pub all-matches-returns {𝓁} : all-matches-returns-goal {𝓁}
+all-matches-returns known =
     let p = known.collect-p.result in
     let i = known.loop-pi.pi in
     laws.either-of known.not-then-pi-len.branch
@@ -470,8 +470,8 @@ matches-returns known =
             ∙ laws.nonstar-head p i x [] found way.if-deref-eq42.is refl in
           laws.eqb-no i known.len-4.result short ∙ sym answer)
 
-pub matches-sub-adv-allowed {𝓁} : matches-sub-adv-allowed-goal {𝓁}
-matches-sub-adv-allowed known =
+pub all-matches-sub-adv-allowed {𝓁} : all-matches-sub-adv-allowed-goal {𝓁}
+all-matches-sub-adv-allowed known =
     λ low.
     let answer : twin.class_at known.collect-p.result known.loop-ti.pi known.element-value-2.value
         ≡ some (known.in-Some.field-0.0, known.in-Some.field-0.1) =
@@ -483,8 +483,8 @@ matches-sub-adv-allowed known =
     absurd (omega only (low, laws.class-ahead known.collect-p.result known.loop-ti.pi
       known.element-value-2.value known.in-Some.field-0.1 known.in-Some.field-0.0 bracket answer))
 
-pub matches-loop-ti-smaller-2 {𝓁} : matches-loop-ti-smaller-2-goal {𝓁}
-matches-loop-ti-smaller-2 known =
+pub all-matches-loop-ti-smaller-2 {𝓁} : all-matches-loop-ti-smaller-2-goal {𝓁}
+all-matches-loop-ti-smaller-2 known =
     let p = known.collect-p.result in
     let t = known.collect-t.result in
     let i = known.loop-ti.pi in

@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match ini::parse("a=1\n") {
+        Ok(file) => if file.get("", "a") == Some("1") { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

@@ -8,8 +8,8 @@ use Rattle.varint.crate.given {𝓁} as given
 use Rattle.varint.specs.Varint as vi
 from Rattle.varint.crate.proofs.Shapes use Open, glue
 
-abbrev pub encode_u64 : given.encode_u64-given
-encode_u64 = record {
+abbrev pub all-encode_u64 : given.all-encode_u64-given
+all-encode_u64 = record {
   loop-v-measure = λ now. now.v;
   loop-v = λ now.
       (now.n ≤ 9)
@@ -18,8 +18,8 @@ encode_u64 = record {
       × (length now.out.old ≡ length now.out-initial.old + now.n);
 }
 
-abbrev pub decode_u64 : given.decode_u64-given
-decode_u64 = record {
+abbrev pub all-decode_u64 : given.all-decode_u64-given
+all-decode_u64 = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now) × (now.i ≤ 9)

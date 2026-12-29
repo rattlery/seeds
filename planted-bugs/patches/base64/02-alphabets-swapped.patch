@@ -2,8 +2,8 @@ Function: symbol
 Behaviour: value 62 uses the other alphabet
 Contract: symbol ensures result = twin.digit
 
---- a/base64/src/lib.rt
-+++ b/base64/src/lib.rt
+--- a/base64/src/all.rt
++++ b/base64/src/all.rt
 @@ -25,7 +25,7 @@
      } else if v < 62 {
          b'0' + (v - 52)

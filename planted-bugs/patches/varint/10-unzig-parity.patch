@@ -2,8 +2,8 @@ Function: unzigzag
 Behaviour: odd and even are swapped
 Contract: unzigzag ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -77,7 +77,7 @@
      ensures value { result ≡ twin.unzig n }
      ensures back { twin.zig result ≡ n }

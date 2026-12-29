@@ -8,8 +8,8 @@ from std.Path use ◌≡◌
 use Rattle.duration.crate.given {𝓁} as given
 use Rattle.duration.specs.Duration as ds
 
-abbrev pub read_number : given.read_number-given
-read_number = record {
+abbrev pub all-read_number : given.all-read_number-given
+all-read_number = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.from ≤ now.i)
@@ -22,8 +22,8 @@ read_number = record {
       × (ds.after (drop now.i now.b.now) ≡ ds.after (drop now.from now.b.now));
 }
 
-abbrev pub parse : given.parse-given
-parse = record {
+abbrev pub all-parse : given.all-parse-given
+all-parse = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)

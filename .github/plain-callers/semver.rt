@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match semver::parse("1.2.3") {
+        Ok(version) => if version.major == 1 && version.to_string() == "1.2.3" { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

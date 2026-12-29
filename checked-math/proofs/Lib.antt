@@ -2,12 +2,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod MathLaws
 from Rattle.checked_math.crate.needs use
-    isqrt_u64-returns-goal, isqrt_u32-returns-goal, isqrt_usize-returns-goal,
-    gcd_u64-returns-goal, gcd_u64-returns-clause-greatest-goal, gcd_u64-loop-y-preserved-goal,
-    gcd_u32-returns-goal,
-    lcm_u64-returns-goal, lcm_u64-returns-clause-least-goal, align_up_u64-returns-in_err-sum-goal,
-    align_up_u64-returns-goal, align_down_u64-returns-goal, gcd_u32-returns-clause-greatest-goal,
-    gcd_usize-returns-goal, gcd_usize-returns-clause-greatest-goal
+    all-isqrt_u64-returns-goal, all-isqrt_u32-returns-goal, all-isqrt_usize-returns-goal,
+    all-gcd_u64-returns-goal, all-gcd_u64-returns-clause-greatest-goal, all-gcd_u64-loop-y-preserved-goal,
+    all-gcd_u32-returns-goal,
+    all-lcm_u64-returns-goal, all-lcm_u64-returns-clause-least-goal, all-align_up_u64-returns-in_err-sum-goal,
+    all-align_up_u64-returns-goal, all-align_down_u64-returns-goal, all-gcd_u32-returns-clause-greatest-goal,
+    all-gcd_usize-returns-goal, all-gcd_usize-returns-clause-greatest-goal
 use Rattle.checked_math.crate.proofs.MathLaws as laws
 use Rattle.checked_math.specs.Math as twin
 from native.Gcd use gcd
@@ -19,59 +19,59 @@ from std.Bool use cond
 from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub isqrt_u64-returns {𝓁} : isqrt_u64-returns-goal {𝓁}
-isqrt_u64-returns known =
+pub all-isqrt_u64-returns {𝓁} : all-isqrt_u64-returns-goal {𝓁}
+all-isqrt_u64-returns known =
     laws.root-only known.args.n known.isqrt.result known.isqrt.ensures.value.0 known.isqrt.ensures.value.1
 
-pub isqrt_u32-returns {𝓁} : isqrt_u32-returns-goal {𝓁}
-isqrt_u32-returns known =
+pub all-isqrt_u32-returns {𝓁} : all-isqrt_u32-returns-goal {𝓁}
+all-isqrt_u32-returns known =
     laws.root-only known.args.n known.isqrt.result known.isqrt.ensures.value.0 known.isqrt.ensures.value.1
 
-pub isqrt_usize-returns {𝓁} : isqrt_usize-returns-goal {𝓁}
-isqrt_usize-returns known =
+pub all-isqrt_usize-returns {𝓁} : all-isqrt_usize-returns-goal {𝓁}
+all-isqrt_usize-returns known =
     laws.root-only known.args.n known.isqrt.result known.isqrt.ensures.value.0 known.isqrt.ensures.value.1
 
-pub gcd_u64-loop-y-preserved {𝓁} : gcd_u64-loop-y-preserved-goal {𝓁}
-gcd_u64-loop-y-preserved known =
+pub all-gcd_u64-loop-y-preserved {𝓁} : all-gcd_u64-loop-y-preserved-goal {𝓁}
+all-gcd_u64-loop-y-preserved known =
     ap (gcd known.loop-y.y) known.t.is
     ∙ sym (laws.gcd-step known.loop-y.x known.loop-y.y)
     ∙ known.loop-y.invariant
 
-pub gcd_u64-returns {𝓁} : gcd_u64-returns-goal {𝓁}
-gcd_u64-returns known =
+pub all-gcd_u64-returns {𝓁} : all-gcd_u64-returns-goal {𝓁}
+all-gcd_u64-returns known =
     sym (laws.gcd-zero known.loop-y.x)
     ∙ ap (gcd known.loop-y.x) (sym known.loop-y-test.is)
     ∙ known.loop-y.invariant
 
-pub gcd_u64-returns-clause-greatest {𝓁} : gcd_u64-returns-clause-greatest-goal {𝓁}
-gcd_u64-returns-clause-greatest known =
-    subst (twin.IsGcd known.args.a known.args.b) (sym (gcd_u64-returns known))
+pub all-gcd_u64-returns-clause-greatest {𝓁} : all-gcd_u64-returns-clause-greatest-goal {𝓁}
+all-gcd_u64-returns-clause-greatest known =
+    subst (twin.IsGcd known.args.a known.args.b) (sym (all-gcd_u64-returns known))
       (laws.gcd-is known.args.a known.args.b)
 
-pub gcd_u32-returns {𝓁} : gcd_u32-returns-goal {𝓁}
-gcd_u32-returns known =
+pub all-gcd_u32-returns {𝓁} : all-gcd_u32-returns-goal {𝓁}
+all-gcd_u32-returns known =
     let fits = laws.gcd-below known.args.a known.args.b _ known.ranges.a known.ranges.b in
     let same = known.gcd_u64.ensures.value in
     mod-eq_of_lt (omega only (same, fits)) ∙ same
 
-pub gcd_u32-returns-clause-greatest {𝓁} : gcd_u32-returns-clause-greatest-goal {𝓁}
-gcd_u32-returns-clause-greatest known =
-    subst (twin.IsGcd known.args.a known.args.b) (sym (gcd_u32-returns known))
+pub all-gcd_u32-returns-clause-greatest {𝓁} : all-gcd_u32-returns-clause-greatest-goal {𝓁}
+all-gcd_u32-returns-clause-greatest known =
+    subst (twin.IsGcd known.args.a known.args.b) (sym (all-gcd_u32-returns known))
       (laws.gcd-is known.args.a known.args.b)
 
-pub gcd_usize-returns {𝓁} : gcd_usize-returns-goal {𝓁}
-gcd_usize-returns known =
+pub all-gcd_usize-returns {𝓁} : all-gcd_usize-returns-goal {𝓁}
+all-gcd_usize-returns known =
     let fits = laws.gcd-below known.args.a known.args.b _ known.ranges.a known.ranges.b in
     let same = known.gcd_u64.ensures.value in
     mod-eq_of_lt (omega only (same, fits)) ∙ same
 
-pub gcd_usize-returns-clause-greatest {𝓁} : gcd_usize-returns-clause-greatest-goal {𝓁}
-gcd_usize-returns-clause-greatest known =
-    subst (twin.IsGcd known.args.a known.args.b) (sym (gcd_usize-returns known))
+pub all-gcd_usize-returns-clause-greatest {𝓁} : all-gcd_usize-returns-clause-greatest-goal {𝓁}
+all-gcd_usize-returns-clause-greatest known =
+    subst (twin.IsGcd known.args.a known.args.b) (sym (all-gcd_usize-returns known))
       (laws.gcd-is known.args.a known.args.b)
 
-pub lcm_u64-returns {𝓁} : lcm_u64-returns-goal {𝓁}
-lcm_u64-returns known =
+pub all-lcm_u64-returns {𝓁} : all-lcm_u64-returns-goal {𝓁}
+all-lcm_u64-returns known =
     let a = known.args.a in
     let b = known.args.b in
     let g = known.gcd_u64-g.result in
@@ -83,8 +83,8 @@ lcm_u64-returns known =
     laws.capped-of known.checked_mul.result (q * b) known.checked_mul.ensures.value
     ∙ ap (twin.capped 18446744073709551615) product
 
-pub lcm_u64-returns-clause-least {𝓁} : lcm_u64-returns-clause-least-goal {𝓁}
-lcm_u64-returns-clause-least known l found =
+pub all-lcm_u64-returns-clause-least {𝓁} : all-lcm_u64-returns-clause-least-goal {𝓁}
+all-lcm_u64-returns-clause-least known l found =
     let a = known.args.a in
     let b = known.args.b in
     let product = laws.some-value known.checked_mul.result known.checked_mul.ensures.value found in
@@ -97,8 +97,8 @@ lcm_u64-returns-clause-least known l found =
       ∙ product.1 in
     subst (twin.IsLcm a b) same (laws.lcm-is a b)
 
-pub align_down_u64-returns {𝓁} : align_down_u64-returns-goal {𝓁}
-align_down_u64-returns known =
+pub all-align_down_u64-returns {𝓁} : all-align_down_u64-returns-goal {𝓁}
+all-align_down_u64-returns known =
     let value = known.args.value in
     let align = known.args.align in
     let power = laws.holds known.is_power_of_two.result known.is_power_of_two.ensures.value
@@ -107,8 +107,8 @@ align_down_u64-returns known =
     ap some (laws.rounded-down value align)
     ∙ sym (ap (λ b. cond b (some (value / align * align)) none) yes)
 
-pub align_up_u64-returns {𝓁} : align_up_u64-returns-goal {𝓁}
-align_up_u64-returns known =
+pub all-align_up_u64-returns {𝓁} : all-align_up_u64-returns-goal {𝓁}
+all-align_up_u64-returns known =
     let value = known.args.value in
     let align = known.args.align in
     let power = laws.holds known.is_power_of_two.result known.is_power_of_two.ensures.value
@@ -126,8 +126,8 @@ align_up_u64-returns known =
     ∙ sym (laws.capped-some 18446744073709551615 _ fits)
     ∙ sym (ap (λ b. cond b (twin.capped 18446744073709551615 ((value + align - 1) / align * align)) none) yes)
 
-pub align_up_u64-returns-in_err-sum {𝓁} : align_up_u64-returns-in_err-sum-goal {𝓁}
-align_up_u64-returns-in_err-sum known =
+pub all-align_up_u64-returns-in_err-sum {𝓁} : all-align_up_u64-returns-in_err-sum-goal {𝓁}
+all-align_up_u64-returns-in_err-sum known =
     let value = known.args.value in
     let align = known.args.align in
     let power = laws.holds known.is_power_of_two.result known.is_power_of_two.ensures.value

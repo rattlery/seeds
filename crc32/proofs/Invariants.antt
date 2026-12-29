@@ -6,8 +6,8 @@ from std.Path use ◌≡◌
 use Rattle.crc32.crate.given {𝓁} as given
 use Rattle.crc32.specs.Crc32 as twin
 
-abbrev pub build_table : given.build_table-given
-build_table = record {
+abbrev pub all-build_table : given.all-build_table-given
+all-build_table = record {
   loop-i-measure = λ now. 256 - now.i;
   loop-k-measure = λ now. 8 - now.k;
   loop-i = λ now.
@@ -19,8 +19,8 @@ build_table = record {
       × (take now.i now.table ≡ twin.entries now.poly 0 now.i);
 }
 
-abbrev pub impl-Crc32-update : given.impl-Crc32-update-given
-impl-Crc32-update = record {
+abbrev pub all-impl-Crc32-update : given.all-impl-Crc32-update-given
+all-impl-Crc32-update = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (twin.by_table now.self.old.table now.crc (drop now.i now.data.now)

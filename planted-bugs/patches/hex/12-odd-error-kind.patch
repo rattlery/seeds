@@ -2,8 +2,8 @@ Function: decode
 Behaviour: odd length reports the wrong error
 Contract: none: no contract names the error, so it should survive
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -76,7 +76,7 @@
      let bytes = input.as_bytes();
      let len = bytes.len();

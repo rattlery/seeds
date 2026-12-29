@@ -19,7 +19,7 @@ import (
 func shared(file string) bool {
 	switch file {
 	case "MODULE.bazel", "MODULE.bazel.lock", "BUILD.bazel", ".bazelrc", ".bazelversion",
-		".github/workflows/build-check.yml":
+		".github/workflows/build-check.yml", ".github/scripts/plain-caller.sh":
 		return true
 	default:
 		return false
@@ -77,6 +77,10 @@ func readChange(changed io.Reader) (change, error) {
 		file := lines.Text()
 		dir, _, nested := strings.Cut(file, "/")
 		found.all = found.all || shared(file)
+
+		if path.Dir(file) == ".github/plain-callers" {
+			found.dirs[strings.TrimSuffix(path.Base(file), ".rt")] = true
+		}
 
 		if nested && path.Ext(file) != ".md" {
 			found.dirs[dir] = true

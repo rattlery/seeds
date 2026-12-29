@@ -1,0 +1,3 @@
+fn main() -> u8 {
+    if slug::slugify("Hello, World!") == "hello-world" { 0 } else { 1 }
+}

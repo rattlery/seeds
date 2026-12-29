@@ -9,22 +9,22 @@ use Rattle.levenshtein.crate.proofs.Row as rows
 from Rattle.core.specs.Text.Characters use characters_of
 from Rattle.core.specs.Text.Utf8 use IsUtf8
 
-abbrev pub widen : given.widen-given
-widen = record {
+abbrev pub all-widen : given.all-widen-given
+all-widen = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
       × (now.out ++ drop now.i now.b.now ≡ now.b.now);
 }
 
-abbrev pub codes_of : given.codes_of-given
-codes_of = record {
+abbrev pub all-codes_of : given.all-codes_of-given
+all-codes_of = record {
   loop-c = λ now.
       IsUtf8 now.c-iterator × (now.out ++ characters_of now.c-iterator ≡ characters_of now.s.now);
 }
 
-abbrev pub distance_codes : given.distance_codes-given
-distance_codes = record {
+abbrev pub all-distance_codes : given.all-distance_codes-given
+all-distance_codes = record {
   loop-j-measure = λ now. length now.b + 1 - now.j;
   loop-i-measure = λ now. length now.a + 1 - now.i;
   loop-j-2-measure = λ now. length now.b + 1 - now.j;
@@ -40,8 +40,8 @@ distance_codes = record {
       × (now.cur ≡ rows.row (drop (length now.a.now - now.i) now.a.now) now.b.now now.j);
 }
 
-abbrev pub distance_slices : (generics : _) → given.distance_slices-given {_} generics
-distance_slices generics = record {
+abbrev pub all-distance_slices : (generics : _) → given.all-distance_slices-given {_} generics
+all-distance_slices generics = record {
   loop-j-measure = λ now. length now.b + 1 - now.j;
   loop-i-measure = λ now. length now.a + 1 - now.i;
   loop-j-2-measure = λ now. length now.b + 1 - now.j;

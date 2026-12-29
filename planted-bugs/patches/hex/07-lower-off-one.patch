@@ -2,8 +2,8 @@ Function: nibble
 Behaviour: lower case digits decode one too small
 Contract: nibble ensures value
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -45,7 +45,7 @@
  {
      match b {

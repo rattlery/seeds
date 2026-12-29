@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    let mut sets = union_find::UnionFind::new(4);
+    if sets.union(0, 1) && sets.connected(0, 1) == Some(true) && sets.count() == 3 { 0 } else { 1 }
+}

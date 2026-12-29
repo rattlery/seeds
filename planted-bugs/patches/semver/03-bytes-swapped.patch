@@ -2,8 +2,8 @@ Function: cmp_bytes
 Behaviour: differing bytes order backwards
 Contract: cmp_bytes ensures result = twin.byte_cmp
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -195,7 +195,7 @@
      let mut i = 0;
      while i < a.len() && i < b.len() {

@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match url_parts::parse("https://example.com/a") {
+        Ok(url) => if url.scheme == "https" && url.format() == "https://example.com/a" { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

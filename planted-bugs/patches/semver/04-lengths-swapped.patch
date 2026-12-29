@@ -2,8 +2,8 @@ Function: cmp_bytes
 Behaviour: a prefix sorts after the longer text
 Contract: cmp_bytes ensures result = twin.byte_cmp
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -199,7 +199,7 @@
          }
          i += 1;

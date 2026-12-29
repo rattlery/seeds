@@ -9,15 +9,15 @@ from std.Bool use false, not, true
 from RattleGenerated.Prelude use inl, inr
 from std.Path use ap, refl, subst⁻¹, sym, ◌∙◌, ◌≡◌
 from Rattle.luhn.crate.needs use
-    check_digit-returns-clause-only-goal, check_digit-returns-clause-works-goal,
-    sum_from_right-loop-i-init-goal, sum_from_right-loop-i-preserved-goal, sum_from_right-add-sum-allowed-goal,
-    sum_from_right-returns-in_err-d-goal
+    all-check_digit-returns-clause-only-goal, all-check_digit-returns-clause-works-goal,
+    all-sum_from_right-loop-i-init-goal, all-sum_from_right-loop-i-preserved-goal, all-sum_from_right-add-sum-allowed-goal,
+    all-sum_from_right-returns-in_err-d-goal
 use Rattle.luhn.crate.proofs.LuhnLaws as laws
 use Rattle.luhn.specs.Luhn as twin
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub sum_from_right-loop-i-init {𝓁} : sum_from_right-loop-i-init-goal {𝓁}
-sum_from_right-loop-i-init known =
+pub all-sum_from_right-loop-i-init {𝓁} : all-sum_from_right-loop-i-init-goal {𝓁}
+all-sum_from_right-loop-i-init known =
     let started = laws.start known.args.b.now known.len-i.result known.len-i.ensures.value in
     let bound : known.len-i.result ≤ length known.args.b.now = omega only (known.len-i.ensures.value) in
     let space = laws.space_bound known.target in
@@ -27,14 +27,14 @@ sum_from_right-loop-i-init known =
       sym (ap (twin.total known.args.double_first) started.1) ∙ sym omega,
       omega only (room))
 
-pub sum_from_right-returns-in_err-d {𝓁} : sum_from_right-returns-in_err-d-goal {𝓁}
-sum_from_right-returns-in_err-d known =
+pub all-sum_from_right-returns-in_err-d {𝓁} : all-sum_from_right-returns-in_err-d-goal {𝓁}
+all-sum_from_right-returns-in_err-d known =
     laws.rejected known.args.b.now known.i.result known.element-b.value (known.element-b.value - 48)
       known.args.double_first known.element-b.is
       (sym known.digit-d.ensures.value ∙ known.in_err-d.is)
 
-pub sum_from_right-loop-i-preserved {𝓁} : sum_from_right-loop-i-preserved-goal {𝓁}
-sum_from_right-loop-i-preserved known =
+pub all-sum_from_right-loop-i-preserved {𝓁} : all-sum_from_right-loop-i-preserved-goal {𝓁}
+all-sum_from_right-loop-i-preserved known =
     let c = known.element-b.value in
     let v = known.in_ok-d.field-0 in
     let read = sym known.digit-d.ensures.value ∙ known.in_ok-d.is in
@@ -75,8 +75,8 @@ sum_from_right-loop-i-preserved known =
           (twin.backwards (take known.i.result known.args.b.now))) (sym summed),
       room)
 
-pub check_digit-returns-clause-works {𝓁} : check_digit-returns-clause-works-goal {𝓁}
-check_digit-returns-clause-works known = λ d is.
+pub all-check_digit-returns-clause-works {𝓁} : all-check_digit-returns-clause-works-goal {𝓁}
+all-check_digit-returns-clause-works known = λ d is.
     let bytes = known.as_bytes-b.result.now in
     let s = known.in_ok-sum.field-0 in
     let read = laws.checked-some true bytes s
@@ -87,8 +87,8 @@ check_digit-returns-clause-works known = λ d is.
     ap (λ p. twin.valid (p ++ ((48 + d) ∷ []))) (sym known.as_bytes-b.ensures.same)
     ∙ laws.works bytes s d some-byte read.0 read.1 chosen
 
-pub check_digit-returns-clause-only {𝓁} : check_digit-returns-clause-only-goal {𝓁}
-check_digit-returns-clause-only known = λ d e is small accepted.
+pub all-check_digit-returns-clause-only {𝓁} : all-check_digit-returns-clause-only-goal {𝓁}
+all-check_digit-returns-clause-only known = λ d e is small accepted.
     let bytes = known.as_bytes-b.result.now in
     let s = known.in_ok-sum.field-0 in
     let read = laws.checked-some true bytes s
@@ -100,6 +100,6 @@ check_digit-returns-clause-only known = λ d e is small accepted.
       ap (λ p. twin.valid (p ++ ((48 + e) ∷ []))) known.as_bytes-b.ensures.same ∙ accepted in
     laws.only-one bytes s d e some-byte read.0 read.1 chosen small accepted-bytes
 
-pub sum_from_right-add-sum-allowed {𝓁} : sum_from_right-add-sum-allowed-goal {𝓁}
-sum_from_right-add-sum-allowed known = λ over.
+pub all-sum_from_right-add-sum-allowed {𝓁} : all-sum_from_right-add-sum-allowed-goal {𝓁}
+all-sum_from_right-add-sum-allowed known = λ over.
     absurd (omega only (over, known.ranges-if-dbl.d, known.loop-i.invariant.3))

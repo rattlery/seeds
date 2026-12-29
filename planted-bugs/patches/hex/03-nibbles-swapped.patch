@@ -2,8 +2,8 @@ Function: encode_with
 Behaviour: each byte is written low nibble first
 Contract: encode_with ensures result = twin.encode
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -32,8 +32,8 @@
      let mut i = 0;
      while i < data.len() {

@@ -2,8 +2,8 @@ Function: digit
 Behaviour: value 10 encodes as ':' instead of 'a' or 'A'
 Contract: digit ensures result = twin.digit
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -15,7 +15,7 @@
      requires { v ≤ 15 }
      ensures { result ≡ twin.digit upper v }

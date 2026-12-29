@@ -17,21 +17,21 @@ from std.Option use none, some
 from std.Bool use false, true
 from std.List use List, [], ◌++◌, ◌∷◌
 from Prim.Native.Nat use ℕ, suc, ◌<◌, ◌≤◌, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
-from Rattle.varint.crate.needs use encode_u64-loop-v-preserved-goal
-from Rattle.varint.crate.needs use encode_u64-returns-goal
-from Rattle.varint.crate.needs use encode_u64-returns-clause-length-goal
-from Rattle.varint.crate.needs use encode_u64-returns-clause-shortest-goal
-from Rattle.varint.crate.needs use encode_u64-returns-clause-cut-goal
-from Rattle.varint.crate.needs use decode_u64-returns-then-b-gt1-goal
-from Rattle.varint.crate.needs use decode_u64-returns-then-i-gt1-goal
-from Rattle.varint.crate.needs use decode_u64-returns-then-b-lt128-goal
-from Rattle.varint.crate.needs use decode_u64-returns-then-b-lt128-clause-only-goal
-from Rattle.varint.crate.needs use decode_u64-loop-i-preserved-goal
-from Rattle.varint.crate.needs use decode_u64-returns-goal
+from Rattle.varint.crate.needs use all-encode_u64-loop-v-preserved-goal
+from Rattle.varint.crate.needs use all-encode_u64-returns-goal
+from Rattle.varint.crate.needs use all-encode_u64-returns-clause-length-goal
+from Rattle.varint.crate.needs use all-encode_u64-returns-clause-shortest-goal
+from Rattle.varint.crate.needs use all-encode_u64-returns-clause-cut-goal
+from Rattle.varint.crate.needs use all-decode_u64-returns-then-b-gt1-goal
+from Rattle.varint.crate.needs use all-decode_u64-returns-then-i-gt1-goal
+from Rattle.varint.crate.needs use all-decode_u64-returns-then-b-lt128-goal
+from Rattle.varint.crate.needs use all-decode_u64-returns-then-b-lt128-clause-only-goal
+from Rattle.varint.crate.needs use all-decode_u64-loop-i-preserved-goal
+from Rattle.varint.crate.needs use all-decode_u64-returns-goal
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub encode_u64-loop-v-preserved {𝓁} : encode_u64-loop-v-preserved-goal {𝓁}
-encode_u64-loop-v-preserved known =
+pub all-encode_u64-loop-v-preserved {𝓁} : all-encode_u64-loop-v-preserved-goal {𝓁}
+all-encode_u64-loop-v-preserved known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
     let big : 128 ≤ v = known.loop-v-test.is in
@@ -55,8 +55,8 @@ encode_u64-loop-v-preserved known =
      ∙ appended _ _ _ _ _ _ written split known.loop-v.invariant.2,
      omega only (grown, kept, next))
 
-pub encode_u64-returns {𝓁} : encode_u64-returns-goal {𝓁}
-encode_u64-returns known =
+pub all-encode_u64-returns {𝓁} : all-encode_u64-returns-goal {𝓁}
+all-encode_u64-returns known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
     let low : v < 128 = known.loop-v-test.is in
@@ -65,8 +65,8 @@ encode_u64-returns known =
     let same = known.loop-v.invariant.2 in
     written ∙ ap (λ t. known.loop-v.out ++ t) (sym (emit-low (9 - n) v low)) ∙ same
 
-pub encode_u64-returns-clause-length {𝓁} : encode_u64-returns-clause-length-goal {𝓁}
-encode_u64-returns-clause-length known =
+pub all-encode_u64-returns-clause-length {𝓁} : all-encode_u64-returns-clause-length-goal {𝓁}
+all-encode_u64-returns-clause-length known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
     let low : v < 128 = known.loop-v-test.is in
@@ -74,8 +74,8 @@ encode_u64-returns-clause-length known =
     let size = counted _ _ _ (9 - n) n v low same known.loop-v.invariant.3 in
     sym size
 
-pub encode_u64-returns-clause-shortest {𝓁} : encode_u64-returns-clause-shortest-goal {𝓁}
-encode_u64-returns-clause-shortest known =
+pub all-encode_u64-returns-clause-shortest {𝓁} : all-encode_u64-returns-clause-shortest-goal {𝓁}
+all-encode_u64-returns-clause-shortest known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
     let low : v < 128 = known.loop-v-test.is in
@@ -91,8 +91,8 @@ encode_u64-returns-clause-shortest known =
        let less : length (leb value) - 1 ≡ n + 1 - 1 = omega only (size) in
        transport (λ j. scale (less j) ≤ value) close)
 
-pub encode_u64-returns-clause-cut {𝓁} : encode_u64-returns-clause-cut-goal {𝓁}
-encode_u64-returns-clause-cut known =
+pub all-encode_u64-returns-clause-cut {𝓁} : all-encode_u64-returns-clause-cut-goal {𝓁}
+all-encode_u64-returns-clause-cut known =
     let v = known.loop-v.v in
     let n = known.loop-v.n in
     let low : v < 128 = known.loop-v-test.is in
@@ -100,8 +100,8 @@ encode_u64-returns-clause-cut known =
     let size = counted _ _ _ (9 - n) n v low same known.loop-v.invariant.3 in
     λ k inside. cut known.args.value k (omega only (inside, size))
 
-pub decode_u64-returns-then-b-gt1 {𝓁} : decode_u64-returns-then-b-gt1-goal {𝓁}
-decode_u64-returns-then-b-gt1 known =
+pub all-decode_u64-returns-then-b-gt1 {𝓁} : all-decode_u64-returns-then-b-gt1-goal {𝓁}
+all-decode_u64-returns-then-b-gt1 known =
     let l = known.args.data.now in
     let i = known.loop-i.i in
     let b = known.element-data.value in
@@ -118,8 +118,8 @@ decode_u64-returns-then-b-gt1 known =
         transport (λ j. number front < scale (facts.0 j)) (transport (λ j. (sym seen.1) j < scale i) known.loop-i.invariant.3) in
     ap accept so-far ∙ overflow l front i b at facts.1 (long ∙ facts.0) under
 
-pub decode_u64-returns-then-i-gt1 {𝓁} : decode_u64-returns-then-i-gt1-goal {𝓁}
-decode_u64-returns-then-i-gt1 known =
+pub all-decode_u64-returns-then-i-gt1 {𝓁} : all-decode_u64-returns-then-i-gt1-goal {𝓁}
+all-decode_u64-returns-then-i-gt1 known =
     let l = known.args.data.now in
     let i = known.loop-i.i in
     let b = known.element-data.value in
@@ -143,8 +143,8 @@ decode_u64-returns-then-i-gt1 known =
     let zeroed : front ++ [ b ] ≡ front ++ [ 0 ] = ap (λ x. front ++ [ x ]) facts.0 in
     ap accept (whole ∙ ap some zeroed) ∙ accept-overlong (front ++ [ 0 ]) (snoc-overlong front some-front (length-snoc front 0))
 
-pub decode_u64-returns-then-b-lt128 {𝓁} : decode_u64-returns-then-b-lt128-goal {𝓁}
-decode_u64-returns-then-b-lt128 known =
+pub all-decode_u64-returns-then-b-lt128 {𝓁} : all-decode_u64-returns-then-b-lt128-goal {𝓁}
+all-decode_u64-returns-then-b-lt128 known =
     let l = known.args.data.now in
     let i = known.loop-i.i in
     let b = known.element-data.value in
@@ -189,8 +189,8 @@ decode_u64-returns-then-b-lt128 known =
     ∙ ap (λ n. some (n, length (front ++ [ b ]))) same
     ∙ ap (λ n. some (known.result.result, n)) count
 
-pub decode_u64-returns-then-b-lt128-clause-only {𝓁} : decode_u64-returns-then-b-lt128-clause-only-goal {𝓁}
-decode_u64-returns-then-b-lt128-clause-only known =
+pub all-decode_u64-returns-then-b-lt128-clause-only {𝓁} : all-decode_u64-returns-then-b-lt128-clause-only-goal {𝓁}
+all-decode_u64-returns-then-b-lt128-clause-only known =
     let l = known.args.data.now in
     let i = known.loop-i.i in
     let b = known.element-data.value in
@@ -226,8 +226,8 @@ decode_u64-returns-then-b-lt128-clause-only known =
     let room : length front ≤ 9 = omega only (long, few) in
     taken ∙ sym (canonical front b 9 seen.2 low nonzero room) ∙ ap (emit 9) same
 
-pub decode_u64-loop-i-preserved {𝓁} : decode_u64-loop-i-preserved-goal {𝓁}
-decode_u64-loop-i-preserved known =
+pub all-decode_u64-loop-i-preserved {𝓁} : all-decode_u64-loop-i-preserved-goal {𝓁}
+all-decode_u64-loop-i-preserved known =
     let l = known.args.data.now in
     let i = known.loop-i.i in
     let b = known.element-data.value in
@@ -272,8 +272,8 @@ decode_u64-loop-i-preserved known =
      ∙ ap (λ t. glue t (group (drop (i + 1) l))) (sym taken)
      ∙ ap (λ n. glue (take known.i.result l) (group (drop n l))) (sym next))
 
-pub decode_u64-returns {𝓁} : decode_u64-returns-goal {𝓁}
-decode_u64-returns known =
+pub all-decode_u64-returns {𝓁} : all-decode_u64-returns-goal {𝓁}
+all-decode_u64-returns known =
     let l = known.args.data.now in
     let size = known.len.ensures.value in
     let none-left : drop known.loop-i.i l ≡ [] = drop_of_length-le l (omega) in

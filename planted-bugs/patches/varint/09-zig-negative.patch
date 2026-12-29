@@ -2,8 +2,8 @@ Function: zigzag
 Behaviour: negative numbers map onto even ones
 Contract: zigzag ensures value
 
---- a/varint/src/lib.rt
-+++ b/varint/src/lib.rt
+--- a/varint/src/all.rt
++++ b/varint/src/all.rt
 @@ -69,7 +69,7 @@
      if v >= 0 {
          (v as u64) * 2

@@ -2,44 +2,44 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod UrlLaws
 from Rattle.url_parts.crate.needs use
-    text-returns-goal,
-    find-loop-i-preserved-goal,
-    parse_port-loop-i-preserved-goal, parse_port-mul-allowed-goal, parse_port-add-v-allowed-goal,
-    parse_port-returns-then-sub-gt5-goal,
-    parse_port-returns-then-sub-gt1-goal,
-    parse_port-returns-then-b-gt57-goal,
-    parse_port-returns-then-v-gt65535-goal,
-    impl-Url-format-returns-goal,
-    query_pairs-loop-end-preserved-goal,
-    query_pairs-text-requires-goal,
-    query_pairs-text-in-Some-requires-goal,
-    query_pairs-text-in-None-requires-goal,
-    query_pairs-loop-start-preserved-goal,
-    query_pairs-returns-goal,
-    parse-loop-i-preserved-goal,
-    parse-text-host-requires-goal,
-    parse-text-path-requires-goal,
-    parse-text-then-b-eq63-requires-goal,
-    parse-text-then-frag_start-n-requires-goal,
-    parse-text-2-requires-goal,
-    parse-returns-goal,
-    parse-returns-then-b-eq127-goal,
-    parse-returns-in-None-goal,
-    parse-returns-else-c-eq46-goal,
-    parse-returns-then-b-ne47-goal,
-    parse-returns-in-None-2-goal,
-    parse-returns-then-b-ne58-goal,
-    parse-returns-in_err-parse_port-goal,
-    parse-returns-in_err-parse_port-2-goal,
-    parse-loop-i-2-preserved-goal,
-    parse-loop-auth_end-init-goal,
-    parse-loop-auth_end-preserved-goal,
-    parse-text-requires-goal,
-    parse-loop-at-preserved-goal,
-    parse-loop-path_end-init-goal,
-    parse-loop-path_end-preserved-goal,
-    parse-loop-q_end-init-goal,
-    parse-loop-q_end-preserved-goal
+    all-text-returns-goal,
+    all-find-loop-i-preserved-goal,
+    all-parse_port-loop-i-preserved-goal, all-parse_port-mul-allowed-goal, all-parse_port-add-v-allowed-goal,
+    all-parse_port-returns-then-sub-gt5-goal,
+    all-parse_port-returns-then-sub-gt1-goal,
+    all-parse_port-returns-then-b-gt57-goal,
+    all-parse_port-returns-then-v-gt65535-goal,
+    all-impl-Url-format-returns-goal,
+    all-query_pairs-loop-end-preserved-goal,
+    all-query_pairs-text-requires-goal,
+    all-query_pairs-text-in-Some-requires-goal,
+    all-query_pairs-text-in-None-requires-goal,
+    all-query_pairs-loop-start-preserved-goal,
+    all-query_pairs-returns-goal,
+    all-parse-loop-i-preserved-goal,
+    all-parse-text-host-requires-goal,
+    all-parse-text-path-requires-goal,
+    all-parse-text-then-b-eq63-requires-goal,
+    all-parse-text-then-frag_start-n-requires-goal,
+    all-parse-text-2-requires-goal,
+    all-parse-returns-goal,
+    all-parse-returns-then-b-eq127-goal,
+    all-parse-returns-in-None-goal,
+    all-parse-returns-else-c-eq46-goal,
+    all-parse-returns-then-b-ne47-goal,
+    all-parse-returns-in-None-2-goal,
+    all-parse-returns-then-b-ne58-goal,
+    all-parse-returns-in_err-parse_port-goal,
+    all-parse-returns-in_err-parse_port-2-goal,
+    all-parse-loop-i-2-preserved-goal,
+    all-parse-loop-auth_end-init-goal,
+    all-parse-loop-auth_end-preserved-goal,
+    all-parse-text-requires-goal,
+    all-parse-loop-at-preserved-goal,
+    all-parse-loop-path_end-init-goal,
+    all-parse-loop-path_end-preserved-goal,
+    all-parse-loop-q_end-init-goal,
+    all-parse-loop-q_end-preserved-goal
 use Rattle.url_parts.crate.proofs.UrlLaws as laws
 use Rattle.url_parts.specs.Url as twin
 from RattleGenerated.Prelude use Err, None, Ok, Some, inl, inr, ⊤
@@ -59,8 +59,8 @@ from Rattle.core.specs.Lemmas.Numbers.Decimal use is_numeral
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub text-returns {𝓁} : text-returns-goal {𝓁}
-text-returns known =
+pub all-text-returns {𝓁} : all-text-returns-goal {𝓁}
+all-text-returns known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -84,8 +84,8 @@ text-returns known =
           absurd (fails (subst IsUtf8 (sym copied) fine))
     ]
 
-pub find-loop-i-preserved {𝓁} : find-loop-i-preserved-goal {𝓁}
-find-loop-i-preserved known =
+pub all-find-loop-i-preserved {𝓁} : all-find-loop-i-preserved-goal {𝓁}
+all-find-loop-i-preserved known =
     let i = known.loop-i.i in
     let c = known.element-b.value in
     (omega only (known.loop-i.invariant.0, known.i.is),
@@ -94,8 +94,8 @@ find-loop-i-preserved known =
          known.i.is known.loop-i.invariant.0 known.element-b.is known.loop-i.invariant.2
          (laws.differs c known.args.want known.if-b-want.is))
 
-pub parse_port-loop-i-preserved {𝓁} : parse_port-loop-i-preserved-goal {𝓁}
-parse_port-loop-i-preserved known =
+pub all-parse_port-loop-i-preserved {𝓁} : all-parse_port-loop-i-preserved-goal {𝓁}
+all-parse_port-loop-i-preserved known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -129,8 +129,8 @@ parse_port-loop-i-preserved known =
        (omega only (known.if-b-gt57.is)) refl,
      known.loop-i.invariant.6)
 
-pub parse_port-mul-allowed {𝓁} : parse_port-mul-allowed-goal {𝓁}
-parse_port-mul-allowed known =
+pub all-parse_port-mul-allowed {𝓁} : all-parse_port-mul-allowed-goal {𝓁}
+all-parse_port-mul-allowed known =
     λ over.
     let i = known.loop-i.i in
     let lo = known.args.lo in
@@ -138,8 +138,8 @@ parse_port-mul-allowed known =
         (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
     absurd (omega only (over, most, known.loop-i.invariant.5))
 
-pub parse_port-add-v-allowed {𝓁} : parse_port-add-v-allowed-goal {𝓁}
-parse_port-add-v-allowed known =
+pub all-parse_port-add-v-allowed {𝓁} : all-parse_port-add-v-allowed-goal {𝓁}
+all-parse_port-add-v-allowed known =
     λ over.
     let i = known.loop-i.i in
     let lo = known.args.lo in
@@ -147,8 +147,8 @@ parse_port-add-v-allowed known =
         (omega only (known.loop-i-test.is, known.loop-i.invariant.6)) in
     absurd (omega only (over, most, known.loop-i.invariant.5, known.if-b-gt57.is))
 
-pub parse_port-returns-then-sub-gt5 {𝓁} : parse_port-returns-then-sub-gt5-goal {𝓁}
-parse_port-returns-then-sub-gt5 known =
+pub all-parse_port-returns-then-sub-gt5 {𝓁} : all-parse_port-returns-then-sub-gt5-goal {𝓁}
+all-parse_port-returns-then-sub-gt5 known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -162,8 +162,8 @@ parse_port-returns-then-sub-gt5 known =
           absurd (omega only (wide, same, laws.five w small, way.if-sub-gt5.is))
     ]
 
-pub parse_port-returns-then-sub-gt1 {𝓁} : parse_port-returns-then-sub-gt1-goal {𝓁}
-parse_port-returns-then-sub-gt1 known =
+pub all-parse_port-returns-then-sub-gt1 {𝓁} : all-parse_port-returns-then-sub-gt1-goal {𝓁}
+all-parse_port-returns-then-sub-gt1 known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -177,8 +177,8 @@ parse_port-returns-then-sub-gt1 known =
       absurd (laws.padded w (twin.between b next hi) (sym spelt ∙ shape)
         (laws.nonempty b next hi more known.requires))
 
-pub parse_port-returns-then-b-gt57 {𝓁} : parse_port-returns-then-b-gt57-goal {𝓁}
-parse_port-returns-then-b-gt57 known =
+pub all-parse_port-returns-then-b-gt57 {𝓁} : all-parse_port-returns-then-b-gt57-goal {𝓁}
+all-parse_port-returns-then-b-gt57 known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -192,8 +192,8 @@ parse_port-returns-then-b-gt57 known =
       (laws.point twin.is_digit b lo i hi c known.loop-i.invariant.0 known.loop-i-test.is known.element-b-2.is
         (ap (twin.every twin.is_digit) spelt ∙ laws.numeral w)))
 
-pub parse_port-returns-then-v-gt65535 {𝓁} : parse_port-returns-then-v-gt65535-goal {𝓁}
-parse_port-returns-then-v-gt65535 known =
+pub all-parse_port-returns-then-v-gt65535 {𝓁} : all-parse_port-returns-then-v-gt65535-goal {𝓁}
+all-parse_port-returns-then-v-gt65535 known =
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -207,8 +207,8 @@ parse_port-returns-then-v-gt65535 known =
       let same = laws.spell v w (sym ours ∙ spelt) in
       absurd (omega only (same, small, known.if-v-gt65535.is))
 
-pub impl-Url-format-returns {𝓁} : impl-Url-format-returns-goal {𝓁}
-impl-Url-format-returns known =
+pub all-impl-Url-format-returns {𝓁} : all-impl-Url-format-returns-goal {𝓁}
+all-impl-Url-format-returns known =
     let self = known.args.self.now in
     let o1 = known.borrow-push_str.new in
     let o2 = known.borrow-push_str-2.new in
@@ -275,8 +275,8 @@ impl-Url-format-returns known =
       (twin.port_part self.port) self.path (twin.marked 63 self.query) (twin.marked 35 self.fragment)
       e1 e2 e3 e4 e5 e6 e7 e8
 
-pub query_pairs-loop-end-preserved {𝓁} : query_pairs-loop-end-preserved-goal {𝓁}
-query_pairs-loop-end-preserved known =
+pub all-query_pairs-loop-end-preserved {𝓁} : all-query_pairs-loop-end-preserved-goal {𝓁}
+all-query_pairs-loop-end-preserved known =
     let stop = known.loop-end.end in
     let c = known.element-b.value in
     (omega only (known.loop-end.invariant.0, known.end.is),
@@ -285,8 +285,8 @@ query_pairs-loop-end-preserved known =
          known.end.is known.loop-end.invariant.0 known.element-b.is known.loop-end.invariant.2
          (laws.differs c 38 known.if-b-ne38.is))
 
-pub query_pairs-text-requires {𝓁} : query_pairs-text-requires-goal {𝓁}
-query_pairs-text-requires known =
+pub all-query_pairs-text-requires {𝓁} : all-query_pairs-text-requires-goal {𝓁}
+all-query_pairs-text-requires known =
     let b = known.as_bytes-b.result.now in
     let lo = known.loop-start.start in
     let at = known.in-Some.field-0 in
@@ -302,8 +302,8 @@ query_pairs-text-requires known =
       unnamed-4 = laws.before_byte b at 61 found.2 (omega only);
     }
 
-pub query_pairs-text-in-Some-requires {𝓁} : query_pairs-text-in-Some-requires-goal {𝓁}
-query_pairs-text-in-Some-requires known =
+pub all-query_pairs-text-in-Some-requires {𝓁} : all-query_pairs-text-in-Some-requires-goal {𝓁}
+all-query_pairs-text-in-Some-requires known =
     let b = known.as_bytes-b.result.now in
     let lo = known.loop-start.start in
     let stop = known.loop-end.end in
@@ -327,8 +327,8 @@ query_pairs-text-in-Some-requires known =
      ];
     }
 
-pub query_pairs-text-in-None-requires {𝓁} : query_pairs-text-in-None-requires-goal {𝓁}
-query_pairs-text-in-None-requires known =
+pub all-query_pairs-text-in-None-requires {𝓁} : all-query_pairs-text-in-None-requires-goal {𝓁}
+all-query_pairs-text-in-None-requires known =
     let b = known.as_bytes-b.result.now in
     let lo = known.loop-start.start in
     let stop = known.loop-end.end in
@@ -347,8 +347,8 @@ query_pairs-text-in-None-requires known =
      ];
     }
 
-pub query_pairs-loop-start-preserved {𝓁} : query_pairs-loop-start-preserved-goal {𝓁}
-query_pairs-loop-start-preserved known =
+pub all-query_pairs-loop-start-preserved {𝓁} : all-query_pairs-loop-start-preserved-goal {𝓁}
+all-query_pairs-loop-start-preserved known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let stop = known.loop-end.end in
@@ -411,8 +411,8 @@ query_pairs-loop-start-preserved known =
        | inr amp ↦ laws.after_byte b stop next 38 (test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8)) amp (omega only) refl
      ])
 
-pub query_pairs-returns {𝓁} : query_pairs-returns-goal {𝓁}
-query_pairs-returns known =
+pub all-query_pairs-returns {𝓁} : all-query_pairs-returns-goal {𝓁}
+all-query_pairs-returns known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let out = known.loop-start.out in
@@ -422,15 +422,15 @@ query_pairs-returns known =
     ∙ known.loop-start.invariant.1
     ∙ ap twin.pairs known.as_bytes-b.ensures.same
 
-pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
-parse-loop-i-preserved known =
+pub all-parse-loop-i-preserved {𝓁} : all-parse-loop-i-preserved-goal {𝓁}
+all-parse-loop-i-preserved known =
     let c = known.element-b.value in
     (omega only (known.loop-i-test.is, known.len-n.ensures.value, known.i.is),
      laws.take_snoc known.as_bytes-b.result.now known.loop-i.i known.i.result c known.i.is known.element-b.is
        known.loop-i.invariant.1 (laws.visibly c known.if-b-le32.is known.if-b-eq127.is))
 
-pub parse-loop-i-2-preserved {𝓁} : parse-loop-i-2-preserved-goal {𝓁}
-parse-loop-i-2-preserved known =
+pub all-parse-loop-i-2-preserved {𝓁} : all-parse-loop-i-2-preserved-goal {𝓁}
+all-parse-loop-i-2-preserved known =
     let c = known.element-b-2.value in
     let ways : (known.is_alpha-2.result ≡ true) ⊎ ((48 ≤ c) × (c ≤ 57)) ⊎ (c ≡ 43) ⊎ (c ≡ 45) ⊎ (c ≡ 46) =
       elim known.after-if-is_alpha-3.branch [
@@ -451,14 +451,14 @@ parse-loop-i-2-preserved known =
        known.element-b-2.is known.loop-i-2.invariant.1
        (laws.schemely c known.is_alpha-2.result known.is_alpha-2.ensures.value ways))
 
-pub parse-loop-auth_end-init {𝓁} : parse-loop-auth_end-init-goal {𝓁}
-parse-loop-auth_end-init known =
+pub all-parse-loop-auth_end-init {𝓁} : all-parse-loop-auth_end-init-goal {𝓁}
+all-parse-loop-auth_end-init known =
     (omega only,
      omega only (known.if-add-n.is, known.len-n.ensures.value, known.auth_start.is),
      laws.bare twin.in_authority known.as_bytes-b.result.now known.auth_start.result known.auth_start.result refl)
 
-pub parse-loop-auth_end-preserved {𝓁} : parse-loop-auth_end-preserved-goal {𝓁}
-parse-loop-auth_end-preserved known =
+pub all-parse-loop-auth_end-preserved {𝓁} : all-parse-loop-auth_end-preserved-goal {𝓁}
+all-parse-loop-auth_end-preserved known =
     let c = known.element-b-4.value in
     (omega only (known.loop-auth_end.invariant.0, known.auth_end.is),
      omega only (known.if-auth_end-n.is, known.len-n.ensures.value, known.auth_end.is),
@@ -467,8 +467,8 @@ parse-loop-auth_end-preserved known =
        known.loop-auth_end.invariant.2
        (laws.authority c known.if-b-ne47-then-auth_end-n.is known.if-b-ne63.is known.if-b-ne35.is))
 
-pub parse-text-requires {𝓁} : parse-text-requires-goal {𝓁}
-parse-text-requires known =
+pub all-parse-text-requires {𝓁} : all-parse-text-requires-goal {𝓁}
+all-parse-text-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let slash : get_elem? b (known.in-Some.field-0 + 2) ≡ Some 47 = known.element-b-3.is ∙ ap Some known.if-b-ne47-else-b-ne47.is in
@@ -479,8 +479,8 @@ parse-text-requires known =
       unnamed-4 = laws.before_byte b known.at.result 64 (known.element-b-4.is ∙ ap Some known.if-b-eq64.is) (omega only);
     }
 
-pub parse-loop-at-preserved {𝓁} : parse-loop-at-preserved-goal {𝓁}
-parse-loop-at-preserved known =
+pub all-parse-loop-at-preserved {𝓁} : all-parse-loop-at-preserved-goal {𝓁}
+all-parse-loop-at-preserved known =
     let c = known.element-b-4.value in
     (omega only (known.loop-at-test.is, known.at.is),
      omega only (known.loop-at.invariant.1, known.at.is),
@@ -490,14 +490,14 @@ parse-loop-at-preserved known =
      known.loop-at.invariant.3,
      known.loop-at.invariant.4)
 
-pub parse-loop-path_end-init {𝓁} : parse-loop-path_end-init-goal {𝓁}
-parse-loop-path_end-init known =
+pub all-parse-loop-path_end-init {𝓁} : all-parse-loop-path_end-init-goal {𝓁}
+all-parse-loop-path_end-init known =
     (omega only,
      known.loop-auth_end.invariant.1,
      laws.bare twin.before_query known.as_bytes-b.result.now known.loop-auth_end.auth_end known.loop-auth_end.auth_end refl)
 
-pub parse-loop-path_end-preserved {𝓁} : parse-loop-path_end-preserved-goal {𝓁}
-parse-loop-path_end-preserved known =
+pub all-parse-loop-path_end-preserved {𝓁} : all-parse-loop-path_end-preserved-goal {𝓁}
+all-parse-loop-path_end-preserved known =
     let c = known.element-b-4.value in
     (omega only (known.loop-path_end.invariant.0, known.path_end.is),
      omega only (known.if-path_end-n.is, known.len-n.ensures.value, known.path_end.is),
@@ -506,14 +506,14 @@ parse-loop-path_end-preserved known =
        known.loop-path_end.invariant.2
        (laws.unqueried c known.if-b-ne63-then-path_end-n.is known.if-b-ne35-then-b-ne63.is))
 
-pub parse-loop-q_end-init {𝓁} : parse-loop-q_end-init-goal {𝓁}
-parse-loop-q_end-init known =
+pub all-parse-loop-q_end-init {𝓁} : all-parse-loop-q_end-init-goal {𝓁}
+all-parse-loop-q_end-init known =
     (omega only (known.q_end.is),
      omega only (known.if-path_end-n-2.is, known.len-n.ensures.value, known.q_end.is),
      laws.bare (twin.other_than 35) known.as_bytes-b.result.now (known.loop-path_end.path_end + 1) known.q_end.result known.q_end.is)
 
-pub parse-loop-q_end-preserved {𝓁} : parse-loop-q_end-preserved-goal {𝓁}
-parse-loop-q_end-preserved known =
+pub all-parse-loop-q_end-preserved {𝓁} : all-parse-loop-q_end-preserved-goal {𝓁}
+all-parse-loop-q_end-preserved known =
     let c = known.element-b-5.value in
     (omega only (known.loop-q_end.invariant.0, known.q_end-2.is),
      omega only (known.if-q_end-n.is, known.len-n.ensures.value, known.q_end-2.is),
@@ -522,8 +522,8 @@ parse-loop-q_end-preserved known =
        known.loop-q_end.invariant.2
        (laws.differs c 35 known.if-b-ne35-then-q_end-n.is))
 
-pub parse-text-host-requires {𝓁} : parse-text-host-requires-goal {𝓁}
-parse-text-host-requires known =
+pub all-parse-text-host-requires {𝓁} : all-parse-text-host-requires-goal {𝓁}
+all-parse-text-host-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let end = known.loop-auth_end.auth_end in
@@ -589,8 +589,8 @@ parse-text-host-requires known =
       unnamed-4 = stop_facts.1;
     }
 
-pub parse-text-path-requires {𝓁} : parse-text-path-requires-goal {𝓁}
-parse-text-path-requires known =
+pub all-parse-text-path-requires {𝓁} : all-parse-text-path-requires-goal {𝓁}
+all-parse-text-path-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let end = known.loop-auth_end.auth_end in
@@ -620,8 +620,8 @@ parse-text-path-requires known =
       unnamed-4 = path_cut;
     }
 
-pub parse-text-then-b-eq63-requires {𝓁} : parse-text-then-b-eq63-requires-goal {𝓁}
-parse-text-then-b-eq63-requires known =
+pub all-parse-text-then-b-eq63-requires {𝓁} : all-parse-text-then-b-eq63-requires-goal {𝓁}
+all-parse-text-then-b-eq63-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let path_end = known.loop-path_end.path_end in
@@ -638,8 +638,8 @@ parse-text-then-b-eq63-requires known =
       unnamed-4 = stop_cut;
     }
 
-pub parse-text-then-frag_start-n-requires {𝓁} : parse-text-then-frag_start-n-requires-goal {𝓁}
-parse-text-then-frag_start-n-requires known =
+pub all-parse-text-then-frag_start-n-requires {𝓁} : all-parse-text-then-frag_start-n-requires-goal {𝓁}
+all-parse-text-then-frag_start-n-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let path_end = known.loop-path_end.path_end in
@@ -667,8 +667,8 @@ parse-text-then-frag_start-n-requires known =
       unnamed-4 = laws.full b known.len-n.result (omega only known.len-n.ensures.value) (omega only known.len-n.ensures.value);
     }
 
-pub parse-text-2-requires {𝓁} : parse-text-2-requires-goal {𝓁}
-parse-text-2-requires known =
+pub all-parse-text-2-requires {𝓁} : all-parse-text-2-requires-goal {𝓁}
+all-parse-text-2-requires known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let colon = known.in-Some.field-0 in
@@ -683,8 +683,8 @@ parse-text-2-requires known =
       unnamed-4 = laws.before_byte b colon 58 found.2 (omega only);
     }
 
-pub parse-returns {𝓁} : parse-returns-goal {𝓁}
-parse-returns known =
+pub all-parse-returns {𝓁} : all-parse-returns-goal {𝓁}
+all-parse-returns known =
     let b = known.as_bytes-b.result.now in
     let whole : is_utf8 b ≡ true = test_in (subst IsUtf8 (sym known.as_bytes-b.ensures.same) known.as_bytes-b.ensures.is_utf8) in
     let end = known.loop-auth_end.auth_end in
@@ -925,8 +925,8 @@ parse-returns known =
          known.loop-path_end.invariant.2 ending,
      asked.1)
 
-pub parse-returns-then-b-eq127 {𝓁} : parse-returns-then-b-eq127-goal {𝓁}
-parse-returns-then-b-eq127 known =
+pub all-parse-returns-then-b-eq127 {𝓁} : all-parse-returns-then-b-eq127-goal {𝓁}
+all-parse-returns-then-b-eq127 known =
     let b = known.as_bytes-b.result.now in
         λ s u h p path q f sp.
       let sp0 : twin.Splits b s u h p path q f =
@@ -938,8 +938,8 @@ parse-returns-then-b-eq127 known =
       ] in
       absurd (laws.unseen c how (laws.visible_at b s u h p path q f sp0 known.loop-i.i c known.element-b.is))
 
-pub parse-returns-in-None {𝓁} : parse-returns-in-None-goal {𝓁}
-parse-returns-in-None known =
+pub all-parse-returns-in-None {𝓁} : all-parse-returns-in-None-goal {𝓁}
+all-parse-returns-in-None known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let none_found = subst (λ r. elim r [
@@ -953,8 +953,8 @@ parse-returns-in-None known =
       let under : length s < n = grind only (at.0, known.len-n.ensures.value, get_elem?-eq-none) in
       absurd (laws.own 58 (laws.point (twin.other_than 58) b 0 (length s) n 58 (omega only) under at.0 none_found))
 
-pub parse-returns-else-c-eq46 {𝓁} : parse-returns-else-c-eq46-goal {𝓁}
-parse-returns-else-c-eq46 known =
+pub all-parse-returns-else-c-eq46 {𝓁} : all-parse-returns-else-c-eq46-goal {𝓁}
+all-parse-returns-else-c-eq46 known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
@@ -977,8 +977,8 @@ parse-returns-else-c-eq46 known =
       absurd (laws.unschemed c letter out known.if-c-eq43.is known.if-c-eq45.is known.if-c-eq46.is
         (laws.schemed_at b s u h p path q f sp0 i c under known.element-b-2.is))
 
-pub parse-returns-then-b-ne47 {𝓁} : parse-returns-then-b-ne47-goal {𝓁}
-parse-returns-then-b-ne47 known =
+pub all-parse-returns-then-b-ne47 {𝓁} : all-parse-returns-then-b-ne47-goal {𝓁}
+all-parse-returns-then-b-ne47 known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
@@ -1001,8 +1001,8 @@ parse-returns-then-b-ne47 known =
         | inr w ↦ absurd (w.if-b-ne47-else-b-ne47.is (cc only (w.element-b-3.is, real.1.0)))
       ]
 
-pub parse-returns-in-None-2 {𝓁} : parse-returns-in-None-2-goal {𝓁}
-parse-returns-in-None-2 known =
+pub all-parse-returns-in-None-2 {𝓁} : all-parse-returns-in-None-2-goal {𝓁}
+all-parse-returns-in-None-2 known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
@@ -1053,8 +1053,8 @@ parse-returns-in-None-2 known =
       let under : k < end = omega only (pair.1.1.0, facts.1.0) in
       absurd (laws.own 93 (laws.point (twin.other_than 93) b hs k end 93 pair.1.0 under pair.1.1.1.0 none_found))
 
-pub parse-returns-then-b-ne58 {𝓁} : parse-returns-then-b-ne58-goal {𝓁}
-parse-returns-then-b-ne58 known =
+pub all-parse-returns-then-b-ne58 {𝓁} : all-parse-returns-then-b-ne58-goal {𝓁}
+all-parse-returns-then-b-ne58 known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
@@ -1109,8 +1109,8 @@ parse-returns-then-b-ne58 known =
       let port_at = laws.ported_at b hs end stop h p tail facts ends known.if-host_end-auth_end.is in
       absurd (known.if-b-ne58.is (cc only (known.element-b-5.is, port_at.0)))
 
-pub parse-returns-in_err-parse_port {𝓁} : parse-returns-in_err-parse_port-goal {𝓁}
-parse-returns-in_err-parse_port known =
+pub all-parse-returns-in_err-parse_port {𝓁} : all-parse-returns-in_err-parse_port-goal {𝓁}
+all-parse-returns-in_err-parse_port known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
@@ -1169,8 +1169,8 @@ parse-returns-in_err-parse_port known =
           ]) known.in_err-parse_port.is known.parse_port.ensures.value in
       absurd (port_at.1 (stop + 1) refl refused)
 
-pub parse-returns-in_err-parse_port-2 {𝓁} : parse-returns-in_err-parse_port-2-goal {𝓁}
-parse-returns-in_err-parse_port-2 known =
+pub all-parse-returns-in_err-parse_port-2 {𝓁} : all-parse-returns-in_err-parse_port-2-goal {𝓁}
+all-parse-returns-in_err-parse_port-2 known =
     let b = known.as_bytes-b.result.now in
     let n = known.len-n.result in
     let colon = known.in-Some.field-0 in
