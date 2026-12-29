@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match fixed_point::Fixed::from_int(2) {
+        Some(two) => if two.floor() == 2 && fixed_point::ONE.ceil() == 1 { 0 } else { 1 },
+        None => 1,
+    }
+}
