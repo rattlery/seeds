@@ -9,8 +9,8 @@ use Rattle.slug.crate.given {𝓁} as given
 use Rattle.slug.specs.Slug as twin
 use Rattle.slug.crate.proofs.SlugLaws as laws
 
-abbrev pub slugify : given.slugify-given
-slugify = record {
+abbrev pub all-slugify : given.all-slugify-given
+all-slugify = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
@@ -18,8 +18,8 @@ slugify = record {
           ≡ laws.scan [] false (twin.pieces 0 now.b.now));
 }
 
-abbrev pub slugify_max : given.slugify_max-given
-slugify_max = record {
+abbrev pub all-slugify_max : given.all-slugify_max-given
+all-slugify_max = record {
   loop-i-measure = λ now. now.max + 1 - now.i;
   loop-i = λ now.
       (now.i ≤ now.max + 1)
