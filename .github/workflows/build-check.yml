@@ -91,6 +91,12 @@ jobs:
           PKG: ${{ matrix.pkg }}
         run: rtly claims "$PKG"
 
+      - name: Call it from a plain Rattle program
+        working-directory: seeds
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: bash .github/scripts/plain-caller.sh "$PKG"
+
   warm:
     name: Build the cache pull requests start from
     if: github.event_name == 'push'
