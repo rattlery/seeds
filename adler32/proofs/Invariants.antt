@@ -6,8 +6,8 @@ from std.Path use ◌≡◌
 use Rattle.adler32.crate.given {𝓁} as given
 use Rattle.adler32.specs.Adler32 as twin
 
-abbrev pub impl-Adler32-update : given.impl-Adler32-update-given
-impl-Adler32-update = record {
+abbrev pub all-impl-Adler32-update : given.all-impl-Adler32-update-given
+all-impl-Adler32-update = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (twin.after_a now.self.old.a (drop now.i now.data.now)
