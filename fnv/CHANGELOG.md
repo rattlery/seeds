@@ -2,7 +2,7 @@
 
 ## 0.1.5
 
-- A plain Rattle app can call every function without `#[unconfined]`. The code, contracts and public names are unchanged. Claims now name each function under `fnv::all`.
+- A plain Rattle app can now use this package without `#[unconfined]`. The code and contracts are unchanged. Names used in proofs now include `all`.
 
 ## 0.1.4
 
