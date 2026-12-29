@@ -12,14 +12,14 @@ use Rattle.glob.crate.proofs.Scan as scan
 from Rattle.core.specs.Text.Characters use characters_of
 from Rattle.core.specs.Text.Utf8 use IsUtf8
 
-abbrev pub collect : given.collect-given
-collect = record {
+abbrev pub all-collect : given.all-collect-given
+all-collect = record {
   loop-c = λ now.
       IsUtf8 now.c-iterator × (now.v ++ characters_of now.c-iterator ≡ characters_of now.s.now);
 }
 
-abbrev pub class_match : given.class_match-given
-class_match = record {
+abbrev pub all-class_match : given.all-class_match-given
+all-class_match = record {
   loop-i-measure = λ now. length now.p - now.i;
   loop-i = λ now.
       (now.first ≤ now.i)
@@ -30,8 +30,8 @@ class_match = record {
               (scan.seen now.c (scan.items_of (eqb now.i now.first) (drop now.i now.p.now))));
 }
 
-abbrev pub matches : given.matches-given
-matches = record {
+abbrev pub all-matches : given.all-matches-given
+all-matches = record {
   loop-ti-measure = λ now. (length now.t - now.star_t) * (length now.p + 1) + (length now.p - now.pi);
   loop-pi-measure = λ now. length now.p - now.pi;
   loop-ti = λ now.
