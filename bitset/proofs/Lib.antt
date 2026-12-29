@@ -5,22 +5,22 @@ mod Laws
 use Rattle.bitset.crate.proofs.Laws as laws
 use Rattle.bitset.specs.BitSet as sets
 from Rattle.bitset.crate.needs use
-    impl-BitSet-new-loop-i-preserved-goal,
-    impl-BitSet-new-invariant_of-result-goal,
-    impl-BitSet-new-returns-goal,
-    impl-BitSet-get-returns-goal,
-    impl-BitSet-set-invariant_of-self-goal,
-    impl-BitSet-set-returns-clause-contents-goal,
-    impl-BitSet-set-returns-clause-others-goal,
-    impl-BitSet-clear-invariant_of-self-goal,
-    impl-BitSet-clear-returns-clause-contents-goal,
-    impl-BitSet-toggle-invariant_of-self-goal,
-    impl-BitSet-toggle-returns-clause-contents-goal,
-    impl-BitSet-combine-loop-w-init-goal,
-    impl-BitSet-combine-loop-w-preserved-goal,
-    impl-BitSet-combine-invariant_of-result-goal,
-    impl-BitSet-combine-returns-goal,
-    impl-BitSet-combine-sub-then-rem-ne0-allowed-goal
+    all-impl-BitSet-new-loop-i-preserved-goal,
+    all-impl-BitSet-new-invariant_of-result-goal,
+    all-impl-BitSet-new-returns-goal,
+    all-impl-BitSet-get-returns-goal,
+    all-impl-BitSet-set-invariant_of-self-goal,
+    all-impl-BitSet-set-returns-clause-contents-goal,
+    all-impl-BitSet-set-returns-clause-others-goal,
+    all-impl-BitSet-clear-invariant_of-self-goal,
+    all-impl-BitSet-clear-returns-clause-contents-goal,
+    all-impl-BitSet-toggle-invariant_of-self-goal,
+    all-impl-BitSet-toggle-returns-clause-contents-goal,
+    all-impl-BitSet-combine-loop-w-init-goal,
+    all-impl-BitSet-combine-loop-w-preserved-goal,
+    all-impl-BitSet-combine-invariant_of-result-goal,
+    all-impl-BitSet-combine-returns-goal,
+    all-impl-BitSet-combine-sub-then-rem-ne0-allowed-goal
 from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌, ℕ
 from native.Bits use test_bit, zero-test_bit
 from native.Bool use ltb
@@ -34,8 +34,8 @@ from std.Bool use not, ◌||◌
 from std.Path use ap₂
 from native.List use get_elem?-eq-none
 
-pub impl-BitSet-new-loop-i-preserved {𝓁} : impl-BitSet-new-loop-i-preserved-goal {𝓁}
-impl-BitSet-new-loop-i-preserved known =
+pub all-impl-BitSet-new-loop-i-preserved {𝓁} : all-impl-BitSet-new-loop-i-preserved-goal {𝓁}
+all-impl-BitSet-new-loop-i-preserved known =
     let (counted, below, zeros) = known.loop-i.invariant in
     let pushed = known.push.ensures.value in
     ( ap length pushed ∙ grind (length-append)
@@ -43,8 +43,8 @@ impl-BitSet-new-loop-i-preserved known =
     , λ j. ap (λ ws. sets.word ws j) pushed ∙ laws.zero_pushed known.loop-i.words zeros j
     )
 
-pub impl-BitSet-new-invariant_of-result {𝓁} : impl-BitSet-new-invariant_of-result-goal {𝓁}
-impl-BitSet-new-invariant_of-result known =
+pub all-impl-BitSet-new-invariant_of-result {𝓁} : all-impl-BitSet-new-invariant_of-result-goal {𝓁}
+all-impl-BitSet-new-invariant_of-result known =
     let (counted, below, zeros) = known.loop-i.invariant in
     let words = known.loop-i.words in
     let reached : length words ≡ sets.words_for known.args.len =
@@ -58,15 +58,15 @@ impl-BitSet-new-invariant_of-result known =
       fits = record { count = reached; bounded = λ t yes. absurd (grind only (sym (none_set t) ∙ yes)) };
     }
 
-pub impl-BitSet-new-returns {𝓁} : impl-BitSet-new-returns-goal {𝓁}
-impl-BitSet-new-returns known =
+pub all-impl-BitSet-new-returns {𝓁} : all-impl-BitSet-new-returns-goal {𝓁}
+all-impl-BitSet-new-returns known =
     let (counted, below, zeros) = known.loop-i.invariant in
     let words = known.loop-i.words in
     laws.states known.args.len known.args.len (sets.bit words) (λ _. false) refl
       λ t. ap (λ x. test_bit x (t % 64)) (zeros (t / 64)) ∙ zero-test_bit (t % 64)
 
-pub impl-BitSet-get-returns {𝓁} : impl-BitSet-get-returns-goal {𝓁}
-impl-BitSet-get-returns known =
+pub all-impl-BitSet-get-returns {𝓁} : all-impl-BitSet-get-returns-goal {𝓁}
+all-impl-BitSet-get-returns known =
     let ws = known.fields_of-self.words in
     let i = known.args.i in
     let v = known.element-value.value in
@@ -78,8 +78,8 @@ impl-BitSet-get-returns known =
     ∙ ap (λ w. test_bit w (i % 64)) (sym found)
     ∙ sym (ap (λ s. laws.has_at s i) known.fields_of-self.is)
 
-pub impl-BitSet-set-invariant_of-self {𝓁} : impl-BitSet-set-invariant_of-self-goal {𝓁}
-impl-BitSet-set-invariant_of-self known =
+pub all-impl-BitSet-set-invariant_of-self {𝓁} : all-impl-BitSet-set-invariant_of-self-goal {𝓁}
+all-impl-BitSet-set-invariant_of-self known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -99,8 +99,8 @@ impl-BitSet-set-invariant_of-self known =
       };
     }
 
-pub impl-BitSet-set-returns-clause-contents {𝓁} : impl-BitSet-set-returns-clause-contents-goal {𝓁}
-impl-BitSet-set-returns-clause-contents known =
+pub all-impl-BitSet-set-returns-clause-contents {𝓁} : all-impl-BitSet-set-returns-clause-contents-goal {𝓁}
+all-impl-BitSet-set-returns-clause-contents known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -117,13 +117,13 @@ impl-BitSet-set-returns-clause-contents known =
         (λ j. ap (λ x. sets.bit x j) written ∙ laws.inserted ws len i known.invariant_of-self.fits inside j)
     ∙ sym (ap (λ s. sets.insert s i) known.fields_of-self.is)
 
-pub impl-BitSet-set-returns-clause-others {𝓁} : impl-BitSet-set-returns-clause-others-goal {𝓁}
-impl-BitSet-set-returns-clause-others known = λ j other.
+pub all-impl-BitSet-set-returns-clause-others {𝓁} : all-impl-BitSet-set-returns-clause-others-goal {𝓁}
+all-impl-BitSet-set-returns-clause-others known = λ j other.
     let apart : eqb j known.args.i ≡ false = grind in
-    ap (λ s. laws.has_at s j) (impl-BitSet-set-returns-clause-contents known) ∙ grind
+    ap (λ s. laws.has_at s j) (all-impl-BitSet-set-returns-clause-contents known) ∙ grind
 
-pub impl-BitSet-clear-invariant_of-self {𝓁} : impl-BitSet-clear-invariant_of-self-goal {𝓁}
-impl-BitSet-clear-invariant_of-self known =
+pub all-impl-BitSet-clear-invariant_of-self {𝓁} : all-impl-BitSet-clear-invariant_of-self-goal {𝓁}
+all-impl-BitSet-clear-invariant_of-self known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -143,8 +143,8 @@ impl-BitSet-clear-invariant_of-self known =
       };
     }
 
-pub impl-BitSet-clear-returns-clause-contents {𝓁} : impl-BitSet-clear-returns-clause-contents-goal {𝓁}
-impl-BitSet-clear-returns-clause-contents known =
+pub all-impl-BitSet-clear-returns-clause-contents {𝓁} : all-impl-BitSet-clear-returns-clause-contents-goal {𝓁}
+all-impl-BitSet-clear-returns-clause-contents known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -161,8 +161,8 @@ impl-BitSet-clear-returns-clause-contents known =
         (λ j. ap (λ x. sets.bit x j) written ∙ laws.removed ws len i known.invariant_of-self.fits inside j)
     ∙ sym (ap (λ s. sets.remove s i) known.fields_of-self.is)
 
-pub impl-BitSet-toggle-invariant_of-self {𝓁} : impl-BitSet-toggle-invariant_of-self-goal {𝓁}
-impl-BitSet-toggle-invariant_of-self known =
+pub all-impl-BitSet-toggle-invariant_of-self {𝓁} : all-impl-BitSet-toggle-invariant_of-self-goal {𝓁}
+all-impl-BitSet-toggle-invariant_of-self known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -182,8 +182,8 @@ impl-BitSet-toggle-invariant_of-self known =
       };
     }
 
-pub impl-BitSet-toggle-returns-clause-contents {𝓁} : impl-BitSet-toggle-returns-clause-contents-goal {𝓁}
-impl-BitSet-toggle-returns-clause-contents known =
+pub all-impl-BitSet-toggle-returns-clause-contents {𝓁} : all-impl-BitSet-toggle-returns-clause-contents-goal {𝓁}
+all-impl-BitSet-toggle-returns-clause-contents known =
     let ws = known.fields_of-self.words in
     let len = known.fields_of-self.len in
     let i = known.args.i in
@@ -200,8 +200,8 @@ impl-BitSet-toggle-returns-clause-contents known =
         (λ j. ap (λ x. sets.bit x j) written ∙ laws.toggled ws len i known.invariant_of-self.fits inside j)
     ∙ sym (ap (λ s. sets.flip s i) known.fields_of-self.is)
 
-pub impl-BitSet-combine-loop-w-init {𝓁} : impl-BitSet-combine-loop-w-init-goal {𝓁}
-impl-BitSet-combine-loop-w-init known =
+pub all-impl-BitSet-combine-loop-w-init {𝓁} : all-impl-BitSet-combine-loop-w-init-goal {𝓁}
+all-impl-BitSet-combine-loop-w-init known =
     let emptied = known.new-words.ensures.value in
     ( ap length emptied
     , grind
@@ -210,8 +210,8 @@ impl-BitSet-combine-loop-w-init known =
            sym (ap (λ c. c && laws.has_at (sets.combined known.args.self.now known.args.other.now known.args.op) j) none))
     )
 
-pub impl-BitSet-combine-loop-w-preserved {𝓁} : impl-BitSet-combine-loop-w-preserved-goal {𝓁}
-impl-BitSet-combine-loop-w-preserved known =
+pub all-impl-BitSet-combine-loop-w-preserved {𝓁} : all-impl-BitSet-combine-loop-w-preserved-goal {𝓁}
+all-impl-BitSet-combine-loop-w-preserved known =
     let (counted, below, done) = known.loop-w.invariant in
     let mine = known.fields_of-self.words in
     let theirs = known.fields_of-other.words in
@@ -319,8 +319,8 @@ impl-BitSet-combine-loop-w-preserved known =
           ∙ sym (ap (λ c. ltb q known.w.result && c) spec_is)
     )
 
-pub impl-BitSet-combine-invariant_of-result {𝓁} : impl-BitSet-combine-invariant_of-result-goal {𝓁}
-impl-BitSet-combine-invariant_of-result known =
+pub all-impl-BitSet-combine-invariant_of-result {𝓁} : all-impl-BitSet-combine-invariant_of-result-goal {𝓁}
+all-impl-BitSet-combine-invariant_of-result known =
     let (counted, below, done) = known.loop-w.invariant in
     let mine = known.fields_of-self.words in
     let theirs = known.fields_of-other.words in
@@ -350,8 +350,8 @@ impl-BitSet-combine-invariant_of-result known =
       };
     }
 
-pub impl-BitSet-combine-returns {𝓁} : impl-BitSet-combine-returns-goal {𝓁}
-impl-BitSet-combine-returns known =
+pub all-impl-BitSet-combine-returns {𝓁} : all-impl-BitSet-combine-returns-goal {𝓁}
+all-impl-BitSet-combine-returns known =
     let (counted, below, done) = known.loop-w.invariant in
     let mine = known.fields_of-self.words in
     let theirs = known.fields_of-other.words in
@@ -391,8 +391,8 @@ impl-BitSet-combine-returns known =
       (laws.has_at (sets.combined left right op)) (laws.combined_size left right op) all
     ∙ sym (ap (λ c. c op) both)
 
-pub impl-BitSet-combine-sub-then-rem-ne0-allowed {𝓁} : impl-BitSet-combine-sub-then-rem-ne0-allowed-goal {𝓁}
-impl-BitSet-combine-sub-then-rem-ne0-allowed known = λ h.
+pub all-impl-BitSet-combine-sub-then-rem-ne0-allowed {𝓁} : all-impl-BitSet-combine-sub-then-rem-ne0-allowed-goal {𝓁}
+all-impl-BitSet-combine-sub-then-rem-ne0-allowed known = λ h.
     let len = known.fields_of-self.len in
     let shifted : (1 * 2 ^ (known.rem.result % (2 ^ 32))) % (2 ^ 64) ≡ 2 ^ (len % 64) =
       ap (λ r. (1 * 2 ^ (r % (2 ^ 32))) % (2 ^ 64)) known.rem.is ∙ laws.one_shifted len in

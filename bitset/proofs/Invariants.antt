@@ -8,28 +8,28 @@ from std.Path use ◌≡◌
 use Rattle.bitset.specs.BitSet as sets
 use Rattle.bitset.crate.given {𝓁} as given
 
-abbrev pub impl-BitSet-new : given.impl-BitSet-new-given
-impl-BitSet-new = record {
+abbrev pub all-impl-BitSet-new : given.all-impl-BitSet-new-given
+all-impl-BitSet-new = record {
   loop-i-measure = λ now. now.n - now.i;
   loop-i = λ now. (length now.words ≡ now.i) × (now.i ≤ now.n)
       × ((j : ℕ) → sets.word now.words j ≡ 0);
 }
 
-abbrev pub impl-BitSet-count_ones : given.impl-BitSet-count_ones-given
-impl-BitSet-count_ones = record {
+abbrev pub all-impl-BitSet-count_ones : given.all-impl-BitSet-count_ones-given
+all-impl-BitSet-count_ones = record {
   loop-i-measure = λ now. now.self.size - now.i;
   loop-i = λ now. (now.i ≤ now.self.now.size) × (now.n ≤ now.i)
       × (now.n ≡ length (sets.listed now.self.now.has now.i));
 }
 
-abbrev pub impl-BitSet-ones : given.impl-BitSet-ones-given
-impl-BitSet-ones = record {
+abbrev pub all-impl-BitSet-ones : given.all-impl-BitSet-ones-given
+all-impl-BitSet-ones = record {
   loop-i-measure = λ now. now.self.size - now.i;
   loop-i = λ now. (now.i ≤ now.self.now.size) × (now.out ≡ sets.listed now.self.now.has now.i);
 }
 
-abbrev pub impl-BitSet-combine : given.impl-BitSet-combine-given
-impl-BitSet-combine = record {
+abbrev pub all-impl-BitSet-combine : given.all-impl-BitSet-combine-given
+all-impl-BitSet-combine = record {
   loop-w-measure = λ now. now.n - now.w;
   loop-w = λ now. (length now.words ≡ now.w) × (now.w ≤ now.n)
       × ((j : ℕ) → sets.bit now.words j
