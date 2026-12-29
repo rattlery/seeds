@@ -41,6 +41,9 @@ const (
 	yankRecord   = "yank"
 	unyankRecord = "unyank"
 
+	// cargo rattle's maintainer asks to keep where a package comes from out of live indexes until a release reads it.
+	withOrigin = false
+
 	// The names that the RFC of the index reserves.
 	reserved = "access\nalloc\nantt\ncargo\ncore\nglobal\nheap\nos\nrattle\nstd\n"
 )
@@ -102,10 +105,10 @@ type ciRun struct {
 type version struct { //nolint:govet // the field order is the key order of the written line
 	T           string   `json:"t"`
 	Vers        string   `json:"vers"`
-	From        string   `json:"from"`
-	Commit      string   `json:"commit"`
-	Folder      string   `json:"folder"`
-	RepoID      int      `json:"repository_id"` //nolint:tagliatelle // the key is the index format's
+	From        string   `json:"from,omitempty"`
+	Commit      string   `json:"commit,omitempty"`
+	Folder      string   `json:"folder,omitempty"`
+	RepoID      int      `json:"repository_id,omitempty"` //nolint:tagliatelle // the key is the index format's
 	URL         string   `json:"url"`
 	Sha256      string   `json:"sha256"`
 	Size        int      `json:"size"`
@@ -141,7 +144,7 @@ type found struct { //nolint:govet // the field order is the key order of the wr
 	Version     string `json:"version"`
 	Yanked      bool   `json:"yanked"`
 	Description string `json:"description"`
-	From        string `json:"from"`
+	From        string `json:"from,omitempty"`
 }
 
 func line(value any) ([]byte, error) {
@@ -435,13 +438,13 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 
 	sum := sha256.Sum256(packed.zip)
 
-	return line(version{
+	record := version{
 		T:           "version",
 		Vers:        from.Vers,
-		From:        "github.com/" + sourceRepo + "/" + folder,
-		Commit:      commit,
-		Folder:      folder,
-		RepoID:      sourceRepoID,
+		From:        "",
+		Commit:      "",
+		Folder:      "",
+		RepoID:      0,
 		URL:         ix.base + file,
 		Sha256:      hex.EncodeToString(sum[:]),
 		Size:        len(packed.zip),
@@ -450,7 +453,13 @@ func (ix *index) convert(ctx context.Context, name, short string, from *release)
 		Description: packed.description,
 		License:     packed.meta.License,
 		Repository:  "https://github.com/" + sourceRepo + "/tree/main/" + folder,
-	})
+	}
+	if withOrigin {
+		record.From = "github.com/" + sourceRepo + "/" + folder
+		record.Commit, record.Folder, record.RepoID = commit, folder, sourceRepoID
+	}
+
+	return line(record)
 }
 
 func (ix *index) search() error {
@@ -471,8 +480,7 @@ func (ix *index) search() error {
 					Version:     vers,
 					Yanked:      yanked,
 					Description: list.descriptions[vers],
-					// cargo rattle reads it to add a package by its address.
-					From: list.addresses[vers],
+					From:        list.addresses[vers],
 				},
 			)
 		}

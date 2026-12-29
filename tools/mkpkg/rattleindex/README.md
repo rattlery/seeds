@@ -20,7 +20,7 @@ A change to any of this is a new rule number and applies only to versions not ye
 
 Zips are served as `archives/OWNER/NAME-VERSION.zip`. A line's `repository` is the package's folder and its description ends in the full name.
 
-`from` is `github.com/rattlery/seeds/NAME` and `folder` is `NAME`. `commit` is the one that the hub's log entry of the version names as published from. `repository_id` is that of rattlery/seeds.
+A line has no `from`, `commit`, `folder` or `repository_id`, and an entry of `search.json` has no `from`: no released `cargo rattle` reads them yet. `withOrigin` in `index.go` adds them to the versions listed from then on. The commit that the hub's log entry names is checked either way.
 
 A version is listed once. A yank or unyank on the hub adds a `yank` line with the hub's reason, or an `unyank` line. When no listed version is good, the newest good one is added.
 
@@ -31,8 +31,6 @@ A package that can't be translated is named and skipped. The others are written 
 ## Page
 
 `index.html` lists the packages for people who open the served address. It is built from the same entries as `search.json`. Its style is inline, with no script and no outside file. A browser shows it only if the files host's `Content-Security-Policy` allows an inline style.
-
-Each entry of `search.json` has a `from`, the package's address. `cargo rattle add <address>` finds a package of a served index through it.
 
 ## Checks
 
