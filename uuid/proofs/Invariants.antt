@@ -6,8 +6,8 @@ from std.Path use ◌≡◌
 use Rattle.uuid.crate.given {𝓁} as given
 use Rattle.uuid.specs.Uuid as twin
 
-abbrev pub impl-Uuid-all_eq : given.impl-Uuid-all_eq-given
-impl-Uuid-all_eq = record {
+abbrev pub all-impl-Uuid-all_eq : given.all-impl-Uuid-all_eq-given
+all-impl-Uuid-all_eq = record {
   loop-i-measure = λ now. 16 - now.i;
   loop-i = λ now.
       (now.i ≤ 16)
