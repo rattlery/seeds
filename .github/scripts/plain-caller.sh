@@ -2,12 +2,9 @@
 set -euo pipefail
 pkg=$1
 caller=".github/plain-callers/$pkg.rt"
-if [ ! -f "$caller" ]; then
-  if grep -qx 'mod all;' "$pkg/src/lib.rt"; then
-    echo "::error::$pkg has no plain caller: add $caller"
-    exit 1
-  fi
-  exit 0
+if [ ! -f "$caller" ] || grep -qx '#!\[dialect(Rust)\]' "$pkg/src/lib.rt"; then
+  echo "::error::$pkg: a plain Rattle app must be able to call it. Keep #![dialect(Rust)] out of src/lib.rt (put the code in src/all.rt) and add $caller"
+  exit 1
 fi
 dir="plain-caller-$pkg"
 mkdir "$dir"
