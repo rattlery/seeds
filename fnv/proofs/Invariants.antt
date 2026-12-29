@@ -6,8 +6,8 @@ from std.Path use ◌≡◌
 use Rattle.fnv.crate.given {𝓁} as given
 use Rattle.fnv.specs.Fnv as twin
 
-abbrev pub impl-Fnv1a32-update : given.impl-Fnv1a32-update-given
-impl-Fnv1a32-update = record {
+abbrev pub all-impl-Fnv1a32-update : given.all-impl-Fnv1a32-update-given
+all-impl-Fnv1a32-update = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
@@ -15,8 +15,8 @@ impl-Fnv1a32-update = record {
           ≡ twin.fnv1a twin.prime32 twin.size32 now.self-initial.old.state now.data.now);
 }
 
-abbrev pub fnv1_32 : given.fnv1_32-given
-fnv1_32 = record {
+abbrev pub all-fnv1_32 : given.all-fnv1_32-given
+all-fnv1_32 = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
@@ -24,8 +24,8 @@ fnv1_32 = record {
           ≡ twin.fnv1 twin.prime32 twin.size32 twin.basis32 now.data.now);
 }
 
-abbrev pub impl-Fnv1a64-update : given.impl-Fnv1a64-update-given
-impl-Fnv1a64-update = record {
+abbrev pub all-impl-Fnv1a64-update : given.all-impl-Fnv1a64-update-given
+all-impl-Fnv1a64-update = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
@@ -33,8 +33,8 @@ impl-Fnv1a64-update = record {
           ≡ twin.fnv1a twin.prime64 twin.size64 now.self-initial.old.state now.data.now);
 }
 
-abbrev pub fnv1_64 : given.fnv1_64-given
-fnv1_64 = record {
+abbrev pub all-fnv1_64 : given.all-fnv1_64-given
+all-fnv1_64 = record {
   loop-i-measure = λ now. length now.data - now.i;
   loop-i = λ now.
       (now.i ≤ length now.data.now)
