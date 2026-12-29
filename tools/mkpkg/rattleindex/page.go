@@ -63,7 +63,7 @@ the package hub for Rattle. Rattlery publishes these libraries from
 <a href="https://github.com/rattlery/seeds">public source</a>.
 It re-checks their proofs on its own servers, and each package's page shows the result so far.</p>
 <h2>First try</h2>
-<p>On x86-64 Linux, with cargo installed.</p>
+<p>On x86-64 Linux with AVX2, with cargo and Python 3.11 or newer installed.</p>
 <p class="cmd"><code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code></p>
 <p class="cmd"><code>cargo rattle new app &amp;&amp; cd app</code></p>
 <p class="cmd"><code>cargo rattle add {{.Example}} --index {{.Base}}</code></p>
