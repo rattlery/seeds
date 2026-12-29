@@ -2,8 +2,8 @@ Function: decode
 Behaviour: decode joins the two nibbles the wrong way round
 Contract: decode ensures value
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -89,7 +89,7 @@
              Some(v) => v,
              None => return Err(DecodeError::InvalidByte),

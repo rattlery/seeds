@@ -2,8 +2,8 @@ Function: encode_lower
 Behaviour: encode_lower writes upper case
 Contract: encode_lower ensures value
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -62,7 +62,7 @@ pub fn encode_lower(data: &[u8]) -> String
      ensures back { twin.decode result ≡ Some data.now }
      ensures size { length result ≡ 2 * length data.now }

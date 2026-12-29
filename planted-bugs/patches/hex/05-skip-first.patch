@@ -2,8 +2,8 @@ Function: encode_with
 Behaviour: the first byte is not encoded
 Contract: encode_with ensures result = twin.encode
 
---- a/hex/src/lib.rt
-+++ b/hex/src/lib.rt
+--- a/hex/src/all.rt
++++ b/hex/src/all.rt
 @@ -29,7 +29,7 @@
      ensures { result ≡ twin.encode upper data.now }
  {

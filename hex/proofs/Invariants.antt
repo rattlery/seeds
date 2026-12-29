@@ -7,16 +7,16 @@ from std.Path use ◌≡◌
 use Rattle.hex.crate.given {𝓁} as given
 use Rattle.hex.specs.Hex as hex
 
-abbrev pub encode_with : given.encode_with-given
-encode_with = record {
+abbrev pub all-encode_with : given.all-encode_with-given
+all-encode_with = record {
   loop-i = λ now.
       (now.i ≤ length now.data.now)
       × (now.out ++ hex.encode now.upper (drop now.i now.data.now) ≡ hex.encode now.upper now.data.now);
   loop-i-measure = λ now. length now.data - now.i;
 }
 
-abbrev pub decode : given.decode-given
-decode = record {
+abbrev pub all-decode : given.all-decode-given
+all-decode = record {
   loop-i = λ now.
       (now.i ≤ length now.bytes.now)
       × (now.i % 2 ≡ 0)
