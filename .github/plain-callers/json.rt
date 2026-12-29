@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match json::parse("[true]") {
+        Ok(value) => if value.to_string() == "[true]" { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}
