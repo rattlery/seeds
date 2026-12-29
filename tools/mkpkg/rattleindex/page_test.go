@@ -27,6 +27,9 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 
 	got := contents(t, listing.out, pageFile)
 	for _, want := range []string{
+		"<p>A list of Rattle packages for the foundation's cargo rattle, from Rattlery, the package hub for Rattle.\n" +
+			"Rattlery checks each package's proofs again on its own servers.</p>",
+		"rtly, the package manager from Rattlery,",
 		"<code>cargo rattle add rattlery__hex --index " + listBase + "</code>",
 		"<code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code>",
 		`<code>"crates": {"app": {"deps": ["std", "hex"]}}</code>`,

@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	site = "https://rattlery.dev"
-	// The key of the page is the folder's own address, so the upload step names it.
+	site     = "https://rattlery.dev"
 	pageFile = "index.html"
 )
 
@@ -27,7 +26,8 @@ const pageText = `<!doctype html>
 </head>
 <body>
 <h1>Rattlery for cargo rattle</h1>
-<p>Rattlery's packages for cargo rattle.</p>
+<p>A list of Rattle packages for the foundation's cargo rattle, from Rattlery, the package hub for Rattle.
+Rattlery checks each package's proofs again on its own servers.</p>
 <h2>First try</h2>
 <p>On x86-64 Linux, with cargo installed.</p>
 <p><code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code></p>
@@ -38,7 +38,8 @@ const pageText = `<!doctype html>
 <p>A function that calls these packages
 has to be marked <code>#[unconfined]</code>, or <code>cargo rattle prove</code> refuses it.</p>
 <h2>Packages</h2>
-<p>If you use rtly, you do not need this. See <a href="{{.Site}}">rattlery.dev</a>.</p>
+<p>If you use rtly, the package manager from Rattlery, you do not need this list.
+See <a href="{{.Site}}">rattlery.dev</a>.</p>
 <table border="1" cellpadding="4" cellspacing="0" width="100%">
 <thead>
 <tr align="left"><th>Package</th><th>Version</th><th>Description</th></tr>
