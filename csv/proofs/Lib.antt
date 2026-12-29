@@ -4,19 +4,19 @@ from RattleGenerated.Prelude use Err, Ok, Result
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod CsvLaws
 from Rattle.csv.crate.needs use
-    quoted-returns-else-add-n-goal, quoted-returns-else-add-n-clause-back-goal, quoted-loop-i-preserved-goal,
-    quoted-returns-goal, quoted-returns-clause-back-goal,
-    plain-returns-then-c-eq13-goal, plain-returns-then-c-eq13-clause-back-goal, plain-returns-then-c-eq34-goal,
-    plain-returns-then-c-eq34-clause-back-goal, plain-loop-i-preserved-goal, plain-returns-goal,
-    plain-returns-clause-back-goal, needs_quotes-returns-then-c-eq13-goal, needs_quotes-loop-i-preserved-goal,
-    needs_quotes-returns-goal, write-loop-c-init-goal, write-loop-ch-init-goal, write-loop-ch-preserved-goal,
-    write-loop-c-preserved-goal, write-loop-r-preserved-goal, write-returns-goal,
-    parse-loop-i-init-goal, parse-loop-i-2-init-goal, parse-returns-in-None-goal, parse-returns-in-None-clause-round-goal,
-    parse-loop-i-2-smaller-goal, parse-loop-i-smaller-goal, parse-returns-then-b-ne13-goal, parse-returns-then-b-ne13-clause-round-goal, parse-returns-in-None-2-goal,
-    parse-returns-in-None-2-clause-round-goal, parse-returns-in_err-field_text-goal,
-    parse-returns-in_err-field_text-clause-round-goal, parse-loop-i-2-preserved-goal, parse-returns-else-i-n-goal,
-    parse-returns-else-i-n-clause-round-goal, parse-loop-i-preserved-goal, parse-returns-goal,
-    parse-returns-clause-round-goal
+    all-quoted-returns-else-add-n-goal, all-quoted-returns-else-add-n-clause-back-goal, all-quoted-loop-i-preserved-goal,
+    all-quoted-returns-goal, all-quoted-returns-clause-back-goal,
+    all-plain-returns-then-c-eq13-goal, all-plain-returns-then-c-eq13-clause-back-goal, all-plain-returns-then-c-eq34-goal,
+    all-plain-returns-then-c-eq34-clause-back-goal, all-plain-loop-i-preserved-goal, all-plain-returns-goal,
+    all-plain-returns-clause-back-goal, all-needs_quotes-returns-then-c-eq13-goal, all-needs_quotes-loop-i-preserved-goal,
+    all-needs_quotes-returns-goal, all-write-loop-c-init-goal, all-write-loop-ch-init-goal, all-write-loop-ch-preserved-goal,
+    all-write-loop-c-preserved-goal, all-write-loop-r-preserved-goal, all-write-returns-goal,
+    all-parse-loop-i-init-goal, all-parse-loop-i-2-init-goal, all-parse-returns-in-None-goal, all-parse-returns-in-None-clause-round-goal,
+    all-parse-loop-i-2-smaller-goal, all-parse-loop-i-smaller-goal, all-parse-returns-then-b-ne13-goal, all-parse-returns-then-b-ne13-clause-round-goal, all-parse-returns-in-None-2-goal,
+    all-parse-returns-in-None-2-clause-round-goal, all-parse-returns-in_err-field_text-goal,
+    all-parse-returns-in_err-field_text-clause-round-goal, all-parse-loop-i-2-preserved-goal, all-parse-returns-else-i-n-goal,
+    all-parse-returns-else-i-n-clause-round-goal, all-parse-loop-i-preserved-goal, all-parse-returns-goal,
+    all-parse-returns-clause-round-goal
 use Rattle.csv.crate.proofs.CsvLaws as laws
 use Rattle.csv.specs.Csv as twin
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
@@ -53,8 +53,8 @@ after-quote b i over = ap (twin.head_is 34) (drop_of_length-le b over)
 next-byte : (b : List ℕ) (i c : ℕ) → get_elem? b i ≡ some c → ¬ (c ≡ 34) → twin.head_is 34 (drop i b) ≡ false
 next-byte b i c found other = ap (twin.head_is 34) (drop_next b i found) ∙ laws.unlike c 34 other
 
-pub quoted-returns-else-add-n {𝓁} : quoted-returns-else-add-n-goal {𝓁}
-quoted-returns-else-add-n known =
+pub all-quoted-returns-else-add-n {𝓁} : all-quoted-returns-else-add-n-goal {𝓁}
+all-quoted-returns-else-add-n known =
     let b = known.args.b.now in
     let i = known.loop-i.i in
     let found : get_elem? b i ≡ some 34 = known.element-b.is ∙ ap some known.if-b-eq34.is in
@@ -65,8 +65,8 @@ quoted-returns-else-add-n known =
       ] in
     quoted-closed b known.args.start i known.loop-i.field found apart known.loop-i.invariant
 
-pub quoted-returns-else-add-n-clause-back {𝓁} : quoted-returns-else-add-n-clause-back-goal {𝓁}
-quoted-returns-else-add-n-clause-back known =
+pub all-quoted-returns-else-add-n-clause-back {𝓁} : all-quoted-returns-else-add-n-clause-back-goal {𝓁}
+all-quoted-returns-else-add-n-clause-back known =
     let b = known.args.b.now in
     let start = known.args.start in
     let i = known.loop-i.i in
@@ -80,8 +80,8 @@ quoted-returns-else-add-n-clause-back known =
     λ field rest eq stop.
       value ∙ ap (λ l. twin.unquoted l start) eq ∙ laws.reread field rest start stop
 
-pub quoted-loop-i-preserved {𝓁} : quoted-loop-i-preserved-goal {𝓁}
-quoted-loop-i-preserved known =
+pub all-quoted-loop-i-preserved {𝓁} : all-quoted-loop-i-preserved-goal {𝓁}
+all-quoted-loop-i-preserved known =
     let b = known.args.b.now in
     let start = known.args.start in
     let i = known.loop-i.i in
@@ -118,13 +118,13 @@ quoted-open : (b : List ℕ) (start i : ℕ) (field : List ℕ) → length b ≤
 quoted-open b start i field over so-far =
     sym (so-far ∙ ap (λ l. laws.prefix field (twin.unquoted l i)) (drop_of_length-le b over))
 
-pub quoted-returns {𝓁} : quoted-returns-goal {𝓁}
-quoted-returns known =
+pub all-quoted-returns {𝓁} : all-quoted-returns-goal {𝓁}
+all-quoted-returns known =
     quoted-open known.args.b.now known.args.start known.loop-i.i known.loop-i.field
       (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant
 
-pub quoted-returns-clause-back {𝓁} : quoted-returns-clause-back-goal {𝓁}
-quoted-returns-clause-back known =
+pub all-quoted-returns-clause-back {𝓁} : all-quoted-returns-clause-back-goal {𝓁}
+all-quoted-returns-clause-back known =
     let start = known.args.start in
     let value = quoted-open known.args.b.now start known.loop-i.i known.loop-i.field
       (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant in
@@ -139,8 +139,8 @@ stopped b start i c field found stop so-far =
       ap (λ l. twin.plain l i) (drop_next b i found) ∙ laws.ends (c ∷ drop (i + 1) b) i stop in
     sym (so-far ∙ ap (laws.prefix field) here ∙ ap (λ f. some (f, i)) (laws.no-more field))
 
-pub plain-returns-then-c-eq13 {𝓁} : plain-returns-then-c-eq13-goal {𝓁}
-plain-returns-then-c-eq13 known =
+pub all-plain-returns-then-c-eq13 {𝓁} : all-plain-returns-then-c-eq13-goal {𝓁}
+all-plain-returns-then-c-eq13 known =
     let c = known.element-b.value in
     let stop : twin.is_end c ≡ true =
       elim known.after-if-c-eq44-2.branch [
@@ -154,8 +154,8 @@ plain-returns-then-c-eq13 known =
     stopped known.args.b.now known.args.start known.loop-i.i c known.loop-i.field known.element-b.is stop
       known.loop-i.invariant
 
-pub plain-returns-then-c-eq13-clause-back {𝓁} : plain-returns-then-c-eq13-clause-back-goal {𝓁}
-plain-returns-then-c-eq13-clause-back known =
+pub all-plain-returns-then-c-eq13-clause-back {𝓁} : all-plain-returns-then-c-eq13-clause-back-goal {𝓁}
+all-plain-returns-then-c-eq13-clause-back known =
     let b = known.args.b.now in
     let start = known.args.start in
     let c = known.element-b.value in
@@ -178,21 +178,21 @@ stray : (b : List ℕ) (start i : ℕ) (field : List ℕ) → get_elem? b i ≡ 
 stray b start i field found so-far =
     sym (so-far ∙ ap (λ l. laws.prefix field (twin.plain l i)) (drop_next b i found))
 
-pub plain-returns-then-c-eq34 {𝓁} : plain-returns-then-c-eq34-goal {𝓁}
-plain-returns-then-c-eq34 known =
+pub all-plain-returns-then-c-eq34 {𝓁} : all-plain-returns-then-c-eq34-goal {𝓁}
+all-plain-returns-then-c-eq34 known =
     stray known.args.b.now known.args.start known.loop-i.i known.loop-i.field
       (known.element-b.is ∙ ap some known.if-c-eq34.is) known.loop-i.invariant
 
-pub plain-returns-then-c-eq34-clause-back {𝓁} : plain-returns-then-c-eq34-clause-back-goal {𝓁}
-plain-returns-then-c-eq34-clause-back known =
+pub all-plain-returns-then-c-eq34-clause-back {𝓁} : all-plain-returns-then-c-eq34-clause-back-goal {𝓁}
+all-plain-returns-then-c-eq34-clause-back known =
     let start = known.args.start in
     let value = stray known.args.b.now start known.loop-i.i known.loop-i.field
           (known.element-b.is ∙ ap some known.if-c-eq34.is) known.loop-i.invariant in
     λ field rest eq clean end.
       value ∙ ap (λ l. twin.plain l start) eq ∙ laws.replain field rest start clean end
 
-pub plain-loop-i-preserved {𝓁} : plain-loop-i-preserved-goal {𝓁}
-plain-loop-i-preserved known =
+pub all-plain-loop-i-preserved {𝓁} : all-plain-loop-i-preserved-goal {𝓁}
+all-plain-loop-i-preserved known =
     let b = known.args.b.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -213,21 +213,21 @@ ran-out b start i field over so-far =
     sym (so-far ∙ ap (λ l. laws.prefix field (twin.plain l i)) (drop_of_length-le b over)
       ∙ ap (λ f. some (f, i)) (laws.no-more field))
 
-pub plain-returns {𝓁} : plain-returns-goal {𝓁}
-plain-returns known =
+pub all-plain-returns {𝓁} : all-plain-returns-goal {𝓁}
+all-plain-returns known =
     ran-out known.args.b.now known.args.start known.loop-i.i known.loop-i.field
       (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant
 
-pub plain-returns-clause-back {𝓁} : plain-returns-clause-back-goal {𝓁}
-plain-returns-clause-back known =
+pub all-plain-returns-clause-back {𝓁} : all-plain-returns-clause-back-goal {𝓁}
+all-plain-returns-clause-back known =
     let start = known.args.start in
     let value = ran-out known.args.b.now start known.loop-i.i known.loop-i.field
           (omega only (known.loop-i-test.is, known.len-n.ensures.value)) known.loop-i.invariant in
     λ field rest eq clean end.
       value ∙ ap (λ l. twin.plain l start) eq ∙ laws.replain field rest start clean end
 
-pub needs_quotes-returns-then-c-eq13 {𝓁} : needs_quotes-returns-then-c-eq13-goal {𝓁}
-needs_quotes-returns-then-c-eq13 known =
+pub all-needs_quotes-returns-then-c-eq13 {𝓁} : all-needs_quotes-returns-then-c-eq13-goal {𝓁}
+all-needs_quotes-returns-then-c-eq13 known =
     let f = known.args.f.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -250,8 +250,8 @@ needs_quotes-returns-then-c-eq13 known =
       sym known.loop-i.invariant ∙ laws.at-special f i c found special in
     sym (laws.nonempty f known.args.lone (sym known.is_empty.ensures.value ∙ known.if-is_empty.is) ∙ has)
 
-pub needs_quotes-loop-i-preserved {𝓁} : needs_quotes-loop-i-preserved-goal {𝓁}
-needs_quotes-loop-i-preserved known =
+pub all-needs_quotes-loop-i-preserved {𝓁} : all-needs_quotes-loop-i-preserved-goal {𝓁}
+all-needs_quotes-loop-i-preserved known =
     let f = known.args.f.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -261,16 +261,16 @@ needs_quotes-loop-i-preserved known =
     let plain = laws.not-special c known.if-c-eq44.is known.if-c-eq34.is known.if-c-eq10.is known.if-c-eq13.is in
     ap (λ n. twin.has_special (drop n f)) moved ∙ laws.past-plain f i c found plain ∙ known.loop-i.invariant
 
-pub needs_quotes-returns {𝓁} : needs_quotes-returns-goal {𝓁}
-needs_quotes-returns known =
+pub all-needs_quotes-returns {𝓁} : all-needs_quotes-returns-goal {𝓁}
+all-needs_quotes-returns known =
     let f = known.args.f.now in
     let over : length f ≤ known.loop-i.i =
       omega only (known.loop-i-test.is, known.len.ensures.value, ap length known.as_bytes-b.ensures.same) in
     let has : twin.has_special f ≡ false = sym known.loop-i.invariant ∙ laws.none-left f known.loop-i.i over in
     sym (laws.nonempty f known.args.lone (sym known.is_empty.ensures.value ∙ known.if-is_empty.is) ∙ has)
 
-pub write-loop-c-init {𝓁} : write-loop-c-init-goal {𝓁}
-write-loop-c-init known =
+pub all-write-loop-c-init {𝓁} : all-write-loop-c-init-goal {𝓁}
+all-write-loop-c-init known =
     let rows = known.args.rows.now in
     let r = known.loop-r.r in
     let row = known.element-rows.value in
@@ -279,8 +279,8 @@ write-loop-c-init known =
     ∙ ap (λ l. known.loop-r.out ++ l) (sym (laws.row-split rows r row known.element-rows.is))
     ∙ known.loop-r.invariant
 
-pub write-loop-ch-init {𝓁} : write-loop-ch-init-goal {𝓁}
-write-loop-ch-init known =
+pub all-write-loop-ch-init {𝓁} : all-write-loop-ch-init-goal {𝓁}
+all-write-loop-ch-init known =
     let rows = known.args.rows.now in
     let row = known.element-rows.value in
     let c = known.loop-c.c in
@@ -312,8 +312,8 @@ write-loop-ch-init known =
      ∙ laws.enter known.if-c-gt0.out text after tail whole lone needed opened,
      subst (λ t. IsUtf8 t) (sym known.chars.ensures.same) known.chars.ensures.is_utf8)
 
-pub write-loop-ch-preserved {𝓁} : write-loop-ch-preserved-goal {𝓁}
-write-loop-ch-preserved known =
+pub all-write-loop-ch-preserved {𝓁} : all-write-loop-ch-preserved-goal {𝓁}
+all-write-loop-ch-preserved known =
     let rows = known.args.rows.now in
     let row = known.element-rows.value in
     let lone = eqb (length row) 1 in
@@ -342,8 +342,8 @@ write-loop-ch-preserved known =
       ] in
     (ap (λ o. o ++ (twin.escaped new ++ after)) (sym step) ∙ goal, valid)
 
-pub write-loop-c-preserved {𝓁} : write-loop-c-preserved-goal {𝓁}
-write-loop-c-preserved known =
+pub all-write-loop-c-preserved {𝓁} : all-write-loop-c-preserved-goal {𝓁}
+all-write-loop-c-preserved known =
     let rows = known.args.rows.now in
     let row = known.element-rows.value in
     let c = known.loop-c.c in
@@ -387,8 +387,8 @@ write-loop-c-preserved known =
     ∙ ap (λ n. known.if-needs_quotes.out ++ (twin.separated lone (drop n row) ++ tail)) one-more
     ∙ done
 
-pub write-loop-r-preserved {𝓁} : write-loop-r-preserved-goal {𝓁}
-write-loop-r-preserved known =
+pub all-write-loop-r-preserved {𝓁} : all-write-loop-r-preserved-goal {𝓁}
+all-write-loop-r-preserved known =
     let rows = known.args.rows.now in
     let row = known.element-rows.value in
     let r = known.loop-r.r in
@@ -400,8 +400,8 @@ write-loop-r-preserved known =
     ∙ laws.line-end known.loop-c.out (eqb (length row) 1) row known.loop-c.c (twin.written (drop (r + 1) rows))
         (twin.written rows) over known.loop-c.invariant
 
-pub write-returns {𝓁} : write-returns-goal {𝓁}
-write-returns known =
+pub all-write-returns {𝓁} : all-write-returns-goal {𝓁}
+all-write-returns known =
     laws.rows-end known.loop-r.out known.args.rows.now known.loop-r.r (twin.written known.args.rows.now)
       (omega only (known.loop-r-test.is, known.len.ensures.value)) known.loop-r.invariant
 
@@ -433,8 +433,8 @@ abbrev is-ok : {A E : Type 0} → Result A E → Bool
 is-ok (Ok _) = std.Bool.true
 is-ok (Err _) = std.Bool.false
 
-pub parse-loop-i-init {𝓁} : parse-loop-i-init-goal {𝓁}
-parse-loop-i-init known =
+pub all-parse-loop-i-init {𝓁} : all-parse-loop-i-init-goal {𝓁}
+all-parse-loop-i-init known =
     let b = known.as_bytes-b.result.now in
     let same : b ≡ known.args.input.now = known.as_bytes-b.ensures.same in
     let whole : drop 0 b ≡ b = laws.drop-zero b in
@@ -443,8 +443,8 @@ parse-loop-i-init known =
       ap (twin.read twin.top []) (sym (whole ∙ same))
         ∙ ap (λ r. laws.prepend r (twin.read twin.top [] (drop 0 b))) (sym known.new-rows.ensures.value))
 
-pub parse-loop-i-2-init {𝓁} : parse-loop-i-2-init-goal {𝓁}
-parse-loop-i-2-init known =
+pub all-parse-loop-i-2-init {𝓁} : all-parse-loop-i-2-init-goal {𝓁}
+all-parse-loop-i-2-init known =
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let inv = known.loop-i.invariant in
@@ -454,8 +454,8 @@ parse-loop-i-2-init known =
         (laws.top-is-fresh b i below ∙ ap (λ r. twin.read twin.fresh r (drop i b)) (sym known.new-row.ensures.value)),
       omega)
 
-pub parse-returns-in-None {𝓁} : parse-returns-in-None-goal {𝓁}
-parse-returns-in-None known =
+pub all-parse-returns-in-None {𝓁} : all-parse-returns-in-None-goal {𝓁}
+all-parse-returns-in-None known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -469,8 +469,8 @@ parse-returns-in-None known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 0 in
     failure
 
-pub parse-returns-in-None-clause-round {𝓁} : parse-returns-in-None-clause-round-goal {𝓁}
-parse-returns-in-None-clause-round known =
+pub all-parse-returns-in-None-clause-round {𝓁} : all-parse-returns-in-None-clause-round-goal {𝓁}
+all-parse-returns-in-None-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -484,8 +484,8 @@ parse-returns-in-None-clause-round known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 0 in
     λ rows wrote filled. absurd (laws.round-err input 0 rows failure wrote filled)
 
-pub parse-returns-then-b-ne13 {𝓁} : parse-returns-then-b-ne13-goal {𝓁}
-parse-returns-then-b-ne13 known =
+pub all-parse-returns-then-b-ne13 {𝓁} : all-parse-returns-then-b-ne13-goal {𝓁}
+all-parse-returns-then-b-ne13 known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -504,8 +504,8 @@ parse-returns-then-b-ne13 known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
     failure
 
-pub parse-returns-then-b-ne13-clause-round {𝓁} : parse-returns-then-b-ne13-clause-round-goal {𝓁}
-parse-returns-then-b-ne13-clause-round known =
+pub all-parse-returns-then-b-ne13-clause-round {𝓁} : all-parse-returns-then-b-ne13-clause-round-goal {𝓁}
+all-parse-returns-then-b-ne13-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -524,8 +524,8 @@ parse-returns-then-b-ne13-clause-round known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
     λ rows wrote filled. absurd (laws.round-err input 1 rows failure wrote filled)
 
-pub parse-returns-in-None-2 {𝓁} : parse-returns-in-None-2-goal {𝓁}
-parse-returns-in-None-2 known =
+pub all-parse-returns-in-None-2 {𝓁} : all-parse-returns-in-None-2-goal {𝓁}
+all-parse-returns-in-None-2 known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -542,8 +542,8 @@ parse-returns-in-None-2 known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
     failure
 
-pub parse-returns-in-None-2-clause-round {𝓁} : parse-returns-in-None-2-clause-round-goal {𝓁}
-parse-returns-in-None-2-clause-round known =
+pub all-parse-returns-in-None-2-clause-round {𝓁} : all-parse-returns-in-None-2-clause-round-goal {𝓁}
+all-parse-returns-in-None-2-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -560,8 +560,8 @@ parse-returns-in-None-2-clause-round known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 1 in
     λ rows wrote filled. absurd (laws.round-err input 1 rows failure wrote filled)
 
-pub parse-returns-in_err-field_text {𝓁} : parse-returns-in_err-field_text-goal {𝓁}
-parse-returns-in_err-field_text known =
+pub all-parse-returns-in_err-field_text {𝓁} : all-parse-returns-in_err-field_text-goal {𝓁}
+all-parse-returns-in_err-field_text known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -610,8 +610,8 @@ parse-returns-in_err-field_text known =
       | BadUtf8 ↦ absurd (cc only clash)
     ]
 
-pub parse-returns-in_err-field_text-clause-round {𝓁} : parse-returns-in_err-field_text-clause-round-goal {𝓁}
-parse-returns-in_err-field_text-clause-round known =
+pub all-parse-returns-in_err-field_text-clause-round {𝓁} : all-parse-returns-in_err-field_text-clause-round-goal {𝓁}
+all-parse-returns-in_err-field_text-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -655,8 +655,8 @@ parse-returns-in_err-field_text-clause-round known =
       ap is-ok (sym known.in_err-field_text.is ∙ known.field_text.ensures.value (test_out text got.2)) in
     λ rows wrote filled. absurd (cc only clash)
 
-pub parse-loop-i-2-preserved {𝓁} : parse-loop-i-2-preserved-goal {𝓁}
-parse-loop-i-2-preserved known =
+pub all-parse-loop-i-2-preserved {𝓁} : all-parse-loop-i-2-preserved-goal {𝓁}
+all-parse-loop-i-2-preserved known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -726,8 +726,8 @@ parse-loop-i-2-preserved known =
           ∙ ap (λ r. twin.read twin.fresh r (drop known.i.result b)) (sym grown)),
       omega only (inv.4, onward, next))
 
-pub parse-returns-else-i-n {𝓁} : parse-returns-else-i-n-goal {𝓁}
-parse-returns-else-i-n known =
+pub all-parse-returns-else-i-n {𝓁} : all-parse-returns-else-i-n-goal {𝓁}
+all-parse-returns-else-i-n known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -787,8 +787,8 @@ parse-returns-else-i-n known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 2 in
     failure
 
-pub parse-returns-else-i-n-clause-round {𝓁} : parse-returns-else-i-n-clause-round-goal {𝓁}
-parse-returns-else-i-n-clause-round known =
+pub all-parse-returns-else-i-n-clause-round {𝓁} : all-parse-returns-else-i-n-clause-round-goal {𝓁}
+all-parse-returns-else-i-n-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -848,8 +848,8 @@ parse-returns-else-i-n-clause-round known =
       inv.3 ∙ ap (laws.prepend outer) field ∙ laws.prepend-failed outer 2 in
     λ rows wrote filled. absurd (laws.round-err input 2 rows failure wrote filled)
 
-pub parse-returns {𝓁} : parse-returns-goal {𝓁}
-parse-returns known =
+pub all-parse-returns {𝓁} : all-parse-returns-goal {𝓁}
+all-parse-returns known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let inv = known.loop-i.invariant in
@@ -859,8 +859,8 @@ parse-returns known =
       ∙ laws.prepend-done known.loop-i.rows in
     value
 
-pub parse-returns-clause-round {𝓁} : parse-returns-clause-round-goal {𝓁}
-parse-returns-clause-round known =
+pub all-parse-returns-clause-round {𝓁} : all-parse-returns-clause-round-goal {𝓁}
+all-parse-returns-clause-round known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let inv = known.loop-i.invariant in
@@ -870,8 +870,8 @@ parse-returns-clause-round known =
       ∙ laws.prepend-done known.loop-i.rows in
     λ rows wrote filled. ap Ok (laws.round-ok input known.loop-i.rows rows value wrote filled)
 
-pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
-parse-loop-i-preserved known =
+pub all-parse-loop-i-preserved {𝓁} : all-parse-loop-i-preserved-goal {𝓁}
+all-parse-loop-i-preserved known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let i = known.loop-i-2.i in
@@ -994,8 +994,8 @@ parse-loop-i-preserved known =
       ∙ sym (laws.prepend-snoc outer final (twin.read twin.top [] (drop stop b)))
       ∙ ap (λ r. laws.prepend r (twin.read twin.top [] (drop stop b))) (sym known.push-2.ensures.value))
 
-pub parse-loop-i-2-smaller {𝓁} : parse-loop-i-2-smaller-goal {𝓁}
-parse-loop-i-2-smaller known =
+pub all-parse-loop-i-2-smaller {𝓁} : all-parse-loop-i-2-smaller-goal {𝓁}
+all-parse-loop-i-2-smaller known =
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i-2.i in
     let e = known.after-if-i-n.i in
@@ -1013,8 +1013,8 @@ parse-loop-i-2-smaller known =
             omega only (got, way.i-is)) in
     omega only (onward, known.i.is, known.if-i-n-2.is, known.len-n.ensures.value, known.loop-i-test.is)
 
-pub parse-loop-i-smaller {𝓁} : parse-loop-i-smaller-goal {𝓁}
-parse-loop-i-smaller known =
+pub all-parse-loop-i-smaller {𝓁} : all-parse-loop-i-smaller-goal {𝓁}
+all-parse-loop-i-smaller known =
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i-2.i in
     let e = known.after-if-i-n.i in

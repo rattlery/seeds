@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match csv::parse("a,b\n1,2\n") {
+        Ok(rows) => if rows.len() == 2 && csv::write(&rows).len() > 0 { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

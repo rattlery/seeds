@@ -12,28 +12,28 @@ from std.Path use ◌≡◌
 from Rattle.core.specs.Text.Utf8 use IsUtf8
 from Rattle.core.specs.Text.Str use is_utf8
 
-abbrev pub quoted : given.quoted-given
-quoted = record {
+abbrev pub all-quoted : given.all-quoted-given
+all-quoted = record {
   loop-i-measure = λ now. length now.b - now.i;
     loop-i = λ now. twin.unquoted (drop now.args.start now.b.now) now.args.start
       ≡ laws.prefix now.field (twin.unquoted (drop now.i now.b.now) now.i);
 }
 
-abbrev pub plain : given.plain-given
-plain = record {
+abbrev pub all-plain : given.all-plain-given
+all-plain = record {
   loop-i-measure = λ now. length now.b - now.i;
     loop-i = λ now. twin.plain (drop now.args.start now.b.now) now.args.start
       ≡ laws.prefix now.field (twin.plain (drop now.i now.b.now) now.i);
 }
 
-abbrev pub needs_quotes : given.needs_quotes-given
-needs_quotes = record {
+abbrev pub all-needs_quotes : given.all-needs_quotes-given
+all-needs_quotes = record {
   loop-i-measure = λ now. length now.f.now - now.i;
     loop-i = λ now. twin.has_special (drop now.i now.f.now) ≡ twin.has_special now.f.now;
 }
 
-abbrev pub write : given.write-given
-write = record {
+abbrev pub all-write : given.all-write-given
+all-write = record {
   loop-r-measure = λ now. length now.rows - now.r;
   loop-c-measure = λ now. length now.row - now.c;
     loop-r = λ now. now.out ++ twin.written (drop now.r now.rows.now) ≡ twin.written now.rows.now;
@@ -45,8 +45,8 @@ write = record {
       × IsUtf8 now.ch-iterator;
 }
 
-abbrev pub parse : given.parse-given
-parse = record {
+abbrev pub all-parse : given.all-parse-given
+all-parse = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i-2-measure = λ now. length now.b - now.i;
     loop-i = λ now. (now.b.now ≡ now.args.input.now) × (is_utf8 (drop now.i now.b.now) ≡ std.Bool.true)
