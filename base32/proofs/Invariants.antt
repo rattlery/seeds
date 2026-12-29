@@ -7,16 +7,16 @@ from std.Path use ◌≡◌
 use Rattle.base32.crate.given {𝓁} as given
 use Rattle.base32.specs.Base32 as twin
 
-abbrev pub encode_with : given.encode_with-given
-encode_with = record {
+abbrev pub all-encode_with : given.all-encode_with-given
+all-encode_with = record {
   loop-len-measure = λ now. now.len - now.i;
   loop-len = λ now.
       (now.i ≤ length now.data.now)
       × (now.out ++ twin.encode now.pad (drop now.i now.data.now) ≡ twin.encode now.pad now.data.now);
 }
 
-abbrev pub decode_chars : given.decode_chars-given
-decode_chars = record {
+abbrev pub all-decode_chars : given.all-decode_chars-given
+all-decode_chars = record {
   loop-len-measure = λ now. now.len - now.i;
   loop-len = λ now.
       (now.i ≤ length now.b.now)
@@ -24,8 +24,8 @@ decode_chars = record {
       × (twin.onto now.out (twin.decode_nopad (drop now.i now.b.now)) ≡ twin.decode_nopad now.b.now);
 }
 
-abbrev pub content_len : given.content_len-given
-content_len = record {
+abbrev pub all-content_len : given.all-content_len-given
+all-content_len = record {
   loop-end-measure = λ now. now.end;
   loop-end = λ now.
       (now.end ≤ length now.b.now)
