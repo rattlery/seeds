@@ -2,33 +2,33 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod CaseLaws
 from Rattle.case_convert.crate.needs use
-    split-loop-i-preserved-goal,
-    split-loop-i-preserved-2-goal,
-    split-returns-goal,
-    split-returns-clause-text-goal,
-    copy-loop-i-preserved-goal,
-    copy-returns-goal,
-    words-loop-i-preserved-goal,
-    words-returns-goal,
-    words-returns-clause-shape-goal,
-    words-to_text-requires-goal,
-    styled-loop-k-preserved-goal,
-    styled-returns-goal,
-    join-loop-w-preserved-goal,
-    join-to_text-requires-goal,
-    join-returns-goal,
-    to_snake-returns-clause-twice-goal,
-    to_kebab-returns-clause-twice-goal,
-    to_snake-returns-clause-shape-goal,
-    to_snake-join-requires-goal,
-    to_kebab-returns-clause-shape-goal,
-    to_kebab-join-requires-goal,
-    to_screaming_snake-returns-clause-shape-goal,
-    to_screaming_snake-join-requires-goal,
-    to_camel-returns-clause-shape-goal,
-    to_camel-join-requires-goal,
-    to_pascal-returns-clause-shape-goal,
-    to_pascal-join-requires-goal
+    all-split-loop-i-preserved-goal,
+    all-split-loop-i-preserved-2-goal,
+    all-split-returns-goal,
+    all-split-returns-clause-text-goal,
+    all-copy-loop-i-preserved-goal,
+    all-copy-returns-goal,
+    all-words-loop-i-preserved-goal,
+    all-words-returns-goal,
+    all-words-returns-clause-shape-goal,
+    all-words-to_text-requires-goal,
+    all-styled-loop-k-preserved-goal,
+    all-styled-returns-goal,
+    all-join-loop-w-preserved-goal,
+    all-join-to_text-requires-goal,
+    all-join-returns-goal,
+    all-to_snake-returns-clause-twice-goal,
+    all-to_kebab-returns-clause-twice-goal,
+    all-to_snake-returns-clause-shape-goal,
+    all-to_snake-join-requires-goal,
+    all-to_kebab-returns-clause-shape-goal,
+    all-to_kebab-join-requires-goal,
+    all-to_screaming_snake-returns-clause-shape-goal,
+    all-to_screaming_snake-join-requires-goal,
+    all-to_camel-returns-clause-shape-goal,
+    all-to_camel-join-requires-goal,
+    all-to_pascal-returns-clause-shape-goal,
+    all-to_pascal-join-requires-goal
 use Rattle.case_convert.crate.proofs.CaseLaws as laws
 use Rattle.case_convert.specs.Cases as twin
 from RattleGenerated.Prelude use inl, inr
@@ -45,8 +45,8 @@ from std.Logic use ◌⊎◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub split-loop-i-preserved {𝓁} : split-loop-i-preserved-goal {𝓁}
-split-loop-i-preserved known = 
+pub all-split-loop-i-preserved {𝓁} : all-split-loop-i-preserved-goal {𝓁}
+all-split-loop-i-preserved known = 
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -85,8 +85,8 @@ split-loop-i-preserved known =
       ∙ ap (λ l. words ++ laws.pending cur l) (sym (drop_next b i known.element-b.is))
       ∙ known.loop-i.invariant.1)
 
-pub split-loop-i-preserved-2 {𝓁} : split-loop-i-preserved-2-goal {𝓁}
-split-loop-i-preserved-2 known = 
+pub all-split-loop-i-preserved-2 {𝓁} : all-split-loop-i-preserved-2-goal {𝓁}
+all-split-loop-i-preserved-2 known = 
     let b = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let c = known.element-b.value in
@@ -221,8 +221,8 @@ split-loop-i-preserved-2 known =
       ∙ ap (λ l. words ++ laws.pending cur l) (sym (drop_next b i known.element-b.is))
       ∙ known.loop-i.invariant.1)
 
-pub split-returns {𝓁} : split-returns-goal {𝓁}
-split-returns known = 
+pub all-split-returns {𝓁} : all-split-returns-goal {𝓁}
+all-split-returns known = 
     let b = known.as_bytes-b.result.now in
     let words = known.loop-i.words in
     let cur = known.loop-i.cur in
@@ -247,8 +247,8 @@ split-returns known =
       ∙ ap twin.words known.as_bytes-b.ensures.same in
     done
 
-pub split-returns-clause-text {𝓁} : split-returns-clause-text-goal {𝓁}
-split-returns-clause-text known = 
+pub all-split-returns-clause-text {𝓁} : all-split-returns-clause-text-goal {𝓁}
+all-split-returns-clause-text known = 
     let b = known.as_bytes-b.result.now in
     let words = known.loop-i.words in
     let cur = known.loop-i.cur in
@@ -274,8 +274,8 @@ split-returns-clause-text known =
     subst twin.AllText (sym done)
         (laws.words-utf8 known.args.input.now known.as_bytes-b.ensures.is_utf8)
 
-pub copy-loop-i-preserved {𝓁} : copy-loop-i-preserved-goal {𝓁}
-copy-loop-i-preserved known = 
+pub all-copy-loop-i-preserved {𝓁} : all-copy-loop-i-preserved-goal {𝓁}
+all-copy-loop-i-preserved known = 
     let word = known.args.word.now in
     let i = known.loop-i.i in
     let at : known.i.result ≡ i + 1 = omega only (known.i.is) in
@@ -288,16 +288,16 @@ copy-loop-i-preserved known =
       ∙ ap (λ l. known.loop-i.out ++ l) (sym (drop_next word i found))
       ∙ known.loop-i.invariant.1)
 
-pub copy-returns {𝓁} : copy-returns-goal {𝓁}
-copy-returns known = 
+pub all-copy-returns {𝓁} : all-copy-returns-goal {𝓁}
+all-copy-returns known = 
     let past = laws.short known.args.word.now known.loop-i.i
         (omega only (known.loop-i-test.is, known.len.ensures.value)) in
     sym (append-nil known.loop-i.out)
     ∙ ap (λ l. known.loop-i.out ++ l) (sym past)
     ∙ known.loop-i.invariant.1
 
-pub words-loop-i-preserved {𝓁} : words-loop-i-preserved-goal {𝓁}
-words-loop-i-preserved known = 
+pub all-words-loop-i-preserved {𝓁} : all-words-loop-i-preserved-goal {𝓁}
+all-words-loop-i-preserved known = 
     let parts = known.split-parts.result in
     let i = known.loop-i.i in
     let v = known.element-value.value in
@@ -312,8 +312,8 @@ words-loop-i-preserved known =
       ∙ ap (λ l. known.loop-i.out ++ l) (sym (drop_next parts i found))
       ∙ known.loop-i.invariant.1)
 
-pub words-returns {𝓁} : words-returns-goal {𝓁}
-words-returns known = 
+pub all-words-returns {𝓁} : all-words-returns-goal {𝓁}
+all-words-returns known = 
     let past = laws.short-words known.split-parts.result known.loop-i.i
         (omega only (known.loop-i-test.is, known.len.ensures.value)) in
     let done : known.loop-i.out ≡ twin.words known.args.input.now =
@@ -323,8 +323,8 @@ words-returns known =
       ∙ known.split-parts.ensures.value in
     done
 
-pub words-returns-clause-shape {𝓁} : words-returns-clause-shape-goal {𝓁}
-words-returns-clause-shape known = 
+pub all-words-returns-clause-shape {𝓁} : all-words-returns-clause-shape-goal {𝓁}
+all-words-returns-clause-shape known = 
     let past = laws.short-words known.split-parts.result known.loop-i.i
         (omega only (known.loop-i-test.is, known.len.ensures.value)) in
     let done : known.loop-i.out ≡ twin.words known.args.input.now =
@@ -334,8 +334,8 @@ words-returns-clause-shape known =
       ∙ known.split-parts.ensures.value in
     ap (twin.all_words twin.is_word) done ∙ laws.words-good known.args.input.now
 
-pub words-to_text-requires {𝓁} : words-to_text-requires-goal {𝓁}
-words-to_text-requires known = 
+pub all-words-to_text-requires {𝓁} : all-words-to_text-requires-goal {𝓁}
+all-words-to_text-requires known = 
     let parts = known.split-parts.result in
     let v = known.element-value.value in
     let same : known.deref.result.now ≡ parts = known.deref.ensures.value in
@@ -343,8 +343,8 @@ words-to_text-requires known =
     subst IsUtf8 (sym known.copy.ensures.value)
         (laws.text-at parts known.loop-i.i v known.split-parts.ensures.text found)
 
-pub styled-loop-k-preserved {𝓁} : styled-loop-k-preserved-goal {𝓁}
-styled-loop-k-preserved known = 
+pub all-styled-loop-k-preserved {𝓁} : all-styled-loop-k-preserved-goal {𝓁}
+all-styled-loop-k-preserved known = 
     let word = known.args.word.now in
     let k = known.loop-k.k in
     let au = known.args.all_upper in
@@ -401,8 +401,8 @@ styled-loop-k-preserved known =
       ∙ ap (λ l. known.loop-k.out ++ l) (sym spelt)
       ∙ known.loop-k.invariant.1)
 
-pub styled-returns {𝓁} : styled-returns-goal {𝓁}
-styled-returns known = 
+pub all-styled-returns {𝓁} : all-styled-returns-goal {𝓁}
+all-styled-returns known = 
     let word = known.args.word.now in
     let au = known.args.all_upper in
     let cap = known.args.cap in
@@ -414,8 +414,8 @@ styled-returns known =
     ∙ ap (λ l. known.loop-k.out ++ l) (sym nothing)
     ∙ known.loop-k.invariant.1
 
-pub join-loop-w-preserved {𝓁} : join-loop-w-preserved-goal {𝓁}
-join-loop-w-preserved known = 
+pub all-join-loop-w-preserved {𝓁} : all-join-loop-w-preserved-goal {𝓁}
+all-join-loop-w-preserved known = 
     let sep = twin.separator known.args.sep in
     let parts = known.split-parts.result in
     let cf = known.args.cap_first in
@@ -484,8 +484,8 @@ join-loop-w-preserved known =
       ∙ ap (λ l. out ++ laws.left sep cf cr au w l) (sym (drop_next parts w found))
       ∙ known.loop-w.invariant.1)
 
-pub join-to_text-requires {𝓁} : join-to_text-requires-goal {𝓁}
-join-to_text-requires known = 
+pub all-join-to_text-requires {𝓁} : all-join-to_text-requires-goal {𝓁}
+all-join-to_text-requires known = 
     let sep = twin.separator known.args.sep in
     let parts = known.split-parts.result in
     let cf = known.args.cap_first in
@@ -501,8 +501,8 @@ join-to_text-requires known =
     subst IsUtf8 (sym done)
         (laws.converted-utf8 known.args.sep cf cr au parts known.requires known.split-parts.ensures.text)
 
-pub join-returns {𝓁} : join-returns-goal {𝓁}
-join-returns known = 
+pub all-join-returns {𝓁} : all-join-returns-goal {𝓁}
+all-join-returns known = 
     let sep = twin.separator known.args.sep in
     let parts = known.split-parts.result in
     let cf = known.args.cap_first in
@@ -518,69 +518,69 @@ join-returns known =
     known.to_text.ensures.value ∙ done
     ∙ ap (λ p. twin.join sep (twin.cased cf cr au p)) known.split-parts.ensures.value
 
-pub to_snake-returns-clause-twice {𝓁} : to_snake-returns-clause-twice-goal {𝓁}
-to_snake-returns-clause-twice known =
+pub all-to_snake-returns-clause-twice {𝓁} : all-to_snake-returns-clause-twice-goal {𝓁}
+all-to_snake-returns-clause-twice known =
     ap twin.snake known.join.ensures.value
     ∙ laws.again 95 refl known.args.input.now
     ∙ sym known.join.ensures.value
 
-pub to_kebab-returns-clause-twice {𝓁} : to_kebab-returns-clause-twice-goal {𝓁}
-to_kebab-returns-clause-twice known =
+pub all-to_kebab-returns-clause-twice {𝓁} : all-to_kebab-returns-clause-twice-goal {𝓁}
+all-to_kebab-returns-clause-twice known =
     ap twin.kebab known.join.ensures.value
     ∙ laws.again 45 refl known.args.input.now
     ∙ sym known.join.ensures.value
 
-pub to_snake-returns-clause-shape {𝓁} : to_snake-returns-clause-shape-goal {𝓁}
-to_snake-returns-clause-shape known = 
+pub all-to_snake-returns-clause-shape {𝓁} : all-to_snake-returns-clause-shape-goal {𝓁}
+all-to_snake-returns-clause-shape known = 
     let text = known.args.input.now in
     (twin.cased false false false (twin.words text),
       laws.cased-good twin.small false false false (laws.snake-style false refl) (laws.snake-style false refl)
           (twin.words text) (laws.words-good text),
       known.join.ensures.value)
 
-pub to_snake-join-requires {𝓁} : to_snake-join-requires-goal {𝓁}
-to_snake-join-requires known = (laws.sep-utf8 95 (omega))
+pub all-to_snake-join-requires {𝓁} : all-to_snake-join-requires-goal {𝓁}
+all-to_snake-join-requires known = (laws.sep-utf8 95 (omega))
 
-pub to_kebab-returns-clause-shape {𝓁} : to_kebab-returns-clause-shape-goal {𝓁}
-to_kebab-returns-clause-shape known = 
+pub all-to_kebab-returns-clause-shape {𝓁} : all-to_kebab-returns-clause-shape-goal {𝓁}
+all-to_kebab-returns-clause-shape known = 
     let text = known.args.input.now in
     (twin.cased false false false (twin.words text),
       laws.cased-good twin.small false false false (laws.snake-style false refl) (laws.snake-style false refl)
           (twin.words text) (laws.words-good text),
       known.join.ensures.value)
 
-pub to_kebab-join-requires {𝓁} : to_kebab-join-requires-goal {𝓁}
-to_kebab-join-requires known = (laws.sep-utf8 45 (omega))
+pub all-to_kebab-join-requires {𝓁} : all-to_kebab-join-requires-goal {𝓁}
+all-to_kebab-join-requires known = (laws.sep-utf8 45 (omega))
 
-pub to_screaming_snake-returns-clause-shape {𝓁} : to_screaming_snake-returns-clause-shape-goal {𝓁}
-to_screaming_snake-returns-clause-shape known = 
+pub all-to_screaming_snake-returns-clause-shape {𝓁} : all-to_screaming_snake-returns-clause-shape-goal {𝓁}
+all-to_screaming_snake-returns-clause-shape known = 
     let text = known.args.input.now in
     (twin.cased false false true (twin.words text),
       laws.cased-good twin.big false false true (laws.scream-style false) (laws.scream-style false)
           (twin.words text) (laws.words-good text),
       known.join.ensures.value)
 
-pub to_screaming_snake-join-requires {𝓁} : to_screaming_snake-join-requires-goal {𝓁}
-to_screaming_snake-join-requires known = (laws.sep-utf8 95 (omega))
+pub all-to_screaming_snake-join-requires {𝓁} : all-to_screaming_snake-join-requires-goal {𝓁}
+all-to_screaming_snake-join-requires known = (laws.sep-utf8 95 (omega))
 
-pub to_camel-returns-clause-shape {𝓁} : to_camel-returns-clause-shape-goal {𝓁}
-to_camel-returns-clause-shape known = 
+pub all-to_camel-returns-clause-shape {𝓁} : all-to_camel-returns-clause-shape-goal {𝓁}
+all-to_camel-returns-clause-shape known = 
     let text = known.args.input.now in
     (twin.cased false true false (twin.words text),
       laws.cased-good twin.is_word false true false (laws.hump-style false) (laws.hump-style true)
           (twin.words text) (laws.words-good text),
       known.join.ensures.value)
 
-pub to_camel-join-requires {𝓁} : to_camel-join-requires-goal {𝓁}
-to_camel-join-requires known = utf8_empty
+pub all-to_camel-join-requires {𝓁} : all-to_camel-join-requires-goal {𝓁}
+all-to_camel-join-requires known = utf8_empty
 
-pub to_pascal-returns-clause-shape {𝓁} : to_pascal-returns-clause-shape-goal {𝓁}
-to_pascal-returns-clause-shape known = 
+pub all-to_pascal-returns-clause-shape {𝓁} : all-to_pascal-returns-clause-shape-goal {𝓁}
+all-to_pascal-returns-clause-shape known = 
     let text = known.args.input.now in
     (twin.cased true true false (twin.words text),
       laws.cased-good twin.is_word true true false (laws.hump-style true) (laws.hump-style true)
           (twin.words text) (laws.words-good text),
       known.join.ensures.value)
 
-pub to_pascal-join-requires {𝓁} : to_pascal-join-requires-goal {𝓁}
-to_pascal-join-requires known = utf8_empty
+pub all-to_pascal-join-requires {𝓁} : all-to_pascal-join-requires-goal {𝓁}
+all-to_pascal-join-requires known = utf8_empty

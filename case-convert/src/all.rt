@@ -1,0 +1,320 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+ghost { use Rattle.case_convert.specs.Cases as twin };
+
+fn is_upper(c: u8) -> bool
+    ensures value { result ≡ twin.is_upper c }
+{
+    c >= b'A' && c <= b'Z'
+}
+
+fn is_lower(c: u8) -> bool
+    ensures value { result ≡ twin.is_lower c }
+{
+    c >= b'a' && c <= b'z'
+}
+
+fn is_digit(c: u8) -> bool
+    ensures value { result ≡ twin.is_digit c }
+{
+    c >= b'0' && c <= b'9'
+}
+
+fn is_word(c: u8) -> bool
+    ensures value { result ≡ twin.is_word c }
+{
+    is_upper(c) || is_lower(c) || is_digit(c) || c >= 0x80
+}
+
+fn lower(c: u8) -> u8
+    ensures value { result ≡ twin.to_lower c }
+{
+    if is_upper(c) { c + 32 } else { c }
+}
+
+fn upper(c: u8) -> u8
+    ensures value { result ≡ twin.to_upper c }
+{
+    if is_lower(c) { c - 32 } else { c }
+}
+
+fn to_text(v: Vec<u8>) -> String
+    requires { twin.IsText v }
+    ensures value { result ≡ v }
+{
+    match String::from_utf8(v) {
+        Ok(s) => s,
+        Err(_) => String::new(),
+    }
+}
+
+fn split(input: &str) -> Vec<Vec<u8>>
+    ensures value { result ≡ twin.words input.now }
+    ensures text { twin.AllText result }
+{
+    let b = input.as_bytes();
+    let mut words: Vec<Vec<u8>> = Vec::new();
+    let mut cur: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < b.len() {
+        let c = b[i];
+        if !is_word(c) {
+            if !cur.is_empty() {
+                words.push(cur);
+                cur = Vec::new();
+            }
+            i += 1;
+            continue;
+        }
+        if is_upper(c) && !cur.is_empty() {
+            let prev = cur[cur.len() - 1];
+            let next_lower = i + 1 < b.len() && is_lower(b[i + 1]);
+            if is_lower(prev) || is_digit(prev) || (is_upper(prev) && next_lower) {
+                words.push(cur);
+                cur = Vec::new();
+            }
+        }
+        cur.push(c);
+        i += 1;
+    }
+    if !cur.is_empty() {
+        words.push(cur);
+    }
+    words
+}
+
+fn copy(word: &Vec<u8>) -> Vec<u8>
+    ensures value { result ≡ word.now }
+{
+    let mut out: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < word.len() {
+        out.push(word[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Splits text into words at ASCII lower-to-upper changes, between a digit and a capital, before the last capital of a run that a lower case letter follows, and at any ASCII character that is not a letter or digit. Non-ASCII characters count as part of a word.
+pub fn words(input: &str) -> Vec<String>
+    ensures value { result ≡ twin.words input.now }
+    ensures shape { twin.all_words twin.is_word result ≡ true }
+{
+    let parts = split(input);
+    let mut out: Vec<String> = Vec::new();
+    let mut i: usize = 0;
+    while i < parts.len() {
+        out.push(to_text(copy(&parts[i])));
+        i += 1;
+    }
+    out
+}
+
+fn styled(word: &Vec<u8>, cap: bool, all_upper: bool, mut out: Vec<u8>) -> Vec<u8>
+    ensures value { result ≡ out ++ twin.styled all_upper cap word.now }
+{
+    let mut k: usize = 0;
+    while k < word.len() {
+        let c = word[k];
+        let o = if all_upper {
+            upper(c)
+        } else if k == 0 && cap {
+            upper(c)
+        } else {
+            lower(c)
+        };
+        out.push(o);
+        k += 1;
+    }
+    out
+}
+
+fn join(input: &str, sep: Option<u8>, cap_first: bool, cap_rest: bool, all_upper: bool) -> String
+    requires { twin.IsText (twin.separator sep) }
+    ensures value { result ≡ twin.converted sep cap_first cap_rest all_upper input.now }
+{
+    let parts = split(input);
+    let mut out: Vec<u8> = Vec::new();
+    let mut w: usize = 0;
+    while w < parts.len() {
+        if w > 0 {
+            if let Some(s) = sep {
+                out.push(s);
+            }
+        }
+        let cap = if w == 0 { cap_first } else { cap_rest };
+        out = styled(&parts[w], cap, all_upper, out);
+        w += 1;
+    }
+    to_text(out)
+}
+
+/// Returns the words in lower case joined with `_`.
+/// ```rust
+/// assert!(case_convert::to_snake("HelloWorld") == "hello_world");
+/// ```
+pub fn to_snake(input: &str) -> String
+    ensures value { result ≡ twin.snake input.now }
+    ensures twice { twin.snake result ≡ result }
+    ensures shape { twin.IsJoined twin.snake_sep twin.small result }
+{
+    join(input, Some(b'_'), false, false, false)
+}
+
+/// Returns the words in lower case joined with `-`.
+pub fn to_kebab(input: &str) -> String
+    ensures value { result ≡ twin.kebab input.now }
+    ensures twice { twin.kebab result ≡ result }
+    ensures shape { twin.IsJoined twin.kebab_sep twin.small result }
+{
+    join(input, Some(b'-'), false, false, false)
+}
+
+/// Returns the words in upper case joined with `_`.
+pub fn to_screaming_snake(input: &str) -> String
+    ensures value { result ≡ twin.screaming input.now }
+    ensures shape { twin.IsJoined twin.screaming_sep twin.big result }
+{
+    join(input, Some(b'_'), false, false, true)
+}
+
+/// Joins the words in camelCase: the first in lower case, each later one capitalised. Only ASCII letters change case.
+/// ```rust
+/// assert!(case_convert::to_camel("hello_world") == "helloWorld");
+/// ```
+pub fn to_camel(input: &str) -> String
+    ensures value { result ≡ twin.camel input.now }
+    ensures shape { twin.IsJoined twin.camel_sep twin.is_word result }
+{
+    join(input, None, false, true, false)
+}
+
+/// Joins the words in PascalCase, each one capitalised. Only ASCII letters change case.
+pub fn to_pascal(input: &str) -> String
+    ensures value { result ≡ twin.pascal input.now }
+    ensures shape { twin.IsJoined twin.pascal_sep twin.is_word result }
+{
+    join(input, None, true, true, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[partial]
+    fn inputs() -> Vec<&'static str> {
+        vec![
+            "hello world", "helloWorld", "HelloWorld", "hello_world", "hello-world", "HTTPServer",
+            "parseHTTPResponse", "XMLHttpRequest", "already_snake_case", "SCREAMING_SNAKE", "  spaced   out  ",
+            "a", "A", "ab12Cd", "v2Beta", "caf\u{e9}Au\u{e9}", "", "---", "mixed-Separators_and spaces",
+        ]
+    }
+
+    #[partial]
+    fn lowercase_only(s: &str) -> bool {
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if is_upper(b[i]) {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
+    #[test]
+    #[partial]
+    fn splits_words() {
+        assert!(words("HTTPServer") == vec![String::from("HTTP"), String::from("Server")]);
+        assert!(words("parseHTTPResponse") == vec![String::from("parse"), String::from("HTTP"), String::from("Response")]);
+        assert!(words("a_b-c d") == vec![String::from("a"), String::from("b"), String::from("c"), String::from("d")]);
+        assert!(words("ab12Cd") == vec![String::from("ab12"), String::from("Cd")]);
+        assert!(words("").len() == 0);
+        assert!(words("-_ ").len() == 0);
+    }
+
+    #[test]
+    #[partial]
+    fn known_conversions() {
+        assert!(to_snake("parseHTTPResponse") == "parse_http_response");
+        assert!(to_kebab("XMLHttpRequest") == "xml-http-request");
+        assert!(to_camel("hello_world-again") == "helloWorldAgain");
+        assert!(to_pascal("hello_world") == "HelloWorld");
+        assert!(to_screaming_snake("helloWorld") == "HELLO_WORLD");
+        assert!(to_snake("  spaced   out  ") == "spaced_out");
+    }
+
+    #[test]
+    #[partial]
+    fn idempotent() {
+        let all = inputs();
+        let mut i = 0;
+        while i < all.len() {
+            let s = to_snake(all[i]);
+            assert!(to_snake(&s) == s);
+            let k = to_kebab(all[i]);
+            assert!(to_kebab(&k) == k);
+            let u = to_screaming_snake(all[i]);
+            assert!(to_screaming_snake(&u) == u);
+            let c = to_camel(all[i]);
+            assert!(to_camel(&c) == c);
+            let p = to_pascal(all[i]);
+            assert!(to_pascal(&p) == p);
+            i += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn snake_camel_round_trip_for_plain_words() {
+        let snakes = ["hello", "hello_world", "ab_cd_ef", "one_two_three_four", "x"];
+        let mut i = 0;
+        while i < snakes.len() {
+            assert!(to_snake(to_camel(snakes[i]).as_str()) == snakes[i]);
+            assert!(to_snake(to_pascal(snakes[i]).as_str()) == snakes[i]);
+            assert!(to_kebab(to_snake(snakes[i]).as_str()) == to_kebab(snakes[i]));
+            i += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn output_shape() {
+        let all = inputs();
+        let mut i = 0;
+        while i < all.len() {
+            let s = to_snake(all[i]);
+            assert!(lowercase_only(&s));
+            let b = s.as_bytes();
+            if b.len() > 0 {
+                assert!(b[0] != b'_' && b[b.len() - 1] != b'_');
+            }
+            let mut j = 1;
+            while j < b.len() {
+                assert!(!(b[j] == b'_' && b[j - 1] == b'_'));
+                j += 1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// Reports whether the byte is `-`, `_` or a space. `words` also splits at other punctuation.
+pub fn is_word_sep(b: u8) -> bool
+    ensures value { result ≡ twin.is_word_sep b }
+    ensures small { result ≡ true → b ≤ 95 }
+{
+    b == 45 || b == 95 || b == 32
+}
+
+/// Reports whether the byte is `_`.
+pub fn is_underscore(b: u8) -> bool
+    ensures value { result ≡ twin.is_underscore b }
+    ensures only { result ≡ true → b ≡ 95 }
+{
+    b == 95
+}
