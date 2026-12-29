@@ -1,0 +1,283 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+use core::marker::Model;
+
+ghost { use Rattle.union_find.specs.UnionFind as twin };
+ghost { from native.List use get_elem? };
+
+/// Disjoint sets over the numbers from 0 up to a fixed count.
+pub struct UnionFind {
+    parent: Vec<usize>,
+    size: Vec<usize>,
+    sets: usize,
+    ghost wf: { twin.Wf parent size sets },
+}
+
+impl Model for UnionFind {
+    ghost Value = { List ℕ };
+    ghost UnionFind = { λ parent size sets. twin.labels parent };
+}
+
+impl UnionFind {
+    /// Makes `n` sets of one element each.
+    pub fn new(n: usize) -> UnionFind
+        ensures value { result ≡ twin.apart n }
+    {
+        let mut parent: Vec<usize> = Vec::new();
+        let mut size: Vec<usize> = Vec::new();
+        let mut i: usize = 0;
+        while i < n {
+            parent.push(i);
+            size.push(1);
+            i += 1;
+        }
+        UnionFind { parent, size, sets: n }
+    }
+
+    /// Returns the number of elements.
+    pub fn len(&self) -> usize
+        ensures value { result ≡ length self.now }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        self.parent.len()
+    }
+
+    /// Tells whether there are no elements.
+    pub fn is_empty(&self) -> bool
+        ensures value { (result ≡ true) ↔ (self.now ≡ []) }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        self.parent.len() == 0
+    }
+
+    /// Returns the number of sets.
+    pub fn count(&self) -> usize
+        ensures value { result ≡ twin.classes self.now }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        self.sets
+    }
+
+    /// Returns the representative of the set holding `x`, or `None` if `x` is out of range. It shortens paths as it goes.
+    pub fn find(&mut self, x: usize) -> Option<usize>
+        ensures value { result ≡ get_elem? self.old x }
+        ensures kept { self.new ≡ self.old }
+        ensures representative { (r : ℕ) → result ≡ Some r → get_elem? self.old r ≡ Some r }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        if x >= self.parent.len() {
+            return None;
+        }
+        Some(climb(&mut self.parent, x))
+    }
+
+    /// Merges the sets of `a` and `b`. Returns `true` if two sets became one, and `false` if they already were one or either number is out of range.
+    ///
+    /// ```rust
+    /// let mut sets = union_find::UnionFind::new(3);
+    /// assert!(sets.union(0, 1));
+    /// assert!(!sets.union(1, 0));
+    /// ```
+    pub fn union(&mut self, a: usize, b: usize) -> bool
+        ensures value { result ≡ twin.merges self.old a b }
+        ensures contents { self.new ≡ twin.union self.old a b }
+        ensures joins {
+            (i j : ℕ) → twin.together self.new i j
+                ≡ (twin.together self.old i j
+                    || (twin.together self.old i a && twin.together self.old j b)
+                    || (twin.together self.old i b && twin.together self.old j a))
+        }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        let ra = match self.find(a) {
+            Some(r) => r,
+            None => return false,
+        };
+        let rb = match self.find(b) {
+            Some(r) => r,
+            None => return false,
+        };
+        if ra == rb {
+            return false;
+        }
+        let (big, small) = if self.size[ra] >= self.size[rb] { (ra, rb) } else { (rb, ra) };
+        self.parent[small] = big;
+        self.size[big] += self.size[small];
+        self.sets -= 1;
+        true
+    }
+
+    /// Tells whether `a` and `b` are in the same set, or `None` if either is out of range.
+    pub fn connected(&mut self, a: usize, b: usize) -> Option<bool>
+        ensures value { result ≡ twin.equal (get_elem? self.old a) (get_elem? self.old b) }
+        ensures kept { self.new ≡ self.old }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        let ra = self.find(a)?;
+        let rb = self.find(b)?;
+        Some(ra == rb)
+    }
+
+    /// Returns the size of the set holding `x`, or `None` if `x` is out of range.
+    pub fn size_of(&mut self, x: usize) -> Option<usize>
+        ensures value { result ≡ twin.size_at self.old (get_elem? self.old x) }
+        ensures kept { self.new ≡ self.old }
+        total_if { ⊤ }
+        panics_only_if { ⊥ }
+    {
+        let r = self.find(x)?;
+        Some(self.size[r])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relabel(label: &mut Vec<usize>, from: usize, to: usize) {
+        let mut i = 0;
+        while i < label.len() {
+            if label[i] == from {
+                label[i] = to;
+            }
+            i += 1;
+        }
+    }
+
+    #[test]
+    fn matches_labelling_model() {
+        let n: usize = 60;
+        let mut uf = UnionFind::new(n);
+        let mut label: Vec<usize> = Vec::new();
+        let mut i = 0;
+        while i < n {
+            label.push(i);
+            i += 1;
+        }
+        let mut x: usize = 7;
+        let mut step = 0;
+        while step < 200 {
+            x = (x * 1103515245 + 12345) % 2147483648;
+            let a = (x >> 4) % n;
+            let b = (x >> 12) % n;
+            let merged = label[a] != label[b];
+            assert!(uf.union(a, b) == merged);
+            if merged {
+                let from = label[b];
+                let to = label[a];
+                relabel(&mut label, from, to);
+            }
+            let mut distinct: Vec<usize> = Vec::new();
+            let mut k = 0;
+            while k < n {
+                let mut seen = false;
+                let mut m = 0;
+                while m < distinct.len() {
+                    if distinct[m] == label[k] {
+                        seen = true;
+                    }
+                    m += 1;
+                }
+                if !seen {
+                    distinct.push(label[k]);
+                }
+                k += 1;
+            }
+            assert!(uf.count() == distinct.len());
+            step += 1;
+        }
+        let mut a = 0;
+        while a < n {
+            let mut size = 0;
+            let mut b = 0;
+            while b < n {
+                let same = label[a] == label[b];
+                assert!(uf.connected(a, b) == Some(same));
+                if same {
+                    size += 1;
+                }
+                b += 1;
+            }
+            assert!(uf.size_of(a) == Some(size));
+            a += 1;
+        }
+    }
+
+    #[test]
+    fn out_of_range() {
+        let mut uf = UnionFind::new(3);
+        assert!(!uf.union(0, 3));
+        assert!(!uf.union(9, 1));
+        assert!(uf.find(3).is_none());
+        assert!(uf.connected(0, 5).is_none());
+        assert!(uf.size_of(3).is_none());
+        assert!(uf.count() == 3);
+    }
+
+    #[test]
+    fn empty_and_single() {
+        let mut e = UnionFind::new(0);
+        assert!(e.is_empty() && e.count() == 0 && e.find(0).is_none());
+        let mut s = UnionFind::new(1);
+        assert!(!s.union(0, 0));
+        assert!(s.connected(0, 0) == Some(true));
+    }
+
+    #[test]
+    fn long_chain() {
+        let n: usize = 5000;
+        let mut uf = UnionFind::new(n);
+        let mut i = 1;
+        while i < n {
+            assert!(uf.union(i - 1, i));
+            i += 1;
+        }
+        assert!(uf.count() == 1);
+        assert!(uf.size_of(n - 1) == Some(n));
+        assert!(uf.connected(0, n - 1) == Some(true));
+    }
+}
+
+fn climb(parent: &mut [usize], mut r: usize) -> usize
+    requires inside { r < length parent.old }
+    requires forest { twin.Forest parent.old }
+    ensures value { result ≡ twin.root parent.old r }
+    ensures classes { twin.labels parent.new ≡ twin.labels parent.old }
+    ensures size { length parent.new ≡ length parent.old }
+    ensures shaped { twin.Forest parent.new }
+    total_if { ⊤ }
+    panics_only_if { ⊥ }
+{
+    while parent[r] != r {
+        let up = parent[parent[r]];
+        parent[r] = up;
+        r = up;
+    }
+    r
+}
+
+/// Tells whether `i` is below `n`.
+pub fn in_range(i: usize, n: usize) -> bool
+    ensures value { result ≡ twin.below i n }
+    ensures implies { result ≡ true → i < n }
+{
+    i < n
+}
+
+/// Returns the smaller of two numbers.
+pub fn smaller(a: usize, b: usize) -> usize
+    ensures value { result ≡ twin.least a b }
+    ensures smaller_1 { result ≤ a }
+    ensures smaller_2 { result ≤ b }
+{
+    if a < b { a } else { b }
+}

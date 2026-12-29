@@ -9,13 +9,13 @@ use Rattle.union_find.specs.UnionFind as twin
 from Rattle.union_find.crate.proofs.ForestLaws use depth
 from Rattle.core.specs.Lemmas.Auto use auto
 
-abbrev pub impl-UnionFind-new : given.impl-UnionFind-new-given
-impl-UnionFind-new = record {
+abbrev pub all-impl-UnionFind-new : given.all-impl-UnionFind-new-given
+all-impl-UnionFind-new = record {
   loop-i = λ now. (now.i ≤ now.n) × (now.parent ≡ twin.apart now.i) × (now.size ≡ replicate now.i 1);
 }
 
-abbrev pub climb : given.climb-given
-climb = record {
+abbrev pub all-climb : given.all-climb-given
+all-climb = record {
   loop-parent = λ now.
     (now.r < length now.parent.old)
     × twin.Forest now.parent.old

@@ -4,27 +4,27 @@ from RattleGenerated.Prelude use inl, inr
 mod ForestLaws
 mod UnionLaws
 from Rattle.union_find.crate.needs use
-    impl-UnionFind-new-loop-i-preserved-goal,
-    impl-UnionFind-new-invariant_of-result-goal,
-    impl-UnionFind-new-returns-goal,
-    impl-UnionFind-len-returns-goal,
-    impl-UnionFind-find-returns-then-x-len-goal,
-    impl-UnionFind-find-invariant_of-self-goal,
-    impl-UnionFind-find-returns-goal,
-    impl-UnionFind-find-returns-clause-representative-goal,
-    impl-UnionFind-union-check_bound-allowed-goal,
-    impl-UnionFind-union-check_bound-2-allowed-goal,
-    impl-UnionFind-union-add-deref_mut-allowed-goal,
-    impl-UnionFind-union-sub-sets-allowed-goal,
-    impl-UnionFind-union-invariant_of-self-goal,
-    impl-UnionFind-union-returns-clause-contents-goal,
-    impl-UnionFind-union-returns-clause-joins-goal,
-    impl-UnionFind-size_of-check_bound-allowed-goal,
-    impl-UnionFind-size_of-returns-goal,
-    climb-check_bound-3-allowed-goal,
-    climb-loop-parent-preserved-goal,
-    climb-loop-parent-smaller-goal,
-    climb-returns-goal
+    all-impl-UnionFind-new-loop-i-preserved-goal,
+    all-impl-UnionFind-new-invariant_of-result-goal,
+    all-impl-UnionFind-new-returns-goal,
+    all-impl-UnionFind-len-returns-goal,
+    all-impl-UnionFind-find-returns-then-x-len-goal,
+    all-impl-UnionFind-find-invariant_of-self-goal,
+    all-impl-UnionFind-find-returns-goal,
+    all-impl-UnionFind-find-returns-clause-representative-goal,
+    all-impl-UnionFind-union-check_bound-allowed-goal,
+    all-impl-UnionFind-union-check_bound-2-allowed-goal,
+    all-impl-UnionFind-union-add-deref_mut-allowed-goal,
+    all-impl-UnionFind-union-sub-sets-allowed-goal,
+    all-impl-UnionFind-union-invariant_of-self-goal,
+    all-impl-UnionFind-union-returns-clause-contents-goal,
+    all-impl-UnionFind-union-returns-clause-joins-goal,
+    all-impl-UnionFind-size_of-check_bound-allowed-goal,
+    all-impl-UnionFind-size_of-returns-goal,
+    all-climb-check_bound-3-allowed-goal,
+    all-climb-loop-parent-preserved-goal,
+    all-climb-loop-parent-smaller-goal,
+    all-climb-returns-goal
 use Rattle.union_find.crate.proofs.ForestLaws as forest
 use Rattle.union_find.crate.proofs.UnionLaws as laws
 use Rattle.union_find.specs.UnionFind as twin
@@ -95,8 +95,8 @@ fresh n =
     , (λ r h moved. ones-at n r r (omega only (h, same)) ∙ sym (alone r (omega only (h, same))))
     , sym (ap twin.classes (forest.labels-apart n) ∙ forest.classes-apart n) )
 
-pub impl-UnionFind-new-loop-i-preserved {𝓁} : impl-UnionFind-new-loop-i-preserved-goal {𝓁}
-impl-UnionFind-new-loop-i-preserved known =
+pub all-impl-UnionFind-new-loop-i-preserved {𝓁} : all-impl-UnionFind-new-loop-i-preserved-goal {𝓁}
+all-impl-UnionFind-new-loop-i-preserved known =
     let i = known.loop-i.i in
     let next : known.i.result ≡ suc i = known.i.is ∙ omega in
     ( omega only (known.loop-i-test.is, known.i.is)
@@ -109,8 +109,8 @@ impl-UnionFind-new-loop-i-preserved known =
         ∙ replicate-snoc i 1
         ∙ ap (λ c. replicate c 1) (sym next) )
 
-pub impl-UnionFind-new-invariant_of-result {𝓁} : impl-UnionFind-new-invariant_of-result-goal {𝓁}
-impl-UnionFind-new-invariant_of-result known =
+pub all-impl-UnionFind-new-invariant_of-result {𝓁} : all-impl-UnionFind-new-invariant_of-result-goal {𝓁}
+all-impl-UnionFind-new-invariant_of-result known =
     let n = known.args.n in
     let done : known.loop-i.i ≡ n = omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
     let parent : known.loop-i.parent ≡ twin.apart n = known.loop-i.invariant.1 ∙ ap twin.apart done in
@@ -118,27 +118,27 @@ impl-UnionFind-new-invariant_of-result known =
     record { wf = subst (λ p. twin.Wf p known.loop-i.size n) (sym parent)
         (subst (λ s. twin.Wf (twin.apart n) s n) (sym size) (fresh n)) }
 
-pub impl-UnionFind-new-returns {𝓁} : impl-UnionFind-new-returns-goal {𝓁}
-impl-UnionFind-new-returns known =
+pub all-impl-UnionFind-new-returns {𝓁} : all-impl-UnionFind-new-returns-goal {𝓁}
+all-impl-UnionFind-new-returns known =
     let n = known.args.n in
     let done : known.loop-i.i ≡ n = omega only (known.loop-i-test.is, known.loop-i.invariant.0) in
     ap twin.labels (known.loop-i.invariant.1 ∙ ap twin.apart done) ∙ forest.labels-apart n
 
-pub impl-UnionFind-len-returns {𝓁} : impl-UnionFind-len-returns-goal {𝓁}
-impl-UnionFind-len-returns known =
+pub all-impl-UnionFind-len-returns {𝓁} : all-impl-UnionFind-len-returns-goal {𝓁}
+all-impl-UnionFind-len-returns known =
     known.len.ensures.value
         ∙ sym (forest.labels-length known.fields_of-self.parent)
         ∙ ap (λ old. length (view old)) (sym known.fields_of-self.is)
 
-pub impl-UnionFind-find-returns-then-x-len {𝓁} : impl-UnionFind-find-returns-then-x-len-goal {𝓁}
-impl-UnionFind-find-returns-then-x-len known =
+pub all-impl-UnionFind-find-returns-then-x-len {𝓁} : all-impl-UnionFind-find-returns-then-x-len-goal {𝓁}
+all-impl-UnionFind-find-returns-then-x-len known =
     let p = known.fields_of-self.parent in
     let past : length p ≤ known.args.x = omega only (known.if-x-len.is, known.len.ensures.value) in
     sym (forest.labels-past p known.args.x past)
         ∙ ap (λ old. get_elem? (view old) known.args.x) (sym known.fields_of-self.is)
 
-pub impl-UnionFind-find-invariant_of-self {𝓁} : impl-UnionFind-find-invariant_of-self-goal {𝓁}
-impl-UnionFind-find-invariant_of-self known =
+pub all-impl-UnionFind-find-invariant_of-self {𝓁} : all-impl-UnionFind-find-invariant_of-self-goal {𝓁}
+all-impl-UnionFind-find-invariant_of-self known =
     let p = known.fields_of-self.parent in
     let q = known.borrow-deref_mut.new in
     let wf = known.invariant_of-self.wf in
@@ -151,16 +151,16 @@ impl-UnionFind-find-invariant_of-self known =
     record { wf = laws.kept-wf p q known.fields_of-self.size known.fields_of-self.sets wf
         (subst (λ l. twin.Forest l) after known.climb.ensures.shaped) size classes }
 
-pub impl-UnionFind-find-returns {𝓁} : impl-UnionFind-find-returns-goal {𝓁}
-impl-UnionFind-find-returns known =
+pub all-impl-UnionFind-find-returns {𝓁} : all-impl-UnionFind-find-returns-goal {𝓁}
+all-impl-UnionFind-find-returns known =
     let p = known.fields_of-self.parent in
     let inside : known.args.x < length p = omega only (known.if-x-len.is, known.len.ensures.value) in
     ap (λ v. some v) (known.climb.ensures.value ∙ ap (λ l. twin.root l known.args.x) known.deref_mut.ensures.before)
         ∙ sym (forest.labels-get p known.args.x inside)
         ∙ ap (λ old. get_elem? (view old) known.args.x) (sym known.fields_of-self.is)
 
-pub impl-UnionFind-find-returns-clause-representative {𝓁} : impl-UnionFind-find-returns-clause-representative-goal {𝓁}
-impl-UnionFind-find-returns-clause-representative known = λ r is.
+pub all-impl-UnionFind-find-returns-clause-representative {𝓁} : all-impl-UnionFind-find-returns-clause-representative-goal {𝓁}
+all-impl-UnionFind-find-returns-clause-representative known = λ r is.
     let p = known.fields_of-self.parent in
     let x = known.args.x in
     let inside : x < length p = omega only (known.if-x-len.is, known.len.ensures.value) in
@@ -173,8 +173,8 @@ impl-UnionFind-find-returns-clause-representative known = λ r is.
         ∙ ap (λ t. some t) (sym same) in
     ap (λ old. get_elem? (view old) r) known.fields_of-self.is ∙ own
 
-pub impl-UnionFind-union-check_bound-allowed {𝓁} : impl-UnionFind-union-check_bound-allowed-goal {𝓁}
-impl-UnionFind-union-check_bound-allowed known = λ h.
+pub all-impl-UnionFind-union-check_bound-allowed {𝓁} : all-impl-UnionFind-union-check_bound-allowed-goal {𝓁}
+all-impl-UnionFind-union-check_bound-allowed known = λ h.
     let p = known.fields_of-self.parent in
     let wf = known.invariant_of-self.wf in
     let ra = known.in-Some.field-0 in
@@ -186,8 +186,8 @@ impl-UnionFind-union-check_bound-allowed known = λ h.
         (ap (λ l. get_elem? l ra) before ∙ known.find.ensures.representative ra known.in-Some.is) in
     absurd (omega only (h, own.0, wf.0, ap length known.deref.ensures.value))
 
-pub impl-UnionFind-union-check_bound-2-allowed {𝓁} : impl-UnionFind-union-check_bound-2-allowed-goal {𝓁}
-impl-UnionFind-union-check_bound-2-allowed known = λ h.
+pub all-impl-UnionFind-union-check_bound-2-allowed {𝓁} : all-impl-UnionFind-union-check_bound-2-allowed-goal {𝓁}
+all-impl-UnionFind-union-check_bound-2-allowed known = λ h.
     let p = known.fields_of-self.parent in
     let wf = known.invariant_of-self.wf in
     let rb = known.in-Some-find.field-0 in
@@ -198,8 +198,8 @@ impl-UnionFind-union-check_bound-2-allowed known = λ h.
         (ap (λ l. get_elem? l rb) after-a ∙ known.find-2.ensures.representative rb known.in-Some-find.is) in
     absurd (omega only (h, own.0, wf.0, ap length known.deref-2.ensures.value))
 
-pub impl-UnionFind-union-add-deref_mut-allowed {𝓁} : impl-UnionFind-union-add-deref_mut-allowed-goal {𝓁}
-impl-UnionFind-union-add-deref_mut-allowed known = λ h.
+pub all-impl-UnionFind-union-add-deref_mut-allowed {𝓁} : all-impl-UnionFind-union-add-deref_mut-allowed-goal {𝓁}
+all-impl-UnionFind-union-add-deref_mut-allowed known = λ h.
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let sets = known.fields_of-self.sets in
@@ -247,8 +247,8 @@ impl-UnionFind-union-add-deref_mut-allowed known = λ h.
     let total = laws.sizes p size sets small big wf roots in
     absurd (omega only (h, sum, total.1, wf.0, ap length known.deref.ensures.value, known.deref.range-length))
 
-pub impl-UnionFind-union-sub-sets-allowed {𝓁} : impl-UnionFind-union-sub-sets-allowed-goal {𝓁}
-impl-UnionFind-union-sub-sets-allowed known = λ h.
+pub all-impl-UnionFind-union-sub-sets-allowed {𝓁} : all-impl-UnionFind-union-sub-sets-allowed-goal {𝓁}
+all-impl-UnionFind-union-sub-sets-allowed known = λ h.
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let sets = known.fields_of-self.sets in
@@ -286,8 +286,8 @@ impl-UnionFind-union-sub-sets-allowed known = λ h.
     let roots = picked.0 in
     absurd (omega only (h, laws.fewer p size sets small big wf roots))
 
-pub impl-UnionFind-union-invariant_of-self {𝓁} : impl-UnionFind-union-invariant_of-self-goal {𝓁}
-impl-UnionFind-union-invariant_of-self known =
+pub all-impl-UnionFind-union-invariant_of-self {𝓁} : all-impl-UnionFind-union-invariant_of-self-goal {𝓁}
+all-impl-UnionFind-union-invariant_of-self known =
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let sets = known.fields_of-self.sets in
@@ -342,8 +342,8 @@ impl-UnionFind-union-invariant_of-self known =
     record { wf = subst (λ l. twin.Wf l known.borrow-deref_mut-2.new (sets - 1)) (sym q)
         (subst (λ s. twin.Wf (set p small big) s (sets - 1)) (sym t) linked) }
 
-pub impl-UnionFind-union-returns-clause-contents {𝓁} : impl-UnionFind-union-returns-clause-contents-goal {𝓁}
-impl-UnionFind-union-returns-clause-contents known =
+pub all-impl-UnionFind-union-returns-clause-contents {𝓁} : all-impl-UnionFind-union-returns-clause-contents-goal {𝓁}
+all-impl-UnionFind-union-returns-clause-contents known =
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let sets = known.fields_of-self.sets in
@@ -391,8 +391,8 @@ impl-UnionFind-union-returns-clause-contents known =
         ∙ ap (λ l. twin.union l known.args.a known.args.b) before in
     contents
 
-pub impl-UnionFind-union-returns-clause-joins {𝓁} : impl-UnionFind-union-returns-clause-joins-goal {𝓁}
-impl-UnionFind-union-returns-clause-joins known = λ i j.
+pub all-impl-UnionFind-union-returns-clause-joins {𝓁} : all-impl-UnionFind-union-returns-clause-joins-goal {𝓁}
+all-impl-UnionFind-union-returns-clause-joins known = λ i j.
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let sets = known.fields_of-self.sets in
@@ -441,8 +441,8 @@ impl-UnionFind-union-returns-clause-joins known = λ i j.
     ap (λ l. twin.together l i j) contents
         ∙ laws.joins (view known.args.self.old) known.args.a known.args.b i j
 
-pub impl-UnionFind-size_of-check_bound-allowed {𝓁} : impl-UnionFind-size_of-check_bound-allowed-goal {𝓁}
-impl-UnionFind-size_of-check_bound-allowed known = λ h.
+pub all-impl-UnionFind-size_of-check_bound-allowed {𝓁} : all-impl-UnionFind-size_of-check_bound-allowed-goal {𝓁}
+all-impl-UnionFind-size_of-check_bound-allowed known = λ h.
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let wf = known.invariant_of-self.wf in
@@ -453,8 +453,8 @@ impl-UnionFind-size_of-check_bound-allowed known = λ h.
         (ap (λ l. get_elem? l r) before ∙ known.find-r.ensures.representative r known.in_ok-r.is) in
     absurd (omega only (h, own.0, wf.0, ap length known.deref.ensures.value))
 
-pub impl-UnionFind-size_of-returns {𝓁} : impl-UnionFind-size_of-returns-goal {𝓁}
-impl-UnionFind-size_of-returns known =
+pub all-impl-UnionFind-size_of-returns {𝓁} : all-impl-UnionFind-size_of-returns-goal {𝓁}
+all-impl-UnionFind-size_of-returns known =
     let p = known.fields_of-self.parent in
     let size = known.fields_of-self.size in
     let wf = known.invariant_of-self.wf in
@@ -472,8 +472,8 @@ impl-UnionFind-size_of-returns known =
     ap (λ v. some v) (held ∙ ap (twin.members r) before)
         ∙ ap (λ o. twin.size_at (view known.args.self.old) o) (sym found)
 
-pub climb-check_bound-3-allowed {𝓁} : climb-check_bound-3-allowed-goal {𝓁}
-climb-check_bound-3-allowed known = λ h.
+pub all-climb-check_bound-3-allowed {𝓁} : all-climb-check_bound-3-allowed-goal {𝓁}
+all-climb-check_bound-3-allowed known = λ h.
     let p = known.loop-parent.parent in
     let r = known.loop-parent.r in
     let inv = known.loop-parent.invariant in
@@ -482,8 +482,8 @@ climb-check_bound-3-allowed known = λ h.
     let next = inv.1.0 r inv.0 in
     absurd (omega only (h, up, next))
 
-pub climb-loop-parent-preserved {𝓁} : climb-loop-parent-preserved-goal {𝓁}
-climb-loop-parent-preserved known =
+pub all-climb-loop-parent-preserved {𝓁} : all-climb-loop-parent-preserved-goal {𝓁}
+all-climb-loop-parent-preserved known =
     let p = known.loop-parent.parent in
     let r = known.loop-parent.r in
     let inv = known.loop-parent.invariant in
@@ -496,8 +496,8 @@ climb-loop-parent-preserved known =
     let step = laws.climbed p r g inv.1 inv.0 moves grand in
     (step.0, step.1, step.2 ∙ inv.2, step.3 ∙ inv.3, step.4 ∙ inv.4)
 
-pub climb-loop-parent-smaller {𝓁} : climb-loop-parent-smaller-goal {𝓁}
-climb-loop-parent-smaller known = λ go.
+pub all-climb-loop-parent-smaller {𝓁} : all-climb-loop-parent-smaller-goal {𝓁}
+all-climb-loop-parent-smaller known = λ go.
     let p = known.loop-parent.parent in
     let r = known.loop-parent.r in
     let inv = known.loop-parent.invariant in
@@ -509,8 +509,8 @@ climb-loop-parent-smaller known = λ go.
     let moves : twin.at p r ≢ r = λ e. known.loop-parent-test.is (up ∙ e) in
     laws.climb-smaller p r g inv.1 inv.0 moves grand
 
-pub climb-returns {𝓁} : climb-returns-goal {𝓁}
-climb-returns known =
+pub all-climb-returns {𝓁} : all-climb-returns-goal {𝓁}
+all-climb-returns known =
     let p = known.loop-parent.parent in
     let r = known.loop-parent.r in
     let inv = known.loop-parent.invariant in
