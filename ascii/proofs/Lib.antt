@@ -2,38 +2,38 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod AsciiLaws
 from Rattle.ascii.crate.needs use
-    end_after-loop-end-init-goal,
-    end_after-loop-end-preserved-goal,
-    end_after-returns-clause-kept-goal,
-    eq_ignore_case-loop-i-preserved-goal,
-    eq_ignore_case-returns-then-len-len-goal,
-    eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal,
-    is_ascii-loop-i-preserved-goal,
-    is_ascii-returns-then-bytes-ge128-goal,
-    leading-loop-start-preserved-goal,
-    leading-returns-clause-rest-goal,
-    make_lower-loop-i-preserved-goal,
-    make_lower-returns-goal,
-    make_lower-returns-clause-twice-goal,
-    make_upper-loop-i-preserved-goal,
-    make_upper-returns-goal,
-    make_upper-returns-clause-twice-goal,
-    to_lower-loop-i-preserved-goal,
-    to_lower-returns-goal,
-    to_lower-returns-clause-twice-goal,
-    to_lower_str-loop-c-preserved-goal,
-    to_lower_str-returns-goal,
-    to_lower_str-returns-clause-twice-goal,
-    to_upper-loop-i-preserved-goal,
-    to_upper-returns-goal,
-    to_upper-returns-clause-twice-goal,
-    to_upper_str-loop-c-preserved-goal,
-    to_upper_str-returns-goal,
-    to_upper_str-returns-clause-twice-goal,
-    trim-returns-goal,
-    trim_end_str-returns-goal,
-    trim_start_str-returns-goal,
-    trim_str-returns-goal
+    all-end_after-loop-end-init-goal,
+    all-end_after-loop-end-preserved-goal,
+    all-end_after-returns-clause-kept-goal,
+    all-eq_ignore_case-loop-i-preserved-goal,
+    all-eq_ignore_case-returns-then-len-len-goal,
+    all-eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal,
+    all-is_ascii-loop-i-preserved-goal,
+    all-is_ascii-returns-then-bytes-ge128-goal,
+    all-leading-loop-start-preserved-goal,
+    all-leading-returns-clause-rest-goal,
+    all-make_lower-loop-i-preserved-goal,
+    all-make_lower-returns-goal,
+    all-make_lower-returns-clause-twice-goal,
+    all-make_upper-loop-i-preserved-goal,
+    all-make_upper-returns-goal,
+    all-make_upper-returns-clause-twice-goal,
+    all-to_lower-loop-i-preserved-goal,
+    all-to_lower-returns-goal,
+    all-to_lower-returns-clause-twice-goal,
+    all-to_lower_str-loop-c-preserved-goal,
+    all-to_lower_str-returns-goal,
+    all-to_lower_str-returns-clause-twice-goal,
+    all-to_upper-loop-i-preserved-goal,
+    all-to_upper-returns-goal,
+    all-to_upper-returns-clause-twice-goal,
+    all-to_upper_str-loop-c-preserved-goal,
+    all-to_upper_str-returns-goal,
+    all-to_upper_str-returns-clause-twice-goal,
+    all-trim-returns-goal,
+    all-trim_end_str-returns-goal,
+    all-trim_start_str-returns-goal,
+    all-trim_str-returns-goal
 use Rattle.ascii.crate.proofs.AsciiLaws as laws
 use Rattle.ascii.specs.Ascii as ascii
 use Rattle.core.specs.Text.Utf8 as utf8
@@ -49,19 +49,19 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from std.Path use ap, sym, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub is_ascii-loop-i-preserved {𝓁} : is_ascii-loop-i-preserved-goal {𝓁}
-is_ascii-loop-i-preserved known = (
+pub all-is_ascii-loop-i-preserved {𝓁} : all-is_ascii-loop-i-preserved-goal {𝓁}
+all-is_ascii-loop-i-preserved known = (
     omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value),
     grind (drop_next known.args.bytes.now known.loop-i.i known.element-bytes.is,
       known.loop-i.invariant.1, known.if-bytes-ge128.is, known.i.is))
 
-pub is_ascii-returns-then-bytes-ge128 {𝓁} : is_ascii-returns-then-bytes-ge128-goal {𝓁}
-is_ascii-returns-then-bytes-ge128 known = 
+pub all-is_ascii-returns-then-bytes-ge128 {𝓁} : all-is_ascii-returns-then-bytes-ge128-goal {𝓁}
+all-is_ascii-returns-then-bytes-ge128 known = 
     grind (drop_next known.args.bytes.now known.loop-i.i known.element-bytes.is,
       known.loop-i.invariant.1, known.if-bytes-ge128.is)
 
-pub to_lower-loop-i-preserved {𝓁} : to_lower-loop-i-preserved-goal {𝓁}
-to_lower-loop-i-preserved known = 
+pub all-to_lower-loop-i-preserved {𝓁} : all-to_lower-loop-i-preserved-goal {𝓁}
+all-to_lower-loop-i-preserved known = 
     let input = known.args.bytes.now in
     let i = known.loop-i.i in
     let written : known.borrow-push.new ≡ known.loop-i.out ++ [ ascii.lower known.element-bytes.value ] =
@@ -73,21 +73,21 @@ to_lower-loop-i-preserved known =
       ∙ laws.map-step ascii.lower input known.loop-i.out i known.element-bytes.value
           known.element-bytes.is known.loop-i.invariant.1)
 
-pub to_lower-returns {𝓁} : to_lower-returns-goal {𝓁}
-to_lower-returns known = 
+pub all-to_lower-returns {𝓁} : all-to_lower-returns-goal {𝓁}
+all-to_lower-returns known = 
     laws.map-end ascii.lower known.args.bytes.now known.loop-i.out known.loop-i.i
       (omega only (known.loop-i-test.is, known.len.ensures.value))
       known.loop-i.invariant.1
 
-pub to_lower-returns-clause-twice {𝓁} : to_lower-returns-clause-twice-goal {𝓁}
-to_lower-returns-clause-twice known = 
+pub all-to_lower-returns-clause-twice {𝓁} : all-to_lower-returns-clause-twice-goal {𝓁}
+all-to_lower-returns-clause-twice known = 
     let is = laws.map-end ascii.lower known.args.bytes.now known.loop-i.out known.loop-i.i
       (omega only (known.loop-i-test.is, known.len.ensures.value))
       known.loop-i.invariant.1 in
     ap (map ascii.lower) is ∙ laws.map-twice ascii.lower laws.lower-twice known.args.bytes.now ∙ sym is
 
-pub make_lower-loop-i-preserved {𝓁} : make_lower-loop-i-preserved-goal {𝓁}
-make_lower-loop-i-preserved known = 
+pub all-make_lower-loop-i-preserved {𝓁} : all-make_lower-loop-i-preserved-goal {𝓁}
+all-make_lower-loop-i-preserved known = 
     let orig = known.args.bytes.old in
     let i = known.loop-i.i in
     (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value,
@@ -97,23 +97,23 @@ make_lower-loop-i-preserved known =
           known.loop-i.invariant.1 known.element-bytes.is
       ∙ sym (ap (λ n. map ascii.lower (take n orig) ++ drop n orig) known.i.is))
 
-pub make_lower-returns {𝓁} : make_lower-returns-goal {𝓁}
-make_lower-returns known = 
+pub all-make_lower-returns {𝓁} : all-make_lower-returns-goal {𝓁}
+all-make_lower-returns known = 
     known.end-bytes
     ∙ laws.set-end ascii.lower known.loop-i.i known.args.bytes.old known.loop-i.bytes
         (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
         known.loop-i.invariant.1
 
-pub make_lower-returns-clause-twice {𝓁} : make_lower-returns-clause-twice-goal {𝓁}
-make_lower-returns-clause-twice known = 
+pub all-make_lower-returns-clause-twice {𝓁} : all-make_lower-returns-clause-twice-goal {𝓁}
+all-make_lower-returns-clause-twice known = 
     let is = known.end-bytes
       ∙ laws.set-end ascii.lower known.loop-i.i known.args.bytes.old known.loop-i.bytes
           (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
           known.loop-i.invariant.1 in
     ap (map ascii.lower) is ∙ laws.map-twice ascii.lower laws.lower-twice known.args.bytes.old ∙ sym is
 
-pub to_lower_str-loop-c-preserved {𝓁} : to_lower_str-loop-c-preserved-goal {𝓁}
-to_lower_str-loop-c-preserved known = 
+pub all-to_lower_str-loop-c-preserved {𝓁} : all-to_lower_str-loop-c-preserved-goal {𝓁}
+all-to_lower_str-loop-c-preserved known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-Some.is known.next.ensures.value.lower in
     let written : known.borrow-push.new
@@ -124,24 +124,24 @@ to_lower_str-loop-c-preserved known =
     ∙ laws.lower-text-step known.args.s.now known.loop-c.c-iterator known.borrow-next.new known.loop-c.out
         known.in-Some.field-0 took.1 known.loop-c.invariant
 
-pub to_lower_str-returns {𝓁} : to_lower_str-returns-goal {𝓁}
-to_lower_str-returns known = 
+pub all-to_lower_str-returns {𝓁} : all-to_lower_str-returns-goal {𝓁}
+all-to_lower_str-returns known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-None.is known.next.ensures.value.lower in
     let done = laws.text-end ascii.lower known.args.s.now known.loop-c.c-iterator known.loop-c.out
         took.2 known.loop-c.invariant in
     done
 
-pub to_lower_str-returns-clause-twice {𝓁} : to_lower_str-returns-clause-twice-goal {𝓁}
-to_lower_str-returns-clause-twice known = 
+pub all-to_lower_str-returns-clause-twice {𝓁} : all-to_lower_str-returns-clause-twice-goal {𝓁}
+all-to_lower_str-returns-clause-twice known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-None.is known.next.ensures.value.lower in
     let done = laws.text-end ascii.lower known.args.s.now known.loop-c.c-iterator known.loop-c.out
         took.2 known.loop-c.invariant in
     ap (map ascii.lower) done ∙ laws.map-twice ascii.lower laws.lower-twice known.args.s.now ∙ sym done
 
-pub to_upper-loop-i-preserved {𝓁} : to_upper-loop-i-preserved-goal {𝓁}
-to_upper-loop-i-preserved known = 
+pub all-to_upper-loop-i-preserved {𝓁} : all-to_upper-loop-i-preserved-goal {𝓁}
+all-to_upper-loop-i-preserved known = 
     let input = known.args.bytes.now in
     let i = known.loop-i.i in
     let written : known.borrow-push.new ≡ known.loop-i.out ++ [ ascii.upper known.element-bytes.value ] =
@@ -153,21 +153,21 @@ to_upper-loop-i-preserved known =
       ∙ laws.map-step ascii.upper input known.loop-i.out i known.element-bytes.value
           known.element-bytes.is known.loop-i.invariant.1)
 
-pub to_upper-returns {𝓁} : to_upper-returns-goal {𝓁}
-to_upper-returns known = 
+pub all-to_upper-returns {𝓁} : all-to_upper-returns-goal {𝓁}
+all-to_upper-returns known = 
     laws.map-end ascii.upper known.args.bytes.now known.loop-i.out known.loop-i.i
       (omega only (known.loop-i-test.is, known.len.ensures.value))
       known.loop-i.invariant.1
 
-pub to_upper-returns-clause-twice {𝓁} : to_upper-returns-clause-twice-goal {𝓁}
-to_upper-returns-clause-twice known = 
+pub all-to_upper-returns-clause-twice {𝓁} : all-to_upper-returns-clause-twice-goal {𝓁}
+all-to_upper-returns-clause-twice known = 
     let is = laws.map-end ascii.upper known.args.bytes.now known.loop-i.out known.loop-i.i
       (omega only (known.loop-i-test.is, known.len.ensures.value))
       known.loop-i.invariant.1 in
     ap (map ascii.upper) is ∙ laws.map-twice ascii.upper laws.upper-twice known.args.bytes.now ∙ sym is
 
-pub make_upper-loop-i-preserved {𝓁} : make_upper-loop-i-preserved-goal {𝓁}
-make_upper-loop-i-preserved known = 
+pub all-make_upper-loop-i-preserved {𝓁} : all-make_upper-loop-i-preserved-goal {𝓁}
+all-make_upper-loop-i-preserved known = 
     let orig = known.args.bytes.old in
     let i = known.loop-i.i in
     (omega only (known.i.is, known.loop-i-test.is, known.len.ensures.value,
@@ -177,23 +177,23 @@ make_upper-loop-i-preserved known =
           known.loop-i.invariant.1 known.element-bytes.is
       ∙ sym (ap (λ n. map ascii.upper (take n orig) ++ drop n orig) known.i.is))
 
-pub make_upper-returns {𝓁} : make_upper-returns-goal {𝓁}
-make_upper-returns known = 
+pub all-make_upper-returns {𝓁} : all-make_upper-returns-goal {𝓁}
+all-make_upper-returns known = 
     known.end-bytes
     ∙ laws.set-end ascii.upper known.loop-i.i known.args.bytes.old known.loop-i.bytes
         (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
         known.loop-i.invariant.1
 
-pub make_upper-returns-clause-twice {𝓁} : make_upper-returns-clause-twice-goal {𝓁}
-make_upper-returns-clause-twice known = 
+pub all-make_upper-returns-clause-twice {𝓁} : all-make_upper-returns-clause-twice-goal {𝓁}
+all-make_upper-returns-clause-twice known = 
     let is = known.end-bytes
       ∙ laws.set-end ascii.upper known.loop-i.i known.args.bytes.old known.loop-i.bytes
           (omega only (known.loop-i-test.is, known.len.ensures.value, known.loop-i.bytes-keeps_length))
           known.loop-i.invariant.1 in
     ap (map ascii.upper) is ∙ laws.map-twice ascii.upper laws.upper-twice known.args.bytes.old ∙ sym is
 
-pub to_upper_str-loop-c-preserved {𝓁} : to_upper_str-loop-c-preserved-goal {𝓁}
-to_upper_str-loop-c-preserved known = 
+pub all-to_upper_str-loop-c-preserved {𝓁} : all-to_upper_str-loop-c-preserved-goal {𝓁}
+all-to_upper_str-loop-c-preserved known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-Some.is known.next.ensures.value.lower in
     let written : known.borrow-push.new
@@ -204,37 +204,37 @@ to_upper_str-loop-c-preserved known =
     ∙ laws.upper-text-step known.args.s.now known.loop-c.c-iterator known.borrow-next.new known.loop-c.out
         known.in-Some.field-0 took.1 known.loop-c.invariant
 
-pub to_upper_str-returns {𝓁} : to_upper_str-returns-goal {𝓁}
-to_upper_str-returns known = 
+pub all-to_upper_str-returns {𝓁} : all-to_upper_str-returns-goal {𝓁}
+all-to_upper_str-returns known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-None.is known.next.ensures.value.lower in
     let done = laws.text-end ascii.upper known.args.s.now known.loop-c.c-iterator known.loop-c.out
         took.2 known.loop-c.invariant in
     done
 
-pub to_upper_str-returns-clause-twice {𝓁} : to_upper_str-returns-clause-twice-goal {𝓁}
-to_upper_str-returns-clause-twice known = 
+pub all-to_upper_str-returns-clause-twice {𝓁} : all-to_upper_str-returns-clause-twice-goal {𝓁}
+all-to_upper_str-returns-clause-twice known = 
     let took = subst (λ r. utf8.Takes utf8.IsFirst known.loop-c.c-iterator r known.borrow-next.new)
         known.in-None.is known.next.ensures.value.lower in
     let done = laws.text-end ascii.upper known.args.s.now known.loop-c.c-iterator known.loop-c.out
         took.2 known.loop-c.invariant in
     ap (map ascii.upper) done ∙ laws.map-twice ascii.upper laws.upper-twice known.args.s.now ∙ sym done
 
-pub eq_ignore_case-returns-then-len-len {𝓁} : eq_ignore_case-returns-then-len-len-goal {𝓁}
-eq_ignore_case-returns-then-len-len known = 
+pub all-eq_ignore_case-returns-then-len-len {𝓁} : all-eq_ignore_case-returns-then-len-len-goal {𝓁}
+all-eq_ignore_case-returns-then-len-len known = 
     laws.sizes-differ known.args.a.now known.args.b.now (λ same. absurd (known.if-len-len.is
       (omega only (known.len.ensures.value, known.len-2.ensures.value, same))))
 
-pub eq_ignore_case-returns-then-to_lower_byte-to_lower_byte {𝓁} : eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal {𝓁}
-eq_ignore_case-returns-then-to_lower_byte-to_lower_byte known = 
+pub all-eq_ignore_case-returns-then-to_lower_byte-to_lower_byte {𝓁} : all-eq_ignore_case-returns-then-to_lower_byte-to_lower_byte-goal {𝓁}
+all-eq_ignore_case-returns-then-to_lower_byte-to_lower_byte known = 
     laws.same-refused known.args.a.now known.args.b.now known.loop-i.i
       known.element-a.value known.element-b.value known.element-a.is known.element-b.is
       (λ same. absurd (known.if-to_lower_byte-to_lower_byte.is
         (known.to_lower_byte.ensures.value ∙ same ∙ sym known.to_lower_byte-2.ensures.value)))
       known.loop-i.invariant.2
 
-pub eq_ignore_case-loop-i-preserved {𝓁} : eq_ignore_case-loop-i-preserved-goal {𝓁}
-eq_ignore_case-loop-i-preserved known = 
+pub all-eq_ignore_case-loop-i-preserved {𝓁} : all-eq_ignore_case-loop-i-preserved-goal {𝓁}
+all-eq_ignore_case-loop-i-preserved known = 
     let same : ascii.lower known.element-a.value ≡ ascii.lower known.element-b.value =
       sym known.to_lower_byte.ensures.value ∙ known.if-to_lower_byte-to_lower_byte.is
       ∙ known.to_lower_byte-2.ensures.value in
@@ -245,8 +245,8 @@ eq_ignore_case-loop-i-preserved known =
           known.element-a.value known.element-b.value known.element-a.is known.element-b.is
           same known.loop-i.invariant.2)
 
-pub leading-loop-start-preserved {𝓁} : leading-loop-start-preserved-goal {𝓁}
-leading-loop-start-preserved known = 
+pub all-leading-loop-start-preserved {𝓁} : all-leading-loop-start-preserved-goal {𝓁}
+all-leading-loop-start-preserved known = 
     let space : ascii.is_whitespace known.element-b.value ≡ true =
       sym known.is_whitespace.ensures.value ∙ known.if-is_whitespace.is in
     (omega only (known.start.is, known.if-start-len.is, known.len.ensures.value),
@@ -254,8 +254,8 @@ leading-loop-start-preserved known =
       ∙ laws.leading-step known.args.b.now known.loop-start.start known.element-b.value
           known.element-b.is space known.loop-start.invariant.1)
 
-pub leading-returns-clause-rest {𝓁} : leading-returns-clause-rest-goal {𝓁}
-leading-returns-clause-rest known = elim known.not-then-start-len.branch [
+pub all-leading-returns-clause-rest {𝓁} : all-leading-returns-clause-rest-goal {𝓁}
+all-leading-returns-clause-rest known = elim known.not-then-start-len.branch [
       | inl way ↦
           laws.leading-end known.args.b.now known.loop-start.start
             (omega only (way.if-start-len.is, known.len.ensures.value))
@@ -267,8 +267,8 @@ leading-returns-clause-rest known = elim known.not-then-start-len.branch [
             known.loop-start.invariant.1
     ]
 
-pub end_after-loop-end-init {𝓁} : end_after-loop-end-init-goal {𝓁}
-end_after-loop-end-init known = (
+pub all-end_after-loop-end-init {𝓁} : all-end_after-loop-end-init-goal {𝓁}
+all-end_after-loop-end-init known = (
     omega only (known.requires, known.len-end.ensures.value),
     omega only (known.len-end.ensures.value),
     ap ascii.without_trailing
@@ -276,8 +276,8 @@ end_after-loop-end-init known = (
         ∙ ap (λ n. drop known.args.start (take n known.args.b.now)) known.len-end.ensures.value
         ∙ ap (drop known.args.start) (take-length known.args.b.now)))
 
-pub end_after-loop-end-preserved {𝓁} : end_after-loop-end-preserved-goal {𝓁}
-end_after-loop-end-preserved known = 
+pub all-end_after-loop-end-preserved {𝓁} : all-end_after-loop-end-preserved-goal {𝓁}
+all-end_after-loop-end-preserved known = 
     let s = known.args.start in
     let e = known.loop-end.end in
     let text = drop s known.args.b.now in
@@ -298,8 +298,8 @@ end_after-loop-end-preserved known =
           (laws.num (e - 1 - s + 1) (e - s) (omega only (known.if-end-start.is)))
       ∙ known.loop-end.invariant.2)
 
-pub end_after-returns-clause-kept {𝓁} : end_after-returns-clause-kept-goal {𝓁}
-end_after-returns-clause-kept known = 
+pub all-end_after-returns-clause-kept {𝓁} : all-end_after-returns-clause-kept-goal {𝓁}
+all-end_after-returns-clause-kept known = 
     let s = known.args.start in
     let e = known.loop-end.end in
     let text = drop s known.args.b.now in
@@ -323,8 +323,8 @@ end_after-returns-clause-kept known =
           ∙ known.loop-end.invariant.2
     ]
 
-pub trim-returns {𝓁} : trim-returns-goal {𝓁}
-trim-returns known = 
+pub all-trim-returns {𝓁} : all-trim-returns-goal {𝓁}
+all-trim-returns known = 
     let b = known.args.b.now in
     let s = known.leading-start.result in
     let e = known.end_after.result in
@@ -340,8 +340,8 @@ trim-returns known =
             (known.end_after.ensures.above, known.end_after.ensures.below))
     ]
 
-pub trim_start_str-returns {𝓁} : trim_start_str-returns-goal {𝓁}
-trim_start_str-returns known = 
+pub all-trim_start_str-returns {𝓁} : all-trim_start_str-returns-goal {𝓁}
+all-trim_start_str-returns known = 
     let b = known.as_bytes.result.now in
     let same = known.as_bytes.ensures.same in
     let s = known.leading.result in
@@ -357,8 +357,8 @@ trim_start_str-returns known =
               (omega only (known.leading.ensures.within, ap length same)) done))
     ]
 
-pub trim_end_str-returns {𝓁} : trim_end_str-returns-goal {𝓁}
-trim_end_str-returns known = 
+pub all-trim_end_str-returns {𝓁} : all-trim_end_str-returns-goal {𝓁}
+all-trim_end_str-returns known = 
     let same = known.as_bytes.ensures.same in
     let e = known.end_after.result in
     let text = known.args.s.now in
@@ -377,8 +377,8 @@ trim_end_str-returns known =
               (omega only (known.end_after.ensures.below, ap length same)) kept))
     ]
 
-pub trim_str-returns {𝓁} : trim_str-returns-goal {𝓁}
-trim_str-returns known = 
+pub all-trim_str-returns {𝓁} : all-trim_str-returns-goal {𝓁}
+all-trim_str-returns known = 
     let same = known.as_bytes.ensures.same in
     let same-2 = known.as_bytes-2.ensures.same in
     let text = known.args.s.now in

@@ -1,0 +1,3 @@
+fn main() -> u8 {
+    if ascii::to_upper_byte(b'a') == b'A' && ascii::to_lower_byte(b'Q') == b'q' { 0 } else { 1 }
+}

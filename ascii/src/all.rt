@@ -1,0 +1,587 @@
+// Copyright 2026 Rattlery contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+ghost { use Rattle.ascii.specs.Ascii as twin };
+
+/// Reports whether the byte is an ASCII upper case letter.
+pub fn is_upper(b: u8) -> bool
+    ensures is_upper_lo { result ≡ true → 65 ≤ b }
+    ensures is_upper_hi { result ≡ true → b ≤ 90 }
+    ensures value { result ≡ twin.is_upper b }
+{
+    b >= b'A' && b <= b'Z'
+}
+
+/// Reports whether the byte is an ASCII lower case letter.
+pub fn is_lower(b: u8) -> bool
+    ensures is_lower_lo { result ≡ true → 97 ≤ b }
+    ensures is_lower_hi { result ≡ true → b ≤ 122 }
+    ensures value { result ≡ twin.is_lower b }
+{
+    b >= b'a' && b <= b'z'
+}
+
+/// Reports whether the byte is an ASCII letter.
+pub fn is_alpha(b: u8) -> bool
+    ensures value { result ≡ twin.is_alpha b }
+{
+    is_upper(b) || is_lower(b)
+}
+
+/// Reports whether the byte is an ASCII digit, `0` to `9`.
+pub fn is_digit(b: u8) -> bool
+    ensures is_digit_lo { result ≡ true → 48 ≤ b }
+    ensures is_digit_hi { result ≡ true → b ≤ 57 }
+    ensures value { result ≡ twin.is_digit b }
+{
+    b >= b'0' && b <= b'9'
+}
+
+/// Reports whether the byte is an ASCII letter or digit.
+pub fn is_alnum(b: u8) -> bool
+    ensures value { result ≡ twin.is_alnum b }
+{
+    is_alpha(b) || is_digit(b)
+}
+
+/// Reports whether the byte is a hex digit in either case.
+pub fn is_hex_digit(b: u8) -> bool
+    ensures value { result ≡ twin.is_hex_digit b }
+{
+    is_digit(b) || (b >= b'a' && b <= b'f') || (b >= b'A' && b <= b'F')
+}
+
+/// Reports whether the byte is a space, tab, line feed, form feed or carriage return. A vertical tab does not count.
+pub fn is_whitespace(b: u8) -> bool
+    ensures value { result ≡ twin.is_whitespace b }
+{
+    b == b' ' || b == b'\t' || b == b'\n' || b == 0x0C || b == b'\r'
+}
+
+/// Reports whether the byte is an ASCII control code, below 0x20 or equal to 0x7F.
+pub fn is_control(b: u8) -> bool
+    ensures value { result ≡ twin.is_control b }
+{
+    b < 0x20 || b == 0x7F
+}
+
+/// Reports whether the byte is a visible ASCII character, which excludes the space.
+pub fn is_graphic(b: u8) -> bool
+    ensures value { result ≡ twin.is_graphic b }
+{
+    b >= 0x21 && b <= 0x7E
+}
+
+/// Reports whether the byte is a visible ASCII character that is not a letter or digit.
+pub fn is_punct(b: u8) -> bool
+    ensures value { result ≡ twin.is_punct b }
+{
+    is_graphic(b) && !is_alnum(b)
+}
+
+/// Reports whether every byte is below 0x80. An empty slice gives `true`.
+pub fn is_ascii(bytes: &[u8]) -> bool
+    ensures value { result ≡ twin.all_ascii bytes.now }
+{
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        if bytes[i] >= 0x80 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Returns the lower case form of an ASCII upper case letter, and any other byte unchanged.
+pub fn to_lower_byte(b: u8) -> u8
+    ensures lower_maps_upper { 65 ≤ b → b ≤ 90 → result ≡ b + 32 }
+    ensures lower_keeps_rest { b < 65 → result ≡ b }
+    ensures value { result ≡ twin.lower b }
+    ensures twice { twin.lower result ≡ result }
+    ensures unchanged { result ≡ b ↔ twin.is_upper b ≡ false }
+{
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+/// Returns the upper case form of an ASCII lower case letter, and any other byte unchanged.
+pub fn to_upper_byte(b: u8) -> u8
+    ensures upper_maps_lower { 97 ≤ b → b ≤ 122 → result ≡ b - 32 }
+    ensures upper_keeps_rest { b < 97 → result ≡ b }
+    ensures value { result ≡ twin.upper b }
+    ensures twice { twin.upper result ≡ result }
+    ensures unchanged { result ≡ b ↔ twin.is_lower b ≡ false }
+{
+    if b >= 97 && b <= 122 { b - 32 } else { b }
+}
+
+/// Returns the lower case form of an ASCII upper case letter, and any other character unchanged.
+pub fn to_lower_char(c: char) -> char
+    ensures value { result ≡ twin.lower c }
+    ensures twice { twin.lower result ≡ result }
+{
+    let u = c as u32;
+    if u >= 65 && u <= 90 { char::from((u as u8) + 32) } else { c }
+}
+
+/// Returns the upper case form of an ASCII lower case letter, and any other character unchanged.
+pub fn to_upper_char(c: char) -> char
+    ensures value { result ≡ twin.upper c }
+    ensures twice { twin.upper result ≡ result }
+{
+    let u = c as u32;
+    if u >= 97 && u <= 122 { char::from((u as u8) - 32) } else { c }
+}
+
+/// Returns a copy of the bytes with ASCII upper case letters made lower case.
+pub fn to_lower(bytes: &[u8]) -> Vec<u8>
+    ensures value { result ≡ twin.lower_all bytes.now }
+    ensures twice { twin.lower_all result ≡ result }
+    ensures size { length result ≡ length bytes.now }
+{
+    let mut out: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        out.push(to_lower_byte(bytes[i]));
+        i += 1;
+    }
+    out
+}
+
+/// Returns a copy of the bytes with ASCII lower case letters made upper case.
+pub fn to_upper(bytes: &[u8]) -> Vec<u8>
+    ensures value { result ≡ twin.upper_all bytes.now }
+    ensures twice { twin.upper_all result ≡ result }
+    ensures size { length result ≡ length bytes.now }
+{
+    let mut out: Vec<u8> = Vec::new();
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        out.push(to_upper_byte(bytes[i]));
+        i += 1;
+    }
+    out
+}
+
+/// Makes the ASCII upper case letters lower case in place.
+pub fn make_lower(bytes: &mut [u8])
+    ensures value { bytes.new ≡ twin.lower_all bytes.old }
+    ensures twice { twin.lower_all bytes.new ≡ bytes.new }
+{
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        bytes[i] = to_lower_byte(bytes[i]);
+        i += 1;
+    }
+}
+
+/// Makes the ASCII lower case letters upper case in place.
+pub fn make_upper(bytes: &mut [u8])
+    ensures value { bytes.new ≡ twin.upper_all bytes.old }
+    ensures twice { twin.upper_all bytes.new ≡ bytes.new }
+{
+    let mut i: usize = 0;
+    while i < bytes.len() {
+        bytes[i] = to_upper_byte(bytes[i]);
+        i += 1;
+    }
+}
+
+/// Returns a copy of the text with ASCII upper case letters made lower case. Other characters stay as they are.
+/// ```rust
+/// assert!(ascii::to_lower_str("HeLLo") == "hello");
+/// ```
+pub fn to_lower_str(s: &str) -> String
+    ensures value { result ≡ twin.lower_all s.now }
+    ensures twice { twin.lower_all result ≡ result }
+    ensures size { length result ≡ length s.now }
+{
+    let mut out = String::new();
+    for c in s.chars() {
+        out.push(to_lower_char(c));
+    }
+    out
+}
+
+/// Returns a copy of the text with ASCII lower case letters made upper case. Other characters stay as they are.
+pub fn to_upper_str(s: &str) -> String
+    ensures value { result ≡ twin.upper_all s.now }
+    ensures twice { twin.upper_all result ≡ result }
+    ensures size { length result ≡ length s.now }
+{
+    let mut out = String::new();
+    for c in s.chars() {
+        out.push(to_upper_char(c));
+    }
+    out
+}
+
+/// Reports whether two byte slices are equal when ASCII case is ignored.
+pub fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool
+    ensures value { result ≡ twin.same_ignoring_case a.now b.now }
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < a.len() {
+        if to_lower_byte(a[i]) != to_lower_byte(b[i]) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Reports whether two texts are equal when ASCII case is ignored.
+/// ```rust
+/// assert!(ascii::eq_ignore_case_str("Rattle", "RATTLE"));
+/// ```
+pub fn eq_ignore_case_str(a: &str, b: &str) -> bool
+    ensures value { result ≡ twin.same_ignoring_case a.now b.now }
+{
+    eq_ignore_case(a.as_bytes(), b.as_bytes())
+}
+
+fn leading(b: &[u8]) -> usize
+    ensures within { result ≤ length b.now }
+    ensures rest { drop result b.now ≡ twin.without_leading b.now }
+{
+    let mut start: usize = 0;
+    while start < b.len() && is_whitespace(b[start]) {
+        start += 1;
+    }
+    start
+}
+
+fn end_after(b: &[u8], start: usize) -> usize
+    requires { start ≤ length b.now }
+    ensures above { start ≤ result }
+    ensures below { result ≤ length b.now }
+    ensures kept { take (result - start) (drop start b.now) ≡ twin.without_trailing (drop start b.now) }
+{
+    let mut end: usize = b.len();
+    while end > start && is_whitespace(b[end - 1]) {
+        end -= 1;
+    }
+    end
+}
+
+/// Returns the slice without its leading ASCII whitespace, as `is_whitespace` defines it.
+pub fn trim_start(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.without_leading b.now }
+{
+    match b.get(leading(b)..) {
+        Some(t) => t,
+        None => b,
+    }
+}
+
+/// Returns the slice without its trailing ASCII whitespace.
+pub fn trim_end(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.without_trailing b.now }
+{
+    match b.get(..end_after(b, 0)) {
+        Some(t) => t,
+        None => b,
+    }
+}
+
+/// Returns the slice without leading and trailing ASCII whitespace.
+pub fn trim(b: &[u8]) -> &[u8]
+    ensures value { result.now ≡ twin.trim b.now }
+{
+    let start = leading(b);
+    match b.get(start..end_after(b, start)) {
+        Some(t) => t,
+        None => b,
+    }
+}
+
+/// Returns the text without its leading ASCII whitespace.
+pub fn trim_start_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.without_leading s.now }
+{
+    match s.get(leading(s.as_bytes())..) {
+        Some(t) => t,
+        None => s,
+    }
+}
+
+/// Returns the text without its trailing ASCII whitespace.
+pub fn trim_end_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.without_trailing s.now }
+{
+    match s.get(..end_after(s.as_bytes(), 0)) {
+        Some(t) => t,
+        None => s,
+    }
+}
+
+/// Returns the text without leading and trailing ASCII whitespace.
+pub fn trim_str(s: &str) -> &str
+    ensures value { result.now ≡ twin.trim s.now }
+{
+    let start = leading(s.as_bytes());
+    match s.get(start..end_after(s.as_bytes(), start)) {
+        Some(t) => t,
+        None => s,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[partial]
+    fn all_bytes() -> Vec<u8> {
+        let mut v: Vec<u8> = Vec::new();
+        let mut b: u32 = 0;
+        while b < 256 {
+            v.push(b as u8);
+            b += 1;
+        }
+        v
+    }
+
+    #[test]
+    #[partial]
+    fn class_counts() {
+        let mut upper = 0;
+        let mut lower = 0;
+        let mut digit = 0;
+        let mut alpha = 0;
+        let mut alnum = 0;
+        let mut hex = 0;
+        let mut white = 0;
+        let mut control = 0;
+        let mut graphic = 0;
+        let mut punct = 0;
+        let mut b: u32 = 0;
+        while b < 256 {
+            let x = b as u8;
+            if is_upper(x) { upper += 1; }
+            if is_lower(x) { lower += 1; }
+            if is_digit(x) { digit += 1; }
+            if is_alpha(x) { alpha += 1; }
+            if is_alnum(x) { alnum += 1; }
+            if is_hex_digit(x) { hex += 1; }
+            if is_whitespace(x) { white += 1; }
+            if is_control(x) { control += 1; }
+            if is_graphic(x) { graphic += 1; }
+            if is_punct(x) { punct += 1; }
+            b += 1;
+        }
+        assert!(upper == 26);
+        assert!(lower == 26);
+        assert!(digit == 10);
+        assert!(alpha == 52);
+        assert!(alnum == 62);
+        assert!(hex == 22);
+        assert!(white == 5);
+        assert!(control == 33);
+        assert!(graphic == 94);
+        assert!(punct == 32);
+    }
+
+    #[test]
+    #[partial]
+    fn class_edges() {
+        assert!(is_upper(b'A') && is_upper(b'Z'));
+        assert!(!is_upper(b'@') && !is_upper(b'['));
+        assert!(is_lower(b'a') && is_lower(b'z'));
+        assert!(!is_lower(0x60) && !is_lower(b'{'));
+        assert!(is_digit(b'0') && is_digit(b'9'));
+        assert!(!is_digit(b'/') && !is_digit(b':'));
+        assert!(is_hex_digit(b'f') && is_hex_digit(b'F') && !is_hex_digit(b'g'));
+        assert!(is_control(0) && is_control(0x7F) && !is_control(b' '));
+        assert!(is_punct(b'!') && is_punct(b'~') && !is_punct(b' '));
+    }
+
+    #[test]
+    #[partial]
+    fn whitespace_set() {
+        assert!(is_whitespace(b' '));
+        assert!(is_whitespace(9));
+        assert!(is_whitespace(10));
+        assert!(is_whitespace(12));
+        assert!(is_whitespace(13));
+        assert!(!is_whitespace(11));
+        assert!(!is_whitespace(0));
+        assert!(!is_whitespace(0xA0));
+    }
+
+    #[test]
+    #[partial]
+    fn byte_case_conversion() {
+        assert!(to_lower_byte(b'A') == b'a');
+        assert!(to_lower_byte(b'Z') == b'z');
+        assert!(to_upper_byte(b'a') == b'A');
+        assert!(to_upper_byte(b'z') == b'Z');
+        assert!(to_lower_byte(b'@') == b'@');
+        assert!(to_lower_byte(b'[') == b'[');
+        assert!(to_upper_byte(0x60) == 0x60);
+        assert!(to_upper_byte(b'{') == b'{');
+        assert!(to_lower_byte(0xC9) == 0xC9);
+        assert!(to_upper_byte(0xE9) == 0xE9);
+    }
+
+    #[test]
+    #[partial]
+    fn case_conversion_over_all_bytes() {
+        let all = all_bytes();
+        let lower = to_lower(&all);
+        let upper = to_upper(&all);
+        assert!(lower.len() == 256);
+        assert!(upper.len() == 256);
+        let mut i: usize = 0;
+        while i < 256 {
+            let b = all[i];
+            if is_alpha(b) {
+                assert!(is_lower(lower[i]));
+                assert!(is_upper(upper[i]));
+                assert!((lower[i] ^ upper[i]) == 0x20);
+            } else {
+                assert!(lower[i] == b);
+                assert!(upper[i] == b);
+            }
+            i += 1;
+        }
+        assert!(to_lower(&lower) == lower);
+        assert!(to_upper(&upper) == upper);
+    }
+
+    #[test]
+    #[partial]
+    fn vectors() {
+        assert!(to_lower(b"Hello, World!") == b"hello, world!".to_vec());
+        assert!(to_upper(b"Hello, World!") == b"HELLO, WORLD!".to_vec());
+        assert!(to_lower(b"").len() == 0);
+    }
+
+    #[test]
+    #[partial]
+    fn in_place() {
+        let mut v = b"AbC-z9".to_vec();
+        make_lower(&mut v);
+        assert!(v == b"abc-z9".to_vec());
+        make_upper(&mut v);
+        assert!(v == b"ABC-Z9".to_vec());
+    }
+
+    #[test]
+    #[partial]
+    fn str_case_conversion() {
+        assert!(to_lower_str("MiXeD 123").as_str() == "mixed 123");
+        assert!(to_upper_str("MiXeD 123").as_str() == "MIXED 123");
+        assert!(to_lower_str("\u{c9}COLE").as_str() == "\u{c9}cole");
+        assert!(to_upper_str("\u{e9}cole").as_str() == "\u{e9}COLE");
+        assert!(to_lower_str("").as_str() == "");
+    }
+
+    #[test]
+    #[partial]
+    fn eq_ignore_case_vectors() {
+        assert!(eq_ignore_case(b"HeLLo", b"hello"));
+        assert!(eq_ignore_case(b"", b""));
+        assert!(!eq_ignore_case(b"abc", b"abcd"));
+        assert!(!eq_ignore_case(b"a", b"b"));
+        assert!(!eq_ignore_case(b"@", b"\x60"));
+        assert!(!eq_ignore_case(b"[", b"{"));
+        assert!(eq_ignore_case_str("Rust", "rUST"));
+        assert!(!eq_ignore_case_str("Rust", "Rus"));
+    }
+
+    #[test]
+    #[partial]
+    fn eq_ignore_case_all_pairs() {
+        let mut a: u32 = 0;
+        while a < 256 {
+            let mut b: u32 = 0;
+            while b < 256 {
+                let x = a as u8;
+                let y = b as u8;
+                let expect = a == b || (is_alpha(x) && is_alpha(y) && (a ^ b) == 0x20);
+                assert!(eq_ignore_case(&[x], &[y]) == expect);
+                b += 1;
+            }
+            a += 1;
+        }
+    }
+
+    #[test]
+    #[partial]
+    fn is_ascii_checks() {
+        assert!(is_ascii(b""));
+        assert!(is_ascii(b"plain text"));
+        assert!(!is_ascii(&[0x61, 0x80]));
+        assert!(!is_ascii(&all_bytes()));
+    }
+
+    #[test]
+    #[partial]
+    fn trim_bytes() {
+        assert!(trim(b"  \t\r\nab c \x0c").to_vec() == b"ab c".to_vec());
+        assert!(trim(b"ab").to_vec() == b"ab".to_vec());
+        assert!(trim(b"").len() == 0);
+        assert!(trim(b" \t\n\r\x0c ").len() == 0);
+        assert!(trim(b"a  b").to_vec() == b"a  b".to_vec());
+    }
+
+    #[test]
+    #[partial]
+    fn trim_one_side() {
+        assert!(trim_start(b"  x  ").to_vec() == b"x  ".to_vec());
+        assert!(trim_end(b"  x  ").to_vec() == b"  x".to_vec());
+        assert!(trim_start(b"   ").len() == 0);
+        assert!(trim_end(b"   ").len() == 0);
+        assert!(trim_start(b"").len() == 0);
+        assert!(trim_end(b"").len() == 0);
+    }
+
+    #[test]
+    #[partial]
+    fn vertical_tab_is_kept() {
+        assert!(trim(b"\x0bx\x0b").to_vec() == b"\x0bx\x0b".to_vec());
+    }
+
+    #[test]
+    #[partial]
+    fn trim_strings() {
+        assert!(trim_str("  hi there \n") == "hi there");
+        assert!(trim_start_str("  hi ") == "hi ");
+        assert!(trim_end_str("  hi ") == "  hi");
+        assert!(trim_str("") == "");
+        assert!(trim_str(" \t ") == "");
+    }
+
+    #[test]
+    #[partial]
+    fn trim_keeps_non_ascii_space() {
+        assert!(trim_str("\u{a0}x\u{a0}") == "\u{a0}x\u{a0}");
+        assert!(trim_str(" \u{a0} x ") == "\u{a0} x");
+        assert!(trim_str("\u{3000}") == "\u{3000}");
+    }
+}
+
+/// Returns the value of an ASCII digit. A byte below `0` panics, and a byte above `9` gives a number above 9.
+pub fn digit_value(b: u8) -> u8
+    requires { 48 ≤ b }
+    requires { b ≤ 57 }
+    ensures value { result ≡ b - 48 }
+    ensures inverse { result + 48 ≡ b }
+    ensures small { result ≤ 9 }
+{
+    b - 48
+}
+
+/// Reports whether the byte is printable ASCII, from the space to `~`.
+pub fn is_printable(b: u8) -> bool
+    ensures printable_lo { result ≡ true → 32 ≤ b }
+    ensures printable_hi { result ≡ true → b ≤ 126 }
+    ensures value { result ≡ twin.is_printable b }
+{
+    b >= 32 && b <= 126
+}
