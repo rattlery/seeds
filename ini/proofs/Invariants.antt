@@ -11,8 +11,8 @@ from std.Path use ◌≡◌
 from std.List use List
 from Rattle.core.specs.Text.Str use is_utf8
 
-abbrev pub bounds : given.bounds-given
-bounds = record {
+abbrev pub all-bounds : given.all-bounds-given
+all-bounds = record {
   loop-a-measure = λ now. now.args.hi - now.a;
   loop-z-measure = λ now. now.z;
   loop-a = λ now.
@@ -33,8 +33,8 @@ bounds = record {
             ≡ twin.kept (window now.args.b.now now.a now.z));
 }
 
-abbrev pub separator : given.separator-given
-separator = record {
+abbrev pub all-separator : given.all-separator-given
+all-separator = record {
   loop-eq-measure = λ now. now.args.hi - now.eq;
   loop-eq = λ now.
       (now.args.lo + twin.before_equals (window now.args.b.now now.args.lo now.args.hi)
@@ -42,8 +42,8 @@ separator = record {
       × (now.args.lo ≤ now.eq) × (now.eq ≤ now.args.hi);
 }
 
-abbrev pub impl-Ini-get : given.impl-Ini-get-given
-impl-Ini-get = record {
+abbrev pub all-impl-Ini-get : given.all-impl-Ini-get-given
+all-impl-Ini-get = record {
   loop-i-measure = λ now. length now.args.self.names - now.i;
   loop-j-measure = λ now. now.j;
   loop-i = λ now.
@@ -56,16 +56,16 @@ impl-Ini-get = record {
           ≡ twin.latest (twin.first now.j now.list.now) now.args.key.now);
 }
 
-abbrev pub impl-Ini-sections : given.impl-Ini-sections-given
-impl-Ini-sections = record {
+abbrev pub all-impl-Ini-sections : given.all-impl-Ini-sections-given
+all-impl-Ini-sections = record {
   loop-i-measure = λ now. length now.args.self.names - now.i;
   loop-i = λ now.
       now.out ++ twin.sections (drop now.i now.args.self.now.names)
         ≡ twin.sections now.args.self.now.names;
 }
 
-abbrev pub impl-Ini-keys : given.impl-Ini-keys-given
-impl-Ini-keys = record {
+abbrev pub all-impl-Ini-keys : given.all-impl-Ini-keys-given
+all-impl-Ini-keys = record {
   loop-i-measure = λ now. length now.args.self.names - now.i;
   loop-j-measure = λ now. length (twin.head_entries (drop now.i now.args.self.entries)) - now.j;
   loop-i = λ now.
@@ -80,8 +80,8 @@ impl-Ini-keys = record {
         ≡ twin.keys now.args.self.now.names now.args.self.now.entries now.args.section.now;
 }
 
-abbrev pub same : given.same-given
-same = record {
+abbrev pub all-same : given.all-same-given
+all-same = record {
   loop-i-measure = λ now. now.i;
   loop-i = λ now.
       (length now.x.now ≡ length now.y.now)
@@ -90,8 +90,8 @@ same = record {
           ≡ twin.same (take now.i now.x.now) (take now.i now.y.now));
 }
 
-abbrev pub impl-Ini-section_index : given.impl-Ini-section_index-given
-impl-Ini-section_index = record {
+abbrev pub all-impl-Ini-section_index : given.all-impl-Ini-section_index-given
+all-impl-Ini-section_index = record {
   loop-i-measure = λ now. length now.args.self.names - now.i;
   loop-i = λ now.
       (now.i ≤ length now.args.self.old.names)
@@ -102,8 +102,8 @@ impl-Ini-section_index = record {
       × (now.self.new ≡ now.args.self.new);
 }
 
-abbrev pub parse : given.parse-given
-parse = record {
+abbrev pub all-parse : given.all-parse-given
+all-parse = record {
   loop-start-measure = λ now. length now.b + 1 - now.start;
   loop-end-measure = λ now. length now.b - now.end;
   loop-start = λ now.

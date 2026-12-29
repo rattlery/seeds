@@ -2,40 +2,40 @@ from RattleGenerated.Prelude use Err, Ok, ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 mod IniLaws
 from Rattle.ini.crate.needs use
-    same-loop-i-init-goal,
-    same-loop-i-preserved-goal,
-    same-returns-then-len-len-goal,
-    same-returns-then-x-y-goal,
-    same-returns-goal,
-    bounds-loop-a-preserved-goal,
-    bounds-loop-z-preserved-goal,
-    bounds-returns-goal,
-    separator-loop-eq-preserved-goal,
-    separator-returns-goal,
-    impl-Ini-get-loop-j-init-goal,
-    impl-Ini-get-returns-then-same-goal,
-    impl-Ini-get-loop-j-preserved-goal,
-    impl-Ini-get-loop-i-preserved-goal,
-    impl-Ini-sections-loop-i-preserved-goal,
-    impl-Ini-sections-returns-goal,
-    impl-Ini-keys-loop-j-init-goal,
-    impl-Ini-keys-loop-j-preserved-goal,
-    impl-Ini-keys-loop-j-smaller-goal,
-    impl-Ini-keys-loop-i-preserved-goal,
-    impl-Ini-keys-returns-goal,
-    text-returns-goal,
-    trimmed-returns-goal,
-    impl-Ini-section_index-returns-then-same-clause-names-goal,
-    impl-Ini-section_index-returns-then-same-clause-tables-goal,
-    impl-Ini-section_index-returns-then-same-goal,
-    impl-Ini-section_index-loop-i-preserved-goal,
-    impl-Ini-section_index-returns-goal,
-    parse-loop-start-init-goal,
-    parse-loop-end-preserved-goal,
-    parse-returns-then-b-ne93-clause-errors-goal,
-    parse-returns-then-eq-hi-clause-errors-goal,
-    parse-returns-then-is_empty-clause-errors-goal,
-    parse-loop-start-preserved-goal
+    all-same-loop-i-init-goal,
+    all-same-loop-i-preserved-goal,
+    all-same-returns-then-len-len-goal,
+    all-same-returns-then-x-y-goal,
+    all-same-returns-goal,
+    all-bounds-loop-a-preserved-goal,
+    all-bounds-loop-z-preserved-goal,
+    all-bounds-returns-goal,
+    all-separator-loop-eq-preserved-goal,
+    all-separator-returns-goal,
+    all-impl-Ini-get-loop-j-init-goal,
+    all-impl-Ini-get-returns-then-same-goal,
+    all-impl-Ini-get-loop-j-preserved-goal,
+    all-impl-Ini-get-loop-i-preserved-goal,
+    all-impl-Ini-sections-loop-i-preserved-goal,
+    all-impl-Ini-sections-returns-goal,
+    all-impl-Ini-keys-loop-j-init-goal,
+    all-impl-Ini-keys-loop-j-preserved-goal,
+    all-impl-Ini-keys-loop-j-smaller-goal,
+    all-impl-Ini-keys-loop-i-preserved-goal,
+    all-impl-Ini-keys-returns-goal,
+    all-text-returns-goal,
+    all-trimmed-returns-goal,
+    all-impl-Ini-section_index-returns-then-same-clause-names-goal,
+    all-impl-Ini-section_index-returns-then-same-clause-tables-goal,
+    all-impl-Ini-section_index-returns-then-same-goal,
+    all-impl-Ini-section_index-loop-i-preserved-goal,
+    all-impl-Ini-section_index-returns-goal,
+    all-parse-loop-start-init-goal,
+    all-parse-loop-end-preserved-goal,
+    all-parse-returns-then-b-ne93-clause-errors-goal,
+    all-parse-returns-then-eq-hi-clause-errors-goal,
+    all-parse-returns-then-is_empty-clause-errors-goal,
+    all-parse-loop-start-preserved-goal
 use Rattle.ini.crate.proofs.IniLaws as laws
 use Rattle.ini.specs.Ini as twin
 from Rattle.ini.specs.Ini use window
@@ -56,8 +56,8 @@ either-of {ℓ κ} : {A : Type ℓ} {B : Type κ} {C : Type 0} → A ⊎ B → (
 either-of (inl a) f g = f a
 either-of (inr b) f g = g b
 
-pub same-loop-i-preserved {𝓁} : same-loop-i-preserved-goal {𝓁}
-same-loop-i-preserved known =
+pub all-same-loop-i-preserved {𝓁} : all-same-loop-i-preserved-goal {𝓁}
+all-same-loop-i-preserved known =
     let i = known.loop-i.i in
     let n = known.i.result in
     let xs = known.as_bytes-x.result.now in
@@ -79,8 +79,8 @@ same-loop-i-preserved known =
       ∙ (λ k. twin.same (laws.take-snoc xs n c fx k) (laws.take-snoc ys n d fy k))
       ∙ laws.same-snoc (take n xs) (take n ys) c d (laws.take-sizes xs ys n size) eq)
 
-pub same-loop-i-init {𝓁} : same-loop-i-init-goal {𝓁}
-same-loop-i-init known =
+pub all-same-loop-i-init {𝓁} : all-same-loop-i-init-goal {𝓁}
+all-same-loop-i-init known =
     let xs = known.as_bytes-x.result.now in
     let ys = known.as_bytes-y.result.now in
     let xa : xs ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
@@ -94,8 +94,8 @@ same-loop-i-init known =
       ∙ (λ k. twin.same ((sym (laws.take-all xs known.len-i.result whole)) k)
             ((sym (laws.take-all ys known.len-i.result (whole ∙ size))) k)))
 
-pub same-returns-then-len-len {𝓁} : same-returns-then-len-len-goal {𝓁}
-same-returns-then-len-len known =
+pub all-same-returns-then-len-len {𝓁} : all-same-returns-then-len-len-goal {𝓁}
+all-same-returns-then-len-len known =
     let xa : known.as_bytes-x.result.now ≡ known.args.a.now = grind (known.as_bytes-x.ensures.same) in
     let yb : known.as_bytes-y.result.now ≡ known.args.b.now = grind (known.as_bytes-y.ensures.same) in
     let other : ¬ (length known.args.a.now ≡ length known.args.b.now) =
@@ -103,8 +103,8 @@ same-returns-then-len-len known =
         (known.len.ensures.value ∙ ap length xa ∙ is ∙ sym (ap length yb) ∙ sym known.len-2.ensures.value) in
     sym (laws.same-length known.args.a.now known.args.b.now other)
 
-pub same-returns-then-x-y {𝓁} : same-returns-then-x-y-goal {𝓁}
-same-returns-then-x-y known =
+pub all-same-returns-then-x-y {𝓁} : all-same-returns-then-x-y-goal {𝓁}
+all-same-returns-then-x-y known =
     let i = known.loop-i.i in
     let n = known.i.result in
     let xs = known.as_bytes-x.result.now in
@@ -123,15 +123,15 @@ same-returns-then-x-y known =
       ∙ laws.same-snoc-differ (take n xs) (take n ys) c d (laws.take-sizes xs ys n size) known.if-x-y.is in
     sym (known.loop-i.invariant.2 ∙ no)
 
-pub same-returns {𝓁} : same-returns-goal {𝓁}
-same-returns known =
+pub all-same-returns {𝓁} : all-same-returns-goal {𝓁}
+all-same-returns known =
     let i = known.loop-i.i in
     let done : i ≡ 0 = omega only (known.loop-i-test.is) in
     sym (known.loop-i.invariant.2
       ∙ ap (λ m. twin.same (take m known.as_bytes-x.result.now) (take m known.as_bytes-y.result.now)) done)
 
-pub bounds-loop-a-preserved {𝓁} : bounds-loop-a-preserved-goal {𝓁}
-bounds-loop-a-preserved known = λ le.
+pub all-bounds-loop-a-preserved {𝓁} : all-bounds-loop-a-preserved-goal {𝓁}
+all-bounds-loop-a-preserved known = λ le.
     let b = known.args.b.now in
     let hi = known.args.hi in
     let a = known.loop-a.a in
@@ -157,8 +157,8 @@ bounds-loop-a-preserved known = λ le.
     plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
     plus x y = omega
 
-pub bounds-loop-z-preserved {𝓁} : bounds-loop-z-preserved-goal {𝓁}
-bounds-loop-z-preserved known = λ le.
+pub all-bounds-loop-z-preserved {𝓁} : all-bounds-loop-z-preserved-goal {𝓁}
+all-bounds-loop-z-preserved known = λ le.
     let b = known.args.b.now in
     let hi = known.args.hi in
     let a = known.loop-a.a in
@@ -175,8 +175,8 @@ bounds-loop-z-preserved known = λ le.
       inv.2 ∙ ap twin.kept cut.0 ∙ laws.kept-space (window b a (z - 1)) c space
         ∙ (λ k. twin.kept (window b a ((sym next) k))))
 
-pub bounds-returns {𝓁} : bounds-returns-goal {𝓁}
-bounds-returns known = λ le.
+pub all-bounds-returns {𝓁} : all-bounds-returns-goal {𝓁}
+all-bounds-returns known = λ le.
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -216,8 +216,8 @@ bounds-returns known = λ le.
       omega only (size, start, whole) in
     (λ k. (start k, stop k))
 
-pub separator-loop-eq-preserved {𝓁} : separator-loop-eq-preserved-goal {𝓁}
-separator-loop-eq-preserved known =
+pub all-separator-loop-eq-preserved {𝓁} : all-separator-loop-eq-preserved-goal {𝓁}
+all-separator-loop-eq-preserved known =
     let b = known.args.b.now in
     let hi = known.args.hi in
     let at = known.loop-eq.eq in
@@ -235,8 +235,8 @@ separator-loop-eq-preserved known =
     plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
     plus x y = omega
 
-pub separator-returns {𝓁} : separator-returns-goal {𝓁}
-separator-returns known =
+pub all-separator-returns {𝓁} : all-separator-returns-goal {𝓁}
+all-separator-returns known =
     let b = known.args.b.now in
     let hi = known.args.hi in
     let at = known.loop-eq.eq in
@@ -252,8 +252,8 @@ separator-returns known =
     zero-right : (x : ℕ) → x + 0 ≡ x
     zero-right x = omega
 
-pub impl-Ini-get-loop-j-init {𝓁} : impl-Ini-get-loop-j-init-goal {𝓁}
-impl-Ini-get-loop-j-init known =
+pub all-impl-Ini-get-loop-j-init {𝓁} : all-impl-Ini-get-loop-j-init-goal {𝓁}
+all-impl-Ini-get-loop-j-init known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -275,8 +275,8 @@ impl-Ini-get-loop-j-init known =
       ∙ ap (λ l. twin.latest l key) (sym (laws.first-all list))
       ∙ ap (λ m. twin.latest (twin.first m list) key) (sym known.len-j.ensures.value))
 
-pub impl-Ini-sections-loop-i-preserved {𝓁} : impl-Ini-sections-loop-i-preserved-goal {𝓁}
-impl-Ini-sections-loop-i-preserved known =
+pub all-impl-Ini-sections-loop-i-preserved {𝓁} : all-impl-Ini-sections-loop-i-preserved-goal {𝓁}
+all-impl-Ini-sections-loop-i-preserved known =
     let names = known.args.self.now.names in
     let i = known.loop-i.i in
     let n = known.element-value.value in
@@ -306,8 +306,8 @@ impl-Ini-sections-loop-i-preserved known =
             ∙ split) in
     ap (λ m. known.if-not-is_empty.out ++ twin.sections (drop m names)) known.i.is ∙ step
 
-pub impl-Ini-sections-returns {𝓁} : impl-Ini-sections-returns-goal {𝓁}
-impl-Ini-sections-returns known =
+pub all-impl-Ini-sections-returns {𝓁} : all-impl-Ini-sections-returns-goal {𝓁}
+all-impl-Ini-sections-returns known =
     let names = known.args.self.now.names in
     let over : length names ≤ known.loop-i.i =
       omega only (known.loop-i-test.is, known.len.ensures.value) in
@@ -315,8 +315,8 @@ impl-Ini-sections-returns known =
     ∙ ap (λ l. known.loop-i.out ++ twin.sections l) (sym (laws.past-end names known.loop-i.i over))
     ∙ known.loop-i.invariant
 
-pub impl-Ini-get-returns-then-same {𝓁} : impl-Ini-get-returns-then-same-goal {𝓁}
-impl-Ini-get-returns-then-same known =
+pub all-impl-Ini-get-returns-then-same {𝓁} : all-impl-Ini-get-returns-then-same-goal {𝓁}
+all-impl-Ini-get-returns-then-same known =
     let key = known.args.key.now in
     let list = known.element-value-2.value in
     let j = known.j.result in
@@ -336,8 +336,8 @@ impl-Ini-get-returns-then-same known =
         ∙ ap (λ l. twin.latest l key) (laws.first-snoc list j x fx)
         ∙ laws.latest-yes (twin.first j list) x key match)
 
-pub impl-Ini-get-loop-j-preserved {𝓁} : impl-Ini-get-loop-j-preserved-goal {𝓁}
-impl-Ini-get-loop-j-preserved known =
+pub all-impl-Ini-get-loop-j-preserved {𝓁} : all-impl-Ini-get-loop-j-preserved-goal {𝓁}
+all-impl-Ini-get-loop-j-preserved known =
     let key = known.args.key.now in
     let list = known.element-value-2.value in
     let j = known.j.result in
@@ -353,8 +353,8 @@ impl-Ini-get-loop-j-preserved known =
       ∙ ap (λ l. twin.latest l key) (laws.first-snoc list j x fx)
       ∙ laws.latest-no (twin.first j list) x key other)
 
-pub impl-Ini-get-loop-i-preserved {𝓁} : impl-Ini-get-loop-i-preserved-goal {𝓁}
-impl-Ini-get-loop-i-preserved known =
+pub all-impl-Ini-get-loop-i-preserved {𝓁} : all-impl-Ini-get-loop-i-preserved-goal {𝓁}
+all-impl-Ini-get-loop-i-preserved known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -373,8 +373,8 @@ impl-Ini-get-loop-i-preserved known =
       ∙ ap (λ e. twin.get (drop (i + 1) names) e section key) (laws.tail-drop entries i) in
     step ∙ (λ k. twin.get (drop ((sym known.i.is) k) names) (drop ((sym known.i.is) k) entries) section key)
 
-pub impl-Ini-keys-loop-j-init {𝓁} : impl-Ini-keys-loop-j-init-goal {𝓁}
-impl-Ini-keys-loop-j-init known =
+pub all-impl-Ini-keys-loop-j-init {𝓁} : all-impl-Ini-keys-loop-j-init-goal {𝓁}
+all-impl-Ini-keys-loop-j-init known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -392,8 +392,8 @@ impl-Ini-keys-loop-j-init known =
     ap (λ l. known.loop-i.out ++ l) (sym open-up)
     ∙ known.loop-i.invariant
 
-pub impl-Ini-keys-loop-j-preserved {𝓁} : impl-Ini-keys-loop-j-preserved-goal {𝓁}
-impl-Ini-keys-loop-j-preserved known =
+pub all-impl-Ini-keys-loop-j-preserved {𝓁} : all-impl-Ini-keys-loop-j-preserved-goal {𝓁}
+all-impl-Ini-keys-loop-j-preserved known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -421,8 +421,8 @@ impl-Ini-keys-loop-j-preserved known =
     ∙ ap (λ l. known.borrow-push.new ++ (twin.keys_of (drop (j + 1) l) ++ rest)) head
     ∙ step
 
-pub impl-Ini-keys-loop-j-smaller {𝓁} : impl-Ini-keys-loop-j-smaller-goal {𝓁}
-impl-Ini-keys-loop-j-smaller known =
+pub all-impl-Ini-keys-loop-j-smaller {𝓁} : all-impl-Ini-keys-loop-j-smaller-goal {𝓁}
+all-impl-Ini-keys-loop-j-smaller known =
     let entries = known.args.self.now.entries in
     let i = known.loop-i.i in
     let list = known.element-value-2.value in
@@ -431,8 +431,8 @@ impl-Ini-keys-loop-j-smaller known =
     let size : length (twin.head_entries (drop i entries)) ≡ length list = ap length (laws.head-drop entries i list fe) in
     omega only (size, known.j.is, known.loop-j-test.is, known.len-then-same.ensures.value)
 
-pub impl-Ini-keys-loop-i-preserved {𝓁} : impl-Ini-keys-loop-i-preserved-goal {𝓁}
-impl-Ini-keys-loop-i-preserved known =
+pub all-impl-Ini-keys-loop-i-preserved {𝓁} : all-impl-Ini-keys-loop-i-preserved-goal {𝓁}
+all-impl-Ini-keys-loop-i-preserved known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -468,8 +468,8 @@ impl-Ini-keys-loop-i-preserved known =
         ++ twin.keys (drop (known.i.is k) names) (drop (known.i.is k) entries) section)
     ∙ step
 
-pub impl-Ini-keys-returns {𝓁} : impl-Ini-keys-returns-goal {𝓁}
-impl-Ini-keys-returns known =
+pub all-impl-Ini-keys-returns {𝓁} : all-impl-Ini-keys-returns-goal {𝓁}
+all-impl-Ini-keys-returns known =
     let names = known.args.self.now.names in
     let entries = known.args.self.now.entries in
     let section = known.args.section.now in
@@ -480,8 +480,8 @@ impl-Ini-keys-returns known =
         (sym (laws.past-end names i over))
     ∙ known.loop-i.invariant
 
-pub text-returns {𝓁} : text-returns-goal {𝓁}
-text-returns known = λ whole.
+pub all-text-returns {𝓁} : all-text-returns-goal {𝓁}
+all-text-returns known = λ whole.
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -504,8 +504,8 @@ text-returns known = λ whole.
               | Err _ ↦ ¬ (IsUtf8 known.to_vec.result)
             ]) way.in-Err.is known.from_utf8.ensures.value) valid))
 
-pub trimmed-returns {𝓁} : trimmed-returns-goal {𝓁}
-trimmed-returns known = λ le fits whole.
+pub all-trimmed-returns {𝓁} : all-trimmed-returns-goal {𝓁}
+all-trimmed-returns known = λ le fits whole.
     let b = known.args.b.now in
     let lo = known.args.lo in
     let hi = known.args.hi in
@@ -517,8 +517,8 @@ trimmed-returns known = λ le fits whole.
       subst IsUtf8 (sym same) (test_out (twin.trim (window b lo hi)) (laws.utf8-trim (window b lo hi) (test_in whole))) in
     known.text.ensures.value valid ∙ same
 
-pub impl-Ini-section_index-returns-then-same-clause-names {𝓁} : impl-Ini-section_index-returns-then-same-clause-names-goal {𝓁}
-impl-Ini-section_index-returns-then-same-clause-names known =
+pub all-impl-Ini-section_index-returns-then-same-clause-names {𝓁} : all-impl-Ini-section_index-returns-then-same-clause-names-goal {𝓁}
+all-impl-Ini-section_index-returns-then-same-clause-names known =
     let names = known.args.self.old.names in
     let name = known.args.name.now in
     let i = known.loop-i.i in
@@ -534,8 +534,8 @@ impl-Ini-section_index-returns-then-same-clause-names known =
       omega only (at, known.loop-i-test.is, known.len.ensures.value) in
     ap (λ d. d.names) known.end-self ∙ sym (laws.add-found name names below)
 
-pub impl-Ini-section_index-returns-then-same-clause-tables {𝓁} : impl-Ini-section_index-returns-then-same-clause-tables-goal {𝓁}
-impl-Ini-section_index-returns-then-same-clause-tables known =
+pub all-impl-Ini-section_index-returns-then-same-clause-tables {𝓁} : all-impl-Ini-section_index-returns-then-same-clause-tables-goal {𝓁}
+all-impl-Ini-section_index-returns-then-same-clause-tables known =
     let names = known.args.self.old.names in
     let name = known.args.name.now in
     let i = known.loop-i.i in
@@ -551,8 +551,8 @@ impl-Ini-section_index-returns-then-same-clause-tables known =
       omega only (at, known.loop-i-test.is, known.len.ensures.value) in
     ap (λ d. d.entries) known.end-self ∙ sym (laws.tables-found name names known.args.self.old.entries below)
 
-pub impl-Ini-section_index-returns-then-same {𝓁} : impl-Ini-section_index-returns-then-same-goal {𝓁}
-impl-Ini-section_index-returns-then-same known =
+pub all-impl-Ini-section_index-returns-then-same {𝓁} : all-impl-Ini-section_index-returns-then-same-goal {𝓁}
+all-impl-Ini-section_index-returns-then-same known =
     let names = known.args.self.old.names in
     let name = known.args.name.now in
     let i = known.loop-i.i in
@@ -566,8 +566,8 @@ impl-Ini-section_index-returns-then-same known =
     let at : twin.position name names ≡ i = omega only (known.loop-i.invariant.1, here) in
     sym (ap (λ d. twin.position name d.names) known.end-self ∙ at)
 
-pub impl-Ini-section_index-loop-i-preserved {𝓁} : impl-Ini-section_index-loop-i-preserved-goal {𝓁}
-impl-Ini-section_index-loop-i-preserved known =
+pub all-impl-Ini-section_index-loop-i-preserved {𝓁} : all-impl-Ini-section_index-loop-i-preserved-goal {𝓁}
+all-impl-Ini-section_index-loop-i-preserved known =
     let names = known.args.self.old.names in
     let name = known.args.name.now in
     let i = known.loop-i.i in
@@ -591,8 +591,8 @@ impl-Ini-section_index-loop-i-preserved known =
     plus : (x y : ℕ) → x + suc y ≡ (x + 1) + y
     plus x y = omega
 
-pub impl-Ini-section_index-returns {𝓁} : impl-Ini-section_index-returns-goal {𝓁}
-impl-Ini-section_index-returns known =
+pub all-impl-Ini-section_index-returns {𝓁} : all-impl-Ini-section_index-returns-goal {𝓁}
+all-impl-Ini-section_index-returns known =
     let names = known.args.self.old.names in
     let name = known.args.name.now in
     let i = known.loop-i.i in
@@ -615,8 +615,8 @@ impl-Ini-section_index-returns known =
     longer [] x = refl
     longer (y ∷ l) x = ap suc (longer l x)
 
-pub parse-loop-start-init {𝓁} : parse-loop-start-init-goal {𝓁}
-parse-loop-start-init known =
+pub all-parse-loop-start-init {𝓁} : all-parse-loop-start-init-goal {𝓁}
+all-parse-loop-start-init known =
     let b = known.as_bytes-b.result.now in
     let input = known.args.input.now in
     let names = known.borrow-section_index.new.names in
@@ -651,8 +651,8 @@ parse-loop-start-init known =
           ((sym ((λ j. twin.keys (names-is j) (tables-is j) s) ∙ laws.keys-add [] [] [] s refl)) i) (whole i))),
       omega)
 
-pub parse-loop-end-preserved {𝓁} : parse-loop-end-preserved-goal {𝓁}
-parse-loop-end-preserved known =
+pub all-parse-loop-end-preserved {𝓁} : all-parse-loop-end-preserved-goal {𝓁}
+all-parse-loop-end-preserved known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let end = known.loop-end.end in
@@ -671,8 +671,8 @@ parse-loop-end-preserved known =
               ≡ end + 1 - start + twin.upto (drop (end + 1) b) = omega only span.0 in move)
       ∙ (λ k. (sym next) k - start + twin.upto (drop ((sym next) k) b)))
 
-pub parse-returns-then-b-ne93-clause-errors {𝓁} : parse-returns-then-b-ne93-clause-errors-goal {𝓁}
-parse-returns-then-b-ne93-clause-errors known =
+pub all-parse-returns-then-b-ne93-clause-errors {𝓁} : all-parse-returns-then-b-ne93-clause-errors-goal {𝓁}
+all-parse-returns-then-b-ne93-clause-errors known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let end = known.loop-end.end in
@@ -693,8 +693,8 @@ parse-returns-then-b-ne93-clause-errors known =
         known.element-b.is known.if-b-eq91.is known.element-b-2.is known.if-b-ne93.is in
     laws.refused known.args.input.now b (window b start end) start (end + 1) n 0 twin.unclosed inv.5 line.0 is refl
 
-pub parse-returns-then-eq-hi-clause-errors {𝓁} : parse-returns-then-eq-hi-clause-errors-goal {𝓁}
-parse-returns-then-eq-hi-clause-errors known =
+pub all-parse-returns-then-eq-hi-clause-errors {𝓁} : all-parse-returns-then-eq-hi-clause-errors-goal {𝓁}
+all-parse-returns-then-eq-hi-clause-errors known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let end = known.loop-end.end in
@@ -719,8 +719,8 @@ parse-returns-then-eq-hi-clause-errors known =
       ∙ laws.read-unsplit b lo hi cut.0 cut.1 at in
     laws.refused known.args.input.now b (window b start end) start (end + 1) n 1 twin.no_equals inv.5 line.0 is refl
 
-pub parse-returns-then-is_empty-clause-errors {𝓁} : parse-returns-then-is_empty-clause-errors-goal {𝓁}
-parse-returns-then-is_empty-clause-errors known =
+pub all-parse-returns-then-is_empty-clause-errors {𝓁} : all-parse-returns-then-is_empty-clause-errors-goal {𝓁}
+all-parse-returns-then-is_empty-clause-errors known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let end = known.loop-end.end in
@@ -754,8 +754,8 @@ parse-returns-then-is_empty-clause-errors known =
       ∙ ap (λ l. twin.keyed l (twin.trim (window b (sep + 1) hi))) empty in
     laws.refused known.args.input.now b (window b start end) start (end + 1) n 2 twin.no_key inv.5 line.0 is refl
 
-pub parse-loop-start-preserved {𝓁} : parse-loop-start-preserved-goal {𝓁}
-parse-loop-start-preserved known =
+pub all-parse-loop-start-preserved {𝓁} : all-parse-loop-start-preserved-goal {𝓁}
+all-parse-loop-start-preserved known =
     let b = known.as_bytes-b.result.now in
     let start = known.loop-start.start in
     let end = known.loop-end.end in
