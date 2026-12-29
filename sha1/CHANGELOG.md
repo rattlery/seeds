@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- A plain Rattle app can call every function without `#[unconfined]`. The code, contracts and public names are unchanged. Claims now name each function under `sha1::all`.
+
 ## 0.1.4
 
 - Every public function, type and constant has a doc comment. The code, contracts and proofs are unchanged.
