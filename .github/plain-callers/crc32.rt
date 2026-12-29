@@ -1,0 +1,5 @@
+fn main() -> u8 {
+    let mut sum = crc32::Crc32::new(crc32::Variant::Ieee);
+    sum.update(b"123456789");
+    if sum.value() == 0xCBF43926 && crc32::crc32c(b"123456789") == 0xE3069283 { 0 } else { 1 }
+}
