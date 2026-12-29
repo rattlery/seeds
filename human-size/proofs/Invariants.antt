@@ -10,8 +10,8 @@ use Rattle.human_size.specs.HumanSize as twin
 use Rattle.human_size.crate.proofs.HumanSizeLaws as laws
 from RattleGenerated.Prelude use true
 
-abbrev pub format_with : given.format_with-given
-format_with = record {
+abbrev pub all-format_with : given.all-format_with-given
+all-format_with = record {
   loop-unit-measure = λ now. 6 - now.unit;
   loop-unit = λ now.
       (now.unit ≤ 6)
@@ -19,23 +19,23 @@ format_with = record {
       × (twin.power 6 now.base now.n ≡ now.unit + twin.power (6 - now.unit) now.base (now.n / now.scale));
 }
 
-abbrev pub skip_spaces : given.skip_spaces-given
-skip_spaces = record {
+abbrev pub all-skip_spaces : given.all-skip_spaces-given
+all-skip_spaces = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
       × (twin.skip (drop now.i now.b.now) ≡ twin.skip (drop now.args.from now.b.now));
 }
 
-abbrev pub trim_end : given.trim_end-given
-trim_end = record {
+abbrev pub all-trim_end : given.all-trim_end-given
+all-trim_end = record {
   loop-end-measure = λ now. now.end;
   loop-end = λ now.
       (now.from ≤ now.end) × (now.end ≤ length now.b.now) × (twin.blank (drop now.end now.b.now) ≡ true);
 }
 
-abbrev pub read_whole : given.read_whole-given
-read_whole = record {
+abbrev pub all-read_whole : given.all-read_whole-given
+all-read_whole = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)
@@ -46,8 +46,8 @@ read_whole = record {
           ≡ now.args.start + length (twin.digits (drop now.args.start now.b.now)));
 }
 
-abbrev pub read_fraction : given.read_fraction-given
-read_fraction = record {
+abbrev pub all-read_fraction : given.all-read_fraction-given
+all-read_fraction = record {
   loop-i-measure = λ now. length now.b - now.i;
   loop-i = λ now.
       (now.i ≤ length now.b.now)

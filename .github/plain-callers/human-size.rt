@@ -1,0 +1,3 @@
+fn main() -> u8 {
+    if human_size::format_binary(1024) == "1 KiB" && human_size::format_binary(1023) == "1023 B" { 0 } else { 1 }
+}
