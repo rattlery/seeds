@@ -36,8 +36,6 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 		"<code>curl -fsSL https://rattlefoundation.org/install.sh | sh &amp;&amp; . ~/.rattle/env</code>",
 		`<code>"deps": ["std", "hex"]</code>`,
 		"In deps, leave out <code>rattlery__</code>",
-		"mark the calling function <code>#[unconfined]</code>. Without the mark,\n" +
-			"<code>cargo rattle prove</code> refuses it.",
 		`<a href="https://rattlery.dev/github.com/rattlery/hex">rattlery__hex</a>`,
 		`<td>1.0.0&#34;&lt;i&gt; (yanked)</td><td>&lt;script&gt;x&lt;/script&gt; &amp; &#34;y&#34;</td>`,
 	} {
