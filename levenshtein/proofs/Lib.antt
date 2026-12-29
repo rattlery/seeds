@@ -4,24 +4,24 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 mod Row
 mod LevenshteinLaws
 from Rattle.levenshtein.crate.needs use
-    widen-loop-i-preserved-goal, widen-returns-goal,
-    distance_codes-loop-j-2-init-goal, distance_codes-loop-j-2-preserved-goal,
-    distance_codes-returns-goal,
-    distance_codes-check_bound-3-allowed-goal, distance_codes-add-del-allowed-goal,
-    distance_codes-check_bound-4-allowed-goal, distance_codes-add-ins-allowed-goal,
-    distance_codes-add-sub-allowed-goal, distance_codes-check_bound-6-allowed-goal,
-    distance_slices-loop-j-preserved-goal, distance_slices-add-del-allowed-goal,
-    distance_slices-add-ins-allowed-goal, distance_slices-add-sub-allowed-goal,
-    distance_slices-loop-j-2-preserved-goal,
-    codes_of-loop-c-preserved-goal, codes_of-returns-goal,
-    distance-returns-clause-mirrored-goal,
-    distance-returns-clause-zero-goal,
-    distance-returns-clause-lower-goal,
-    distance-returns-clause-upper-goal,
-    distance_bytes-returns-clause-mirrored-goal,
-    distance_bytes-returns-clause-zero-goal,
-    distance_bytes-returns-clause-lower-goal,
-    distance_bytes-returns-clause-upper-goal
+    all-widen-loop-i-preserved-goal, all-widen-returns-goal,
+    all-distance_codes-loop-j-2-init-goal, all-distance_codes-loop-j-2-preserved-goal,
+    all-distance_codes-returns-goal,
+    all-distance_codes-check_bound-3-allowed-goal, all-distance_codes-add-del-allowed-goal,
+    all-distance_codes-check_bound-4-allowed-goal, all-distance_codes-add-ins-allowed-goal,
+    all-distance_codes-add-sub-allowed-goal, all-distance_codes-check_bound-6-allowed-goal,
+    all-distance_slices-loop-j-preserved-goal, all-distance_slices-add-del-allowed-goal,
+    all-distance_slices-add-ins-allowed-goal, all-distance_slices-add-sub-allowed-goal,
+    all-distance_slices-loop-j-2-preserved-goal,
+    all-codes_of-loop-c-preserved-goal, all-codes_of-returns-goal,
+    all-distance-returns-clause-mirrored-goal,
+    all-distance-returns-clause-zero-goal,
+    all-distance-returns-clause-lower-goal,
+    all-distance-returns-clause-upper-goal,
+    all-distance_bytes-returns-clause-mirrored-goal,
+    all-distance_bytes-returns-clause-zero-goal,
+    all-distance_bytes-returns-clause-lower-goal,
+    all-distance_bytes-returns-clause-upper-goal
 use Rattle.levenshtein.crate.proofs.LevenshteinLaws as laws
 use Rattle.levenshtein.crate.proofs.Row as rows
 use Rattle.levenshtein.specs.Levenshtein as twin
@@ -34,19 +34,19 @@ from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, sym, subst, ◌∙◌, ◌≡◌
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub widen-loop-i-preserved {𝓁} : widen-loop-i-preserved-goal {𝓁}
-widen-loop-i-preserved known = grind (
+pub all-widen-loop-i-preserved {𝓁} : all-widen-loop-i-preserved-goal {𝓁}
+all-widen-loop-i-preserved known = grind (
     laws.copy-step known.args.b.now known.loop-i.out known.loop-i.i
       known.element-b.value known.element-b.is known.loop-i.invariant.1)
 
-pub widen-returns {𝓁} : widen-returns-goal {𝓁}
-widen-returns known =
+pub all-widen-returns {𝓁} : all-widen-returns-goal {𝓁}
+all-widen-returns known =
     laws.copy-end known.args.b.now known.loop-i.out known.loop-i.i
       (omega only (known.loop-i-test.is, known.len.ensures.value))
       known.loop-i.invariant.1
 
-pub codes_of-loop-c-preserved {𝓁} : codes_of-loop-c-preserved-goal {𝓁}
-codes_of-loop-c-preserved known =
+pub all-codes_of-loop-c-preserved {𝓁} : all-codes_of-loop-c-preserved-goal {𝓁}
+all-codes_of-loop-c-preserved known =
     let found = (rw known.in-Some.is at known.next.ensures.value).lower in
     let c = known.in-Some.field-0 in
     let after = known.borrow-next.new in
@@ -55,14 +55,14 @@ codes_of-loop-c-preserved known =
       ∙ laws.chars-step known.loop-c.out (characters_of known.args.s.now)
           known.loop-c.c-iterator after c found.0 utf8 found.1 known.loop-c.invariant.1)
 
-pub codes_of-returns {𝓁} : codes_of-returns-goal {𝓁}
-codes_of-returns known =
+pub all-codes_of-returns {𝓁} : all-codes_of-returns-goal {𝓁}
+all-codes_of-returns known =
     let found = (rw known.in-None.is at known.next.ensures.value).lower in
     laws.chars-end known.loop-c.out (characters_of known.args.s.now)
       known.loop-c.c-iterator found.2 known.loop-c.invariant.1
 
-pub distance_codes-loop-j-2-init {𝓁} : distance_codes-loop-j-2-init-goal {𝓁}
-distance_codes-loop-j-2-init known =
+pub all-distance_codes-loop-j-2-init {𝓁} : all-distance_codes-loop-j-2-init-goal {𝓁}
+all-distance_codes-loop-j-2-init known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -73,8 +73,8 @@ distance_codes-loop-j-2-init known =
     (known.loop-i.invariant.0, within, omega, omega, known.loop-i.invariant.2,
      pushed ∙ laws.row-start (drop (length a - i) a) b i size)
 
-pub distance_codes-loop-j-2-preserved {𝓁} : distance_codes-loop-j-2-preserved-goal {𝓁}
-distance_codes-loop-j-2-preserved known =
+pub all-distance_codes-loop-j-2-preserved {𝓁} : all-distance_codes-loop-j-2-preserved-goal {𝓁}
+all-distance_codes-loop-j-2-preserved known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -130,8 +130,8 @@ distance_codes-loop-j-2-preserved known =
      known.push-3.ensures.value ∙ laws.row-next left b cur j known.if-sub-best.best here value
        ∙ ap (rows.row left b) (sym next))
 
-pub distance_codes-returns {𝓁} : distance_codes-returns-goal {𝓁}
-distance_codes-returns known =
+pub all-distance_codes-returns {𝓁} : all-distance_codes-returns-goal {𝓁}
+all-distance_codes-returns known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -144,8 +144,8 @@ distance_codes-returns known =
     let whole : drop (length b - known.len-8.result) b ≡ b = laws.drop-none b (length b - known.len-8.result) (omega only last) in
     found ∙ ap (twin.distance xs) whole ∙ ap (λ l. twin.distance l b) (laws.drop-none a (length a - (i - 1)) done)
 
-pub distance-returns-clause-mirrored {𝓁} : distance-returns-clause-mirrored-goal {𝓁}
-distance-returns-clause-mirrored known =
+pub all-distance-returns-clause-mirrored {𝓁} : all-distance-returns-clause-mirrored-goal {𝓁}
+all-distance-returns-clause-mirrored known =
     let x = (characters_of known.args.a.now) in
     let y = (characters_of known.args.b.now) in
     let value = known.distance_codes.ensures.value
@@ -154,8 +154,8 @@ distance-returns-clause-mirrored known =
           ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
     value ∙ laws.symmetric x y
 
-pub distance-returns-clause-zero {𝓁} : distance-returns-clause-zero-goal {𝓁}
-distance-returns-clause-zero known =
+pub all-distance-returns-clause-zero {𝓁} : all-distance-returns-clause-zero-goal {𝓁}
+all-distance-returns-clause-zero known =
     let x = (characters_of known.args.a.now) in
     let y = (characters_of known.args.b.now) in
     let value = known.distance_codes.ensures.value
@@ -166,8 +166,8 @@ distance-returns-clause-zero known =
             (laws.zero-same x y (sym value ∙ none)),
      λ same. value ∙ ap (λ l. twin.distance x (characters_of l)) (sym same) ∙ laws.same-zero x)
 
-pub distance-returns-clause-lower {𝓁} : distance-returns-clause-lower-goal {𝓁}
-distance-returns-clause-lower known =
+pub all-distance-returns-clause-lower {𝓁} : all-distance-returns-clause-lower-goal {𝓁}
+all-distance-returns-clause-lower known =
     let x = (characters_of known.args.a.now) in
     let y = (characters_of known.args.b.now) in
     let value = known.distance_codes.ensures.value
@@ -178,8 +178,8 @@ distance-returns-clause-lower known =
     (subst (λ n. length x - length y ≤ n) (sym value) both.0,
      subst (λ n. length y - length x ≤ n) (sym value) both.1)
 
-pub distance-returns-clause-upper {𝓁} : distance-returns-clause-upper-goal {𝓁}
-distance-returns-clause-upper known =
+pub all-distance-returns-clause-upper {𝓁} : all-distance-returns-clause-upper-goal {𝓁}
+all-distance-returns-clause-upper known =
     let x = (characters_of known.args.a.now) in
     let y = (characters_of known.args.b.now) in
     let value = known.distance_codes.ensures.value
@@ -188,8 +188,8 @@ distance-returns-clause-upper known =
           ((known.as_slice-2.ensures.value ∙ known.codes_of-2.ensures.value) k)) in
     subst (λ n. n ≤ twin.longer x y) (sym value) (laws.at-most x y)
 
-pub distance_bytes-returns-clause-mirrored {𝓁} : distance_bytes-returns-clause-mirrored-goal {𝓁}
-distance_bytes-returns-clause-mirrored known =
+pub all-distance_bytes-returns-clause-mirrored {𝓁} : all-distance_bytes-returns-clause-mirrored-goal {𝓁}
+all-distance_bytes-returns-clause-mirrored known =
     let x = known.args.a.now in
     let y = known.args.b.now in
     let value = known.distance_codes.ensures.value
@@ -198,8 +198,8 @@ distance_bytes-returns-clause-mirrored known =
           ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
     value ∙ laws.symmetric x y
 
-pub distance_bytes-returns-clause-zero {𝓁} : distance_bytes-returns-clause-zero-goal {𝓁}
-distance_bytes-returns-clause-zero known =
+pub all-distance_bytes-returns-clause-zero {𝓁} : all-distance_bytes-returns-clause-zero-goal {𝓁}
+all-distance_bytes-returns-clause-zero known =
     let x = known.args.a.now in
     let y = known.args.b.now in
     let value = known.distance_codes.ensures.value
@@ -209,8 +209,8 @@ distance_bytes-returns-clause-zero known =
     (λ none. laws.zero-same x y (sym value ∙ none),
      λ same. value ∙ ap (λ l. twin.distance x (l)) (sym same) ∙ laws.same-zero x)
 
-pub distance_bytes-returns-clause-lower {𝓁} : distance_bytes-returns-clause-lower-goal {𝓁}
-distance_bytes-returns-clause-lower known =
+pub all-distance_bytes-returns-clause-lower {𝓁} : all-distance_bytes-returns-clause-lower-goal {𝓁}
+all-distance_bytes-returns-clause-lower known =
     let x = known.args.a.now in
     let y = known.args.b.now in
     let value = known.distance_codes.ensures.value
@@ -221,8 +221,8 @@ distance_bytes-returns-clause-lower known =
     (subst (λ n. length x - length y ≤ n) (sym value) both.0,
      subst (λ n. length y - length x ≤ n) (sym value) both.1)
 
-pub distance_bytes-returns-clause-upper {𝓁} : distance_bytes-returns-clause-upper-goal {𝓁}
-distance_bytes-returns-clause-upper known =
+pub all-distance_bytes-returns-clause-upper {𝓁} : all-distance_bytes-returns-clause-upper-goal {𝓁}
+all-distance_bytes-returns-clause-upper known =
     let x = known.args.a.now in
     let y = known.args.b.now in
     let value = known.distance_codes.ensures.value
@@ -231,8 +231,8 @@ distance_bytes-returns-clause-upper known =
           ((known.as_slice-2.ensures.value ∙ known.widen-2.ensures.value) k)) in
     subst (λ n. n ≤ twin.longer x y) (sym value) (laws.at-most x y)
 
-pub distance_slices-loop-j-preserved {𝓁} : distance_slices-loop-j-preserved-goal {𝓁}
-distance_slices-loop-j-preserved generics known =
+pub all-distance_slices-loop-j-preserved {𝓁} : all-distance_slices-loop-j-preserved-goal {𝓁}
+all-distance_slices-loop-j-preserved generics known =
     (omega only (known.loop-j-test.is, known.len-4.ensures.value, known.j.is),
      ap length known.push.ensures.value
        ∙ laws.length-snoc known.loop-j.prev known.loop-j.j
@@ -242,8 +242,8 @@ distance_slices-loop-j-preserved generics known =
        (laws.bounded-snoc 0 0 known.loop-j.prev known.loop-j.j known.loop-j.invariant.2
          (inr (omega only known.loop-j.invariant.1))))
 
-pub distance_slices-add-del-allowed {𝓁} : distance_slices-add-del-allowed-goal {𝓁}
-distance_slices-add-del-allowed generics known =
+pub all-distance_slices-add-del-allowed {𝓁} : all-distance_slices-add-del-allowed-goal {𝓁}
+all-distance_slices-add-del-allowed generics known =
     let i = known.loop-i.i in
     let j = known.loop-j-2.j in
     λ over.
@@ -255,8 +255,8 @@ distance_slices-add-del-allowed generics known =
       | inr near ↦ absurd (omega only (over, near, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
     ]
 
-pub distance_slices-add-ins-allowed {𝓁} : distance_slices-add-ins-allowed-goal {𝓁}
-distance_slices-add-ins-allowed generics known =
+pub all-distance_slices-add-ins-allowed {𝓁} : all-distance_slices-add-ins-allowed-goal {𝓁}
+all-distance_slices-add-ins-allowed generics known =
     let i = known.loop-i.i in
     let j = known.loop-j-2.j in
     λ over.
@@ -268,8 +268,8 @@ distance_slices-add-ins-allowed generics known =
       | inr near ↦ absurd (omega only (over, near, known.loop-j-2.invariant.2, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
     ]
 
-pub distance_slices-add-sub-allowed {𝓁} : distance_slices-add-sub-allowed-goal {𝓁}
-distance_slices-add-sub-allowed generics known =
+pub all-distance_slices-add-sub-allowed {𝓁} : all-distance_slices-add-sub-allowed-goal {𝓁}
+all-distance_slices-add-sub-allowed generics known =
     let i = known.loop-i.i in
     let j = known.loop-j-2.j in
     λ over.
@@ -286,8 +286,8 @@ distance_slices-add-sub-allowed generics known =
       | inr near ↦ absurd (omega only (over, near, cost-small, known.loop-j-2.invariant.2, known.loop-j-2-test.is, known.len-6.ensures.value, known.len-else-len-eq18446744073709551615.ensures.value, known.len-else-len-eq18446744073709551615.range, known.if-len-eq18446744073709551615-else-len-eq18446744073709551615.is, known.wide_words.address_space))
     ]
 
-pub distance_slices-loop-j-2-preserved {𝓁} : distance_slices-loop-j-2-preserved-goal {𝓁}
-distance_slices-loop-j-2-preserved generics known =
+pub all-distance_slices-loop-j-2-preserved {𝓁} : all-distance_slices-loop-j-2-preserved-goal {𝓁}
+all-distance_slices-loop-j-2-preserved generics known =
     let i = known.loop-i.i in
     let j = known.loop-j-2.j in
     let cost-small : known.if-eq.cost ≤ 1 =
@@ -324,8 +324,8 @@ distance_slices-loop-j-2-preserved generics known =
      subst (rows.Bounded i 0) (sym known.push-3.ensures.value)
        (laws.bounded-snoc i 0 known.loop-j-2.cur known.if-sub-best.best known.loop-j-2.invariant.7 new))
 
-pub distance_codes-check_bound-3-allowed {𝓁} : distance_codes-check_bound-3-allowed-goal {𝓁}
-distance_codes-check_bound-3-allowed known =
+pub all-distance_codes-check_bound-3-allowed {𝓁} : all-distance_codes-check_bound-3-allowed-goal {𝓁}
+all-distance_codes-check_bound-3-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -336,8 +336,8 @@ distance_codes-check_bound-3-allowed known =
       ap length (known.deref.ensures.value ∙ known.loop-j-2.invariant.4) ∙ laws.length-row xs b (length b + 1) in
     λ over. absurd (omega only (over, size, j-within))
 
-pub distance_codes-check_bound-4-allowed {𝓁} : distance_codes-check_bound-4-allowed-goal {𝓁}
-distance_codes-check_bound-4-allowed known =
+pub all-distance_codes-check_bound-4-allowed {𝓁} : all-distance_codes-check_bound-4-allowed-goal {𝓁}
+all-distance_codes-check_bound-4-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let j = known.loop-j-2.j in
@@ -346,8 +346,8 @@ distance_codes-check_bound-4-allowed known =
       ap length (known.deref-2.ensures.value ∙ known.loop-j-2.invariant.5) ∙ laws.length-row left b j in
     λ over. absurd (omega only (over, size, known.loop-j-2.invariant.2))
 
-pub distance_codes-check_bound-6-allowed {𝓁} : distance_codes-check_bound-6-allowed-goal {𝓁}
-distance_codes-check_bound-6-allowed known =
+pub all-distance_codes-check_bound-6-allowed {𝓁} : all-distance_codes-check_bound-6-allowed-goal {𝓁}
+all-distance_codes-check_bound-6-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let xs = drop (length a - (known.loop-i.i - 1)) a in
@@ -355,8 +355,8 @@ distance_codes-check_bound-6-allowed known =
       ap length (known.deref-4.ensures.value ∙ known.loop-i.invariant.2) ∙ laws.length-row xs b (length b + 1) in
     λ over. absurd (omega only (over, size, known.len-8.ensures.value))
 
-pub distance_codes-add-del-allowed {𝓁} : distance_codes-add-del-allowed-goal {𝓁}
-distance_codes-add-del-allowed known =
+pub all-distance_codes-add-del-allowed {𝓁} : all-distance_codes-add-del-allowed-goal {𝓁}
+all-distance_codes-add-del-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -375,8 +375,8 @@ distance_codes-add-del-allowed known =
       | inr near ↦ absurd (omega only (over, near, is-p, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
     ]
 
-pub distance_codes-add-ins-allowed {𝓁} : distance_codes-add-ins-allowed-goal {𝓁}
-distance_codes-add-ins-allowed known =
+pub all-distance_codes-add-ins-allowed {𝓁} : all-distance_codes-add-ins-allowed-goal {𝓁}
+all-distance_codes-add-ins-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
@@ -395,8 +395,8 @@ distance_codes-add-ins-allowed known =
       | inr near ↦ absurd (omega only (over, near, is-q, p-xs, p-ys, i-within, one-i, j-within, known.loop-j-2.invariant.2, known.ranges.a-length, known.ranges.b-length))
     ]
 
-pub distance_codes-add-sub-allowed {𝓁} : distance_codes-add-sub-allowed-goal {𝓁}
-distance_codes-add-sub-allowed known =
+pub all-distance_codes-add-sub-allowed {𝓁} : all-distance_codes-add-sub-allowed-goal {𝓁}
+all-distance_codes-add-sub-allowed known =
     let a = known.args.a.now in
     let b = known.args.b.now in
     let i = known.loop-i.i in
