@@ -1,0 +1,6 @@
+fn main() -> u8 {
+    match duration::parse("250ms") {
+        Ok(ms) => if ms == 250 && duration::format(ms).len() > 0 { 0 } else { 1 },
+        Err(_) => 1,
+    }
+}

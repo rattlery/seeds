@@ -15,33 +15,33 @@ from std.Option use none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 use Rattle.duration.specs.Duration as twin
 use Rattle.duration.crate.proofs.DurationLaws as laws
-from Rattle.duration.crate.needs use piece-returns-goal,
-    parse-returns-in-None-clause-complete-goal,
-    parse-returns-in-None-clause-undoes-goal,
-    parse-returns-then-end-i-clause-complete-goal,
-    parse-returns-then-end-i-clause-undoes-goal,
-    parse-returns-in-None-2-clause-complete-goal,
-    parse-returns-in-None-2-clause-undoes-goal,
-    parse-returns-then-u-least-clause-complete-goal,
-    parse-returns-then-u-least-clause-undoes-goal,
-    parse-returns-then-total-truncating_cast-clause-complete-goal,
-    parse-returns-then-total-truncating_cast-clause-undoes-goal,
-    parse-loop-i-preserved-goal,
-    parse-returns-clause-accepts-goal,
-    parse-returns-clause-complete-goal,
-    parse-returns-clause-undoes-goal,
-    read_number-returns-then-whole-truncating_cast-clause-over-goal,
-    read_number-loop-i-preserved-goal,
-    read_number-returns-clause-read-goal,
-    unit_at-returns-goal
+from Rattle.duration.crate.needs use all-piece-returns-goal,
+    all-parse-returns-in-None-clause-complete-goal,
+    all-parse-returns-in-None-clause-undoes-goal,
+    all-parse-returns-then-end-i-clause-complete-goal,
+    all-parse-returns-then-end-i-clause-undoes-goal,
+    all-parse-returns-in-None-2-clause-complete-goal,
+    all-parse-returns-in-None-2-clause-undoes-goal,
+    all-parse-returns-then-u-least-clause-complete-goal,
+    all-parse-returns-then-u-least-clause-undoes-goal,
+    all-parse-returns-then-total-truncating_cast-clause-complete-goal,
+    all-parse-returns-then-total-truncating_cast-clause-undoes-goal,
+    all-parse-loop-i-preserved-goal,
+    all-parse-returns-clause-accepts-goal,
+    all-parse-returns-clause-complete-goal,
+    all-parse-returns-clause-undoes-goal,
+    all-read_number-returns-then-whole-truncating_cast-clause-over-goal,
+    all-read_number-loop-i-preserved-goal,
+    all-read_number-returns-clause-read-goal,
+    all-unit_at-returns-goal
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 none-long : (l : List ℕ) → length l ≡ 0 → l ≡ []
 none-long [] _ = refl
 none-long (_ ∷ _) full = absurd (omega only full)
 
-pub read_number-returns-then-whole-truncating_cast-clause-over {𝓁} : read_number-returns-then-whole-truncating_cast-clause-over-goal {𝓁}
-read_number-returns-then-whole-truncating_cast-clause-over known _ =
+pub all-read_number-returns-then-whole-truncating_cast-clause-over {𝓁} : all-read_number-returns-then-whole-truncating_cast-clause-over-goal {𝓁}
+all-read_number-returns-then-whole-truncating_cast-clause-over known _ =
     let eaten =
           laws.digit-eaten known.args.b.now known.loop-i.i known.element-b.value known.loop-i.whole
             known.add-whole.result known.element-b.is known.if-b-ge48.is known.if-b-le57.is
@@ -50,8 +50,8 @@ read_number-returns-then-whole-truncating_cast-clause-over known _ =
           (twin.digits (drop (known.loop-i.i + 1) known.args.b.now)) in
     omega only (grown, eaten, known.loop-i.invariant.3, known.if-whole-truncating_cast.is)
 
-pub read_number-loop-i-preserved {𝓁} : read_number-loop-i-preserved-goal {𝓁}
-read_number-loop-i-preserved known =
+pub all-read_number-loop-i-preserved {𝓁} : all-read_number-loop-i-preserved-goal {𝓁}
+all-read_number-loop-i-preserved known =
     let b = known.args.b.now in
     let at = known.loop-i.i in
     let inside : at < length b = omega only (known.if-i-len.is, known.len.ensures.value) in
@@ -71,8 +71,8 @@ read_number-loop-i-preserved known =
        ∙ sym (laws.after-step b at known.element-b.value known.element-b.is known.if-b-ge48.is known.if-b-le57.is)
        ∙ known.loop-i.invariant.5)
 
-pub read_number-returns-clause-read {𝓁} : read_number-returns-clause-read-goal {𝓁}
-read_number-returns-clause-read known v j same =
+pub all-read_number-returns-clause-read {𝓁} : all-read_number-returns-clause-read-goal {𝓁}
+all-read_number-returns-clause-read known v j same =
     let pair : (known.loop-i.whole, known.loop-i.i) ≡ (v, j) = ap laws.pair-of same in
     let first : known.loop-i.whole ≡ v = ap (λ p. p.0) pair in
     let second : known.loop-i.i ≡ j = ap (λ p. p.1) pair in
@@ -91,8 +91,8 @@ read_number-returns-clause-read known v j same =
      ap (λ n. drop n b) (sym second) ∙ sym stop.1 ∙ known.loop-i.invariant.5)
 
 
-pub unit_at-returns {𝓁} : unit_at-returns-goal {𝓁}
-unit_at-returns known =
+pub all-unit_at-returns {𝓁} : all-unit_at-returns-goal {𝓁}
+all-unit_at-returns known =
     let xs = known.args.b.now in
     let i = known.args.i in
     let c = known.element-b.value in
@@ -131,8 +131,8 @@ unit_at-returns known =
           way.value-is ∙ sym (here ∙ none-of)
     ]
 
-pub parse-returns-in-None-clause-complete {𝓁} : parse-returns-in-None-clause-complete-goal {𝓁}
-parse-returns-in-None-clause-complete known v claimed =
+pub all-parse-returns-in-None-clause-complete {𝓁} : all-parse-returns-in-None-clause-complete-goal {𝓁}
+all-parse-returns-in-None-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -155,8 +155,8 @@ parse-returns-in-None-clause-complete known v claimed =
                  omega only (grown, big)) in
     grind only (nothing, claimed)
 
-pub parse-returns-in-None-clause-undoes {𝓁} : parse-returns-in-None-clause-undoes-goal {𝓁}
-parse-returns-in-None-clause-undoes known ms small text =
+pub all-parse-returns-in-None-clause-undoes {𝓁} : all-parse-returns-in-None-clause-undoes-goal {𝓁}
+all-parse-returns-in-None-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -181,8 +181,8 @@ parse-returns-in-None-clause-undoes known ms small text =
           ap twin.parsed text ∙ laws.round-trip ms small in
     absurd (grind only (nothing, back))
 
-pub parse-returns-then-end-i-clause-complete {𝓁} : parse-returns-then-end-i-clause-complete-goal {𝓁}
-parse-returns-then-end-i-clause-complete known v claimed =
+pub all-parse-returns-then-end-i-clause-complete {𝓁} : all-parse-returns-then-end-i-clause-complete-goal {𝓁}
+all-parse-returns-then-end-i-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -199,8 +199,8 @@ parse-returns-then-end-i-clause-complete known v claimed =
           start ∙ ap twin.bounded (laws.no-number (drop i xs) known.loop-i.least known.loop-i.total none-read left) in
     grind only (nothing, claimed)
 
-pub parse-returns-then-end-i-clause-undoes {𝓁} : parse-returns-then-end-i-clause-undoes-goal {𝓁}
-parse-returns-then-end-i-clause-undoes known ms small text =
+pub all-parse-returns-then-end-i-clause-undoes {𝓁} : all-parse-returns-then-end-i-clause-undoes-goal {𝓁}
+all-parse-returns-then-end-i-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -219,8 +219,8 @@ parse-returns-then-end-i-clause-undoes known ms small text =
           ap twin.parsed text ∙ laws.round-trip ms small in
     absurd (grind only (nothing, back))
 
-pub parse-returns-in-None-2-clause-complete {𝓁} : parse-returns-in-None-2-clause-complete-goal {𝓁}
-parse-returns-in-None-2-clause-complete known v claimed =
+pub all-parse-returns-in-None-2-clause-complete {𝓁} : all-parse-returns-in-None-2-clause-complete-goal {𝓁}
+all-parse-returns-in-None-2-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -238,8 +238,8 @@ parse-returns-in-None-2-clause-complete known v claimed =
           start ∙ ap twin.bounded (laws.ungrouped xs i j n known.loop-i.least known.loop-i.total some-read read.0 read.4 found) in
     grind only (nothing, claimed)
 
-pub parse-returns-in-None-2-clause-undoes {𝓁} : parse-returns-in-None-2-clause-undoes-goal {𝓁}
-parse-returns-in-None-2-clause-undoes known ms small text =
+pub all-parse-returns-in-None-2-clause-undoes {𝓁} : all-parse-returns-in-None-2-clause-undoes-goal {𝓁}
+all-parse-returns-in-None-2-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -259,8 +259,8 @@ parse-returns-in-None-2-clause-undoes known ms small text =
           ap twin.parsed text ∙ laws.round-trip ms small in
     absurd (grind only (nothing, back))
 
-pub parse-returns-then-u-least-clause-complete {𝓁} : parse-returns-then-u-least-clause-complete-goal {𝓁}
-parse-returns-then-u-least-clause-complete known v claimed =
+pub all-parse-returns-then-u-least-clause-complete {𝓁} : all-parse-returns-then-u-least-clause-complete-goal {𝓁}
+all-parse-returns-then-u-least-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -287,8 +287,8 @@ parse-returns-then-u-least-clause-complete known v claimed =
             (twin.walk 0 none (rank + 1) (known.loop-i.total + n * size) (drop (j + len) xs))) early) in
     grind only (nothing, claimed)
 
-pub parse-returns-then-u-least-clause-undoes {𝓁} : parse-returns-then-u-least-clause-undoes-goal {𝓁}
-parse-returns-then-u-least-clause-undoes known ms small text =
+pub all-parse-returns-then-u-least-clause-undoes {𝓁} : all-parse-returns-then-u-least-clause-undoes-goal {𝓁}
+all-parse-returns-then-u-least-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -317,8 +317,8 @@ parse-returns-then-u-least-clause-undoes known ms small text =
           ap twin.parsed text ∙ laws.round-trip ms small in
     absurd (grind only (nothing, back))
 
-pub parse-returns-then-total-truncating_cast-clause-complete {𝓁} : parse-returns-then-total-truncating_cast-clause-complete-goal {𝓁}
-parse-returns-then-total-truncating_cast-clause-complete known v claimed =
+pub all-parse-returns-then-total-truncating_cast-clause-complete {𝓁} : all-parse-returns-then-total-truncating_cast-clause-complete-goal {𝓁}
+all-parse-returns-then-total-truncating_cast-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -354,8 +354,8 @@ parse-returns-then-total-truncating_cast-clause-complete known v claimed =
                  omega only (grown, summed, known.if-total-truncating_cast.is)) in
     grind only (nothing, claimed)
 
-pub parse-returns-then-total-truncating_cast-clause-undoes {𝓁} : parse-returns-then-total-truncating_cast-clause-undoes-goal {𝓁}
-parse-returns-then-total-truncating_cast-clause-undoes known ms small text =
+pub all-parse-returns-then-total-truncating_cast-clause-undoes {𝓁} : all-parse-returns-then-total-truncating_cast-clause-undoes-goal {𝓁}
+all-parse-returns-then-total-truncating_cast-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let more : length xs ≡ 0 → ⊥ = laws.not-empty xs known.is_empty.result known.is_empty.ensures.value known.if-is_empty.is in
     let start : twin.parsed known.args.input.now
@@ -393,8 +393,8 @@ parse-returns-then-total-truncating_cast-clause-undoes known ms small text =
           ap twin.parsed text ∙ laws.round-trip ms small in
     absurd (grind only (nothing, back))
 
-pub parse-loop-i-preserved {𝓁} : parse-loop-i-preserved-goal {𝓁}
-parse-loop-i-preserved known =
+pub all-parse-loop-i-preserved {𝓁} : all-parse-loop-i-preserved-goal {𝓁}
+all-parse-loop-i-preserved known =
     let xs = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let j = known.in-Some.field-0.1 in
@@ -422,8 +422,8 @@ parse-loop-i-preserved known =
      known.loop-i.invariant.2 ∙ walked
        ∙ ap (λ t. twin.walk 0 none (rank + 1) t (drop (j + len) xs)) (sym summed))
 
-pub parse-returns-clause-accepts {𝓁} : parse-returns-clause-accepts-goal {𝓁}
-parse-returns-clause-accepts known v claimed =
+pub all-parse-returns-clause-accepts {𝓁} : all-parse-returns-clause-accepts-goal {𝓁}
+all-parse-returns-clause-accepts known v claimed =
     let xs = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let total = known.loop-i.total in
@@ -436,8 +436,8 @@ parse-returns-clause-accepts known v claimed =
           ∙ ap some (sym (laws.wrapped total known.loop-i.invariant.1)) in
     grind only (value, claimed)
 
-pub parse-returns-clause-complete {𝓁} : parse-returns-clause-complete-goal {𝓁}
-parse-returns-clause-complete known v claimed =
+pub all-parse-returns-clause-complete {𝓁} : all-parse-returns-clause-complete-goal {𝓁}
+all-parse-returns-clause-complete known v claimed =
     let xs = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let total = known.loop-i.total in
@@ -451,8 +451,8 @@ parse-returns-clause-complete known v claimed =
     let same : total % 18446744073709551616 ≡ v = ap laws.number-of (sym value ∙ claimed) in
     grind only (same)
 
-pub parse-returns-clause-undoes {𝓁} : parse-returns-clause-undoes-goal {𝓁}
-parse-returns-clause-undoes known ms small text =
+pub all-parse-returns-clause-undoes {𝓁} : all-parse-returns-clause-undoes-goal {𝓁}
+all-parse-returns-clause-undoes known ms small text =
     let xs = known.as_bytes-b.result.now in
     let i = known.loop-i.i in
     let total = known.loop-i.total in
@@ -467,8 +467,8 @@ parse-returns-clause-undoes known ms small text =
     let same : total % 18446744073709551616 ≡ ms = ap laws.number-of (sym value ∙ back) in
     grind only (same)
 
-pub piece-returns {𝓁} : piece-returns-goal {𝓁}
-piece-returns known =
+pub all-piece-returns {𝓁} : all-piece-returns-goal {𝓁}
+all-piece-returns known =
     let n = known.args.count in
     let old = known.args.out.old in
     let name = known.args.name.now in
