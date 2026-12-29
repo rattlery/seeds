@@ -6,6 +6,10 @@ if [ ! -f "$caller" ] || grep -qx '#!\[dialect(Rust)\]' "$pkg/src/lib.rt"; then
   echo "::error::$pkg: a plain Rattle app must be able to call it. Keep #![dialect(Rust)] out of src/lib.rt (put the code in src/all.rt) and add $caller"
   exit 1
 fi
+if ! grep -q "\b${pkg//-/_}::" "$caller"; then
+  echo "::error::$pkg: $caller must use something from the package"
+  exit 1
+fi
 dir="plain-caller-$pkg"
 mkdir "$dir"
 trap 'rm -rf "$dir"' EXIT
@@ -20,4 +24,4 @@ rattle_binary(
     deps = ["//$pkg:${pkg//-/_}", "@rattle//library/std"],
 )
 EOF
-bazel --ignore_all_rc_files build --check_visibility=false "//$dir:caller"
+bazel build --check_visibility=false "//$dir:caller"
