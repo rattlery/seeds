@@ -4,19 +4,19 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 mod Ipv4Laws
 
 from Rattle.ipv4.crate.needs use
-    cidr_contains-returns-goal, cidr_contains-returns-then-prefix-gt32-goal, format-returns-goal,
-    parse-returns-in_err-a-clause-undoes-goal,
-    parse-returns-in_err-dot-clause-undoes-goal,
-    parse-returns-in_err-b-clause-undoes-goal,
-    parse-returns-in_err-dot-2-clause-undoes-goal,
-    parse-returns-in_err-c-clause-undoes-goal,
-    parse-returns-in_err-dot-3-clause-undoes-goal,
-    parse-returns-in_err-d-clause-undoes-goal,
-    parse-returns-then-len-eq0-clause-undoes-goal,
-    parse-returns-in_err-dot-4-clause-undoes-goal,
-    parse-returns-in_err-octet-clause-undoes-goal,
-    parse-returns-clause-undoes-goal,
-    parse-returns-then-len-eq0-clause-only-goal
+    all-cidr_contains-returns-goal, all-cidr_contains-returns-then-prefix-gt32-goal, all-format-returns-goal,
+    all-parse-returns-in_err-a-clause-undoes-goal,
+    all-parse-returns-in_err-dot-clause-undoes-goal,
+    all-parse-returns-in_err-b-clause-undoes-goal,
+    all-parse-returns-in_err-dot-2-clause-undoes-goal,
+    all-parse-returns-in_err-c-clause-undoes-goal,
+    all-parse-returns-in_err-dot-3-clause-undoes-goal,
+    all-parse-returns-in_err-d-clause-undoes-goal,
+    all-parse-returns-then-len-eq0-clause-undoes-goal,
+    all-parse-returns-in_err-dot-4-clause-undoes-goal,
+    all-parse-returns-in_err-octet-clause-undoes-goal,
+    all-parse-returns-clause-undoes-goal,
+    all-parse-returns-then-len-eq0-clause-only-goal
 use Rattle.ipv4.crate.proofs.Ipv4Laws as laws
 use Rattle.ipv4.specs.Ipv4 as twin
 from Rattle.core.specs.Numbers.Decimal use of_natural
@@ -27,19 +27,19 @@ from native.List use drop, get_elem?, length
 from Rattle.core.specs.Numbers.Decimal use of_natural
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub cidr_contains-returns-then-prefix-gt32 {𝓁} : cidr_contains-returns-then-prefix-gt32-goal {𝓁}
-cidr_contains-returns-then-prefix-gt32 known =
+pub all-cidr_contains-returns-then-prefix-gt32 {𝓁} : all-cidr_contains-returns-then-prefix-gt32-goal {𝓁}
+all-cidr_contains-returns-then-prefix-gt32 known =
     laws.outside known.args.net known.args.prefix known.args.addr known.if-prefix-gt32.is
 
-pub cidr_contains-returns {𝓁} : cidr_contains-returns-goal {𝓁}
-cidr_contains-returns known =
+pub all-cidr_contains-returns {𝓁} : all-cidr_contains-returns-goal {𝓁}
+all-cidr_contains-returns known =
     laws.inside known.args.net known.args.prefix known.args.addr
       known.to_u32.result known.to_u32-2.result known.host.result
       known.if-prefix-gt32.is known.host.is
       known.to_u32.ensures.value known.to_u32-2.ensures.value
 
-pub format-returns {𝓁} : format-returns-goal {𝓁}
-format-returns known =
+pub all-format-returns {𝓁} : all-format-returns-goal {𝓁}
+all-format-returns known =
     let c0 = known.new-s.ensures.value in
     let c1 =
       known.push_str.ensures.value
@@ -66,8 +66,8 @@ format-returns known =
       known.element-addr.is known.element-addr-2.is
       known.element-addr-3.is known.element-addr-4.is
 
-pub parse-returns-in_err-a-clause-undoes {𝓁} : parse-returns-in_err-a-clause-undoes-goal {𝓁}
-parse-returns-in_err-a-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-a-clause-undoes {𝓁} : all-parse-returns-in_err-a-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-a-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -75,8 +75,8 @@ parse-returns-in_err-a-clause-undoes known w x y z low_w low_x low_y low_z is =
     let clash = sym known.in_err-a.is ∙ r0 in
     grind
 
-pub parse-returns-in_err-dot-clause-undoes {𝓁} : parse-returns-in_err-dot-clause-undoes-goal {𝓁}
-parse-returns-in_err-dot-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-dot-clause-undoes {𝓁} : all-parse-returns-in_err-dot-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-dot-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -91,8 +91,8 @@ parse-returns-in_err-dot-clause-undoes known w x y z low_w low_x low_y low_z is 
     let clash = sym known.in_err-dot.is ∙ d0 in
     grind
 
-pub parse-returns-in_err-b-clause-undoes {𝓁} : parse-returns-in_err-b-clause-undoes-goal {𝓁}
-parse-returns-in_err-b-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-b-clause-undoes {𝓁} : all-parse-returns-in_err-b-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-b-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -112,8 +112,8 @@ parse-returns-in_err-b-clause-undoes known w x y z low_w low_x low_y low_z is =
     let clash = sym known.in_err-b.is ∙ r1 in
     grind
 
-pub parse-returns-in_err-dot-2-clause-undoes {𝓁} : parse-returns-in_err-dot-2-clause-undoes-goal {𝓁}
-parse-returns-in_err-dot-2-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-dot-2-clause-undoes {𝓁} : all-parse-returns-in_err-dot-2-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-dot-2-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -140,8 +140,8 @@ parse-returns-in_err-dot-2-clause-undoes known w x y z low_w low_x low_y low_z i
     let clash = sym known.in_err-dot-2.is ∙ d1 in
     grind
 
-pub parse-returns-in_err-c-clause-undoes {𝓁} : parse-returns-in_err-c-clause-undoes-goal {𝓁}
-parse-returns-in_err-c-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-c-clause-undoes {𝓁} : all-parse-returns-in_err-c-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-c-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -173,8 +173,8 @@ parse-returns-in_err-c-clause-undoes known w x y z low_w low_x low_y low_z is =
     let clash = sym known.in_err-c.is ∙ r2 in
     grind
 
-pub parse-returns-in_err-dot-3-clause-undoes {𝓁} : parse-returns-in_err-dot-3-clause-undoes-goal {𝓁}
-parse-returns-in_err-dot-3-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-dot-3-clause-undoes {𝓁} : all-parse-returns-in_err-dot-3-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-dot-3-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -213,8 +213,8 @@ parse-returns-in_err-dot-3-clause-undoes known w x y z low_w low_x low_y low_z i
     let clash = sym known.in_err-dot-3.is ∙ d2 in
     grind
 
-pub parse-returns-in_err-d-clause-undoes {𝓁} : parse-returns-in_err-d-clause-undoes-goal {𝓁}
-parse-returns-in_err-d-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-d-clause-undoes {𝓁} : all-parse-returns-in_err-d-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-d-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -258,8 +258,8 @@ parse-returns-in_err-d-clause-undoes known w x y z low_w low_x low_y low_z is =
     let clash = sym known.in_err-d.is ∙ r3 in
     grind
 
-pub parse-returns-then-len-eq0-clause-undoes {𝓁} : parse-returns-then-len-eq0-clause-undoes-goal {𝓁}
-parse-returns-then-len-eq0-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-then-len-eq0-clause-undoes {𝓁} : all-parse-returns-then-len-eq0-clause-undoes-goal {𝓁}
+all-parse-returns-then-len-eq0-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -309,8 +309,8 @@ parse-returns-then-len-eq0-clause-undoes known w x y z low_w low_x low_y low_z i
     ap Ok
       (λ i. (ap (λ p. p.0) f0 i) ∷ (ap (λ p. p.0) f1 i) ∷ (ap (λ p. p.0) f2 i) ∷ (ap (λ p. p.0) f3 i) ∷ [])
 
-pub parse-returns-in_err-dot-4-clause-undoes {𝓁} : parse-returns-in_err-dot-4-clause-undoes-goal {𝓁}
-parse-returns-in_err-dot-4-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-dot-4-clause-undoes {𝓁} : all-parse-returns-in_err-dot-4-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-dot-4-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -361,8 +361,8 @@ parse-returns-in_err-dot-4-clause-undoes known w x y z low_w low_x low_y low_z i
     let none = known.if-len-eq0.is empty in
     absurd none
 
-pub parse-returns-in_err-octet-clause-undoes {𝓁} : parse-returns-in_err-octet-clause-undoes-goal {𝓁}
-parse-returns-in_err-octet-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-in_err-octet-clause-undoes {𝓁} : all-parse-returns-in_err-octet-clause-undoes-goal {𝓁}
+all-parse-returns-in_err-octet-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -413,8 +413,8 @@ parse-returns-in_err-octet-clause-undoes known w x y z low_w low_x low_y low_z i
     let none = known.if-len-eq0.is empty in
     absurd none
 
-pub parse-returns-clause-undoes {𝓁} : parse-returns-clause-undoes-goal {𝓁}
-parse-returns-clause-undoes known w x y z low_w low_x low_y low_z is =
+pub all-parse-returns-clause-undoes {𝓁} : all-parse-returns-clause-undoes-goal {𝓁}
+all-parse-returns-clause-undoes known w x y z low_w low_x low_y low_z is =
     let s0 = known.as_bytes-rest.ensures.same ∙ is in
     let r0 = laws.reads (λ v n. known.octet-a.result ≡ Ok (v, n)) w known.as_bytes-rest.result.now
                 (46 ∷ (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z))))) low_w s0 (laws.ends_dot (of_natural x ++ (46 ∷ (of_natural y ++ (46 ∷ of_natural z)))))
@@ -465,8 +465,8 @@ parse-returns-clause-undoes known w x y z low_w low_x low_y low_z is =
     let none = known.if-len-eq0.is empty in
     absurd none
 
-pub parse-returns-then-len-eq0-clause-only {𝓁} : parse-returns-then-len-eq0-clause-only-goal {𝓁}
-parse-returns-then-len-eq0-clause-only known a is =
+pub all-parse-returns-then-len-eq0-clause-only {𝓁} : all-parse-returns-then-len-eq0-clause-only-goal {𝓁}
+all-parse-returns-then-len-eq0-clause-only known a is =
     let e0 = known.octet-a.ensures.spelled known.in_ok-a.field-0.0 known.in_ok-a.field-0.1 known.in_ok-a.is in
     let s0 = known.checked_subslice-rest.ensures.picks in
     let d0 = known.dot.ensures.spelled known.in_ok-dot.is in
