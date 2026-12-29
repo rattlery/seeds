@@ -30,7 +30,7 @@ A package that can't be translated is named and skipped. The others are written 
 
 ## Page
 
-`index.html` lists the packages for people who open the served address. It is built from the same entries as `search.json`. It has no styles, since the files host forbids them.
+`index.html` lists the packages for people who open the served address. It is built from the same entries as `search.json`. Its style is inline, with no script and no outside file. A browser shows it only if the files host's `Content-Security-Policy` allows an inline style.
 
 Each entry of `search.json` has a `from`, the package's address. `cargo rattle add <address>` finds a package of a served index through it.
 

@@ -44,7 +44,9 @@ func TestPageEscapesEveryValueAndLinksTheFullName(t *testing.T) {
 		}
 	}
 
-	if bytes.Contains(got, []byte("<script")) {
-		t.Errorf("page has a script:\n%s", got)
+	for _, never := range []string{"<script", "<link", "url(", "@import"} {
+		if bytes.Contains(got, []byte(never)) {
+			t.Errorf("page has %s:\n%s", never, got)
+		}
 	}
 }
