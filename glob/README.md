@@ -6,6 +6,12 @@ Shell-style glob matching with star, question mark, character classes and escape
 rtly add github.com/rattlery/glob
 ```
 
+Without rtly (in deps it is just `glob`):
+
+```
+cargo rattle add rattlery__glob --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use glob::matches;
 

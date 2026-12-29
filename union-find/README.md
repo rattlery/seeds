@@ -6,6 +6,12 @@ Disjoint-set union with path compression and union by size.
 rtly add github.com/rattlery/union-find
 ```
 
+Without rtly (in deps it is just `union_find`):
+
+```
+cargo rattle add rattlery__union-find --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use union_find::UnionFind;
 

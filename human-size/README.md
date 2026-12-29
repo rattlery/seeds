@@ -6,6 +6,12 @@ Format byte counts as 1.5 KiB or 1.5 kB and parse them back, with overflow repor
 rtly add github.com/rattlery/human-size
 ```
 
+Without rtly (in deps it is just `human_size`):
+
+```
+cargo rattle add rattlery__human-size --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use human_size::{format_binary, parse};
 

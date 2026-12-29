@@ -6,6 +6,12 @@ LEB128 varints for u64 and zigzag i64, with strict decoding.
 rtly add github.com/rattlery/varint
 ```
 
+Without rtly (in deps it is just `varint`):
+
+```
+cargo rattle add rattlery__varint --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use varint::{decode_u64, encode_u64};
 

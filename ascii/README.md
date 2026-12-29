@@ -6,6 +6,12 @@ ASCII case conversion, classification, trimming and case-insensitive comparison 
 rtly add github.com/rattlery/ascii
 ```
 
+Without rtly (in deps it is just `ascii`):
+
+```
+cargo rattle add rattlery__ascii --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use ascii::{eq_ignore_case_str, to_lower_str, trim_str};
 

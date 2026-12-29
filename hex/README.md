@@ -6,6 +6,12 @@ Hex encoding in lower or upper case, with strict decoding.
 rtly add github.com/rattlery/hex
 ```
 
+Without rtly (in deps it is just `hex`):
+
+```
+cargo rattle add rattlery__hex --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use hex::{decode, encode_lower};
 

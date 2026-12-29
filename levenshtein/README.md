@@ -6,6 +6,12 @@ Levenshtein edit distance for strings, bytes and any slice of comparable items.
 rtly add github.com/rattlery/levenshtein
 ```
 
+Without rtly (in deps it is just `levenshtein`):
+
+```
+cargo rattle add rattlery__levenshtein --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use levenshtein::distance;
 

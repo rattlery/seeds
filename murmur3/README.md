@@ -6,6 +6,12 @@ MurmurHash3 32-bit (x86) with a seed, for hash tables, sharding and bloom filter
 rtly add github.com/rattlery/murmur3
 ```
 
+Without rtly (in deps it is just `murmur3`):
+
+```
+cargo rattle add rattlery__murmur3 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use murmur3::murmur3_32;
 

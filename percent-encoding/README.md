@@ -6,6 +6,12 @@ Percent-encode and strictly decode bytes for URL components and form data.
 rtly add github.com/rattlery/percent-encoding
 ```
 
+Without rtly (in deps it is just `percent_encoding`):
+
+```
+cargo rattle add rattlery__percent-encoding --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use percent_encoding::{decode, encode_component};
 

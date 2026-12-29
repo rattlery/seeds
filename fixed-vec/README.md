@@ -6,6 +6,12 @@ Vector with a fixed capacity that hands the item back instead of growing.
 rtly add github.com/rattlery/fixed-vec
 ```
 
+Without rtly (in deps it is just `fixed_vec`):
+
+```
+cargo rattle add rattlery__fixed-vec --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use fixed_vec::FixedVec;
 

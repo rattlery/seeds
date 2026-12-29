@@ -6,6 +6,12 @@ Strict IPv4 address and CIDR parsing, formatting and containment checks.
 rtly add github.com/rattlery/ipv4
 ```
 
+Without rtly (in deps it is just `ipv4`):
+
+```
+cargo rattle add rattlery__ipv4 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use ipv4::{cidr_contains, parse, parse_cidr};
 

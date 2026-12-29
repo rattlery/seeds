@@ -6,6 +6,12 @@ FNV-1 and FNV-1a hashes in 32 and 64 bits, with incremental hashing for FNV-1a.
 rtly add github.com/rattlery/fnv
 ```
 
+Without rtly (in deps it is just `fnv`):
+
+```
+cargo rattle add rattlery__fnv --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use fnv::{fnv1a_32, Fnv1a64};
 

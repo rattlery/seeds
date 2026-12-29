@@ -6,6 +6,12 @@ Parse and format durations like 1h30m15s as whole milliseconds, with overflow re
 rtly add github.com/rattlery/duration
 ```
 
+Without rtly (in deps it is just `duration`):
+
+```
+cargo rattle add rattlery__duration --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use duration::{format, parse};
 

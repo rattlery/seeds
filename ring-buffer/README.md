@@ -6,6 +6,12 @@ A fixed-capacity ring buffer. Pushing into a full buffer evicts the oldest item.
 rtly add github.com/rattlery/ring-buffer
 ```
 
+Without rtly (in deps it is just `ring_buffer`):
+
+```
+cargo rattle add rattlery__ring-buffer --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use ring_buffer::RingBuffer;
 

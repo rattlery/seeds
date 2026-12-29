@@ -6,6 +6,12 @@ Q16.16 fixed-point numbers with checked arithmetic that reports overflow.
 rtly add github.com/rattlery/fixed-point
 ```
 
+Without rtly (in deps it is just `fixed_point`):
+
+```
+cargo rattle add rattlery__fixed-point --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use fixed_point::Fixed;
 

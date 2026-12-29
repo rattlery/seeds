@@ -6,6 +6,12 @@ SHA-256 (FIPS 180-4) with a one-shot function and an incremental hasher.
 rtly add github.com/rattlery/sha256
 ```
 
+Without rtly (in deps it is just `sha256`):
+
+```
+cargo rattle add rattlery__sha256 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use sha256::{sha256, to_hex, Sha256};
 

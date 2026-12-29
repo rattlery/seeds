@@ -6,6 +6,12 @@ Split a URL into scheme, userinfo, host, port, path, query and fragment, and put
 rtly add github.com/rattlery/url-parts
 ```
 
+Without rtly (in deps it is just `url_parts`):
+
+```
+cargo rattle add rattlery__url-parts --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use url_parts::parse;
 

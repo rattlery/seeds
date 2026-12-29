@@ -6,6 +6,12 @@ Adler-32 checksum, one-shot and incremental.
 rtly add github.com/rattlery/adler32
 ```
 
+Without rtly (in deps it is just `adler32`):
+
+```
+cargo rattle add rattlery__adler32 --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use adler32::{checksum, Adler32};
 

@@ -6,6 +6,12 @@ Luhn check digits: validate a number and compute or append its check digit.
 rtly add github.com/rattlery/luhn
 ```
 
+Without rtly (in deps it is just `luhn`):
+
+```
+cargo rattle add rattlery__luhn --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use luhn::{append, is_valid};
 

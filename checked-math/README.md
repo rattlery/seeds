@@ -6,6 +6,12 @@ Checked integer helpers that never panic and return `Option` where they can fail
 rtly add github.com/rattlery/checked-math
 ```
 
+Without rtly (in deps it is just `checked_math`):
+
+```
+cargo rattle add rattlery__checked-math --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use checked_math::{align_up_u64, mul_div_u64};
 

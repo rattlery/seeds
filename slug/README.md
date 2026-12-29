@@ -6,6 +6,12 @@ Turn titles into lower-case URL slugs, folding common Latin accents to ASCII.
 rtly add github.com/rattlery/slug
 ```
 
+Without rtly (in deps it is just `slug`):
+
+```
+cargo rattle add rattlery__slug --index https://files.rattlery.com/rattle-index/
+```
+
 ```rust
 use slug::{slugify, slugify_max};
 
