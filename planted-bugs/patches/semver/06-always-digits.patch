@@ -2,8 +2,8 @@ Function: all_digits
 Behaviour: every identifier is numeric
 Contract: all_digits ensures result = twin.all_digits
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -209,7 +209,7 @@
      let mut i = 0;
      while i < b.len() {

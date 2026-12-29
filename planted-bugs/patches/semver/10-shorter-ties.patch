@@ -2,8 +2,8 @@ Function: cmp_pre
 Behaviour: a longer pre-release list no longer wins
 Contract: cmp_pre ensures result = twin.pre_cmp
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -267,7 +267,7 @@ fn cmp_pre(a: &[String], b: &[String]) -> Ordering
          }
          i += 1;

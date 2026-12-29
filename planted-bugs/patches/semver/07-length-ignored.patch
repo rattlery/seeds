@@ -2,8 +2,8 @@ Function: cmp_ident
 Behaviour: numeric identifiers compare as text, so 9 is above 10
 Contract: cmp_ident ensures result = twin.identifier_cmp
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -222,10 +222,7 @@
      let an = all_digits(a);
      let bn = all_digits(b);

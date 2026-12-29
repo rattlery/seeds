@@ -2,8 +2,8 @@ Function: all_digits
 Behaviour: an identifier with a 9 is not numeric
 Contract: all_digits ensures result = twin.all_digits
 
---- a/semver/src/lib.rt
-+++ b/semver/src/lib.rt
+--- a/semver/src/all.rt
++++ b/semver/src/all.rt
 @@ -208,7 +208,7 @@
      let b = s.as_bytes();
      let mut i = 0;
