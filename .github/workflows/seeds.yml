@@ -78,9 +78,9 @@ jobs:
         run: printf 'toolchain = "%s"\n' "$TOOLCHAIN_VERSION" > rtly.toml
 
       - name: Install rtly and the toolchain from Rattlery
-        uses: rattlery/action@c3a478ba9663a207ff91cc98fd5274b85edcb9ba # v0.10.1
+        uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with:
-          version: v0.23.0
+          version: v0.24.0
           toolchain: true
           path: seeds
           cache: false
@@ -166,9 +166,9 @@ jobs:
 
       - name: Install rtly and the toolchain from Rattlery
         if: steps.state.outputs.published == 'false' && steps.archive.outputs.cache-hit != 'true'
-        uses: rattlery/action@c3a478ba9663a207ff91cc98fd5274b85edcb9ba # v0.10.1
+        uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with:
-          version: v0.23.0
+          version: v0.24.0
           toolchain: true
           path: seeds
           cache: false
@@ -237,9 +237,9 @@ jobs:
 
       - name: Publish
         if: steps.state.outputs.published == 'false' && steps.state.outputs.signed == 'true'
-        uses: rattlery/action@c3a478ba9663a207ff91cc98fd5274b85edcb9ba # v0.10.1
+        uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with:
-          version: v0.23.0
+          version: v0.24.0
           archive: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/archive.tar.gz
           claims: ${{ runner.temp }}/signed/${{ matrix.pkg }}-${{ steps.state.outputs.version }}/claims.json
           signature: seeds/signatures/${{ matrix.pkg }}-${{ steps.state.outputs.version }}.sig
