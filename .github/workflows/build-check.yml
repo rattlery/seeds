@@ -74,9 +74,9 @@ jobs:
         run: printf 'toolchain = "%s"\n' "$TOOLCHAIN_VERSION" > rtly.toml
 
       - name: Install rtly and the toolchain from Rattlery
-        uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
+        uses: rattlery/action@420594c195ec0554fd863d02d08b05bda5af9c86 # v0.11.0
         with:
-          version: v0.24.0
+          version: v0.25.0
           toolchain: true
           path: seeds
           cache: false
@@ -134,9 +134,9 @@ jobs:
 
       - if: steps.cache.outputs.cache-hit != 'true'
         name: Install rtly and the toolchain from Rattlery
-        uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
+        uses: rattlery/action@420594c195ec0554fd863d02d08b05bda5af9c86 # v0.11.0
         with:
-          version: v0.24.0
+          version: v0.25.0
           toolchain: true
           path: seeds
           cache: false
